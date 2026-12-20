@@ -9390,5 +9390,41 @@
  "在 Slack、Discord 或 Linear 评论里回答关于这个仓库的问题，附上文件位置，回复先给你过目。": [
   "Answers questions about this repo in Slack, Discord or Linear comments with file locations. You review each reply first.",
   "Beantwortet Fragen zu diesem Repo in Slack, Discord oder Linear-Kommentaren mit Dateiangaben. Du prüfst jede Antwort zuerst."
+ ],
+ "不会被选用": [
+  "Won't be chosen",
+  "Wird nicht gewählt"
+ ],
+ "额度用完时改用其他账号，不再等待": [
+  "When quota runs out, switch accounts instead of waiting",
+  "Bei erschöpftem Kontingent das Konto wechseln statt zu warten"
+ ],
+ "Codex：没有找到 Orca 里登录的其他账号。": [
+  "Codex: no other logins found in Orca.",
+  "Codex: keine weiteren Konten in Orca gefunden."
+ ],
+ "Codex：改用 Orca 里 %lld 个其他登录中最有余量的一个。只切换账号目录，不读取凭据；没有额度数据的账号不会被选用。": [
+  "Codex: uses whichever of the %lld other Orca logins has the most room. Only the account folder is switched and credentials are never read; logins without quota data are never chosen.",
+  "Codex: nutzt von %lld weiteren Orca-Konten das mit dem meisten Spielraum. Nur der Kontoordner wird gewechselt, Zugangsdaten werden nie gelesen; Konten ohne Kontingentdaten werden nie gewählt."
+ ],
+ "Claude：已开启账号管理，后台任务本来就使用设置里的账号，默认登录的额度不再拦它们。": [
+  "Claude: account management is on, so background runs already use the accounts from Settings and the default login's quota no longer holds them.",
+  "Claude: Kontoverwaltung ist an, Hintergrundläufe nutzen bereits die Konten aus den Einstellungen; das Kontingent des Standard-Logins hält sie nicht mehr an."
+ ],
+ "Claude：在“设置 → Claude”添加备用账号后可用。": [
+  "Claude: available once you add accounts under Settings → Claude.",
+  "Claude: verfügbar, sobald du unter Einstellungen → Claude Konten hinzufügst."
+ ],
+ "Claude：改用“设置 → Claude”里的 %lld 个账号，按你排的顺序；余额不足时换下一个。": [
+  "Claude: uses the %lld account(s) from Settings → Claude in your order, moving on when one runs out of credit.",
+  "Claude: nutzt die %lld Konto/Konten aus Einstellungen → Claude in deiner Reihenfolge und wechselt bei fehlendem Guthaben."
+ ],
+ "换号对你手动发起的任务同样生效，每次都会记入航海日志。": [
+  "Switching applies to runs you start too, and each switch is written to the logbook.",
+  "Der Wechsel gilt auch für von dir gestartete Läufe; jeder Wechsel steht im Logbuch."
+ ],
+ "可换号": [
+  "may switch accounts",
+  "darf Konto wechseln"
  ]
 }

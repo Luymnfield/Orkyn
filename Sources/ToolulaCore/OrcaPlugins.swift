@@ -1385,7 +1385,7 @@ public enum LocalUsageScanner {
             let resetsAt = last.count >= 3 ? toEpochMs(last[2]) : nil
             readings.append(QuotaReading(
                 key: key,
-                label: formatQuotaLabel(key),
+                label: formatQuotaLabel(key, windowMinutes: toInt(entry["windowMinutes"]) ?? 0),
                 usedPercent: usedPct,
                 windowMinutes: toInt(entry["windowMinutes"]) ?? 0,
                 recordedAt: recordedAt,
@@ -1408,8 +1408,10 @@ public enum LocalUsageScanner {
                     guard let window = limits[field] as? [String: Any], let used = toDouble(window["used_percent"]) else { return nil }
                     let resets = toDouble(window["resets_at"]).map { Int64($0 * 1000) }
                     if let resets, resets <= nowMs { return nil }
-                    return QuotaReading(key: "local|codex|default|\(name)", label: name == "session" ? "Codex 5h" : "Codex Weekly",
-                                        usedPercent: used, windowMinutes: toInt(window["window_minutes"]) ?? 0,
+                    let minutes = toInt(window["window_minutes"]) ?? 0
+                    let fallback = name == "session" ? "5h" : "Weekly"
+                    return QuotaReading(key: "local|codex|default|\(name)", label: "Codex " + (windowName(minutes) ?? fallback),
+                                        usedPercent: used, windowMinutes: minutes,
                                         recordedAt: at, resetsAt: resets)
                 }
                 if limits["primary"] as? [String: Any] != nil || limits["secondary"] as? [String: Any] != nil { return readings }
@@ -1418,12 +1420,25 @@ public enum LocalUsageScanner {
         return []
     }
 
-    private static func formatQuotaLabel(_ key: String) -> String {
+    /// Names a window by its length, so a 30-day Codex window is not called "5h".
+    static func windowName(_ minutes: Int) -> String? {
+        switch minutes {
+        case 300: return "5h"
+        case 10080: return "Weekly"
+        case let m where m >= 1440 && m % 1440 == 0: return "\(m / 1440)d"
+        case let m where m > 0 && m % 60 == 0: return "\(m / 60)h"
+        default: return nil
+        }
+    }
+
+    private static func formatQuotaLabel(_ key: String, windowMinutes: Int = 0) -> String {
+        let parts = key.split(separator: "|").map(String.init)
+        if parts.count == 4, parts[1] == "codex", let name = windowName(windowMinutes) {
+            return parts[2] == "default" ? "Codex \(name)" : "Codex \(parts[2].prefix(8)) \(name)"
+        }
         switch key {
         case "local|claude|default|session": return "Claude 5h Session"
         case "local|claude|default|weekly": return "Claude Weekly"
-        case "local|codex|default|session": return "Codex 5h"
-        case "local|codex|default|weekly": return "Codex Weekly"
         case "local|antigravity|default|gemini-5h": return "Antigravity Gemini 5h"
         case "local|antigravity|default|gemini-weekly": return "Antigravity Gemini Weekly"
         default:

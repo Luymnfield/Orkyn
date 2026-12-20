@@ -166,6 +166,17 @@ public struct ClaudeAccounts: Sendable {
         return available
     }
 
+    /// Where the octopus may move a run when the default Claude login is over its quota limit.
+    /// Follows the user's order and skips disabled or depleted accounts, whatever the routing settings say.
+    public func quotaFallback() throws -> [ClaudeAccount] {
+        try list().filter { $0.enabled && !$0.depleted }
+    }
+
+    func fallbackCredential(for account: ClaudeAccount) throws -> String {
+        guard try quotaFallback().contains(account) else { throw Failure.unavailable }
+        return try vault.read(account.id)
+    }
+
     public func credential(for account: ClaudeAccount, cloud: Bool = false, retrying: Bool = false) throws -> String {
         guard try candidates(cloud: cloud, retrying: retrying).contains(account) else { throw Failure.unavailable }
         return try vault.read(account.id)

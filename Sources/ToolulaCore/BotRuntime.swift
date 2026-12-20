@@ -16,6 +16,7 @@ public final class BotRuntime: Sendable {
     private let chatPoster: ChatPoster?
     /// Same rule as chat: live readings only for the real data home.
     private let quota: QuotaSource?
+    private let codexAccounts: @Sendable () -> [CodexAccount]
     private var sql: SQLiteDB { store.db }
     private var manager: WorkspaceManager { WorkspaceManager(store: store, layout: layout) }
     public static let capacity = 2
@@ -28,24 +29,28 @@ public final class BotRuntime: Sendable {
         self.paths = paths
         chatPoster = ChatHTTPPoster.automatic(layout: layout)
         quota = QuotaSources.automatic(layout: layout)
+        codexAccounts = CodexAccounts.automatic(layout: layout)
     }
 
-    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], chatPoster: ChatPoster?, quota: QuotaSource? = nil) {
+    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], chatPoster: ChatPoster?, quota: QuotaSource? = nil,
+         codexAccounts: @escaping @Sendable () -> [CodexAccount] = { [] }) {
         self.store = store
         accounts = ClaudeAccounts(store)
         self.layout = layout
         self.paths = paths
         self.chatPoster = chatPoster
         self.quota = quota
+        self.codexAccounts = codexAccounts
     }
 
-    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], vault: any ClaudeVault) {
+    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], vault: any ClaudeVault, quota: QuotaSource? = nil) {
         self.store = store
         accounts = ClaudeAccounts(store, vault: vault)
         self.layout = layout
         self.paths = paths
         chatPoster = nil
-        quota = nil
+        self.quota = quota
+        codexAccounts = { [] }
     }
 
     public func recentIDs() throws -> Set<String> {
@@ -224,6 +229,10 @@ public final class BotRuntime: Sendable {
         let prompt: String
         var checkout: WorktreeRecord?
         var retrying = false
+        /// Another Codex login chosen by the octopus.
+        var codexHome: String?
+        /// The default Claude login is over its quota; use the accounts added in Settings instead.
+        var claudeFallback = false
     }
 
     func recoverWorkers() throws -> Int {
@@ -244,9 +253,12 @@ public final class BotRuntime: Sendable {
     private func claim(now: Date = Date()) throws -> Job? {
         try AgentRuntime(store: store).recover()
         // Read files before taking the write lock.
-        let readings = try store.quotaSteward() == nil ? [] : quota?.readings() ?? []
+        let stewarding = try store.quotaSteward()
+        let readings = stewarding == nil ? [] : quota?.readings() ?? []
+        let logins = stewarding?.policy.switchAccounts == true ? codexAccounts() : []
         return try sql.transaction {
             let steward = try store.quotaSteward()
+            let claudeManaged = (try? accounts.routing().managed) ?? false
             guard try recoverWorkers() < Self.capacity else { return nil }
             let rows = try sql.query("""
                 SELECT j.* FROM runtime_jobs j JOIN bot_runs b ON b.id=j.run_id JOIN bots ON bots.id=b.bot_id
@@ -273,10 +285,21 @@ public final class BotRuntime: Sendable {
                 }
                 var job = Job(run: run, bot: bot, prompt: prompt)
                 job.retrying = row.bool("waiting_credit")
-                if let steward, !job.retrying, QuotaPolicy.deferrable.contains(run.triggerReason),
-                   let reading = steward.policy.blocking(bot.runner, in: readings, now: now) {
-                    try store.holdForQuota(run, bot: bot, steward: steward.bot, reading: reading, now: now)
-                    continue
+                var switched: (QuotaReading, String)?
+                if let steward, !job.retrying, let reading = steward.policy.blocking(bot.runner, in: readings, now: now) {
+                    if bot.runner == .codex, let login = steward.policy.alternate(in: readings, accounts: logins, now: now) {
+                        job.codexHome = login.home
+                        switched = (reading, "Codex " + login.short)
+                    } else if bot.runner == .claudeCode, claudeManaged {
+                        // Managed runs already use the accounts from Settings; the default login's quota says nothing about them.
+                    } else if bot.runner == .claudeCode, steward.policy.switchAccounts,
+                              let backup = try accounts.quotaFallback().first {
+                        job.claudeFallback = true
+                        switched = (reading, "Claude · " + backup.label)
+                    } else if QuotaPolicy.deferrable.contains(run.triggerReason) {
+                        try store.holdForQuota(run, bot: bot, steward: steward.bot, reading: reading, now: now)
+                        continue
+                    }
                 }
                 if job.retrying {
                     guard let checkout = row.string("credit_checkout"), let wt = try store.worktree(id: checkout),
@@ -301,6 +324,9 @@ public final class BotRuntime: Sendable {
                 }
                 job.run.status = .running
                 try store.releaseQuotaHold(job.run, bot: bot, steward: steward?.bot, now: now)
+                if let steward, let (reading, login) = switched {
+                    try store.logAccountSwitch(bot, steward: steward.bot, from: reading, to: login, now: now)
+                }
                 try store.upsertBotRun(job.run)
                 try sql.run("UPDATE runtime_jobs SET owner_pid=? WHERE run_id=?", [.int(Int64(getpid())), .text(id)])
                 return job
@@ -352,10 +378,16 @@ public final class BotRuntime: Sendable {
     private func execute(_ job: Job, in dir: String) throws -> (Int32, String) {
         guard let name = job.bot.runner.executableName, let binary = CLIAgentDiscovery.findExecutable(name, in: paths)
         else { throw Failure("\(job.bot.runner.displayName) is not installed.") }
-        let pool = job.bot.runner == .claudeCode ? try accounts.candidates(retrying: job.retrying) : []
-        if pool.isEmpty { return try launch(job, binary: binary, in: dir, environment: [:]) }
+        let pool = job.bot.runner != .claudeCode ? []
+            : job.claudeFallback ? try accounts.quotaFallback() : try accounts.candidates(retrying: job.retrying)
+        if pool.isEmpty {
+            if job.claudeFallback { throw ClaudeAccounts.Failure.balance }
+            return try launch(job, binary: binary, in: dir, environment: [:])
+        }
         for account in pool {
-            let env = ClaudeAccounts.environment(account, value: try accounts.credential(for: account, retrying: job.retrying))
+            let secret = job.claudeFallback ? try accounts.fallbackCredential(for: account)
+                : try accounts.credential(for: account, retrying: job.retrying)
+            let env = ClaudeAccounts.environment(account, value: secret)
             do {
                 let result = try launch(job, binary: binary, in: dir, environment: env)
                 if account.depleted && result.0 == 0 { try accounts.setDepleted(account.id, false) }
@@ -386,6 +418,7 @@ public final class BotRuntime: Sendable {
         env["TOOLULA_WORKTREE_PATH"] = dir
         env["TOOLULA_WORKTREE_ID"] = job.run.worktreeId
         ClaudeAccounts.merge(environment, into: &env)
+        if job.bot.runner == .codex, let home = job.codexHome { env["CODEX_HOME"] = home }
         process.environment = env
         process.standardInput = FileHandle.nullDevice
         let url = layout.logs.appendingPathComponent("\(job.run.id).log")

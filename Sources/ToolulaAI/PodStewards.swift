@@ -76,6 +76,9 @@ struct QuotaKeeperSheet: View {
     @ObservedObject private var usage = ModelUsageBridge.shared
     @State private var policy = QuotaPolicy.standard
     @State private var log: [PodLogEntry] = []
+    @State private var logins: [CodexAccount] = []
+    @State private var claude: [ClaudeAccount] = []
+    @State private var claudeManaged = false
 
     /// Exactly what the scheduler judges by.
     private var readings: [QuotaReading] { QuotaPolicy.current(usage.snapshot?.quotaReadings ?? [], now: Date()) }
@@ -91,6 +94,26 @@ struct QuotaKeeperSheet: View {
                 limitRow("每周窗口", value: $policy.weeklyLimit)
             }
 
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("额度用完时改用其他账号，不再等待", isOn: $policy.switchAccounts)
+                    .toggleStyle(.checkbox)
+                    .disabled(logins.isEmpty && claude.isEmpty)
+                Group {
+                    Text(logins.isEmpty
+                         ? "Codex：没有找到 Orca 里登录的其他账号。"
+                         : "Codex：改用 Orca 里 \(logins.count) 个其他登录中最有余量的一个。只切换账号目录，不读取凭据；没有额度数据的账号不会被选用。")
+                    if claudeManaged {
+                        Text("Claude：已开启账号管理，后台任务本来就使用设置里的账号，默认登录的额度不再拦它们。")
+                    } else {
+                        Text(claude.isEmpty
+                             ? "Claude：在“设置 → Claude”添加备用账号后可用。"
+                             : "Claude：改用“设置 → Claude”里的 \(claude.count) 个账号，按你排的顺序；余额不足时换下一个。")
+                    }
+                    Text("换号对你手动发起的任务同样生效，每次都会记入航海日志。")
+                }
+                .font(.caption).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
+            }
+
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("当前额度").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
@@ -104,6 +127,11 @@ struct QuotaKeeperSheet: View {
                 }
                 ForEach(readings) { reading in
                     QuotaBar(reading: reading, limit: policy.limit(for: reading))
+                }
+                ForEach(logins) { login in
+                    ForEach(QuotaPolicy.current(usage.snapshot?.quotaReadings ?? [], now: Date(), account: login.id)) { reading in
+                        QuotaBar(reading: reading, limit: policy.limit(for: reading), waitingText: "不会被选用")
+                    }
                 }
             }
 
@@ -131,7 +159,8 @@ struct QuotaKeeperSheet: View {
                 Spacer()
                 Button("保存") {
                     bots.savePodSettings(policy, for: bot)
-                    bots.logPod(bot, "上限改为 5 小时 \(Int(policy.sessionLimit))% · 每周 \(Int(policy.weeklyLimit))%")
+                    bots.logPod(bot, "上限改为 5 小时 \(Int(policy.sessionLimit))% · 每周 \(Int(policy.weeklyLimit))%"
+                                + (policy.switchAccounts ? " · 允许换号" : ""))
                     ToastCenter.shared.show("已保存", icon: "checkmark.circle.fill")
                     log = bots.podLog(for: bot)
                 }
@@ -144,6 +173,11 @@ struct QuotaKeeperSheet: View {
         .onAppear {
             policy = bots.podSettings(QuotaPolicy.self, for: bot) ?? .standard
             log = bots.podLog(for: bot)
+            logins = CodexAccounts.automatic()()
+            if let db = CoreBridge.shared.database {
+                claude = (try? ClaudeAccounts(db).quotaFallback()) ?? []
+                claudeManaged = (try? ClaudeAccounts(db).routing().managed) ?? false
+            }
             if usage.snapshot == nil { usage.refresh() }
         }
     }
@@ -160,13 +194,14 @@ struct QuotaKeeperSheet: View {
 private struct QuotaBar: View {
     let reading: QuotaReading
     let limit: Double
+    var waitingText: LocalizedStringKey = "定时任务等待中"
 
     var body: some View {
         let over = reading.usedPercent >= limit
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(verbatim: reading.label).font(.callout)
-                if over { Text("定时任务等待中").font(.caption2.weight(.medium)).foregroundStyle(PelorusTheme.amber) }
+                if over { Text(waitingText).font(.caption2.weight(.medium)).foregroundStyle(PelorusTheme.amber) }
                 Spacer()
                 Text(verbatim: "\(Int(reading.usedPercent.rounded()))%").monospacedDigit()
                     .foregroundStyle(over ? PelorusTheme.amber : PelorusTheme.subtle)

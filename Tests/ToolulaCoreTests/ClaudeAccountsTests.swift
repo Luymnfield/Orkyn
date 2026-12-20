@@ -235,4 +235,63 @@ final class ClaudeAccountsTests: XCTestCase {
         billing.inspect(Data(rejected.replacingOccurrences(of: ":0", with: ":1").utf8))
         XCTAssertFalse(billing.retryable)
     }
+
+    private final class FixedQuota: QuotaSource, @unchecked Sendable {
+        var value: [QuotaReading] = []
+        func readings() -> [QuotaReading] { value }
+    }
+
+    /// The default login is over its 5-hour limit. With switching on, the octopus moves runs to Settings accounts.
+    func testOctopusMovesRunsOffAFullDefaultLogin() throws {
+        let script = layout.root.appendingPathComponent("claude")
+        try """
+        #!/bin/sh
+        echo "${ANTHROPIC_API_KEY:-}${CLAUDE_CODE_OAUTH_TOKEN:-}" >> \(layout.root.path)/used
+        echo '{"type":"result","is_error":false,"result":"done"}'
+        """.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        let used = { (try? String(contentsOf: self.layout.root.appendingPathComponent("used"), encoding: .utf8)) ?? "" }
+        let quota = FixedQuota()
+        let now = Date()
+        quota.value = [QuotaReading(key: "local|claude|default|session", label: "Claude 5h Session", usedPercent: 92,
+                                    windowMinutes: 300, recordedAt: Int64(now.timeIntervalSince1970 * 1000),
+                                    resetsAt: Int64((now.timeIntervalSince1970 + 3600) * 1000))]
+        let bot = BotRecord(name: "Night", role: "Test", preamble: "Verify", projectId: tree.projectId,
+                            runner: .claudeCode, workspaceMode: .mainCheckout)
+        try db.upsertBot(bot)
+        let octopus = BotRecord(name: "Keeper", role: "", preamble: "", runner: .pelorusLocal, species: .octopus)
+        try db.upsertBot(octopus)
+        let runtime = BotRuntime(store: db, layout: layout, paths: [layout.root.path, "/bin", "/usr/bin"], vault: vault, quota: quota)
+        try pool.setDepleted(pool.list()[0].id, true)
+
+        // Switching off: the scheduled run waits.
+        try db.savePodSettings(QuotaPolicy.standard, bot: octopus.id)
+        let waiting = try runtime.enqueue(bot: bot.id, reason: "cron")
+        XCTAssertNil(try runtime.runNext())
+
+        // Switching on: it runs on the first usable account, even though routing is unmanaged.
+        try db.savePodSettings(QuotaPolicy(sessionLimit: 85, weeklyLimit: 95, switchAccounts: true), bot: octopus.id)
+        XCTAssertFalse(try pool.routing().managed)
+        XCTAssertEqual(try runtime.runNext()?.id, waiting.id)
+        XCTAssertEqual(try db.botRun(id: waiting.id)?.status, .completed)
+        XCTAssertEqual(used(), "second-fixture\n", "Depleted accounts are skipped")
+        XCTAssertTrue(try db.podLog(bot: octopus.id)[0].text.contains("Claude · Two"))
+
+        // Below the limit the default login is used, as before.
+        quota.value[0].usedPercent = 20
+        _ = try runtime.enqueue(bot: bot.id, reason: "cron")
+        XCTAssertEqual(try runtime.runNext()?.status, .completed)
+        XCTAssertEqual(used(), "second-fixture\n\n")
+
+        // Managed routing already uses Settings accounts, so the default login's quota holds nothing.
+        quota.value[0].usedPercent = 99
+        var routing = try pool.routing()
+        routing.managed = true
+        routing.automatic = true
+        try pool.save(routing)
+        try db.savePodSettings(QuotaPolicy.standard, bot: octopus.id)
+        _ = try runtime.enqueue(bot: bot.id, reason: "cron")
+        XCTAssertEqual(try runtime.runNext()?.status, .completed)
+        XCTAssertEqual(try db.quotaHolds(), [])
+    }
 }

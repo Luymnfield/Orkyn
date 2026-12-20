@@ -117,4 +117,76 @@ final class QuotaStewardTests: XCTestCase {
         try store.deleteBot(id: octopus.id)
         XCTAssertEqual(try store.podLog(bot: octopus.id), [])
     }
+
+    // MARK: Codex accounts
+
+    private func login(_ id: String) throws -> CodexAccount {
+        let home = layout.root.appendingPathComponent("orca/codex-accounts/\(id)/home", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try "{}".write(to: home.appendingPathComponent("auth.json"), atomically: true, encoding: .utf8)
+        return CodexAccount(id: id, home: home.path)
+    }
+
+    private func accountReading(_ id: String, _ window: String, _ used: Double) -> QuotaReading {
+        var r = reading("codex", window, used)
+        r.key = "local|codex|\(id)|\(window)"
+        return r
+    }
+
+    func testDiscoveryNeedsALoginAndAUUID() throws {
+        let a = try login("76d2f27b-08f4-477c-af84-8c633d3db85a")
+        try FileManager.default.createDirectory(at: layout.root.appendingPathComponent("orca/codex-accounts/not-a-uuid/home"),
+                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: layout.root.appendingPathComponent("orca/codex-accounts/11111111-2222-3333-4444-555555555555/home"),
+                                                withIntermediateDirectories: true)
+        XCTAssertEqual(CodexAccounts.discover(orcaSupport: layout.root.appendingPathComponent("orca")), [a])
+    }
+
+    func testAlternatePicksTheLoginWithRoom() throws {
+        let busy = "aaaaaaaa-0000-0000-0000-000000000001", free = "bbbbbbbb-0000-0000-0000-000000000002",
+            unknown = "cccccccc-0000-0000-0000-000000000003"
+        let logins = [busy, free, unknown].map { CodexAccount(id: $0, home: "/tmp/" + $0) }
+        let readings = [reading("codex", "session", 100), accountReading(busy, "session", 90),
+                        accountReading(free, "session", 10), accountReading(free, "weekly", 47)]
+        XCTAssertNil(QuotaPolicy.standard.alternate(in: readings, accounts: logins, now: Date()), "Switching is opt-in")
+        var policy = QuotaPolicy.standard
+        policy.switchAccounts = true
+        XCTAssertEqual(policy.alternate(in: readings, accounts: logins, now: Date())?.id, free)
+        XCTAssertNil(policy.alternate(in: [accountReading(free, "weekly", 99)], accounts: logins, now: Date()))
+        // Older saved settings decode with switching off.
+        let old = try JSONDecoder().decode(QuotaPolicy.self, from: Data(#"{"sessionLimit":80,"weeklyLimit":90}"#.utf8))
+        XCTAssertEqual(old, QuotaPolicy(sessionLimit: 80, weeklyLimit: 90))
+    }
+
+    func testRunsMoveToAnotherLoginWhenSwitchingIsOn() throws {
+        let other = try login("76d2f27b-08f4-477c-af84-8c633d3db85a")
+        let codex = layout.root.appendingPathComponent("codex")
+        try "#!/bin/sh\nprintf 'home=%s' \"${CODEX_HOME:-none}\"\n".write(to: codex, atomically: true, encoding: .utf8)
+        runtime = BotRuntime(store: store, layout: layout, paths: [layout.root.path, "/usr/bin", "/bin"],
+                             chatPoster: nil, quota: quota, codexAccounts: { [other] })
+        quota.value = [reading("codex", "session", 100), accountReading(other.id, "session", 5)]
+        let octopus = try hireOctopus(QuotaPolicy(sessionLimit: 85, weeklyLimit: 95, switchAccounts: true))
+
+        let scheduled = try runtime.enqueue(bot: worker.id, reason: "cron")
+        let done = try XCTUnwrap(runtime.runNext())
+        XCTAssertEqual(done.id, scheduled.id)
+        XCTAssertEqual(try store.botRun(id: done.id)?.summary, "home=" + other.home)
+        XCTAssertTrue(try store.podLog(bot: octopus.id)[0].text.contains("76d2f27b"))
+
+        // When no login has room, scheduled runs wait and manual runs keep the default login.
+        quota.value = [reading("codex", "session", 100), accountReading(other.id, "session", 99)]
+        let waiting = try runtime.enqueue(bot: worker.id, reason: "cron")
+        let manual = try runtime.enqueue(bot: worker.id, reason: "manual")
+        XCTAssertEqual(try runtime.runNext()?.id, manual.id)
+        // Without a switch the run keeps whatever CODEX_HOME Orkyn itself was started with.
+        let inherited = ProcessInfo.processInfo.environment["CODEX_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? "none"
+        XCTAssertEqual(try store.botRun(id: manual.id)?.summary, "home=" + inherited)
+        XCTAssertEqual(try store.quotaHolds().map(\.runId), [waiting.id])
+    }
+
+    func testWindowNamesFollowTheirLength() {
+        XCTAssertEqual(LocalUsageScanner.windowName(300), "5h")
+        XCTAssertEqual(LocalUsageScanner.windowName(10080), "Weekly")
+        XCTAssertEqual(LocalUsageScanner.windowName(43200), "30d")
+    }
 }
