@@ -262,7 +262,7 @@ extension VideoModelSpec {
     }
 
     /// 预计时间 (分钟). H3 依据实测: 864×480、5 秒、4 步采样约 9 分钟
-    /// fastConv: ComfyUI 是 Toolula Core 用启动包装启动的 (conv3d 加速); fastVAE: H3 装了 Sol VAE
+    /// fastConv: ComfyUI 是 Orkyn 用启动包装启动的 (conv3d 加速); fastVAE: H3 装了 Sol VAE
     func estimate(w: Int, h: Int, frames: Int, steps: Int, loaded: Bool, fastConv: Bool = false, fastVAE: Bool = false) -> Double {
         let work = Double(w * h * frames) / Double(864 * 480 * 124)
         switch id {
@@ -387,11 +387,11 @@ struct VideoModelPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !Recommender.appleSilicon {
-                Text("本地视频模型需要 Apple 芯片的 Mac。这台 Intel Mac 跑不动。").font(.caption).foregroundStyle(.orange)
+                Text("本地视频模型需要 Apple 芯片的 Mac。这台 Intel Mac 跑不动。").font(.caption).foregroundStyle(PelorusTheme.amber)
             } else if let r = vm.recommended {
                 Text("这台电脑（\(Int(Recommender.ramGB)) GB 内存）推荐：\(r.name)").font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("这台电脑内存较小，跑本地视频模型会很慢或跑不动。").font(.caption).foregroundStyle(.orange)
+                Text("这台电脑内存较小，跑本地视频模型会很慢或跑不动。").font(.caption).foregroundStyle(PelorusTheme.amber)
             }
             ForEach(VideoModelSpec.all) { s in row(s) }
         }
@@ -404,10 +404,10 @@ struct VideoModelPicker: View {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: isSel ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(isSel ? Color.toolula : .secondary)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(s.name).bold().lineLimit(1)
                     HStack(spacing: 6) {
-                        if s.audio { pill("带声音", .purple) }
+                        if s.audio { pill("带声音", PelorusTheme.accentText) }
                         fitPill(s)
                         if vm.recommended?.id == s.id { pill("推荐", Color.toolula) }
                     }
@@ -421,7 +421,7 @@ struct VideoModelPicker: View {
             HStack {
                 Text(String(format: "%.1f GB", s.downloadGB)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 if ready {
-                    Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green)
+                    Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(PelorusTheme.live)
                     let extra = vm.missingOptionalGB(s)
                     if extra > 0 {
                         if let job = vm.downloading[s.id], !job.done && !job.failed {
@@ -442,20 +442,20 @@ struct VideoModelPicker: View {
                         .controlSize(.small)
                         .disabled(vm.fit(s) == .unsupported || VideoModels.downloadRoot == nil)
                 }
-                if let job = vm.downloading[s.id], job.failed { Text(job.state).font(.caption2).foregroundStyle(.orange).lineLimit(2) }
+                if let job = vm.downloading[s.id], job.failed { Text(job.state).font(.caption2).foregroundStyle(PelorusTheme.amber).lineLimit(2) }
             }
-            .padding(.leading, 26)
+            .padding(.leading, 24)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(isSel ? Color.toolula.opacity(0.08) : Color.primary.opacity(0.03)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(isSel ? Color.toolula.opacity(0.08) : Color.primary.opacity(0.03)))
     }
 
     @ViewBuilder func fitPill(_ s: VideoModelSpec) -> some View {
         switch vm.fit(s) {
-        case .good: pill("能流畅运行", .green)
-        case .tight: pill("能运行，内存较紧", .orange)
-        case .tooBig: pill("内存不够", .red)
+        case .good: pill("能流畅运行", PelorusTheme.live)
+        case .tight: pill("能运行，内存较紧", PelorusTheme.amber)
+        case .tooBig: pill("内存不够", PelorusTheme.danger)
         case .unsupported: pill("不支持", .gray)
         }
     }

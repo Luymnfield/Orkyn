@@ -23,8 +23,8 @@ struct CanvasEmpty<Extra: View>: View {
     @ViewBuilder var extra: Extra
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: icon).font(.system(size: 46, weight: .light)).foregroundStyle(.white.opacity(0.55))
+        VStack(spacing: 16) {
+            Image(systemName: icon).font(.system(size: 44, weight: .light)).foregroundStyle(.white.opacity(0.55))
             Text(title).font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
             Text(subtitle).font(.callout).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
             extra.padding(.top, 4)
@@ -40,7 +40,7 @@ struct FloatingBar<Content: View>: View {
     var body: some View {
         HStack(spacing: 2) { content }
             .buttonStyle(FloatingBarButton())
-            .padding(3)
+            .padding(4)
             .background(Color(white: 0.22), in: Capsule())
             .overlay(Capsule().stroke(.white.opacity(0.08)))
     }
@@ -51,7 +51,7 @@ struct FloatingBarButton: ButtonStyle {
         configuration.label
             .font(.caption)
             .labelStyle(.titleAndIcon)
-            .padding(.horizontal, 11).padding(.vertical, 5)
+            .padding(.horizontal, 12).padding(.vertical, 4)
             .foregroundStyle(.white.opacity(configuration.isPressed ? 1 : 0.8))
             .background(configuration.isPressed ? Color.white.opacity(0.18) : .clear, in: Capsule())
             .contentShape(Capsule())
@@ -65,7 +65,7 @@ struct CanvasProgress: View {
     let detail: Text?
     let stop: () -> Void
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             ProgressView(value: value).frame(width: 320).tint(Color.toolula)
             Text(stage).font(.headline).foregroundStyle(.white.opacity(0.92))
             if let detail { detail.font(.callout).foregroundStyle(.white.opacity(0.6)).monospacedDigit() }
@@ -85,9 +85,9 @@ struct ModelDisclosure<Picker: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
                 HStack(spacing: 6) {
-                    Circle().fill(ready ? Color.green : Color.orange).frame(width: 7, height: 7)
+                    Circle().fill(ready ? PelorusTheme.live : PelorusTheme.amber).frame(width: 7, height: 7)
                     Text(verbatim: name).font(.callout.weight(.medium)).lineLimit(1)
-                    if !ready { Text("需要下载").font(.caption2).foregroundStyle(.orange) }
+                    if !ready { Text("需要下载").font(.caption2).foregroundStyle(PelorusTheme.amber) }
                     Spacer()
                     Text(open ? "收起" : "更换").font(.caption).foregroundStyle(.secondary)
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2).foregroundStyle(.secondary)
@@ -107,14 +107,14 @@ struct SettingsColumn<Cards: View, Footer: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) { cards }.padding(12)
+                VStack(alignment: .leading, spacing: 12) { cards }.padding(12)
             }
             Divider()
             VStack(alignment: .leading, spacing: 8) { footer }
                 .padding(12)
-                .background(.bar)
+                .background(PelorusTheme.sidebar)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PelorusTheme.sidebar)
     }
 }
 
@@ -125,8 +125,64 @@ struct PromptEditor: View {
     var body: some View {
         TextEditor(text: $text)
             .font(.callout).frame(height: height)
-            .scrollContentBackground(.hidden).padding(5)
-            .background(Color(nsColor: .textBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(.quaternary))
+            .scrollContentBackground(.hidden).padding(4)
+            .background(Color(nsColor: .textBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+    }
+}
+
+/// The same editor can occupy the whole studio, a workspace tab, or a narrow split pane.
+struct StudioWorkspace<History: View, Preview: View, Settings: View>: View {
+    let hasHistory: Bool
+    let historyWidth: CGFloat
+    var settingsWidth: CGFloat = 340
+    @ViewBuilder var history: History
+    @ViewBuilder var preview: Preview
+    @ViewBuilder var settings: Settings
+    @State private var historyOpen = false
+    @State private var settingsOpen = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            let layout = WorkspaceLayout.studio(width: proxy.size.width, history: hasHistory,
+                                                historyWidth: historyWidth, settingsWidth: settingsWidth)
+            VStack(spacing: 0) {
+                if layout.historyDrawer || layout.settingsDrawer {
+                    HStack {
+                        if layout.historyDrawer {
+                            Button { historyOpen.toggle() } label: {
+                                Label("素材记录", systemImage: "photo.stack")
+                            }
+                            .popover(isPresented: $historyOpen) {
+                                history.frame(width: max(180, historyWidth), height: 390)
+                            }
+                        }
+                        Spacer()
+                        if layout.settingsDrawer {
+                            Button { settingsOpen.toggle() } label: {
+                                Label("参数设置", systemImage: "slider.horizontal.3")
+                            }
+                            .popover(isPresented: $settingsOpen) {
+                                settings.frame(width: settingsWidth, height: 520)
+                            }
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    Divider()
+                }
+                HStack(spacing: 0) {
+                    if hasHistory && !layout.historyDrawer {
+                        history.frame(width: historyWidth)
+                        Divider()
+                    }
+                    preview.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity).clipped()
+                    if !layout.settingsDrawer {
+                        Divider()
+                        settings.frame(width: settingsWidth)
+                    }
+                }
+            }
+        }
     }
 }

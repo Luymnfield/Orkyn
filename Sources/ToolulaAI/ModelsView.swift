@@ -8,51 +8,56 @@ struct ModelsView: View {
     @AppStorage("modelsTab") private var tab = 0
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            Divider()
-            switch tab {
-            case 0: ScrollView { localPage.padding(24) }
-            case 1: ScrollView { downloadPage.padding(24) }
-            case 3: ScrollView { AllModelsPage().padding(24) }
-            default: Form { cloudSection }.formStyle(.grouped)
+        GeometryReader { proxy in
+            let wide = WorkspaceLayout.wideModels(proxy.size.width)
+            VStack(spacing: 0) {
+                topBar(wide: wide)
+                Divider()
+                switch tab {
+                case 0: ScrollView { localPage(wide: wide).padding(24) }
+                case 1: ScrollView { downloadPage(wide: wide).padding(24) }
+                case 3: ScrollView { AllModelsPage().padding(24) }
+                default: Form { cloudSection }.formStyle(.grouped)
+                }
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PelorusTheme.canvas)
         .onAppear { models.refresh(); VideoModels.shared.scan(); ModelFiles.shared.scan() }
     }
 
     // MARK: 顶部: 这台电脑 + 切换
 
-    var topBar: some View {
-        HStack(alignment: .center, spacing: 24) {
-            HStack(spacing: 10) {
-                Image(systemName: info.machine.contains("Book") ? "laptopcomputer" : "desktopcomputer")
-                    .font(.title2).foregroundStyle(Color.toolula)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(info.summary.isEmpty ? String(localized: "这台电脑") : info.summary).font(.headline).lineLimit(1).fixedSize()
-                    Text("能流畅运行约 \(Int(Recommender.budgetGB)) GB 以内的模型").font(.caption).foregroundStyle(.secondary)
+    func topBar(wide: Bool) -> some View {
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+        return layout {
+            HStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    Image(systemName: info.machine.contains("Book") ? "laptopcomputer" : "desktopcomputer")
+                        .font(.title2).foregroundStyle(Color.toolula)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(info.summary.isEmpty ? String(localized: "这台电脑") : info.summary).font(.headline).lineLimit(1)
+                        Text("能流畅运行约 \(Int(Recommender.budgetGB)) GB 以内的模型").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                meter(String(localized: "内存"), String(localized: "已用 \(Int(info.usedGB.rounded())) / \(Int(info.totalGB.rounded())) GB"),
+                      info.usedGB / max(info.totalGB, 1))
+                if let d = info.systemDisk {
+                    meter(String(localized: "硬盘"), String(localized: "可用 \(SystemInfo.size(d.free))"), d.usedFraction)
                 }
             }
-            meter(String(localized: "内存"), String(localized: "已用 \(Int(info.usedGB.rounded())) / \(Int(info.totalGB.rounded())) GB"),
-                  info.usedGB / max(info.totalGB, 1))
-            if let d = info.systemDisk {
-                meter(String(localized: "硬盘"), String(localized: "可用 \(SystemInfo.size(d.free))"), d.usedFraction)
-            }
-            Spacer(minLength: 12)
             Picker("模型", selection: $tab) {
                 Text("本地模型").tag(0)
                 Text("全部模型（硬盘）").tag(3)
                 Text("下载新模型").tag(1)
                 Text("云端 API").tag(2)
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: wide, vertical: true)
         }
-        .padding(.horizontal, 24).padding(.vertical, 14)
+        .padding(.horizontal, 24).padding(.vertical, 16)
     }
 
     func meter(_ title: String, _ detail: String, _ f: Double) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title).font(.caption.bold())
                 Spacer()
@@ -64,10 +69,11 @@ struct ModelsView: View {
     }
 
     /// 左边对话模型, 右边视频模型
-    func columns<L: View, R: View>(@ViewBuilder _ left: () -> L, @ViewBuilder _ right: () -> R) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+    func columns<L: View, R: View>(wide: Bool, @ViewBuilder _ left: () -> L, @ViewBuilder _ right: () -> R) -> some View {
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(spacing: 20))
+        return layout {
             VStack(spacing: 20) { left() }.frame(maxWidth: .infinity).layoutPriority(1)
-            VStack(spacing: 20) { right() }.frame(minWidth: 380, idealWidth: 500, maxWidth: 540)
+            VStack(spacing: 20) { right() }.frame(minWidth: wide ? 380 : 0, idealWidth: wide ? 450 : nil, maxWidth: wide ? 520 : .infinity)
         }
         .frame(maxWidth: 1600)
         .frame(maxWidth: .infinity)
@@ -75,8 +81,8 @@ struct ModelsView: View {
 
     // MARK: 本地
 
-    var localPage: some View {
-        columns {
+    func localPage(wide: Bool) -> some View {
+        columns(wide: wide) {
             ModelCard(title: "对话和修图模型", icon: "bubble.left.and.text.bubble.right") {
                 engineStatus
                 if models.localChatModels.isEmpty {
@@ -119,7 +125,7 @@ struct ModelsView: View {
     @ViewBuilder var engineStatus: some View {
         if LocalEngine.installed {
             HStack {
-                Circle().fill(models.lmOnline ? .green : .red).frame(width: 8, height: 8)
+                Circle().fill(models.lmOnline ? PelorusTheme.live : PelorusTheme.danger).frame(width: 8, height: 8)
                 (models.lmOnline ? Text("LM Studio 本地服务在线（127.0.0.1:1234）") : Text("LM Studio 本地服务没有运行")).font(.callout)
                 Spacer()
                 if !models.lmOnline { Button("启动") { models.startServer() }.controlSize(.small) }
@@ -128,17 +134,17 @@ struct ModelsView: View {
         }
         if BuiltinEngine.installed {
             HStack {
-                Circle().fill(Color.green).frame(width: 8, height: 8)
-                Text("Toolula Core 内置 AI 引擎（llama.cpp）已安装，用到时自动启动，空闲 15 分钟自动释放内存").font(.callout)
+                Circle().fill(PelorusTheme.live).frame(width: 8, height: 8)
+                Text("Orkyn 内置 AI 引擎（llama.cpp）已安装，用到时自动启动，空闲 15 分钟自动释放内存").font(.callout)
                 Spacer()
             }
         }
         if !LocalEngine.installed && !BuiltinEngine.installed {
             HStack {
-                Circle().fill(Color.red).frame(width: 8, height: 8)
+                Circle().fill(PelorusTheme.danger).frame(width: 8, height: 8)
                 Text("还没有本地 AI 引擎").font(.callout)
                 Spacer()
-                Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.borderedProminent).tint(Color.toolula)
+                Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.pelorusPrimary)
             }
         }
         Divider()
@@ -146,8 +152,8 @@ struct ModelsView: View {
 
     // MARK: 下载
 
-    var downloadPage: some View {
-        columns {
+    func downloadPage(wide: Bool) -> some View {
+        columns(wide: wide) {
             if !downloader.jobs.isEmpty {
                 ModelCard(title: "下载任务", icon: "arrow.down.circle") {
                     ForEach(downloader.jobs) { DownloadRow(job: $0) }
@@ -164,7 +170,7 @@ struct ModelsView: View {
                     Button("搜索") { downloader.search(query) }.disabled(downloader.searching)
                     if downloader.searching { ProgressView().controlSize(.small) }
                 }
-                if let e = downloader.searchError { Text(e).foregroundStyle(.orange).font(.caption) }
+                if let e = downloader.searchError { Text(e).foregroundStyle(PelorusTheme.amber).font(.caption) }
                 ForEach(Array(downloader.results.enumerated()), id: \.element.id) { i, m in
                     if i > 0 { Divider() }
                     HFRow(model: m)
@@ -188,7 +194,7 @@ struct ModelsView: View {
         Section {
             Label("使用云端模型时，对话内容（包括图片和文件内容）会发送给对应的服务商；本地模型则完全不出这台电脑。",
                   systemImage: "exclamationmark.shield")
-                .font(.callout).foregroundStyle(.orange)
+                .font(.callout).foregroundStyle(PelorusTheme.amber)
             Menu {
                 ForEach(Provider.presets) { p in Button(p.name) { _ = models.addProvider(p) } }
                 Divider()
@@ -216,10 +222,10 @@ struct ModelCard<Content: View>: View {
             Label(title, systemImage: icon).font(.headline).foregroundStyle(.primary)
             content
         }
-        .padding(18)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.08)))
     }
 }
 
@@ -233,16 +239,16 @@ struct ModelRow: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(model.displayName).bold()
                 HStack(spacing: 6) {
-                    pill((model.vision ? "能看图" : "纯文字").locKey, model.vision ? .blue : .gray)
-                    if model.toolUse { pill("会用工具", .purple) }
-                    if model.isCloud { pill("云端", .orange) }
+                    pill((model.vision ? "能看图" : "纯文字").locKey, model.vision ? PelorusTheme.accentText : .gray)
+                    if model.toolUse { pill("会用工具", PelorusTheme.accentText) }
+                    if model.isCloud { pill("云端", PelorusTheme.amber) }
                     if model.context > 0 { pill("上下文 \(model.context / 1024)K", .gray) }
-                    if model.loaded { pill("已加载到内存", .green) }
+                    if model.loaded { pill("已加载到内存", PelorusTheme.live) }
                     if let e = files.entries[model.id] { pill("占用 \(SystemInfo.size(e.bytes))", .gray) }
-                    if models.fastModel == model.id && models.autoRoute { pill("⚡︎ 快速模型", .yellow) }
+                    if models.fastModel == model.id && models.autoRoute { pill("⚡︎ 快速模型", PelorusTheme.amber) }
                 }
                 if let b = models.bench[model.id], let g = b["gen"] {
                     Text(benchText(b, g)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
@@ -307,7 +313,7 @@ struct HFRow: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(model.id.split(separator: "/").last.map(String.init) ?? model.id).bold()
                 HStack(spacing: 6) {
                     Text(model.id.split(separator: "/").first.map(String.init) ?? "").font(.caption).foregroundStyle(.secondary)
@@ -323,13 +329,13 @@ struct HFRow: View {
             }
             Spacer()
             if model.installed {
-                Label("已下载", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                Label("已下载", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live).font(.callout)
             } else {
                 Button("下载") { downloader.download(model.id) }
                     .disabled(downloader.jobs.contains { $0.id == model.id && !$0.done && !$0.failed })
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
     }
 
     /// 按这台电脑的内存判断能不能跑
@@ -352,14 +358,14 @@ struct DownloadRow: View {
                     Button("继续下载") { ModelDownloader.shared.download(job.id) }.controlSize(.small)
                 }
             }
-            ProgressView(value: job.fraction).tint(job.failed ? .red : .green)
+            ProgressView(value: job.fraction).tint(job.failed ? PelorusTheme.danger : PelorusTheme.live)
             HStack {
-                Text(job.state).font(.caption).foregroundStyle(job.failed ? .orange : .secondary)
+                Text(job.state).font(.caption).foregroundStyle(job.failed ? PelorusTheme.amber : .secondary)
                 Spacer()
                 Text("\(SystemInfo.size(job.received)) / \(SystemInfo.size(job.total))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
     }
 }
 
@@ -401,12 +407,12 @@ struct ProviderCard: View {
                 HStack {
                     Button("获取模型列表") { Task { await refreshModels() } }.disabled(loading)
                     if loading { ProgressView().controlSize(.small) }
-                    if let status { Text(status).font(.caption).foregroundStyle(status.hasPrefix("✓") ? .green : .orange).lineLimit(2) }
+                    if let status { Text(status).font(.caption).foregroundStyle(status.hasPrefix("✓") ? PelorusTheme.live : PelorusTheme.amber).lineLimit(2) }
                     Spacer()
                     Button("删除服务商", role: .destructive) { models.removeProvider(providerId) }
                 }
                 if !p.models.isEmpty {
-                    Text("勾选要在 Toolula Core 里使用的模型：").font(.caption).foregroundStyle(.secondary)
+                    Text("勾选要在 Orkyn 里使用的模型：").font(.caption).foregroundStyle(.secondary)
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 4) {
                             ForEach(p.models, id: \.self) { m in
@@ -461,7 +467,7 @@ struct VideoModelsBlock: View {
             if !ComfyEngine.installed && Recommender.appleSilicon {
                 HStack {
                     Label("还没有视频引擎。设置向导可以一键安装（不需要另外装 ComfyUI）。", systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(PelorusTheme.amber)
                     Spacer()
                     Button("打开设置向导") { SetupWizardState.shared.show = true }.controlSize(.small)
                 }
@@ -509,7 +515,7 @@ struct AccelerationBlock: View {
                         .labelsHidden().frame(width: 240)
                     }
                     if models.fastModel.isEmpty {
-                        Text(fastHint).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        Text(fastHint).font(.caption).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text(fastMemText).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
@@ -550,18 +556,18 @@ struct AccelerationBlock: View {
             Label {
                 Text("想要更快：选「混合专家（MoE）」模型，例如 Gemma 4 26B-A4B、Qwen3 Coder 30B-A3B。它们每个字只动用一小部分参数，比同级别的普通模型快 3–5 倍。")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            } icon: { Image(systemName: "lightbulb").foregroundStyle(.yellow) }
+            } icon: { Image(systemName: "lightbulb").foregroundStyle(PelorusTheme.amber) }
         }
     }
 
     func feature(_ icon: String, _ title: LocalizedStringKey, _ note: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon).foregroundStyle(Color.toolula).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(title)
-                    Text("已开启").font(.caption2.weight(.medium)).foregroundStyle(.green)
-                        .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(.green.opacity(0.12)))
+                    Text("已开启").font(.caption2.weight(.medium)).foregroundStyle(PelorusTheme.live)
+                        .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(PelorusTheme.live.opacity(0.12)))
                 }
                 Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -606,14 +612,14 @@ struct OptionalComponentsBlock: View {
     @State private var tick = 0   // 下载 / 删除后刷新
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             row(name: "语义分割模型", detail: "认出水面、山、建筑、天空，在修图里单独调这些区域；也让 AI 知道画面构成。Apple 发布的 DETR（Apache-2.0）。",
                 sizeMB: SceneSegmenter.sizeMB, installed: SceneSegmenter.installed,
                 download: { store.downloadSegmenter() }, folder: SceneSegmenter.dir)
             Divider()
             row(name: "AI 消除模型", detail: "修图里的「AI 消除」：涂掉路人、杂物、电线，自动补上背景。LaMa（Apache-2.0）。第一次用 AI 消除时也会自动下载。",
                 sizeMB: 216, installed: Inpainter.installed, download: nil, folder: Inpainter.dir)
-            Text("这些模型不在 App 里，也不在 Toolula Core 的代码仓库里；下载后放在 ~/Toolula/Models，只在这台 Mac 上用。")
+            Text("这些模型不在 App 里，也不在 Orkyn 的代码仓库里；下载后放在 ~/Toolula/Models，只在这台 Mac 上用。")
                 .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }
         .id(tick)
@@ -622,11 +628,11 @@ struct OptionalComponentsBlock: View {
 
     @ViewBuilder func row(name: String, detail: String, sizeMB: Int, installed: Bool, download: (() -> Void)?, folder: URL) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(name.locKey).bold()
                     Text(verbatim: "\(sizeMB) MB").font(.caption).foregroundStyle(.secondary)
-                    if installed { Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green) }
+                    if installed { Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(PelorusTheme.live) }
                 }
                 Text(detail.locKey).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

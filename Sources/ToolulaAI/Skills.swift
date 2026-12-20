@@ -181,40 +181,46 @@ final class SkillStore: ObservableObject {
     }
 }
 
-struct SkillsView: View {
+struct SkillList: View {
     @ObservedObject var store = SkillStore.shared
     @State private var showGitHub = false
 
     var body: some View {
-        NavigationSplitView {
-            VStack(spacing: 0) {
-                Button {
-                    store.add(name: String(localized: "新技能"), description: "", instructions: "")
-                } label: { Label("新建技能", systemImage: "plus").frame(maxWidth: .infinity) }
-                .controlSize(.large).focusEffectDisabled().padding(.horizontal, 8).padding(.top, 8)
-                Button { showGitHub = true } label: {
-                    Label("从 GitHub 添加", systemImage: "square.and.arrow.down.on.square").frame(maxWidth: .infinity)
-                }
-                .controlSize(.large).focusEffectDisabled().padding(8)
-                List(selection: $store.selected) {
-                    ForEach(store.skills) { s in
-                        HStack {
-                            Image(systemName: s.source != nil ? "shippingbox" : (s.enabled ? "sparkles" : "moon.zzz"))
-                                .foregroundStyle(s.enabled ? Color.toolula : .secondary)
-                            VStack(alignment: .leading) {
-                                Text(s.name).lineLimit(1)
-                                Text(s.description).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                        }
-                        .tag(s.id)
-                        .contextMenu { Button("删除技能", role: .destructive) { store.skills.removeAll { $0.id == s.id } } }
-                    }
-                }
-                .onDeleteCommand { if let id = store.selected { store.skills.removeAll { $0.id == id } } }
+        VStack(spacing: 0) {
+            Button {
+                store.add(name: String(localized: "新技能"), description: "", instructions: "")
+            } label: { Label("新建技能", systemImage: "plus").frame(maxWidth: .infinity) }
+            .controlSize(.large).focusEffectDisabled().padding(.horizontal, 8).padding(.top, 8)
+            Button { showGitHub = true } label: {
+                Label("从 GitHub 添加", systemImage: "square.and.arrow.down.on.square").frame(maxWidth: .infinity)
             }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
-            .sheet(isPresented: $showGitHub) { GitHubSkillsSheet() }
-        } detail: {
+            .controlSize(.large).focusEffectDisabled().padding(8)
+            List(selection: $store.selected) {
+                ForEach(store.skills) { s in
+                    HStack {
+                        Image(systemName: s.source != nil ? "shippingbox" : (s.enabled ? "sparkles" : "moon.zzz"))
+                            .foregroundStyle(s.enabled ? Color.toolula : .secondary)
+                        VStack(alignment: .leading) {
+                            Text(s.name).lineLimit(1)
+                            Text(s.description).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .tag(s.id)
+                    .contextMenu { Button("删除技能", role: .destructive) { store.skills.removeAll { $0.id == s.id } } }
+                }
+            }
+            .listStyle(.plain).scrollContentBackground(.hidden)
+            .onDeleteCommand { if let id = store.selected { store.skills.removeAll { $0.id == id } } }
+        }
+        .sheet(isPresented: $showGitHub) { GitHubSkillsSheet() }
+    }
+}
+
+struct SkillsView: View {
+    @ObservedObject var store = SkillStore.shared
+
+    var body: some View {
+        Group {
             if let id = store.selected, store.skills.contains(where: { $0.id == id }) {
                 SkillEditor(skillId: id)
             } else {
@@ -246,7 +252,11 @@ struct SkillEditor: View {
         Form {
             Section {
                 TextField("名称", text: bind(\.name))
-                TextField("简介（AI 靠它判断什么时候用这个技能）", text: bind(\.description))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("简介（AI 靠它判断什么时候用这个技能）").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    TextField("简介（AI 靠它判断什么时候用这个技能）", text: bind(\.description), axis: .vertical)
+                        .labelsHidden().lineLimit(2...6).textFieldStyle(.roundedBorder)
+                }
                 Toggle("启用", isOn: bind(\.enabled))
             }
             Section {

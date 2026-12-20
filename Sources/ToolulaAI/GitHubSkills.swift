@@ -60,7 +60,7 @@ enum GitHub {
         if !query.isEmpty { c.queryItems = query }
         var req = URLRequest(url: c.url!)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("Toolula Core", forHTTPHeaderField: "User-Agent")
+        req.setValue("Orkyn", forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 30
         let (data, resp) = try await URLSession.shared.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -212,7 +212,7 @@ extension SkillStore {
         return u
     }
 
-    /// 下载技能文件夹并保存成 Toolula Core 技能. 返回错误信息 (nil = 成功)
+    /// 下载技能文件夹并保存成 Orkyn 技能. 返回错误信息 (nil = 成功)
     func importSkill(_ gh: GHSkill) async -> String? {
         let safeName = (gh.repo + "-" + gh.name).replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: " ", with: "-")
         let dir = skillsFolder.appendingPathComponent(safeName)
@@ -357,7 +357,7 @@ struct GitHubSkillsSheet: View {
     }
 
     var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("从 GitHub 添加技能", systemImage: "square.and.arrow.down.on.square").font(.title3.bold())
                 Spacer()
@@ -379,7 +379,7 @@ struct GitHubSkillsSheet: View {
                 TextField("或者粘贴 GitHub 链接（仓库或技能文件夹）", text: $gh.link).onSubmit { gh.openLink() }
                 Button("打开") { gh.openLink() }.disabled(gh.link.isEmpty)
             }
-            if let e = gh.error { Text(e).font(.caption).foregroundStyle(.orange) }
+            if let e = gh.error { Text(e).font(.caption).foregroundStyle(PelorusTheme.amber) }
         }
         .padding(16)
     }
@@ -413,7 +413,7 @@ struct GitHubSkillsSheet: View {
                         HStack {
                             Text(s.name).bold().lineLimit(1)
                             if gh.imported.contains(s.id) || store.skills.contains(where: { $0.source == s.repo && $0.sourcePath == s.folder }) {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live)
                             }
                         }
                         Text(s.description).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -434,7 +434,7 @@ struct GitHubSkillsSheet: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(s.name).font(.title2.bold())
                             Text(s.description).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            HStack(spacing: 10) {
+                            HStack(spacing: 12) {
                                 Label(s.repo, systemImage: "person.crop.circle").font(.caption)
                                 if let l = s.license, !l.isEmpty { Label(l, systemImage: "doc.text").font(.caption).lineLimit(1) }
                             }
@@ -452,7 +452,7 @@ struct GitHubSkillsSheet: View {
                             } label: {
                                 Label(gh.imported.contains(s.id) ? "已添加" : "添加这个技能", systemImage: "plus.circle.fill")
                             }
-                            .buttonStyle(.borderedProminent).tint(Color.toolula)
+                            .buttonStyle(.pelorusPrimary)
                             .disabled(gh.importing)
                             if gh.importing { ProgressView().controlSize(.small) }
                             Link(destination: URL(string: "https://github.com/\(s.repo)/tree/\(s.branch)/\(s.folder)")!) {
@@ -466,11 +466,11 @@ struct GitHubSkillsSheet: View {
                     GroupBox {
                         VStack(alignment: .leading, spacing: 4) {
                             if risks.isEmpty {
-                                Label("没有发现明显的风险", systemImage: "checkmark.shield").foregroundStyle(.green)
+                                Label("没有发现明显的风险", systemImage: "checkmark.shield").foregroundStyle(PelorusTheme.live)
                             }
                             ForEach(risks) { r in
                                 Label { Text(r.text) + Text("  · \(r.file)").foregroundColor(.secondary) } icon: {
-                                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber)
                                 }
                                 .font(.callout)
                             }
@@ -505,8 +505,8 @@ struct GitHubSkillsSheet: View {
                 .padding(16)
             }
         } else {
-            VStack(spacing: 10) {
-                Image(systemName: "sparkles.rectangle.stack").font(.system(size: 40)).foregroundStyle(Color.toolula)
+            VStack(spacing: 12) {
+                Image(systemName: "sparkles.rectangle.stack").font(.system(size: 44)).foregroundStyle(Color.toolula)
                 Text("选一个技能查看内容，确认没问题再添加").foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

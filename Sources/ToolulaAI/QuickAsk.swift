@@ -206,7 +206,7 @@ struct HotKeyRecorder: View {
                 .accessibilityLabel(Text(text ? "选中文字快捷键" : "快速提问快捷键"))
                 .accessibilityValue(Text(current.display))
             Button("恢复默认") { text ? center.resetTextDefault() : center.resetDefault() }
-            if let e = text ? center.textError : center.error { Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.caption) }
+            if let e = text ? center.textError : center.error { Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber).font(.caption) }
         }
         .onDisappear(perform: stop)
     }
@@ -347,9 +347,9 @@ struct QuickAskView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: "sparkles").font(.title2).foregroundStyle(Color.toolula).accessibilityHidden(true)
-                TextField(conv == nil ? String(localized: "问 Toolula Core…") : String(localized: "继续问…"), text: $quick.text)
+            HStack(spacing: 12) {
+                PelorusMark(size: 24)
+                TextField(conv == nil ? String(localized: "问 Orkyn…") : String(localized: "继续问…"), text: $quick.text)
                     .textFieldStyle(.plain)
                     .font(.title2)
                     .focused($focused)
@@ -361,12 +361,12 @@ struct QuickAskView: View {
                         .buttonStyle(.borderless).help(Text("停止")).accessibilityLabel(Text("停止"))
                 }
             }
-            .padding(.horizontal, 18).padding(.vertical, 16)
+            .padding(.horizontal, 20).padding(.vertical, 16)
             if let conv {
                 Divider()
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 12) {
                             ForEach(conv.messages.filter { $0.role != "tool" && !($0.role == "assistant" && $0.text.isEmpty && !chat.live.parts.keys.contains($0.id) && $0.error == nil) }) { m in
                                 LiveMessage(live: chat.live, message: m, toolResult: [:], onRetry: {})
                             }
@@ -385,9 +385,9 @@ struct QuickAskView: View {
                     Text("Esc 关闭").font(.caption).foregroundStyle(.secondary)
                     Button("在助手中继续") { quick.continueInAssistant() }
                         .keyboardShortcut(.return, modifiers: .command)
-                        .buttonStyle(.borderedProminent).tint(.toolula)
+                        .buttonStyle(.pelorusPrimary)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
+                .padding(.horizontal, 16).padding(.vertical, 12)
             }
         }
         .frame(width: 680)

@@ -1,0 +1,266 @@
+import Foundation
+import XCTest
+@testable import ToolulaCore
+
+final class BotRuntimeTests: XCTestCase {
+    private var layout: CorePathLayout!
+    private var store: ToolulaDatabase!
+    private var runtime: BotRuntime!
+    private var bot: BotRecord!
+
+    override func setUpWithError() throws {
+        layout = CorePathLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent("pelorus-runtime-\(UUID())"))
+        store = try ToolulaDatabase(layout: layout)
+        let project = try WorkspaceManager(store: store, layout: layout).addProject(path: layout.root.path, kind: .folder)
+        bot = BotRecord(name: "Check", role: "Test", preamble: "Verify", projectId: project.id,
+                        runner: .codex, workspaceMode: .mainCheckout)
+        try store.upsertBot(bot)
+        runtime = BotRuntime(store: store, layout: layout, paths: [layout.root.path, "/usr/bin", "/bin"])
+        try installFixture("printf '%s' \"$2\"")
+    }
+
+    override func tearDownWithError() throws {
+        runtime = nil
+        store = nil
+        try FileManager.default.removeItem(at: layout.root)
+    }
+
+    private func installFixture(_ script: String) throws {
+        let path = layout.root.appendingPathComponent("codex")
+        try ("#!/bin/sh\nset -eu\n[ \"$1\" = exec ]\n" + script + "\n").write(to: path, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
+    }
+
+    func testRejectOnlyUnclaimedBotRequests() throws {
+        let rejected = BotRunRecord(botId: bot.id, triggerReason: "webhook", summary: "decline")
+        try store.upsertBotRun(rejected)
+        let approved = try runtime.enqueue(bot: bot.id, prompt: "accept")
+        XCTAssertThrowsError(try runtime.reject(approved.id))
+        try runtime.reject(rejected.id)
+        XCTAssertThrowsError(try runtime.reject(rejected.id))
+        XCTAssertThrowsError(try runtime.approve(rejected.id))
+        XCTAssertFalse(try store.claimQueuedBotRun(rejected))
+        let record = try XCTUnwrap(store.botRun(id: rejected.id))
+        XCTAssertEqual(record.status, .cancelled)
+        XCTAssertNotNil(record.finishedAt)
+        XCTAssertEqual(try runtime.runNext()?.id, approved.id)
+        XCTAssertNil(try runtime.runNext())
+    }
+
+    func testUntrustedTriggerNeedsApprovalEvenIfReasonLooksScheduled() throws {
+        let run = BotRunRecord(botId: bot.id, triggerReason: "cron", summary: "literal $(touch injected)")
+        try store.upsertBotRun(run)
+        XCTAssertNil(try runtime.runNext())
+        try runtime.approve(run.id)
+        XCTAssertThrowsError(try runtime.approve(run.id))
+        XCTAssertFalse(try store.claimQueuedBotRun(run))
+        let done = try XCTUnwrap(runtime.runNext())
+        XCTAssertEqual(done.id, run.id)
+        XCTAssertEqual(done.status, .completed)
+        XCTAssertTrue(done.summary.contains(run.summary))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: layout.root.appendingPathComponent("injected").path))
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try store.listMailboxMessages(runId: run.id).map(\.kind), [.result])
+        XCTAssertTrue(try XCTUnwrap(store.getBot(selector: bot.id)).memoryJournal.contains(run.id))
+    }
+
+    func testCancelAndRetryPreserveInput() throws {
+        let run = try runtime.enqueue(bot: bot.id, prompt: "original request")
+        try runtime.cancel(run.id)
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try store.botRun(id: run.id)?.status, .cancelled)
+        let second = try runtime.retry(run.id)
+        XCTAssertNotEqual(second.id, run.id)
+        try installFixture("echo offline; exit 9")
+        let failed = try XCTUnwrap(runtime.runNext())
+        XCTAssertEqual(failed.status, .failed)
+        XCTAssertEqual(try store.listMailboxMessages(unresolvedOnly: true).first?.runId, second.id)
+        try installFixture("echo \"$2\"")
+        _ = try runtime.retry(second.id)
+        let done = try XCTUnwrap(runtime.runNext())
+        XCTAssertTrue(done.summary.contains("original request"))
+        XCTAssertThrowsError(try runtime.retry(done.id))
+    }
+
+    func testWatcherAndAppDoNotDuplicateScheduledRun() throws {
+        bot.scheduleKind = .interval
+        bot.intervalMinutes = 1
+        try store.upsertBot(bot)
+        let second = BotRuntime(store: try ToolulaDatabase(layout: layout), layout: layout)
+        let now = bot.createdAt.addingTimeInterval(61)
+        XCTAssertEqual(try runtime.scheduleDue(now: now).count, 1)
+        XCTAssertTrue(try second.scheduleDue(now: now).isEmpty)
+        XCTAssertTrue(try second.scheduleDue(now: now.addingTimeInterval(61)).isEmpty)
+        XCTAssertEqual(try runtime.runNext()?.status, .completed)
+        XCTAssertEqual(try second.scheduleDue(now: now.addingTimeInterval(61)).count, 1)
+    }
+
+    func testChangedTargetAndMissingBinaryFailWithoutLaunching() throws {
+        let id = try runtime.enqueue(bot: bot.id).id
+        bot.workspaceMode = .isolatedChildWorktree
+        try store.upsertBot(bot)
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try store.botRun(id: id)?.status, .failed)
+        XCTAssertThrowsError(try runtime.retry(id))
+        _ = try runtime.enqueue(bot: bot.id)
+        let missing = BotRuntime(store: store, layout: layout, paths: [])
+        XCTAssertEqual(try missing.runNext()?.status, .failed)
+        XCTAssertEqual(try store.listWorktrees().count, 1)
+    }
+
+    func testDeadOwnerDoesNotReplayWork() throws {
+        let run = try runtime.enqueue(bot: bot.id)
+        try store.db.run("UPDATE bot_runs SET status='running' WHERE id=?", [.text(run.id)])
+        try store.db.run("UPDATE runtime_jobs SET owner_pid=2147483647 WHERE run_id=?", [.text(run.id)])
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try store.botRun(id: run.id)?.status, .failed)
+        XCTAssertEqual(try store.listMailboxMessages(unresolvedOnly: true).count, 1)
+        XCTAssertFalse(try runtime.hasPendingWork())
+    }
+
+    func testConcurrentClaimAndCancellation() async throws {
+        try installFixture("echo started; sleep 15")
+        let first = try runtime.enqueue(bot: bot.id)
+        let second = try runtime.enqueue(bot: bot.id)
+        let worker = try XCTUnwrap(runtime)
+        let task = Task.detached { try worker.runNext() }
+        defer { try? worker.cancel(first.id) }
+        for _ in 0..<150 {
+            if try store.botRun(id: first.id)?.summary == "started" { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(try store.botRun(id: first.id)?.summary, "started")
+        let other = BotRuntime(store: try ToolulaDatabase(layout: layout), layout: layout)
+        XCTAssertNil(try other.runNext())
+        XCTAssertEqual(try store.botRun(id: second.id)?.status, .queued)
+        try other.cancel(first.id)
+        let done = try await task.value
+        XCTAssertEqual(done?.status, .cancelled)
+    }
+}
+
+extension BotRuntimeTests {
+    func testNativeOwnerBlocksBotUsingAnAliasOfTheSameCheckout() throws {
+        let alias = layout.root.appendingPathComponent("alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: layout.root)
+        defer { try? FileManager.default.removeItem(at: alias) }
+        let other = try ToolulaDatabase(layout: layout)
+        let project = try WorkspaceManager(store: other, layout: layout).addProject(path: alias.path, kind: .folder)
+        let wt = try XCTUnwrap(other.listWorktrees(projectId: project.id).first)
+        let session = AgentSession(worktreeId: wt.id, provider: .claude)
+        let agents = AgentRuntime(store: other)
+        _ = try agents.submit(session, prompt: "active", launch: {})
+        try other.db.run("UPDATE agent_turns SET owner_pid=?", [.int(Int64(getpid()))])
+        let waiting = try runtime.enqueue(bot: bot.id)
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try store.botRun(id: waiting.id)?.status, .queued)
+        try other.db.exec("UPDATE agent_turns SET owner_pid=2147483647")
+        XCTAssertEqual(try runtime.runNext()?.id, waiting.id)
+        XCTAssertEqual(try store.botRun(id: waiting.id)?.status, .completed)
+        XCTAssertEqual(try other.agentSession(id: session.id, worktreeId: wt.id)?.entries.last?.kind, .interrupted)
+    }
+}
+
+extension BotRuntimeTests {
+    private func teammate(_ name: String) throws -> BotRecord {
+        let target = BotRecord(name: name, role: "Reviewer", preamble: "Own policy", projectId: bot.projectId,
+                               runner: .codex, workspaceMode: .mainCheckout, autoApprove: true)
+        try store.upsertBot(target)
+        try store.setTeammate(source: bot.id, target: target.id, allowed: true)
+        return target
+    }
+
+    private func proposal(_ target: BotRecord, _ task: String = "Inspect import") -> String {
+        "ORKYN_DELEGATE {\"bot\":\"\(target.id)\",\"task\":\"\(task)\"}"
+    }
+
+    private func propose(_ lines: [String]) throws -> String {
+        try installFixture("printf '%s\\n' '" + lines.joined(separator: "\n") + "'")
+        let root = try runtime.enqueue(bot: bot.id, prompt: "private instructions")
+        XCTAssertEqual(try runtime.runNext()?.status, .completed)
+        return root.id
+    }
+
+    func testDelegationApprovalRestartAndResult() throws {
+        let a = try teammate("Review")
+        let b = try teammate("Docs")
+        try store.setTeammate(source: a.id, target: bot.id, allowed: true)
+        XCTAssertTrue(try store.delegationInstructions(for: bot).contains(a.id))
+        let parent = try propose(["Two tasks", proposal(a), proposal(a), proposal(b), proposal(bot), "ORKYN_DELEGATE nonsense"])
+        let report = try store.delegationReport(parent: parent)
+        XCTAssertEqual(report.total, 2)
+        XCTAssertEqual(report.parent.summary, "Two tasks")
+        XCTAssertThrowsError(try store.deleteBot(id: bot.id))
+        XCTAssertThrowsError(try store.deleteBot(id: a.id))
+        XCTAssertFalse(report.readyForReview)
+        XCTAssertTrue(report.assignments.allSatisfy(\.awaitingApproval))
+        let request = try XCTUnwrap(report.assignments.first { $0.run.botId == a.id })
+        XCTAssertFalse(try store.claimQueuedBotRun(request.run))
+        XCTAssertNil(try runtime.runNext())
+        let rejected = try XCTUnwrap(report.assignments.first { $0.run.botId == b.id })
+        try runtime.reject(rejected.id)
+        XCTAssertThrowsError(try runtime.approve(rejected.id))
+        try installFixture("printf '%s\\n' \"$2\" '" + proposal(bot) + "'")
+        try runtime.approve(request.id)
+        XCTAssertThrowsError(try runtime.approve(request.id))
+        let reopened = try ToolulaDatabase(layout: layout)
+        let restarted = BotRuntime(store: reopened, layout: layout, paths: [layout.root.path])
+        let done = try XCTUnwrap(restarted.runNext())
+        XCTAssertTrue(done.summary.contains("Own policy"))
+        XCTAssertTrue(done.summary.contains("Inspect import"))
+        XCTAssertFalse(done.summary.contains("private instructions"))
+        XCTAssertFalse(done.summary.contains("Available teammates"))
+        XCTAssertNil(try restarted.runNext())
+        XCTAssertEqual(try reopened.delegations(parent: done.id).count, 0)
+        let final = try reopened.delegationReport(parent: parent)
+        XCTAssertTrue(final.readyForReview)
+        XCTAssertEqual(final.completed, 1)
+        let replies = try reopened.listMailboxMessages(runId: parent).filter { $0.toName == bot.name }
+        XCTAssertEqual(replies.count, 2)
+        XCTAssertTrue(replies.contains { $0.body == done.summary })
+    }
+
+    func testDelegationLimitsRevocationAndRebinding() throws {
+        let targets = try (1...6).map { try teammate("Tester \($0)") }
+        XCTAssertThrowsError(try store.setTeammate(source: bot.id, target: bot.id, allowed: true))
+        var other = targets[5]
+        other.projectId = nil
+        try store.upsertBot(other)
+        XCTAssertThrowsError(try store.setTeammate(source: bot.id, target: other.id, allowed: true))
+        let parent = try propose([proposal(other), proposal(targets[0], String(repeating: "x", count: 1600))]
+                                 + targets.map { proposal($0) })
+        let rows = try store.delegations(parent: parent)
+        XCTAssertEqual(rows.count, 4)
+        XCTAssertTrue(rows.allSatisfy { $0.task == "Inspect import" && $0.run.botId != other.id })
+        let first = try XCTUnwrap(rows.first)
+        try store.setTeammate(source: bot.id, target: first.run.botId, allowed: false)
+        XCTAssertThrowsError(try runtime.approve(first.id))
+        let last = try XCTUnwrap(rows.last)
+        try runtime.approve(last.id)
+        bot.worktreeId = "elsewhere"
+        try store.upsertBot(bot)
+        XCTAssertTrue(try store.teamIDs(source: bot.id).isEmpty)
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try store.botRun(id: last.id)?.status, .failed)
+        XCTAssertThrowsError(try runtime.retry(last.id))
+    }
+
+    func testDelegationRetryCountsLatestAttemptOnly() throws {
+        let a = try teammate("Review")
+        let parent = try propose([proposal(a)])
+        let first = try XCTUnwrap(store.delegations(parent: parent).first)
+        try runtime.approve(first.id)
+        try runtime.cancel(first.id)
+        let retry = try runtime.retry(first.id)
+        XCTAssertThrowsError(try runtime.retry(first.id))
+        XCTAssertFalse(try store.delegationReport(parent: parent).readyForReview)
+        try installFixture("echo Passed")
+        XCTAssertEqual(try runtime.runNext()?.id, retry.id)
+        let report = try store.delegationReport(parent: parent)
+        XCTAssertEqual(report.total, 1)
+        XCTAssertEqual(report.completed, 1)
+        XCTAssertEqual(report.assignments.first?.previous, first.id)
+        XCTAssertEqual(report.assignments.first?.run.summary, "Passed")
+        XCTAssertTrue(report.readyForReview)
+    }
+}

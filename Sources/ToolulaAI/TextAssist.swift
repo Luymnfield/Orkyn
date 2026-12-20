@@ -140,7 +140,7 @@ final class TextAssist: ObservableObject {
         let mm = ModelManager.shared
         let model = mm.fastModel(for: mm.chatModel) ?? mm.chatModel
         let msgs: [[String: Any]] = [
-            ["role": "system", "content": "你是 Toolula Core，帮用户处理他在别的程序里选中的文字。直接给结果，不寒暄，不解释你做了什么。"],
+            ["role": "system", "content": "你是 Orkyn，帮用户处理他在别的程序里选中的文字。直接给结果，不寒暄，不解释你做了什么。"],
             ["role": "user", "content": instruction + "\n\n" + text],
         ]
         task = Task {
@@ -247,7 +247,7 @@ struct TextAssistView: View {
     @FocusState private var customFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "text.cursor").foregroundStyle(Color.toolula)
                 Text(assist.sourceApp.map { String(localized: "来自 \($0) 的文字") } ?? String(localized: "选中的文字")).font(.headline)
@@ -284,7 +284,7 @@ struct TextAssistView: View {
                 if assist.running || !assist.result.isEmpty || assist.error != nil {
                     ScrollView {
                         VStack(alignment: .leading) {
-                            if let e = assist.error { Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                            if let e = assist.error { Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber) }
                             if assist.result.isEmpty && assist.running {
                                 HStack { ProgressView().controlSize(.small); Text("处理中…").foregroundStyle(.secondary) }
                             }
@@ -297,7 +297,7 @@ struct TextAssistView: View {
                     HStack {
                         if assist.lastAction?.replaces ?? true {
                             Button("替换原文") { assist.replace() }
-                                .buttonStyle(.borderedProminent).tint(Color.toolula)
+                                .buttonStyle(.pelorusPrimary)
                                 .keyboardShortcut(.return, modifiers: .command)
                                 .help(Text("用结果替换刚才选中的文字（⌘↩）"))
                         }
@@ -310,7 +310,7 @@ struct TextAssistView: View {
                 }
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
     }

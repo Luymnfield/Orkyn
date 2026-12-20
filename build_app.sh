@@ -1,7 +1,7 @@
 #!/bin/zsh
-# 编译并打包成 "Toolula Core.app"
-#   ./build_app.sh             正式版 -> build/Toolula Core.app
-#   ./build_app.sh --selftest  自测版 (带 --snapshot 等自测开关) -> build/selftest/Toolula Core.app
+# 编译并打包成 "Orkyn.app"
+#   ./build_app.sh             正式版 -> build/Orkyn.app
+#   ./build_app.sh --selftest  自测版 (带 --snapshot 等自测开关) -> build/selftest/Orkyn.app
 set -e
 cd "$(dirname "$0")"
 SELFTEST=0
@@ -9,19 +9,24 @@ SELFTEST=0
 if (( SELFTEST )); then
   swift build -c release --scratch-path .build-selftest -Xswiftc -DTOOLULA_SELFTEST
   BIN=.build-selftest/release/ToolulaAI
-  APP="build/selftest/Toolula Core.app"
+  APP="build/selftest/Orkyn.app"
 else
   swift build -c release
   BIN=.build/release/ToolulaAI
-  APP="build/Toolula Core.app"
+  APP="build/Orkyn.app"
 fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/ToolulaAI"
+cp "$BIN" "$APP/Contents/MacOS/Orkyn"
+cp "$(dirname "$BIN")/toolula" "$APP/Contents/MacOS/toolula"
+cp NOTICE LICENSE "$APP/Contents/Resources/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-cp ../AIPhotoEdit.lrplugin/ai_edit.py "$APP/Contents/Resources/ai_edit.py"
+cp Resources/pelorus_icon.png "$APP/Contents/Resources/pelorus_icon.png"
+if [[ -d ../AIPhotoEdit.lrplugin ]]; then
+  cp ../AIPhotoEdit.lrplugin/ai_edit.py "$APP/Contents/Resources/ai_edit.py"
+  mkdir -p "$APP/Contents/Resources/AIPhotoEdit.lrplugin" && cp ../AIPhotoEdit.lrplugin/*.lua ../AIPhotoEdit.lrplugin/ai_edit.py ../AIPhotoEdit.lrplugin/desktop_process.py "$APP/Contents/Resources/AIPhotoEdit.lrplugin/"
+fi
 cp Resources/toolula_comfy_launch.py "$APP/Contents/Resources/toolula_comfy_launch.py"
-mkdir -p "$APP/Contents/Resources/AIPhotoEdit.lrplugin" && cp ../AIPhotoEdit.lrplugin/*.lua ../AIPhotoEdit.lrplugin/ai_edit.py ../AIPhotoEdit.lrplugin/desktop_process.py "$APP/Contents/Resources/AIPhotoEdit.lrplugin/"
 # 翻译检查: 有没翻译的界面文字时给警告 (不中断编译)
 MISSING=$(/usr/bin/python3 scripts/check_translations.py 2>&1 >/dev/null | grep -o '缺少翻译 [0-9]*' | grep -o '[0-9]*')
 if [[ -n "$MISSING" && "$MISSING" != "0" ]]; then
@@ -33,14 +38,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Toolula Core</string>
-  <key>CFBundleDisplayName</key><string>Toolula Core</string>
+  <key>CFBundleName</key><string>Orkyn</string>
+  <key>CFBundleDisplayName</key><string>Orkyn</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
   <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>zh-Hant</string><string>en</string><string>ja</string><string>ko</string><string>de</string><string>fr</string><string>es</string><string>pt-BR</string><string>pt</string><string>ru</string></array>
   <key>CFBundleIdentifier</key><string>com.toolula.ai-photo-edit</string>
-  <key>CFBundleExecutable</key><string>ToolulaAI</string>
+  <key>CFBundleExecutable</key><string>Orkyn</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.4</string>
@@ -64,44 +69,44 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     </array>
   </dict>
   <dict>
-    <key>CFBundleTypeName</key><string>Toolula Core 对话</string>
+    <key>CFBundleTypeName</key><string>Orkyn 对话</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>LSHandlerRank</key><string>Owner</string>
     <key>LSItemContentTypes</key><array><string>com.toolula.chat</string></array>
   </dict></array>
   <key>UTExportedTypeDeclarations</key><array><dict>
     <key>UTTypeIdentifier</key><string>com.toolula.chat</string>
-    <key>UTTypeDescription</key><string>Toolula Core 对话</string>
+    <key>UTTypeDescription</key><string>Orkyn 对话</string>
     <key>UTTypeConformsTo</key><array><string>public.plain-text</string><string>public.utf8-plain-text</string></array>
     <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>toolulachat</string></array></dict>
   </dict></array>
   <key>NSServices</key><array>
     <dict>
-      <key>NSMenuItem</key><dict><key>default</key><string>用 Toolula Core 总结</string></dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>用 Orkyn 总结</string></dict>
       <key>NSMessage</key><string>summarizeFiles</string>
-      <key>NSPortName</key><string>Toolula Core</string>
+      <key>NSPortName</key><string>Orkyn</string>
       <key>NSSendFileTypes</key><array><string>public.item</string></array>
       <key>NSRequiredContext</key><dict/>
       <key>NSIconName</key><string>NSActionTemplate</string>
     </dict>
     <dict>
-      <key>NSMenuItem</key><dict><key>default</key><string>用 Toolula Core 修图</string></dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>用 Orkyn 修图</string></dict>
       <key>NSMessage</key><string>editPhotos</string>
-      <key>NSPortName</key><string>Toolula Core</string>
+      <key>NSPortName</key><string>Orkyn</string>
       <key>NSSendFileTypes</key><array><string>public.image</string></array>
       <key>NSRequiredContext</key><dict/>
     </dict>
     <dict>
-      <key>NSMenuItem</key><dict><key>default</key><string>用 Toolula Core 做成视频</string></dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>用 Orkyn 做成视频</string></dict>
       <key>NSMessage</key><string>videoFromImage</string>
-      <key>NSPortName</key><string>Toolula Core</string>
+      <key>NSPortName</key><string>Orkyn</string>
       <key>NSSendFileTypes</key><array><string>public.image</string></array>
       <key>NSRequiredContext</key><dict/>
     </dict>
     <dict>
-      <key>NSMenuItem</key><dict><key>default</key><string>问 Toolula Core</string></dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>问 Orkyn</string></dict>
       <key>NSMessage</key><string>askAboutText</string>
-      <key>NSPortName</key><string>Toolula Core</string>
+      <key>NSPortName</key><string>Orkyn</string>
       <key>NSSendTypes</key><array><string>public.utf8-plain-text</string><string>NSStringPboardType</string></array>
       <key>NSRequiredContext</key><dict/>
     </dict>
@@ -129,18 +134,18 @@ USAGE
 while IFS='|' read -r L S1 S2 S3 S4; do
   [[ -z "$L" ]] && continue
   mkdir -p "$APP/Contents/Resources/$L.lproj"
-  printf '"用 Toolula Core 总结" = "%s";\n"用 Toolula Core 修图" = "%s";\n"用 Toolula Core 做成视频" = "%s";\n"问 Toolula Core" = "%s";\n' "$S1" "$S2" "$S3" "$S4" > "$APP/Contents/Resources/$L.lproj/ServicesMenu.strings"
+  printf '"用 Orkyn 总结" = "%s";\n"用 Orkyn 修图" = "%s";\n"用 Orkyn 做成视频" = "%s";\n"问 Orkyn" = "%s";\n' "$S1" "$S2" "$S3" "$S4" > "$APP/Contents/Resources/$L.lproj/ServicesMenu.strings"
 done <<'SERVICES'
-en|Summarize with Toolula Core|Edit with Toolula Core|Make a Video with Toolula Core|Ask Toolula Core
-de|Mit Toolula Core zusammenfassen|Mit Toolula Core bearbeiten|Mit Toolula Core als Video|Toolula Core fragen
-zh-Hant|用 Toolula Core 摘要|用 Toolula Core 修圖|用 Toolula Core 製作影片|問 Toolula Core
-ja|Toolula Coreで要約|Toolula Coreで編集|Toolula Coreでビデオを作成|Toolula Coreに質問
-ko|Toolula Core로 요약|Toolula Core로 편집|Toolula Core로 비디오 만들기|Toolula Core에게 묻기
-fr|Résumer avec Toolula Core|Modifier avec Toolula Core|Créer une vidéo avec Toolula Core|Demander à Toolula Core
-es|Resumir con Toolula Core|Editar con Toolula Core|Crear un video con Toolula Core|Preguntar a Toolula Core
-pt-BR|Resumir com o Toolula Core|Editar com o Toolula Core|Criar vídeo com o Toolula Core|Perguntar ao Toolula Core
-pt|Resumir com o Toolula Core|Editar com o Toolula Core|Criar vídeo com o Toolula Core|Perguntar ao Toolula Core
-ru|Кратко с Toolula Core|Изменить в Toolula Core|Создать видео в Toolula Core|Спросить Toolula Core
+en|Summarize with Orkyn|Edit with Orkyn|Make a Video with Orkyn|Ask Orkyn
+de|Mit Orkyn zusammenfassen|Mit Orkyn bearbeiten|Mit Orkyn als Video|Orkyn fragen
+zh-Hant|用 Orkyn 摘要|用 Orkyn 修圖|用 Orkyn 製作影片|問 Orkyn
+ja|Orkynで要約|Orkynで編集|Orkynでビデオを作成|Orkynに質問
+ko|Orkyn로 요약|Orkyn로 편집|Orkyn로 비디오 만들기|Orkyn에게 묻기
+fr|Résumer avec Orkyn|Modifier avec Orkyn|Créer une vidéo avec Orkyn|Demander à Orkyn
+es|Resumir con Orkyn|Editar con Orkyn|Crear un video con Orkyn|Preguntar a Orkyn
+pt-BR|Resumir com o Orkyn|Editar com o Orkyn|Criar vídeo com o Orkyn|Perguntar ao Orkyn
+pt|Resumir com o Orkyn|Editar com o Orkyn|Criar vídeo com o Orkyn|Perguntar ao Orkyn
+ru|Кратко с Orkyn|Изменить в Orkyn|Создать видео в Orkyn|Спросить Orkyn
 SERVICES
 # 快捷指令动作的元数据 (AppIntents): swift build 已经导出了编译器的常量信息 (.swiftconstvalues), 用它生成 Metadata.appintents
 INT=.build/intents; mkdir -p $INT
@@ -153,7 +158,7 @@ if [[ -n "$CV" ]]; then
   xcrun appintentsmetadataprocessor --output "$APP/Contents/Resources" --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \
     --module-name ToolulaAI --sdk-root "$(xcrun --show-sdk-path)" --xcode-version "$(xcodebuild -version | tail -1 | awk '{print $3}')" --platform-family macOS \
     --deployment-target 14.0 --target-triple arm64-apple-macos14.0 --source-file-list $INT/src.txt --swift-const-vals-list $INT/cv.txt \
-    --binary-file "$APP/Contents/MacOS/ToolulaAI" --no-app-shortcuts-localization --force > $INT/processor.log 2>&1 \
+    --binary-file "$APP/Contents/MacOS/Orkyn" --no-app-shortcuts-localization --force > $INT/processor.log 2>&1 \
     && echo "快捷指令动作: $(ls "$APP/Contents/Resources/Metadata.appintents" | tr '\n' ' ')" \
     || { echo "⚠️  快捷指令元数据生成失败，见 $INT/processor.log"; tail -3 $INT/processor.log; }
 else
@@ -161,6 +166,7 @@ else
 fi
 SIGN_ID="-"
 if security find-certificate -c "Toolula Local Signing" >/dev/null 2>&1; then SIGN_ID="Toolula Local Signing"; fi
+codesign --force -s "$SIGN_ID" "$APP/Contents/MacOS/toolula"
 if (( SELFTEST )); then
   # 自测版不带小组件 (避免和正式版的小组件重复注册)
   codesign --force -s "$SIGN_ID" "$APP"
@@ -180,8 +186,8 @@ cat > "$WX/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Toolula Core</string>
-  <key>CFBundleDisplayName</key><string>Toolula Core</string>
+  <key>CFBundleName</key><string>Orkyn</string>
+  <key>CFBundleDisplayName</key><string>Orkyn</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>

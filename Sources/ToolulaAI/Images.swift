@@ -514,14 +514,12 @@ struct ImageView: View {
     static let examples = ["一只在窗台上晒太阳的橘猫，柔和的午后光线", "雨夜的城市街道，霓虹灯在积水里的倒影，电影感", "极简产品海报：白色背景上的一瓶香水，柔和的影子"]
 
     var body: some View {
-        HStack(spacing: 0) {
-            if !store.items.isEmpty {
-                history.frame(width: 124)
-                Divider()
-            }
+        StudioWorkspace(hasHistory: !store.items.isEmpty, historyWidth: 124) {
+            history
+        } preview: {
             preview
-            Divider()
-            settings.frame(width: 340)
+        } settings: {
+            settings
         }
         .task { models.scan(); await engine.check() }
         .onAppear { ComfyWarmup.enter("image") }
@@ -539,7 +537,7 @@ struct ImageView: View {
                 Button { NSWorkspace.shared.open(ImageStore.folder) } label: { Image(systemName: "folder") }
                     .buttonStyle(.borderless).help(Text("在访达中打开图片文件夹")).accessibilityLabel(Text("在访达中打开图片文件夹"))
             }
-            .padding(.horizontal, 10).padding(.vertical, 9)
+            .padding(.horizontal, 12).padding(.vertical, 8)
             ScrollView {
                 LazyVStack(spacing: 6) {
                     ForEach(store.items) { it in
@@ -554,7 +552,7 @@ struct ImageView: View {
                             .help(Text(verbatim: it.prompt))
                     }
                 }
-                .padding(.horizontal, 10).padding(.bottom, 10)
+                .padding(.horizontal, 12).padding(.bottom, 12)
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
@@ -575,9 +573,9 @@ struct ImageView: View {
         DarkCanvas {
             if store.running, let live = store.livePreview {
                 // 生成中: 每一步的粗略预览 (画面慢慢出来), 下面是进度
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     Image(nsImage: live).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 4)).shadow(color: .black.opacity(0.35), radius: 10)
+                        .clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.35), radius: 10)
                         .frame(maxHeight: 640)
                     CanvasProgress(value: store.steps > 0 ? Double(store.step) / Double(store.steps) : nil, stage: store.stage, detail: nil) { store.cancel() }
                 }
@@ -590,7 +588,7 @@ struct ImageView: View {
             } else if let it = store.items.first(where: { $0.id == store.selected }), let img = NSImage(contentsOfFile: it.path) {
                 VStack(spacing: 12) {
                     Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 4)).shadow(color: .black.opacity(0.35), radius: 10)
+                        .clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.35), radius: 10)
                         .onDrag { NSItemProvider(contentsOf: URL(fileURLWithPath: it.path)) ?? NSItemProvider() }
                     Text(verbatim: it.prompt).font(.callout).foregroundStyle(.white.opacity(0.7)).lineLimit(2).textSelection(.enabled)
                         .multilineTextAlignment(.center)
@@ -609,7 +607,7 @@ struct ImageView: View {
                     VStack(spacing: 6) {
                         ForEach(Self.examples, id: \.self) { ex in
                             Button { store.prompt = ex.loc } label: {
-                                Text(ex.locKey).font(.caption).padding(.horizontal, 10).padding(.vertical, 5)
+                                Text(ex.locKey).font(.caption).padding(.horizontal, 12).padding(.vertical, 4)
                                     .foregroundStyle(.white.opacity(0.8))
                                     .background(.white.opacity(0.08), in: Capsule())
                             }
@@ -628,7 +626,7 @@ struct ImageView: View {
             if !ComfyEngine.installed {
                 StepCard(title: "还没有图片引擎", icon: "exclamationmark.triangle") { EmptyView() } content: {
                     HStack {
-                        Text("还没有图片引擎（ComfyUI）。设置向导可以一键安装。").font(.caption).foregroundStyle(.orange)
+                        Text("还没有图片引擎（ComfyUI）。设置向导可以一键安装。").font(.caption).foregroundStyle(PelorusTheme.amber)
                         Spacer()
                         Button("打开设置向导") { SetupWizardState.shared.show = true }.controlSize(.small)
                     }
@@ -668,7 +666,7 @@ struct ImageView: View {
             }
         } footer: {
             if let e = store.error {
-                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)
+                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // 生成中再点: 排到队列后面
@@ -676,7 +674,7 @@ struct ImageView: View {
                 Button { GenQueue.shared.addImages([store.prompt]) } label: {
                     Label(queue.busy ? "加入队列" : "生成图片", systemImage: queue.busy ? "text.badge.plus" : "paintbrush.pointed").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).tint(Color.toolula).controlSize(.large)
+                .buttonStyle(.pelorusPrimary).controlSize(.large)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(store.prompt.trimmingCharacters(in: .whitespaces).isEmpty || !models.isReady(models.selected))
                 Button { showBatch = true } label: { Image(systemName: "list.bullet.rectangle") }
@@ -727,11 +725,11 @@ struct ImageModelPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !Recommender.appleSilicon {
-                Text("本地图片模型需要 Apple 芯片的 Mac。").font(.caption).foregroundStyle(.orange)
+                Text("本地图片模型需要 Apple 芯片的 Mac。").font(.caption).foregroundStyle(PelorusTheme.amber)
             } else if let r = im.recommended {
                 Text("这台电脑（\(Int(Recommender.ramGB)) GB 内存）推荐：\(r.name)").font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("这台电脑内存较小，跑本地图片模型会很慢。").font(.caption).foregroundStyle(.orange)
+                Text("这台电脑内存较小，跑本地图片模型会很慢。").font(.caption).foregroundStyle(PelorusTheme.amber)
             }
             ForEach(ImageModelSpec.all) { s in row(s) }
         }
@@ -743,14 +741,14 @@ struct ImageModelPicker: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: isSel ? "largecircle.fill.circle" : "circle").foregroundStyle(isSel ? Color.toolula : .secondary)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(s.name).bold().lineLimit(1)
                     HStack(spacing: 6) {
-                        if s.textGood { pill("会写字", .blue) }
+                        if s.textGood { pill("会写字", PelorusTheme.accentText) }
                         switch im.fit(s) {
-                        case .good: pill("能流畅运行", .green)
-                        case .tight: pill("能运行，内存较紧", .orange)
-                        case .tooBig: pill("内存不够", .red)
+                        case .good: pill("能流畅运行", PelorusTheme.live)
+                        case .tight: pill("能运行，内存较紧", PelorusTheme.amber)
+                        case .tooBig: pill("内存不够", PelorusTheme.danger)
                         case .unsupported: pill("不支持", .gray)
                         }
                         if im.recommended?.id == s.id { pill("推荐", Color.toolula) }
@@ -763,7 +761,7 @@ struct ImageModelPicker: View {
             HStack {
                 Text(String(format: "%.1f GB", s.downloadGB)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 if im.isReady(s) {
-                    Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green)
+                    Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(PelorusTheme.live)
                 } else if let job = im.downloading[s.id], !job.done && !job.failed {
                     DownloadMini(job: job)
                     Button("取消") { im.cancel(s) }.controlSize(.mini)
@@ -775,12 +773,12 @@ struct ImageModelPicker: View {
                         .controlSize(.small)
                         .disabled(im.fit(s) == .unsupported || VideoModels.downloadRoot == nil)
                 }
-                if let job = im.downloading[s.id], job.failed { Text(job.state).font(.caption2).foregroundStyle(.orange).lineLimit(2) }
+                if let job = im.downloading[s.id], job.failed { Text(job.state).font(.caption2).foregroundStyle(PelorusTheme.amber).lineLimit(2) }
             }
-            .padding(.leading, 26)
+            .padding(.leading, 24)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(isSel ? Color.toolula.opacity(0.08) : Color.primary.opacity(0.03)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(isSel ? Color.toolula.opacity(0.08) : Color.primary.opacity(0.03)))
     }
 }

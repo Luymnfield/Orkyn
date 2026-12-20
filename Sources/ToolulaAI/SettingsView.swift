@@ -3,10 +3,11 @@ import SwiftUI
 
 /// 统一设置窗口 (⌘,)。各页面里原有的入口还在, 但以这里为准。
 enum SettingsTab: Int, CaseIterable, Identifiable {
-    case general, models, computer, connections, shortcuts, privacy, diagnostics
+    case general, models, computer, connections, shortcuts, privacy, diagnostics, claude
     var id: Int { rawValue }
     var title: LocalizedStringKey {
         switch self {
+        case .claude: return "Claude"
         case .general: return "通用"
         case .models: return "模型与加速"
         case .computer: return "操作电脑"
@@ -18,6 +19,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
+        case .claude: return "person.2"
         case .general: return "gearshape"
         case .models: return "bolt.horizontal"
         case .computer: return "cursorarrow.click"
@@ -37,6 +39,7 @@ struct SettingsView: View {
             ForEach(SettingsTab.allCases) { t in
                 Group {
                     switch t {
+                    case .claude: ClaudeAccountsView()
                     case .general: GeneralSettings()
                     case .models: ScrollView { AccelerationBlock().padding(20) }
                     case .computer: ScrollView { ComputerControlPanel().frame(maxWidth: .infinity) }
@@ -209,7 +212,7 @@ struct DiagnosticsSettings: View {
                 }
                 ForEach(ProcessJanitor.lastCleanup, id: \.self) { Text("启动清理：\($0)").font(.caption) }
                 ForEach(SafeJSON.lastErrors, id: \.self) { Text(verbatim: $0).font(.caption) }
-                if let e = HotKeyCenter.shared.error { Text("快捷键：\(e)").font(.caption).foregroundStyle(.orange) }
+                if let e = HotKeyCenter.shared.error { Text("快捷键：\(e)").font(.caption).foregroundStyle(PelorusTheme.amber) }
             }
         }
         .formStyle(.grouped)
@@ -235,7 +238,7 @@ struct StorageSection: View {
         case "Logs": return String(localized: "日志和诊断报告")
         case "Cache": return String(localized: "缓存（可以清理）")
         case "Engines": return String(localized: "本地 AI 引擎")
-        case "Models": return String(localized: "Toolula Core 下载的模型")
+        case "Models": return String(localized: "Orkyn 下载的模型")
         default: return id
         }
     }
@@ -326,7 +329,7 @@ struct MCPSettings: View {
                     .overlay(alignment: .topLeading) {
                         if pasted.isEmpty {
                             Text(verbatim: #"{"command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"]}"#)
-                                .font(.system(.caption, design: .monospaced)).foregroundStyle(.tertiary).padding(5).allowsHitTesting(false)
+                                .font(.system(.caption, design: .monospaced)).foregroundStyle(.tertiary).padding(4).allowsHitTesting(false)
                         }
                     }
                 Text("粘贴服务器的配置 JSON（和 Claude Desktop 的写法一样，可以是一个服务器，也可以是整段 mcpServers）。网络服务写成 {\"url\": \"https://…\"}。")
@@ -378,7 +381,7 @@ struct MCPServerRow: View {
                 case .ready: Text("\(tools.count) 个工具").font(.caption).foregroundStyle(.secondary)
                 case .starting: ProgressView().controlSize(.mini); Text("正在连接…").font(.caption).foregroundStyle(.secondary)
                 case .off: Text("已关闭").font(.caption).foregroundStyle(.secondary)
-                case .failed: Text("连接失败").font(.caption).foregroundStyle(.red)
+                case .failed: Text("连接失败").font(.caption).foregroundStyle(PelorusTheme.danger)
                 }
                 Spacer()
                 Toggle("", isOn: Binding(get: { cfg?.disabled != true }, set: { mcp.setEnabled(name, $0) }))
@@ -389,11 +392,11 @@ struct MCPServerRow: View {
                     Divider()
                     Button("删除", role: .destructive) { mcp.remove(name) }
                 } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.borderlessButton).fixedSize()
+                .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize()
                 .accessibilityLabel(Text("更多"))
             }
             Text(verbatim: cfg?.summary ?? "").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            if case .failed(let m) = st { Text(verbatim: m).font(.caption).foregroundStyle(.red).lineLimit(3).textSelection(.enabled) }
+            if case .failed(let m) = st { Text(verbatim: m).font(.caption).foregroundStyle(PelorusTheme.danger).lineLimit(3).textSelection(.enabled) }
             if showTools {
                 ForEach(tools) { t in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -409,10 +412,10 @@ struct MCPServerRow: View {
 
     func color(_ s: MCPManager.Status) -> Color {
         switch s {
-        case .ready: return .green
-        case .starting: return .orange
+        case .ready: return PelorusTheme.live
+        case .starting: return PelorusTheme.amber
         case .off: return .gray
-        case .failed: return .red
+        case .failed: return PelorusTheme.danger
         }
     }
 }

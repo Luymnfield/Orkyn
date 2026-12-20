@@ -1,0 +1,238 @@
+import Foundation
+import XCTest
+@testable import ToolulaCore
+
+final class ClaudeAccountsTests: XCTestCase {
+    final class MemoryVault: ClaudeVault, @unchecked Sendable {
+        private var values: [UUID: String] = [:]
+        func add(_ secret: String, id: UUID) { values[id] = secret }
+        func remove(_ id: UUID) { values.removeValue(forKey: id) }
+        func read(_ id: UUID) throws -> String { try XCTUnwrap(values[id]) }
+    }
+
+    private let layout = CorePathLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+    private let vault = MemoryVault()
+    private var db: ToolulaDatabase!
+    private var pool: ClaudeAccounts!
+    private var tree: WorktreeRecord!
+    override func setUpWithError() throws {
+        db = try ToolulaDatabase(layout: layout)
+        let project = try WorkspaceManager(store: db, layout: layout).addProject(path: layout.root.path, kind: .folder)
+        tree = try XCTUnwrap(db.listWorktrees(projectId: project.id).first)
+        pool = ClaudeAccounts(db, vault: vault)
+        try pool.add(label: "One", kind: .api, secret: "first-fixture")
+        try pool.add(label: "Two", kind: .login, secret: "second-fixture")
+        try pool.add(label: "Three", kind: .api, secret: "third-fixture")
+    }
+
+    override func tearDownWithError() throws { try FileManager.default.removeItem(at: layout.root) }
+
+    func testOptInKeyIsolationAndPersistentRecovery() throws {
+        XCTAssertTrue(try pool.candidates().isEmpty)
+        var policy = try pool.routing()
+        policy.managed = true
+        policy.cloud = true
+        try pool.save(policy)
+        let items = try pool.list()
+        XCTAssertEqual(try pool.candidates(), [items[0]])
+        try pool.setDepleted(items[0].id, true)
+        XCTAssertThrowsError(try pool.candidates())
+        policy.automatic = true
+        try pool.save(policy)
+        let other = ClaudeAccounts(try ToolulaDatabase(layout: layout), vault: vault)
+        XCTAssertEqual(try other.candidates().map(\.label), ["Two", "Three"])
+        XCTAssertEqual(try other.candidates(cloud: true).map(\.label), ["Three"])
+        XCTAssertThrowsError(try pool.credential(for: items[1], cloud: true))
+        try other.setDepleted(items[0].id, false)
+        XCTAssertEqual(try pool.candidates().first?.label, "One")
+        try pool.prefer(items[2].id)
+        XCTAssertEqual(try pool.candidates().first?.label, "Three")
+        try pool.enable(items[2].id, false)
+        try pool.remove(items[0].id)
+        XCTAssertThrowsError(try pool.candidates(cloud: true))
+        XCTAssertEqual(try pool.candidates().map(\.label), ["Two"])
+        XCTAssertThrowsError(try pool.add(label: "TWO", kind: .api, secret: "test"))
+        var env = ["ANTHROPIC_AUTH_TOKEN": "unrelated", "ANTHROPIC_API_KEY": "unrelated", "ANTHROPIC_BASE_URL": "http://example.org"]
+        ClaudeAccounts.merge(try pool.terminalEnvironment(), into: &env)
+        XCTAssertNil(env["ANTHROPIC_AUTH_TOKEN"])
+        XCTAssertNil(env["ANTHROPIC_API_KEY"])
+        XCTAssertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "second-fixture")
+        XCTAssertEqual(env["ANTHROPIC_BASE_URL"], "https://api.anthropic.com")
+    }
+
+    private let rejected = #"{"type":"result","is_error":true,"result":"Credit balance is too low","usage":{"input_tokens":0,"output_tokens":0}}"#
+    private func run(_ script: String, automatic: Bool = true, waiting: Bool = false) async throws -> AgentSession {
+        var policy = try pool.routing()
+        policy.managed = true
+        policy.automatic = automatic
+        try pool.save(policy)
+        let binary = layout.root.appendingPathComponent("fixture")
+        let code = """
+        #!/bin/sh
+        set -eu
+        read -r line
+        if [ "${ANTHROPIC_API_KEY:-}" = first-fixture ]; then echo A >> launches
+        elif [ "${CLAUDE_CODE_OAUTH_TOKEN:-}" = second-fixture ]; then echo B >> launches
+        elif [ "${ANTHROPIC_API_KEY:-}" = third-fixture ]; then echo C >> launches
+        else exit 2; fi
+        \(script)
+        """
+        try code.write(to: binary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
+        let session = AgentSession(worktreeId: tree.id, provider: .claude)
+        let runtime = AgentRuntime(store: db, vault: vault)
+        _ = try runtime.submit(session, prompt: "demo", launch: {})
+        try await runtime.drain(executable: binary.path)
+        XCTAssertEqual(try runtime.active().map(\.state), waiting ? [.waitingCredit] : [])
+        return try XCTUnwrap(db.agentSession(id: session.id, worktreeId: tree.id))
+    }
+
+    private var launches: String { (try? String(contentsOf: layout.root.appendingPathComponent("launches"))) ?? "" }
+
+    func testCreditRejectionUsesNextAccountOnceWithoutDuplicatingMessages() async throws {
+        let remote = UUID()
+        let result = try await run("""
+        if [ "${ANTHROPIC_API_KEY:-}" = first-fixture ]; then
+          echo '{"type":"system","subtype":"init","session_id":"\(UUID())"}'
+          echo '{"type":"assistant","error":"billing_error","message":{"model":"<synthetic>","content":[{"type":"text","text":"Credit balance is too low"}]}}'
+          echo '\(rejected)'
+          exit 1
+        fi
+        echo '{"type":"system","subtype":"init","session_id":"\(remote)"}'
+        echo '{"type":"result","is_error":false,"result":"ok"}'
+        """)
+        XCTAssertEqual(launches, "A\nB\n")
+        XCTAssertEqual(result.entries.map(\.text), ["demo", "ok"])
+        XCTAssertEqual(result.remoteID, remote)
+        XCTAssertEqual(result.claudeAccount, "Two")
+        XCTAssertEqual(try pool.candidates().first?.label, "Two")
+        let json = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
+        XCTAssertFalse(json.contains("fixture"))
+    }
+
+    func testExhaustionParksAndResumesSameTurnAfterRestart() async throws {
+        let session = try await run("""
+        if [ ! -f funded ]; then echo '\(rejected)'; exit 1; fi
+        echo '{"type":"system","subtype":"init","session_id":"\(UUID())"}'
+        echo '{"type":"result","is_error":false,"result":"ok"}'
+        """, waiting: true)
+        XCTAssertTrue(session.busy)
+        XCTAssertEqual(session.entries.map(\.text), ["demo"])
+        XCTAssertThrowsError(try pool.candidates())
+        let runtime = AgentRuntime(store: try ToolulaDatabase(layout: layout), vault: vault)
+        let binary = layout.root.appendingPathComponent("fixture").path
+        try await runtime.drain(executable: binary)
+        XCTAssertEqual(launches, "A\nB\nC\n")
+        try Data().write(to: layout.root.appendingPathComponent("funded"))
+        try db.db.run("UPDATE claude_accounts SET retry_at=0 WHERE label='Two'")
+        try await runtime.drain(executable: binary)
+        try await runtime.drain(executable: binary)
+        XCTAssertEqual(launches, "A\nB\nC\nB\n")
+        XCTAssertTrue(try runtime.active().isEmpty)
+        XCTAssertEqual(try db.agentSession(id: session.id, worktreeId: tree.id)?.entries.map(\.text), ["demo", "ok"])
+        XCTAssertEqual(try pool.candidates().map(\.label), ["Two"])
+    }
+
+    func testCancellationAndOptOutWhileWaiting() async throws {
+        let session = try await run("echo '\(rejected)'\nexit 1", waiting: true)
+        let runtime = AgentRuntime(store: db, vault: vault)
+        var policy = try pool.routing()
+        policy.managed = false
+        try pool.save(policy)
+        try pool.setDepleted(pool.list()[0].id, false)
+        try await runtime.drain(executable: layout.root.appendingPathComponent("fixture").path)
+        XCTAssertEqual(try runtime.active().first?.state, .waitingCredit)
+        try runtime.cancel(session.id)
+        policy.managed = true
+        try pool.save(policy)
+        try await runtime.drain(executable: layout.root.appendingPathComponent("fixture").path)
+        XCTAssertTrue(try runtime.active().isEmpty)
+        XCTAssertEqual(launches, "A\nB\nC\n")
+    }
+
+    func testNoReplayAfterToolOrWhenOptedOut() async throws {
+        let result = try await run("""
+        echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Edit"}]}}'
+        echo '\(rejected)'
+        exit 1
+        """)
+        XCTAssertEqual(result.entries.map(\.kind), [.user, .tool, .failure])
+        XCTAssertEqual(launches, "A\n")
+        _ = try await run("echo '\(rejected)'\nexit 1", automatic: false)
+        XCTAssertEqual(launches, "A\nA\n")
+    }
+
+    func testClaudeBotRetriesOnlyInitialRejectionAndKeepsOneResult() throws {
+        let path = layout.root.appendingPathComponent("claude")
+        let fixture = """
+        #!/bin/sh
+        set -eu
+        if [ "${ANTHROPIC_API_KEY:-}" = first-fixture ]; then
+          echo A >> launches
+          echo '\(rejected)'
+          exit 1
+        fi
+        echo B >> launches
+        echo '{"type":"result","is_error":false,"result":"completed"}'
+        """
+        try fixture.write(to: path, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
+        var policy = try pool.routing()
+        policy.managed = true
+        policy.automatic = true
+        try pool.save(policy)
+        let bot = BotRecord(name: "Check", role: "Test", preamble: "Verify", projectId: tree.projectId,
+                            runner: .claudeCode, workspaceMode: .mainCheckout)
+        try db.upsertBot(bot)
+        let runtime = BotRuntime(store: db, layout: layout, paths: [layout.root.path], vault: vault)
+        let job = try runtime.enqueue(bot: bot.id, prompt: "demo")
+        let result = try XCTUnwrap(runtime.runNext())
+        XCTAssertEqual(result.id, job.id)
+        XCTAssertEqual(result.status, .completed)
+        XCTAssertEqual(result.summary, "completed")
+        XCTAssertEqual(launches, "A\nB\n")
+        XCTAssertNil(try runtime.runNext())
+        for item in try pool.list() { try pool.setDepleted(item.id, true) }
+        let parked = try runtime.enqueue(bot: bot.id, prompt: "again")
+        XCTAssertEqual(try runtime.runNext()?.status, .queued)
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertFalse(try runtime.hasPendingWork())
+        try pool.setDepleted(pool.list()[1].id, false)
+        XCTAssertTrue(try runtime.hasQueuedWork())
+        XCTAssertEqual(try runtime.runNext()?.id, parked.id)
+        XCTAssertEqual(try db.botRun(id: parked.id)?.status, .completed)
+        XCTAssertEqual(launches, "A\nB\nB\n")
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: layout.logs.path).isEmpty)
+    }
+
+    func testResumedThreadUsesCostDeltaAndRejectsNewCharges() throws {
+        var session = AgentSession(worktreeId: tree.id, provider: .claude)
+        var first = AgentTurn(), second = AgentTurn()
+        try first.apply(.usage(FleetUsage(tokens: 2, bytes: 0, reportedUSD: 0.25)), to: &session)
+        try second.apply(.usage(FleetUsage(tokens: 1, bytes: 0, reportedUSD: 0.75)), to: &session)
+        XCTAssertEqual(second.usage?.reportedUSD, 0.5)
+        for total in [0.75, 0.76] {
+            var billing = ClaudeBilling(previousUSD: try XCTUnwrap(session.claudeThreadUSD))
+            let frame = "{\"total_cost_usd\":\(total)," + rejected.dropFirst()
+            billing.inspect(Data(frame.utf8))
+            XCTAssertEqual(billing.retryable, total == 0.75)
+        }
+    }
+
+    func testRejectsRateLimitsMalformedAndPositiveUsage() {
+        let body = #"{"error":{"type":"billing_error","message":"Your credit balance is too low to access the Anthropic API."}}"#
+        XCTAssertTrue(ClaudeAccounts.insufficient(status: 400, body: body))
+        XCTAssertTrue(ClaudeAccounts.insufficient(status: 402, body: body))
+        for status in [401,403,429,500] { XCTAssertFalse(ClaudeAccounts.insufficient(status: status, body: body)) }
+        for frame in ["invalid", #"{"type":"control_request"}"#, #"{"type":"stream_event"}"#,
+                      #"{"type":"assistant","message":{"content":[]}}"#] {
+            var billing = ClaudeBilling()
+            billing.inspect(Data(frame.utf8))
+            billing.inspect(Data(rejected.utf8))
+            XCTAssertFalse(billing.retryable)
+        }
+        var billing = ClaudeBilling()
+        billing.inspect(Data(rejected.replacingOccurrences(of: ":0", with: ":1").utf8))
+        XCTAssertFalse(billing.retryable)
+    }
+}

@@ -272,7 +272,7 @@ struct MemoryUsageView: View {
     var modelsGB: Double { broker.residents.reduce(0) { $0 + $1.gb } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("内存去哪了").font(.headline)
                 Spacer()
@@ -289,7 +289,7 @@ struct MemoryUsageView: View {
                     Rectangle().fill(Color.gray.opacity(0.12))
                 }
             }
-            .frame(height: 14).clipShape(RoundedRectangle(cornerRadius: 4))
+            .frame(height: 14).clipShape(RoundedRectangle(cornerRadius: 6))
             if broker.residents.isEmpty {
                 Text("现在没有 AI 模型在内存里。").foregroundStyle(.secondary)
             }
@@ -315,13 +315,13 @@ struct MemoryUsageView: View {
                 Text("约 \(Int(max(0, info.usedGB - modelsGB).rounded())) GB").font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
             Divider()
-            Text("Toolula Core 会自动安排：内存够时对话、绘图、视频的模型同时留在内存里，切换不用重新加载；不够时让最久没用的先让位，正在工作的不会被卸载。")
+            Text("Orkyn 会自动安排：内存够时对话、绘图、视频的模型同时留在内存里，切换不用重新加载；不够时让最久没用的先让位，正在工作的不会被卸载。")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = broker.lastEvent {
                 Label(e, systemImage: "arrow.triangle.2.circlepath").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(width: 400)
         .task { await broker.refresh() }
         .onReceive(timer) { _ in Task { await broker.refresh() } }
@@ -329,10 +329,10 @@ struct MemoryUsageView: View {
 
     func color(_ r: MemoryBroker.Resident) -> Color {
         switch r.tenant {
-        case .lmstudio: return .blue
-        case .mlx: return .purple
+        case .lmstudio: return PelorusTheme.accentText
+        case .mlx: return PelorusTheme.accentText
         case .builtin: return .teal
-        case .comfy: return .orange
+        case .comfy: return PelorusTheme.amber
         }
     }
 }

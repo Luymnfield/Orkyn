@@ -1,0 +1,158 @@
+import Foundation
+
+public enum NativeAgent: String, Codable, Sendable, CaseIterable {
+    case claude, codex, gemini
+
+    public var name: String {
+        switch self {
+        case .claude: return "Claude Code"
+        case .codex: return "Codex"
+        case .gemini: return "Gemini CLI"
+        }
+    }
+
+    public var executable: String? {
+        var paths = CLIAgentDiscovery.defaultSearchPaths().filter { $0.hasPrefix("/") }
+        if self == .codex {
+            paths += ["/Applications/Codex.app/Contents/Resources",
+                      "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin"]
+        }
+        return CLIAgentDiscovery.findExecutable(rawValue, in: paths)
+    }
+
+    public func arguments(resuming id: UUID?) -> [String] {
+        let session = id?.uuidString.lowercased()
+        switch self {
+        case .claude:
+            return ["--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+                    "--input-format", "stream-json", "--permission-prompt-tool", "stdio"]
+                + (session.map { ["--resume", $0] } ?? [])
+        case .gemini:
+            return ["--output-format", "stream-json"] + (session.map { ["--resume", $0] } ?? [])
+        case .codex:
+            return ["exec"] + (session.map { ["resume", "--json", $0] } ?? ["--json"]) + ["-"]
+        }
+    }
+
+    public func terminalArguments(resuming id: UUID) -> [String] {
+        let session = id.uuidString.lowercased()
+        // The shared Codex daemon can retain the thread's writer after /exit, blocking the next exec resume.
+        return self == .codex ? ["resume", "--no-alt-screen", "--no-daemon", session] : ["--resume", session]
+    }
+}
+
+public struct AgentEntry: Identifiable, Codable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case user, assistant, tool, failure, interrupted, terminal
+    }
+
+    public var id = UUID()
+    public var kind: Kind
+    public var text: String
+    public var detail: String
+    public var succeeded: Bool?
+
+    public init(_ kind: Kind, _ text: String = "", detail: String = "", succeeded: Bool? = nil) {
+        self.kind = kind
+        self.text = text
+        self.detail = detail
+        self.succeeded = succeeded
+    }
+}
+
+public struct AgentSession: Identifiable, Codable, Sendable {
+    public let id: UUID
+    public let worktreeId: String
+    public let provider: NativeAgent
+    public var remoteID: UUID?
+    public var claudeAccount: String?
+    var claudeThreadUSD: Double?
+    var codexThreadTokens: Int?
+    public var entries: [AgentEntry] = []
+    public var busy = false
+    public var requireApproval: Bool?
+    public private(set) var terminalOwner: Int32?
+
+    mutating func reserveTerminal() {
+        busy = true
+        terminalOwner = getpid()
+    }
+
+    public mutating func releaseTerminal() {
+        busy = false
+        terminalOwner = nil
+    }
+
+    public var title: String {
+        String((entries.first { $0.kind == .user }?.text ?? provider.name).prefix(48))
+            .replacingOccurrences(of: "\n", with: " ")
+    }
+
+    public init(worktreeId: String, provider: NativeAgent) {
+        id = UUID()
+        self.worktreeId = worktreeId
+        self.provider = provider
+    }
+
+    public mutating func interrupt() {
+        guard busy else { return }
+        releaseTerminal()
+        entries.append(AgentEntry(.interrupted))
+    }
+}
+
+public struct AgentHistoryItem: Identifiable, Sendable {
+    public let id: UUID
+    public let provider: NativeAgent
+    public let title: String
+}
+
+extension ToolulaDatabase {
+    public func saveAgentSession(_ session: AgentSession) throws {
+        try writeAgentSession(session, turn: nil)
+    }
+
+    /// Keep a stale editor or terminal from overwriting a worker's checkpoint.
+    func writeAgentSession(_ session: AgentSession, turn: String?) throws {
+        let json = String(decoding: try JSONEncoder().encode(session), as: UTF8.self)
+        let changed = try db.run("""
+        INSERT INTO agent_sessions (id, worktree_id, provider, title, updated_at, transcript)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at,
+          transcript = excluded.transcript WHERE worktree_id = excluded.worktree_id AND provider = excluded.provider
+          AND NOT EXISTS (SELECT 1 FROM agent_reviews WHERE session_id=excluded.id AND provider_key IS NULL)
+          AND (SELECT turn_id FROM agent_turns WHERE session_id = excluded.id) IS ?
+        """, [.text(session.id.uuidString), .text(session.worktreeId), .text(session.provider.rawValue),
+              .text(session.title), .double(Date().timeIntervalSince1970), .text(json), turn.map(SQLValue.text) ?? .null])
+        guard changed == 1 else { throw AgentRunError.wrongSession }
+    }
+
+    public func agentSession(id: UUID, worktreeId: String) throws -> AgentSession? {
+        guard let row = try db.query("""
+            SELECT transcript, coalesce(t.turn_id, r.turn_id) AS turn_id FROM agent_sessions s
+            LEFT JOIN agent_turns t ON t.session_id=s.id
+            LEFT JOIN agent_reviews r ON r.session_id=s.id AND r.provider_key IS NULL
+            WHERE s.id = ? AND worktree_id = ?
+            """, [.text(id.uuidString), .text(worktreeId)]).first,
+              let json = row.string("transcript") else { return nil }
+        var session = try JSONDecoder().decode(AgentSession.self, from: Data(json.utf8))
+        guard session.id == id, session.worktreeId == worktreeId else { return nil }
+        // An open terminal owns this session even when another process reads it.
+        if row.string("turn_id") == nil {
+            if let pid = session.terminalOwner, pid > 0, kill(pid, 0) == 0 || errno == EPERM { return session }
+            session.interrupt()
+        }
+        return session
+    }
+
+    public func agentHistory(worktreeId: String) throws -> [AgentHistoryItem] {
+        try db.query("""
+        SELECT id, provider, title FROM agent_sessions WHERE worktree_id = ? ORDER BY updated_at DESC
+        """, [.text(worktreeId)]).compactMap { row in
+            guard let id = row.string("id").flatMap(UUID.init(uuidString:)),
+                  let provider = row.string("provider").flatMap(NativeAgent.init(rawValue:)),
+                  let title = row.string("title") else { return nil }
+            return AgentHistoryItem(id: id, provider: provider, title: title)
+        }
+    }
+}

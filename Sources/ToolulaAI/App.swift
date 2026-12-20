@@ -26,9 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let parts = [u.host ?? ""] + u.pathComponents.filter { $0 != "/" }
         switch parts.first ?? "" {
         case "chat":
-            app.section = .chat
-            if parts.count > 1, let id = UUID(uuidString: parts[1]), chat.conversations.contains(where: { $0.id == id }) { chat.selected = id }
-            else { chat.newConversation() }
+            if parts.count > 1, let id = UUID(uuidString: parts[1]), let conv = chat.conversations.first(where: { $0.id == id }) {
+                app.openChat(conv, chat: chat)
+            } else {
+                app.section = .chat
+                chat.newConversation()
+            }
             if parts.contains("computer") { ComputerControl.shared.showPanel = true }
         case "ask": break   // 上面已经处理
         case "photo":
@@ -62,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 点通知 -> 跳到对应的结果 (例如生成好的图片)
         UNUserNotificationCenter.current().delegate = self
-        // 上次崩溃留下的 llama.cpp / MTP 引擎 / ComfyUI (只清理 Toolula Core 自己启动、已失去父进程的)
+        // 上次崩溃留下的 llama.cpp / MTP 引擎 / ComfyUI (只清理 Orkyn 自己启动、已失去父进程的)
         Task.detached(priority: .utility) { ProcessJanitor.cleanupOrphans() }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -100,8 +103,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else { pending += urls }
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated { EditorRegistry.shared.close() ? .terminateNow : .terminateCancel }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
+            AgentWorkspace.shared.detachAll()
+            DaemonBridge.shared.stop()
             ComfyEngine.shared.stopOwned(); BuiltinEngine.shared.stop(); MLXEngine.shared.stop()
             if let chat { chat.save(); chat.storage.flush() }
         }
@@ -124,21 +133,23 @@ struct ToolulaAIApp: App {
         // 第一次启动新版本: 把旧位置的数据和作品搬进 ~/Toolula (要在任何地方读写数据之前)
         StorageMigration.runIfNeeded()
         StorageUsage.trimMLXCache()     // 引擎还没启动, 这时清提示词缓存最安全
-        // 滚动条只在滚动时出现 (只影响 Toolula Core 自己, 不改系统设置)
+        // 滚动条只在滚动时出现 (只影响 Orkyn 自己, 不改系统设置)
         UserDefaults.standard.set("WhenScrolling", forKey: "AppleShowScrollBars")
     }
 
     var body: some Scene {
-        Window("Toolula Core", id: "main") {
+        Window("Orkyn", id: "main") {
             RootView()
                 .environmentObject(store)
                 .environmentObject(chat)
                 .environmentObject(app)
                 .environmentObject(automations)
-                .frame(minWidth: 1180, minHeight: 700)
+                .frame(minWidth: 1080, idealWidth: 1440, maxWidth: .infinity, minHeight: 660, idealHeight: 820, maxHeight: .infinity)
+                .toastHost()
                 .onAppear(perform: startup)
         }
-        .windowToolbarStyle(.unified)
+        .defaultSize(width: 1440, height: 820)
+        .windowStyle(.hiddenTitleBar)
 
         // 统一设置 (⌘,)
         SwiftUI.Settings {
@@ -158,7 +169,7 @@ struct ToolulaAIApp: App {
         }
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("新对话") { app.section = .chat; chat.newConversation() }.keyboardShortcut("n")
+                Button("新对话") { app.newChat(chat) }.keyboardShortcut("n")
                 Button("添加照片…") { app.section = .photo; openPanel(store) }.keyboardShortcut("o")
             }
             CommandMenu("修图") {
@@ -185,15 +196,43 @@ struct ToolulaAIApp: App {
                 Button("导出诊断报告…") { Diagnostics.exportAndReveal() }
             }
             CommandGroup(after: .toolbar) {
+                Button("显示或隐藏左侧边栏") { WorkbenchState.shared.showSidebar.toggle() }
+                    .keyboardShortcut("s", modifiers: [.control, .command])
+                Button("显示或隐藏右侧检查器") { WorkbenchState.shared.toggleInspector() }
+                    .disabled(app.section != .workspace)
+                Divider()
                 Picker("外观", selection: Binding(get: { AppAppearance.current }, set: { AppAppearance.apply($0) })) {
                     ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
                 }
             }
             CommandMenu("前往") {
                 Button("命令面板…") { app.showPalette.toggle() }.keyboardShortcut("k")
+                Button("搜索任务…") { app.taskSearch = true; app.showPalette = true }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
+                Button("快速打开文件") { WorkbenchState.shared.requestFileSearch(.name) }
+                    .keyboardShortcut("p")
+                Button("搜索文件内容") { WorkbenchState.shared.requestFileSearch(.content) }
+                    .keyboardShortcut("f", modifiers: [.command, .option])
                 Divider()
-                ForEach(Array(AppSection.allCases.enumerated()), id: \.element) { i, s in
-                    Button(s.rawValue.locKey) { app.section = s }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+                Button("待处理") { app.showRequests = true }
+                Button("多 Agent 分配台") { app.section = .workspace; WorkbenchState.shared.showFleetBoard = true }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
+                Button("数字员工 (Bots)") { app.section = .workspace; WorkbenchState.shared.showBotsBoard = true }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+                Button("更改") { app.section = .workspace; WorkbenchState.shared.openInspector(.changes) }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                Button("浏览器") { app.section = .workspace; WorkbenchState.shared.openInspector(.browser) }
+                    .keyboardShortcut("b", modifiers: [.command, .shift])
+                Button("文件") { app.section = .workspace; WorkbenchState.shared.openInspector(.files) }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("终端") { app.section = .workspace; WorkbenchState.shared.openInspector(.terminal) }
+                    .keyboardShortcut("j", modifiers: .command)
+                Button("模型与内存") { app.section = .workspace; WorkbenchState.shared.openInspector(.usage) }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
+                Divider()
+                ForEach(Array(AppSection.allCases.prefix(10).enumerated()), id: \.element) { i, s in
+                    Button(s.rawValue.locKey) { app.section = s }
+                        .keyboardShortcut(KeyEquivalent(Character(i < 9 ? "\(i + 1)" : "0")), modifiers: .command)
                 }
             }
         }
@@ -214,6 +253,10 @@ struct ToolulaAIApp: App {
         NSApp.servicesProvider = ServiceProvider.shared
         NSUpdateDynamicServices()
         SpotlightIndex.schedule(chat.conversations)
+        CoreBridge.shared.syncOnLaunch()
+        BotOrchestrator.shared.reload()
+        BotOrchestrator.shared.chatStore = chat
+        DaemonBridge.shared.startIfNeeded()
         // 连上设置里配置的 MCP 外部工具服务器 (在后台握手, 不耽误启动)
         if !SelfTest.isActive || CommandLine.arguments.contains("--mcp-config") { MCPManager.shared.startAll() }
         automations.photoStore = store
@@ -272,7 +315,7 @@ enum WindowOpener {
 }
 
 extension AppDelegate: UNUserNotificationCenterDelegate {
-    /// Toolula Core 在前台时也显示通知横幅
+    /// Orkyn 在前台时也显示通知横幅
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
     }

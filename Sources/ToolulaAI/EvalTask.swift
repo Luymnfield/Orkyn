@@ -36,11 +36,10 @@ enum EvalTask {
         chat.send(spec.prompt, to: id)
         try? await Task.sleep(for: .seconds(0.5))
         while chat.running.contains(id) {
-            if let a = chat.approval, a.conversationId == id {
+            if let a = chat.approval(for: id) {
                 let ok = allowed(a.call, sandbox: spec.workdir)
                 (ok ? { approved.append("\(a.call.name) \(a.call.arguments.prefix(300))") } : { denied.append("\(a.call.name) \(a.call.arguments.prefix(300))") })()
-                chat.approval = nil
-                a.continuation.resume(returning: ok)
+                chat.answerApproval(a.id, ok)
             }
             if Date().timeIntervalSince(t0) > (spec.timeout ?? 300) { timedOut = true; chat.stop(id); break }
             try? await Task.sleep(for: .seconds(0.3))

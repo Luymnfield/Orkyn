@@ -1,6 +1,8 @@
+import AppKit
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable {
+    case workspace = "工作台"
     case home = "主页"
     case chat = "助手"
     case photo = "修图"
@@ -13,6 +15,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var icon: String {
         switch self {
+        case .workspace: return "square.split.2x2"
         case .home: return "house"
         case .chat: return "bubble.left.and.text.bubble.right"
         case .photo: return "camera.filters"
@@ -25,301 +28,429 @@ enum AppSection: String, CaseIterable, Identifiable {
         }
     }
     /// 左侧功能栏里的项目 (主页用顶部的图标进入)
-    static let railItems: [AppSection] = [.chat, .photo, .image, .video, .automation, .skills, .memory, .models]
+    static let railItems: [AppSection] = [.workspace, .chat, .photo, .image, .video, .automation, .skills, .memory, .models]
 }
 
 @MainActor
 final class AppState: ObservableObject {
-    @Published var section: AppSection = AppSection(rawValue: UserDefaults.standard.string(forKey: "section") ?? "") ?? .home {
+    @Published var section: AppSection = AppSection(rawValue: UserDefaults.standard.string(forKey: "section") ?? "") ?? .chat {
         didSet { UserDefaults.standard.set(section.rawValue, forKey: "section") }
     }
+    func newChat(_ chat: ChatStore) {
+        let workbench = WorkbenchState.shared
+        if section == .workspace, workbench.selectedWorktree != nil {
+            workbench.showFleetBoard = false
+            workbench.showBotsBoard = false
+            workbench.openNewChat(chat: chat)
+        } else {
+            section = .chat
+            chat.newConversation()
+        }
+    }
+
+    func openChat(_ conversation: Conversation, chat: ChatStore) {
+        let wb = WorkbenchState.shared
+        if let tree = wb.worktrees.first(where: { $0.path == conversation.workDir }),
+           conversation.workDir != NSHomeDirectory() {
+            section = .workspace
+            wb.showFleetBoard = false
+            wb.showBotsBoard = false
+            wb.selectedWorktreeId = tree.id
+            wb.openExistingChat(conversation, chat: chat)
+        } else {
+            section = .chat
+            chat.selected = conversation.id
+        }
+    }
+
+    @Published var showRequests = false
+    @Published var taskSearch = false
     @Published var showPalette = false
     @Published var showTasks = false
-}
-
-/// Toolula Core 的品牌绿 (取自变色龙 logo)
-extension Color {
-    static let toolula = Color(red: 0.29, green: 0.78, blue: 0.52)
 }
 
 struct RootView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatStore
     @EnvironmentObject var automations: AutomationStore
+    @ObservedObject var workbench = WorkbenchState.shared
     @ObservedObject var models = ModelManager.shared
     @ObservedObject var info = SystemInfo.shared
     @ObservedObject var wizard = SetupWizardState.shared
     @Environment(\.openWindow) private var openWindow
 
+    @State private var pendingFile: (worktree: String, hit: ProjectFileSearch.Hit)?
+
+    // Let the sheet return focus before scrolling the destination pane.
+    private func openPendingFile() {
+        guard let pending = pendingFile else { return }
+        pendingFile = nil
+        guard workbench.selectedWorktreeId == pending.worktree else { return }
+        app.section = .workspace
+        workbench.openFileTab(path: pending.hit.path, line: pending.hit.line)
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
-            rail
-            Divider()
-            Group {
-                switch app.section {
-                case .home: HomeView()
-                case .chat: ChatView()
-                case .photo: ContentView()
-                case .video: VideoView()
-                case .image: ImageView()
-                case .automation: AutomationView()
-                case .skills: SkillsView()
-                case .memory: MemoryView()
-                case .models: ModelsView()
+        let showRightInspector = workbench.inspectorVisible && app.section == .workspace
+        VStack(spacing: 0) {
+            HSplitView {
+                if workbench.showSidebar {
+                    WorkbenchSidebar(workbench: workbench)
+                }
+                WorkbenchCanvas(workbench: workbench)
+                    .frame(minWidth: 560, idealWidth: 976, maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(1)
+                if showRightInspector {
+                    WorkbenchInspector(workbench: workbench)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            StatusBar(workbench: workbench)
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { TaskCenterButton() }
-            ToolbarItem(placement: .primaryAction) { AppearanceButton() }
+        .foregroundStyle(PelorusTheme.ink, PelorusTheme.subtle)
+        .tint(PelorusTheme.accent)
+        .background(PelorusTheme.canvas)
+        .ignoresSafeArea(.container, edges: .top)
+        .onAppear { workbench.reload(chat: chat) }
+        .task { await workbench.observeAgents() }
+        .onChange(of: app.section) { _, target in
+            if target != .workspace { workbench.revealInspector = false }
         }
+        .onChange(of: workbench.focusedLeaf.activeTabId) { _, _ in workbench.revealInspector = false }
+        .onChange(of: workbench.showFleetBoard) { _, _ in workbench.revealInspector = false }
+        .onChange(of: workbench.showBotsBoard) { _, _ in workbench.revealInspector = false }
         .sheet(isPresented: $wizard.show) { SetupWizard().environmentObject(app) }
-        .sheet(isPresented: $app.showPalette) { CommandPalette().environmentObject(app).environmentObject(chat) }
+        .sheet(item: $workbench.fileSearch, onDismiss: openPendingFile) { mode in
+            if let wt = workbench.selectedWorktree {
+                ProjectFileSearchView(worktree: wt, includeIgnored: workbench.showIgnoredFiles, open: { hit in
+                    pendingFile = (wt.id, hit)
+                }, search: ProjectFileSearch(mode: mode, query: ""))
+            }
+        }
+        .sheet(isPresented: $app.showRequests) { NeedsYouView(workbench: workbench) }
+        .sheet(isPresented: $app.showPalette, onDismiss: { app.taskSearch = false }) {
+            CommandPalette().environmentObject(app).environmentObject(chat)
+        }
         .onAppear { WindowOpener.open = openWindow }
         .modifier(PageTitle(section: app.section))
     }
-
-    /// 左侧功能栏：按钮尽量大；窗口矮时按钮缩小一档，底部的机器信息始终保留
-    var rail: some View {
-        ViewThatFits(in: .vertical) {
-            railBody(size: 2)
-            railBody(size: 1)
-            railBody(size: 0)
-        }
-        .frame(width: 86)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(.regularMaterial)
-    }
-
-    func railBody(size: Int) -> some View {
-        let large = size > 0
-        return VStack(spacing: large ? 5 : 3) {
-            // 点 logo 回到主页
-            Button { app.section = .home } label: {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: large ? 48 : 42, height: large ? 48 : 42)
-                    .shadow(color: .black.opacity(app.section == .home ? 0.25 : 0.1), radius: app.section == .home ? 4 : 2)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .focusEffectDisabled()
-            .help(Text("主页"))
-            .accessibilityLabel(Text("主页"))
-            .padding(.top, 10).padding(.bottom, large ? 8 : 4)
-
-            ForEach(AppSection.railItems) { s in
-                RailButton(section: s, selected: app.section == s, size: size,
-                           busy: s == .automation && automations.runningTask != nil) { app.section = s }
-            }
-            Spacer(minLength: 8)
-            Circle().fill(models.online ? .green : .red).frame(width: 8, height: 8)
-                .help(models.online ? Text("本地 AI 在线") : Text("本地 AI 离线"))
-                .accessibilityElement()
-                .accessibilityLabel(models.online ? Text("本地 AI 在线") : Text("本地 AI 离线"))
-            MemoryBadgeButton()
-                .frame(width: 70)
-                .padding(.bottom, 10)
-        }
-    }
 }
 
-/// 左侧功能栏的按钮: 选中时柔和的底色, 没有键盘焦点框
-struct RailButton: View {
-    let section: AppSection
-    let selected: Bool
-    var size = 2          // 2 大 · 1 中 · 0 小（窗口矮时自动缩小）
-    let busy: Bool
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: size == 0 ? 2 : 4) {
-                Image(systemName: section.icon).font(.system(size: [18, 20, 22][size], weight: selected ? .semibold : .regular))
-                    .frame(height: [21, 24, 26][size])
-                Text(section.rawValue.locKey).font(.system(size: [10, 11.5, 12][size], weight: selected ? .semibold : .regular))
-                    .lineLimit(1).minimumScaleFactor(0.6).allowsTightening(true)
-            }
-            .frame(width: [60, 68, 70][size], height: [46, 54, 60][size])
-            .foregroundStyle(selected ? Color.toolula : (hover ? Color.primary : Color.secondary))
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(selected ? Color.toolula.opacity(0.14) : (hover ? Color.primary.opacity(0.06) : .clear))
-            )
-            .overlay(alignment: .topTrailing) {
-                if busy { Circle().fill(.green).frame(width: 7, height: 7).padding(6) }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(section.rawValue.locKey))
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityValue(busy ? Text("正在运行") : Text(verbatim: ""))
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.12), value: hover)
-    }
-}
-
-// MARK: - 主页
+// MARK: - 统一主页总览 (Orkyn Home + Studio Launchpad)
 
 struct HomeView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatStore
     @EnvironmentObject var automations: AutomationStore
     @ObservedObject var models = ModelManager.shared
+    @ObservedObject var sysInfo = SystemInfo.shared
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 24) {
                 header
                 SetupBanner()
-                features
-                HStack(alignment: .top, spacing: 20) {
+                creativeStudioSection
+                coreCapabilitiesSection
+                HStack(alignment: .top, spacing: 16) {
                     recentChats
                     automationStatus
                 }
             }
-            .padding(36)
-            .frame(maxWidth: 980)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 32)
+            .frame(maxWidth: 860)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PelorusTheme.canvas)
     }
 
     var header: some View {
-        HStack(alignment: .center, spacing: 22) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
+        HStack(alignment: .center, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Toolula Core").font(.system(size: 34, weight: .bold))
-                Text("完全在本机运行的 AI：聊天、执行命令、整理文件、修图、自动化").foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Circle().fill(models.online ? .green : .red).frame(width: 8, height: 8)
+                HStack(spacing: 12) {
+                    PelorusMark(size: 32)
+                    Text("工具")
+                        .font(TypeScale.display)
+                }
+                HStack(spacing: 8) {
+                    Text("完全在本机运行的 AI 创作与效率工具集")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: "·")
+                        .foregroundStyle(PelorusTheme.subtle)
+                    Circle().fill(models.online ? PelorusTheme.live : .secondary).frame(width: 6, height: 6)
                     (models.online ? Text("本地 AI 在线") : Text("本地 AI 离线"))
-                        .font(.callout).foregroundStyle(.secondary)
-                    if !models.online { Button("启动") { models.startServer() }.controlSize(.small) }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if !models.online {
+                        Button("启动") { models.startServer() }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                    }
                 }
             }
-            Spacer(minLength: 20)
-            MachineBadge(large: true)
-                .padding(20)
-                .frame(width: 430)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color.primary.opacity(0.045)))
+
+            Spacer(minLength: 16)
+
+            // Whisper-quiet hardware telemetry pill (no neon bars)
+            studioTelemetryCard
         }
     }
 
-    var features: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
-            FeatureCard(icon: "bubble.left.and.text.bubble.right", title: "助手",
-                        text: "让 AI 帮你做事：聊天、执行命令、整理文件、写代码") { app.section = .chat; chat.newConversation() }
-            FeatureCard(icon: "camera.filters", title: "修图",
-                        text: "拖入照片，AI 按你想要的风格调色，可发送到 Lightroom、Photoshop 或 Luminar Neo 继续编辑") { app.section = .photo }
-            FeatureCard(icon: "paintbrush.pointed", title: "绘图",
-                        text: "写下想要的画面，本机的图片模型几十秒画出来") { app.section = .image }
-            FeatureCard(icon: "film", title: "视频",
-                        text: "用本机的视频模型（MiniMax H3、Wan 2.2）把文字或图片变成视频") { app.section = .video }
-            FeatureCard(icon: "clock.arrow.2.circlepath", title: "自动化",
-                        text: "按时间或在文件夹有新文件时，让 AI 自动干活") { app.section = .automation }
-            FeatureCard(icon: "sparkles", title: "技能",
-                        text: "教 AI 一套做事方法，以后一句话就能反复使用") { app.section = .skills }
-            FeatureCard(icon: "brain", title: "记忆",
-                        text: "AI 记住你的偏好和习惯，每次对话都用得上") { app.section = .memory }
-            FeatureCard(icon: "cpu", title: "模型",
-                        text: "下载本地模型或连接云端 API，选择对话、修图、绘图和视频用的模型") { app.section = .models }
+    private var studioTelemetryCard: some View {
+        let memFraction = sysInfo.totalGB > 0 ? min(1, max(0, sysInfo.usedGB / sysInfo.totalGB)) : 0
+        let disk = sysInfo.systemDisk
+        let diskFraction = disk?.usedFraction ?? 0
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(verbatim: sysInfo.chip.isEmpty ? sysInfo.machine : "\(sysInfo.chip) · \(sysInfo.memory)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Text(verbatim: sysInfo.machine)
+                    .font(.caption2)
+                    .foregroundStyle(PelorusTheme.subtle)
+                    .lineLimit(1)
+            }
+
+            HStack(spacing: 16) {
+                TelemetryMeter(
+                    label: "RAM",
+                    detail: String(format: "%.0f/%.0fG", sysInfo.usedGB, sysInfo.totalGB),
+                    fraction: memFraction
+                )
+                if let disk {
+                    TelemetryMeter(
+                        label: "SSD",
+                        detail: "\(SystemInfo.size(disk.free))",
+                        fraction: diskFraction
+                    )
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(width: 280)
+        .pelorusCard(elevated: true, cornerRadius: 10)
+    }
+
+    private var creativeStudioSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("创作工具")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                StudioTileCard(
+                    icon: "camera.filters",
+                    title: "修图",
+                    subtitle: "AI 调色、人像精修与 Lightroom 联动"
+                ) { app.section = .photo }
+
+                StudioTileCard(
+                    icon: "paintbrush.pointed",
+                    title: "绘图",
+                    subtitle: "本地图文生图，几十秒出图"
+                ) { app.section = .image }
+
+                StudioTileCard(
+                    icon: "film",
+                    title: "视频",
+                    subtitle: "图生视频与文生视频（MiniMax / Wan）"
+                ) { app.section = .video }
+            }
+        }
+    }
+
+    private var coreCapabilitiesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("助手与本地能力")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            VStack(spacing: 0) {
+                CapabilityRow(icon: "bubble.left.and.text.bubble.right", title: "助手", subtitle: "对话、执行终端命令、读写文件与编程") {
+                    app.newChat(chat)
+                }
+                Divider().hidden().overlay(PelorusTheme.border).padding(.leading, 40)
+                CapabilityRow(icon: "clock.arrow.2.circlepath", title: "自动化", subtitle: "定时或文件夹监听触发后台运行") {
+                    app.section = .automation
+                }
+                Divider().hidden().overlay(PelorusTheme.border).padding(.leading, 40)
+                CapabilityRow(icon: "sparkles", title: "技能", subtitle: "可复用指令规范与 GitHub 技能导入") {
+                    app.section = .skills
+                }
+                Divider().hidden().overlay(PelorusTheme.border).padding(.leading, 40)
+                CapabilityRow(icon: "brain", title: "记忆", subtitle: "跨对话沉淀个人偏好与工作习惯") {
+                    app.section = .memory
+                }
+                Divider().hidden().overlay(PelorusTheme.border).padding(.leading, 40)
+                CapabilityRow(icon: "cpu", title: "模型", subtitle: "管理本地 MLX / GGUF 模型与云端 API") {
+                    app.section = .models
+                }
+            }
+            .pelorusCard(elevated: true, cornerRadius: 10)
         }
     }
 
     var recentChats: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("最近的对话").font(.headline)
-            if chat.conversations.isEmpty {
-                Text("还没有对话").foregroundStyle(.secondary)
-            }
-            ForEach(chat.conversations.prefix(5)) { c in
-                Button {
-                    chat.selected = c.id
-                    app.section = .chat
-                } label: {
-                    HStack {
-                        Image(systemName: "bubble.left").foregroundStyle(.secondary)
-                        (c.title.isEmpty || c.title == "新对话" ? Text("新对话") : Text(c.title)).lineLimit(1)
-                        Spacer()
-                        Text(c.updated, style: .relative).font(.caption).foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("最近的对话")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                if chat.conversations.allSatisfy({ $0.messages.isEmpty }) {
+                    Text("还没有对话")
+                        .font(.callout)
+                        .foregroundStyle(PelorusTheme.subtle)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(chat.conversations.filter { !$0.messages.isEmpty }.prefix(4)) { c in
+                        Button {
+                            app.openChat(c, chat: chat)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "bubble.left")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                (c.title.isEmpty || c.title == "新对话" ? Text("新对话") : Text(c.title))
+                                    .font(.callout)
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(c.updated, style: .relative)
+                                    .font(.caption2)
+                                    .foregroundStyle(PelorusTheme.subtle)
+                            }
+                            .padding(.vertical, 4)
+                            .padding(.horizontal, 6)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .focusEffectDisabled()
                     }
-                    .padding(.vertical, 6).padding(.horizontal, 10)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .pelorusCard(elevated: true, cornerRadius: 10)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     var automationStatus: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("自动化").font(.headline)
-            if automations.tasks.isEmpty {
-                Text("还没有自动化任务").foregroundStyle(.secondary)
-            }
-            ForEach(automations.tasks.prefix(5)) { t in
-                Button {
-                    automations.selected = t.id
-                    app.section = .automation
-                } label: {
-                    HStack {
-                        Image(systemName: t.enabled ? "clock.badge.checkmark" : "clock")
-                            .foregroundStyle(t.enabled ? Color.toolula : .secondary)
-                        Text(t.name).lineLimit(1)
-                        Spacer()
-                        if automations.runningTask == t.id { ProgressView().controlSize(.mini) }
-                        Text(t.triggerText).font(.caption).foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("自动化")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                if automations.tasks.isEmpty {
+                    Text("还没有自动化任务")
+                        .font(.callout)
+                        .foregroundStyle(PelorusTheme.subtle)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(automations.tasks.prefix(4)) { t in
+                        Button {
+                            automations.selected = t.id
+                            app.section = .automation
+                        } label: {
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(t.enabled ? PelorusTheme.live : .secondary.opacity(0.4))
+                                    .frame(width: 6, height: 6)
+                                Text(t.name)
+                                    .font(.callout)
+                                    .lineLimit(1)
+                                Spacer()
+                                if automations.runningTask == t.id { ProgressView().controlSize(.mini) }
+                                Text(t.triggerText)
+                                    .font(.caption2)
+                                    .foregroundStyle(PelorusTheme.subtle)
+                            }
+                            .padding(.vertical, 4)
+                            .padding(.horizontal, 6)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .focusEffectDisabled()
                     }
-                    .padding(.vertical, 6).padding(.horizontal, 10)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .pelorusCard(elevated: true, cornerRadius: 10)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 
-struct FeatureCard: View {
+private struct TelemetryMeter: View {
+    let label: String
+    let detail: String
+    let fraction: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(verbatim: label)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(verbatim: detail)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(PelorusTheme.surfaceMuted)
+                    Capsule()
+                        .fill(Color.primary.opacity(0.35))
+                        .frame(width: max(4, geo.size.width * CGFloat(fraction)))
+                }
+            }
+            .frame(height: 3)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct StudioTileCard: View {
     let icon: String
-    let title: String
-    let text: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     let action: () -> Void
     @State private var hover = false
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Color.toolula)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color.toolula.opacity(0.13)))
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Image(systemName: icon)
+                        .font(.system(size: 15, weight: .regular))
+                        .foregroundStyle(hover ? PelorusTheme.accentText : .primary)
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(hover ? .secondary : .tertiary)
+                }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title.locKey).font(.title3.weight(.semibold))
-                    Text(text.locKey).font(.callout).foregroundStyle(.secondary)
+                    Text(title)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary).padding(.top, 4)
             }
             .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
             .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(Color.primary.opacity(hover ? 0.07 : 0.04))
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(hover ? PelorusTheme.surface : PelorusTheme.surfaceMuted.opacity(0.55))
             )
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(hover ? 0.12 : 0.06)))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(hover ? PelorusTheme.borderStrong : PelorusTheme.border))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -329,6 +460,44 @@ struct FeatureCard: View {
     }
 }
 
+private struct CapabilityRow: View {
+    let icon: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(hover ? PelorusTheme.accentText : .secondary)
+                    .frame(width: 20)
+                Text(title)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: 88, alignment: .leading)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(PelorusTheme.subtle)
+                    .opacity(hover ? 1 : 0.45)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(hover ? PelorusTheme.surfaceMuted.opacity(0.55) : .clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hover = $0 }
+    }
+}
 
 // MARK: - 白天 / 夜间模式
 

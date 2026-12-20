@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import ToolulaCore
 import SwiftUI
 
 // MARK: - 模型 (本地 LM Studio 或云端 API)
@@ -178,7 +179,7 @@ final class ModelManager: ObservableObject {
             let t0 = Date()
             _ = try await LLMClient.stream(model: id, messages: [["role": "user", "content": "hi"]], tools: nil, reasoning: "none", useDraft: false, maxTokens: 1) { _, _ in }
             r["load"] = Date().timeIntervalSince(t0)
-            let filler = String(repeating: "Toolula Core 是一个在 Mac 本机运行的 AI 应用，可以聊天、修图、绘图、生成视频和操作电脑。", count: 40)
+            let filler = String(repeating: "Orkyn 是一个在 Mac 本机运行的 AI 应用，可以聊天、修图、绘图、生成视频和操作电脑。", count: 40)
             let msgs: [[String: Any]] = [["role": "user", "content": "[\(UUID().uuidString)]\n" + filler + "\n请写一段 200 字左右的产品介绍。"]]
             let t1 = Date()
             var first: Date?
@@ -286,7 +287,7 @@ final class ModelManager: ObservableObject {
         d.set(pid, forKey: "photoAPIProvider")
         d.removeObject(forKey: "photoAPIKeyCache")
         // Lightroom 插件单独运行时读这个文件, 知道用哪个模型 (不含 API Key)
-        // (MTP 引擎只在 Toolula Core 运行时才开着, 插件单独用时改用 LM Studio 里的同一个模型)
+        // (MTP 引擎只在 Orkyn 运行时才开着, 插件单独用时改用 LM Studio 里的同一个模型)
         let lmFallback = MTPPair.pair(for: photoModel).flatMap { p in models.first { !$0.isMLX && !$0.isBuiltin && !$0.isCloud && p.lmStudioMatches($0.id) }?.id }
         let cfg: [String: Any] = lmFallback != nil ? ["base": "", "model": lmFallback!, "builtin": false, "cloud": false] :
             ["base": ep.isLocal && !photoModel.hasPrefix("builtin:") ? "" : ep.base.absoluteString,
@@ -336,7 +337,7 @@ final class ModelManager: ObservableObject {
                     lmErr = String(localized: "连不上 LM Studio（127.0.0.1:1234）")
                 }
             } else { lmOnline = false }
-            // 2) Toolula Core 内置引擎 (没在跑也列出已下载的模型, 用到时自动启动)
+            // 2) Orkyn 内置引擎 (没在跑也列出已下载的模型, 用到时自动启动)
             if BuiltinEngine.installed {
                 let eng = BuiltinEngine.shared
                 let infos = await eng.check() ? await eng.models() : BuiltinEngine.offlineModels()
@@ -451,7 +452,45 @@ enum LLMError: LocalizedError {
     }
 }
 
+private final class ClaudeRedirectGuard: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 enum LLMClient {
+    static func usesClaudePool(_ endpoint: Endpoint) -> Bool {
+        endpoint.kind == "anthropic" && !endpoint.isLocal &&
+            ["https://api.anthropic.com/v1", "https://api.anthropic.com/v1/"].contains(endpoint.base.absoluteString)
+    }
+
+    private static func openStream(_ request: URLRequest, endpoint: Endpoint) async throws -> (URLSession.AsyncBytes, URLResponse) {
+        guard usesClaudePool(endpoint), let db = await CoreBridge.shared.database else {
+            return try await URLSession.shared.bytes(for: request)
+        }
+        let accounts = ClaudeAccounts(db)
+        let candidates = try accounts.candidates(cloud: true)
+        guard !candidates.isEmpty else { return try await URLSession.shared.bytes(for: request) }
+        for account in candidates {
+            try Task.checkCancellation()
+            var attempt = request
+            authorize(&attempt, key: try accounts.credential(for: account, cloud: true), kind: "anthropic")
+            let (bytes, response) = try await URLSession.shared.bytes(for: attempt, delegate: ClaudeRedirectGuard())
+            guard let http = response as? HTTPURLResponse, http.statusCode != 200 else { return (bytes, response) }
+            var body = ""
+            for try await line in bytes.lines {
+                body += line
+                if body.utf8.count > 16384 { break }
+            }
+            guard ClaudeAccounts.insufficient(status: http.statusCode, body: body) else {
+                throw LLMError.http(http.statusCode, HTTPURLResponse.localizedString(forStatusCode: http.statusCode))
+            }
+            try accounts.setDepleted(account.id, true)
+        }
+        throw ClaudeAccounts.Failure.balance
+    }
+
     static let base = URL(string: "http://127.0.0.1:1234")!
 
     static func authorize(_ req: inout URLRequest, key: String?, kind: String) {
@@ -492,8 +531,10 @@ enum LLMClient {
         // 云端服务不一定认识 reasoning_effort, 只在需要思考时才发
         if ep.isLocal || reasoning != "none" { body["reasoning_effort"] = reasoning }
         if let tools, !tools.isEmpty { body["tools"] = tools }
+        if ep.isLocal || ep.base.host == "api.openai.com" {
+            body["stream_options"] = ["include_usage": true]
+        }
         if ep.isLocal {
-            body["stream_options"] = ["include_usage": true]   // 最后返回实际用量
             body["cache_prompt"] = true                          // llama.cpp: 复用相同开头的缓存
         }
         if let draft { body["draft_model"] = draft }             // LM Studio: 推测解码 (小模型打草稿)
@@ -502,7 +543,7 @@ enum LLMClient {
         req.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
 
         let started = Date()
-        let (bytes, resp) = try await URLSession.shared.bytes(for: req)
+        let (bytes, resp) = try await openStream(req, endpoint: ep)
         if let h = resp as? HTTPURLResponse, h.statusCode != 200 {
             var text = ""
             for try await line in bytes.lines { text += line }

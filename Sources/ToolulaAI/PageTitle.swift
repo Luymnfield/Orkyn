@@ -23,7 +23,9 @@ struct PageTitle: ViewModifier {
 
     var title: String {
         switch section {
-        case .home: return "Toolula Core"
+        case .workspace:
+            return WorkbenchState.shared.selectedWorktree.map { $0.displayName ?? $0.name } ?? "Orkyn"
+        case .home: return "Orkyn"
         case .chat:
             if let c = chat.current, !c.title.isEmpty { return c.title }
             return String(localized: "新对话")
@@ -42,6 +44,12 @@ struct PageTitle: ViewModifier {
 
     var pageParts: [String] {
         switch section {
+        case .workspace:
+            guard let wt = WorkbenchState.shared.selectedWorktree else { return [models.online ? String(localized: "本地 AI 在线") : String(localized: "本地 AI 离线")] }
+            var p: [String] = []
+            if let b = wt.branch { p.append(b) }
+            p.append((wt.path as NSString).abbreviatingWithTildeInPath)
+            return p
         case .home:
             return [models.online ? String(localized: "本地 AI 在线") : String(localized: "本地 AI 离线"), modelName(models.chatModel)]
         case .chat:

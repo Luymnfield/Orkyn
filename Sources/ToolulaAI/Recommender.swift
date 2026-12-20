@@ -53,7 +53,7 @@ enum Recommender {
         Entry(id: "lmstudio-community/Qwen3.5-4B-MLX-4bit", role: .fast, sizeGB: 3.1, score: 55, note: "最小最快"),
     ]
 
-    /// Apple 芯片 + Toolula Core 内置引擎 (llama.cpp 用 GGUF 格式). 大小包含看图用的 mmproj 文件, 从 Hugging Face 实测
+    /// Apple 芯片 + Orkyn 内置引擎 (llama.cpp 用 GGUF 格式). 大小包含看图用的 mmproj 文件, 从 Hugging Face 实测
     static let ggufMac: [Entry] = [
         Entry(id: "lmstudio-community/Qwen3.8-27B-GGUF", role: .allround, sizeGB: 30.0, score: 100, note: "目前最好的本地全能模型", gguf: "Q8_0"),
         Entry(id: "lmstudio-community/Qwen3.8-27B-GGUF", role: .allround, sizeGB: 23.4, score: 96, note: "同上，稍微小一点", gguf: "Q6_K"),
@@ -135,9 +135,9 @@ enum Recommender {
     /// 某个模型在这台电脑上跑起来怎样
     static func fit(_ sizeGB: Double) -> (LocalizedStringKey, Color) {
         let b = budgetGB
-        if sizeGB <= b * 0.85 { return ("能流畅运行", .green) }
-        if sizeGB <= b * 1.1 { return ("能运行，内存较紧", .orange) }
-        return ("内存不够", .red)
+        if sizeGB <= b * 0.85 { return ("能流畅运行", PelorusTheme.live) }
+        if sizeGB <= b * 1.1 { return ("能运行，内存较紧", PelorusTheme.amber) }
+        return ("内存不够", PelorusTheme.danger)
     }
 
     // MARK: 默认模型
@@ -191,12 +191,12 @@ struct RecommendationPanel: View {
                     }
                     if !Recommender.appleSilicon {
                         Text("这是 Intel 芯片的 Mac：本地模型只能用 CPU 运行，速度较慢，所以只推荐小模型。追求效果建议连接云端 API。")
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(PelorusTheme.amber)
                     }
                     switch Recommender.advice {
                     case .cloudOnly:
                         Text("这台电脑内存较小，本地模型会很慢或跑不动。建议在「云端 API」里连接一个服务（例如 OpenAI、Claude、Gemini、DeepSeek），日常对话和修图都能用。")
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(PelorusTheme.amber)
                     case .localSmall:
                         Text("可以跑小型本地模型，适合简单对话和看图；复杂任务可以同时连接一个云端 API。")
                             .font(.caption).foregroundStyle(.secondary)
@@ -216,7 +216,7 @@ struct RecommendationPanel: View {
                 }
             }
             if Recommender.picks().allSatisfy({ $0.best == nil }) {
-                Text("没有适合这台电脑的本地模型，请使用云端 API。").foregroundStyle(.orange)
+                Text("没有适合这台电脑的本地模型，请使用云端 API。").foregroundStyle(PelorusTheme.amber)
             }
         }
     }
@@ -244,7 +244,7 @@ struct RecommendedRow: View {
             }
             Spacer()
             if installed {
-                Label("已下载", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                Label("已下载", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live).font(.callout)
             } else if let job = downloader.jobs.first(where: { $0.id == entry.id && !$0.done && !$0.failed }) {
                 DownloadMini(job: job)
             } else {
@@ -275,14 +275,14 @@ struct SetupBanner: View {
     var body: some View {
         if !LocalEngine.installed && !BuiltinEngine.installed && models.cloudModels.isEmpty {
             banner(icon: "arrow.down.app", title: "第一步：一键安装本地 AI",
-                   text: "Toolula Core 会检测这台 Mac，自动下载适合它的 AI 引擎和模型，不需要另外安装软件。内存较小的电脑也可以直接连接云端 API。") {
-                Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.borderedProminent).tint(Color.toolula)
+                   text: "Orkyn 会检测这台 Mac，自动下载适合它的 AI 引擎和模型，不需要另外安装软件。内存较小的电脑也可以直接连接云端 API。") {
+                Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.pelorusPrimary)
                 Button("连接云端 API") { modelsTab = 2; app.section = .models }
             }
         } else if models.online && models.localChatModels.isEmpty && models.cloudModels.isEmpty {
             banner(icon: "sparkles", title: "下载第一个模型",
                    text: "已经根据这台电脑的配置挑好了合适的模型，点一下就能下载。") {
-                Button("查看推荐") { modelsTab = 1; app.section = .models }.buttonStyle(.borderedProminent).tint(Color.toolula)
+                Button("查看推荐") { modelsTab = 1; app.section = .models }.buttonStyle(.pelorusPrimary)
             }
         } else if LocalEngine.installed && !models.lmOnline && models.cloudModels.isEmpty && !BuiltinEngine.installed {
             banner(icon: "bolt.horizontal.circle", title: "本地 AI 服务没有运行",
@@ -293,7 +293,7 @@ struct SetupBanner: View {
     }
 
     func banner<B: View>(icon: String, title: LocalizedStringKey, text: LocalizedStringKey, @ViewBuilder buttons: () -> B) -> some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 16) {
             Image(systemName: icon).font(.title).foregroundStyle(Color.toolula)
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.headline)

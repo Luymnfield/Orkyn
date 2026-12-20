@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Exercise the real planner client, SQLite, isolated Git branches and runtime in a disposable home."""
+import json
+import os
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+tasks = [
+    dict(id=1, role="图库界面", task="实现缩略图网格和搜索栏，使用约定的图片索引接口。", acceptance="键盘可浏览结果，并能清空搜索。", dependsOn=[]),
+    dict(id=2, role="图片索引", task="为图片元数据建立 SQLite 索引，通过内容哈希检测重复图片。", acceptance="同一图片导入两次只产生一条记录。", dependsOn=[]),
+    dict(id=3, role="测试与性能", task="验证搜索与去重，测量大图库的加载时间。", acceptance="回归测试通过并附上性能报告。", dependsOn=[1, 2]),
+    dict(id=4, role="代码审查", task="检查导入失败时的数据一致性和回归风险。", acceptance="逐项记录风险和复现步骤。", dependsOn=[1, 2]),
+]
+requests = []
+reviews = []
+
+
+class Model(BaseHTTPRequestHandler):
+    def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers['content-length'])))
+        assert self.path == '/v1/chat/completions' and 'tools' not in payload
+        assert len(payload['messages']) == 2 and payload['messages'][0]['role'] == 'system'
+        if 'dependsOn' in payload['messages'][0]['content']:
+            assert '图片管理系统' in payload['messages'][1]['content']
+            requests.append(payload)
+            content = json.dumps(dict(title='图片管理系统', tasks=tasks, suggestedTokens=80000), ensure_ascii=False)
+        else:
+            assert 'Independently review' in payload['messages'][0]['content']
+            evidence = json.loads(payload['messages'][1]['content'])
+            assert 'diff --git' in evidence['diff'] and 'Ran 1 test' in evidence['output']
+            assert 'failed integration' not in evidence['diff']
+            reviews.append(evidence)
+            content = json.dumps(dict(approved=True, summary='已核对差异及集成测试结果，未发现阻塞问题。'), ensure_ascii=False)
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.end_headers()
+        for part in [content[:20], content[20:]]:
+            event = dict(choices=[dict(delta=dict(content=part))])
+            self.wfile.write(('data: ' + json.dumps(event) + '\n\n').encode())
+        self.wfile.write(b'data: {"choices":[],"usage":{"prompt_tokens":70,"completion_tokens":30}}\n\n')
+        self.wfile.write(b'data: [DONE]\n\n')
+
+
+def test(home, port):
+    app = home / "Orkyn.app"
+    subprocess.run(["ditto", "build/selftest/Orkyn.app", app], check=True)
+    subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string",
+                    "com.toolula.plancheck." + uuid.uuid4().hex, app / "Contents/Info.plist"], check=True)
+    subprocess.run(["codesign", "--force", "-s", "-", app], check=True)
+    repo = home / "PhotoShelf"
+    repo.mkdir()
+    for args in [['init', '-b', 'main'], ['config', 'user.name', 'Test'], ['config', 'user.email', 'test@example.org'],
+                 ['commit', '--allow-empty', '-m', 'Initial']]:
+        subprocess.run(['git', *args], cwd=repo, check=True)
+    (repo / 'test_integration.py').write_text('''import unittest
+from pathlib import Path
+class IntegrationTest(unittest.TestCase):
+    def test_ui(self):
+        if Path("ui.txt").exists():
+            self.assertEqual(Path("ui.txt").read_text().strip(), "index", "failed integration")
+''')
+    subprocess.run(['git', 'add', 'test_integration.py'], cwd=repo, check=True)
+    subprocess.run(['git', 'commit', '-m', 'Integration test'], cwd=repo, check=True)
+    data = home / 'Toolula/Data'
+    data.mkdir(parents=True)
+    (data / 'providers.json').write_text(json.dumps([dict(id=str(uuid.uuid4()), name='Local test',
+        baseURL=f'http://127.0.0.1:{port}/v1', needsKey=False, models=['planner'], enabledModels=['planner'], kind='openai')]))
+    binary = home / "bin"
+    binary.mkdir()
+    mock = binary / "codex"
+    mock.write_text('''#!/bin/sh
+set -eu
+test "$1" = app-server
+read -r init
+echo '{"id":1,"result":{}}'
+read -r initialized
+read -r start
+echo '{"id":2,"result":{"thread":{"id":"REMOTE_ID"}}}'
+read -r prompt
+case "$prompt" in
+  *"approved integration test failed"*)
+    echo "$start" | grep -q resume
+    echo "$prompt" | grep -q 'failed integration'
+    test -f ui.txt
+    echo index > ui.txt
+    echo repair >> "$TOOLULA_TEST_HOME/repairs"
+    report="ImageGrid 已修复，等待自动复测。"
+    ;;
+  *)
+# Synchronize each pair. A serialized dispatch cannot pass this barrier.
+case "$prompt" in
+  *"task #1 "*) own=1; other=2 ;;
+  *"task #2 "*) own=2; other=1 ;;
+  *"task #3 "*) own=3; other=4 ;;
+  *"task #4 "*) own=4; other=3 ;;
+  *) exit 5 ;;
+esac
+cli="$TOOLULA_TEST_HOME/Orkyn.app/Contents/MacOS/toolula"
+if test "$own" = 1; then
+    "$cli" fleet send --to 2 --body '网格按图片 ID 渲染，请保留索引中的唯一标识。' >/dev/null
+    "$cli" fleet send --to 3 --body '请验证空搜索和重复导入。' >/dev/null
+fi
+touch "$TOOLULA_TEST_HOME/started-$own"
+for i in $(seq 1 100); do
+    test -f "$TOOLULA_TEST_HOME/started-$other" && break
+    sleep .05
+done
+test -f "$TOOLULA_TEST_HOME/started-$other"
+if test "$own" = 2; then
+    "$cli" fleet inbox --json | grep -Fq '网格按图片 ID 渲染，请保留索引中的唯一标识。'
+    "$cli" fleet send --to 1 --body '图片索引已支持按 ID 查询。' >/dev/null
+    touch "$TOOLULA_TEST_HOME/replied"
+elif test "$own" = 1; then
+    for i in $(seq 1 100); do
+        test -f "$TOOLULA_TEST_HOME/replied" && break
+        sleep .05
+    done
+    "$cli" fleet inbox --json | grep -Fq '图片索引已支持按 ID 查询。'
+elif test "$own" = 3; then
+    echo "$prompt" | grep -Fq '请验证空搜索和重复导入。'
+    echo "$prompt" | grep -q 'ImageGrid'
+    echo "$prompt" | grep -Fq 'SQLite 索引已建立'
+elif test "$own" = 4; then
+    echo "$prompt" | grep -q 'ImageGrid'
+    echo "$prompt" | grep -Fq 'SQLite 索引已建立'
+    if echo "$prompt" | grep -Fq '请验证空搜索和重复导入。'; then exit 6; fi
+fi
+case "$prompt" in
+  *"task #1 "*) echo broken > ui.txt; report="ImageGrid 已接入图片索引，请检查空搜索状态。" ;;
+  *"task #2 "*) echo sql > db.txt; report="SQLite 索引已建立，请检查重复导入。" ;;
+  *"task #3 "*) test -f ui.txt && test -f db.txt || exit 3; echo pass > tests.txt; report="已验证两项前置改动，测试报告已就绪。" ;;
+  *"task #4 "*) test -f ui.txt && test -f db.txt || exit 4; echo pass > review.txt; report="两项前置改动均已合并，审查记录已就绪。" ;;
+  *) exit 5 ;;
+esac
+    ;;
+esac
+echo '{"id":3,"result":{"turn":{"id":"turn-1"}}}'
+total=200
+case "$prompt" in *"approved integration test failed"*) total=350 ;; esac
+echo '{"method":"thread/tokenUsage/updated","params":{"threadId":"REMOTE_ID","turnId":"turn-1","tokenUsage":{"total":{"totalTokens":'"$total"'}}}}'
+echo '{"method":"item/completed","params":{"threadId":"REMOTE_ID","turnId":"turn-1","item":{"id":"msg","type":"agentMessage","text":"'"$report"'"}}}'
+echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"turn-1","status":"completed"}}}'
+'''.replace("REMOTE_ID", str(uuid.uuid4())))
+    mock.chmod(0o700)
+    env = dict(os.environ, TOOLULA_TEST_HOME=str(home), PATH=str(binary) + ":/usr/bin:/bin:/usr/sbin:/sbin")
+    tools = app / 'Contents/MacOS'
+
+    def snapshot(name, *options):
+        output = Path('build/fleet-check').resolve() / (name + '.png')
+        output.parent.mkdir(exist_ok=True)
+        output.unlink(missing_ok=True)
+        subprocess.run([tools / 'Orkyn', '--snapshot', output, '--fleet-plan-test', *options,
+                        '-AppleLanguages', '(zh-Hans)', '-appearance', 'light'], env=env, check=True, timeout=50)
+        assert output.stat().st_size > 1024
+
+    def fleet(*args):
+        return json.loads(subprocess.check_output([tools / 'toolula', 'fleet', *args, '--json'],
+                                                  env=env, timeout=15))['result']
+
+    def runtime(*args):
+        return json.loads(subprocess.check_output([tools / 'toolula', 'runtime', *args, '--json'],
+                                                  env=env, timeout=15))['result']
+
+    snapshot('plan', '--generate-plan', '--verify-plan')
+    plan = fleet('plan', '--worktree', 'path:' + str(repo))
+    assert plan['proposal']['tasks'] == tasks and not fleet('workers')
+    snapshot('restored')
+    assert len(requests) == 1 and not fleet('list')
+    assert plan == fleet('plan', '--worktree', 'path:' + str(repo))
+    print('PASS  streamed plan, restored draft, no worker before confirmation')
+    assert plan['autoAdvance'] and plan['proposal']['suggestedTokens'] == 80000
+    snapshot('batch-1', '--launch-plan', '--verify-plan')
+    for count in (2, 4):
+        for _ in range(50):
+            workers = fleet('workers')
+            if len(workers) == count and all(w['status'] in ['in-review', 'merged'] for w in workers):
+                break
+            time.sleep(.1)
+        else:
+            raise AssertionError(workers)
+        assert len(set(w['worktreeId'] for w in workers)) == count
+        assert fleet('plan', '--run', plan['id']) == plan
+        if count == 4:
+            # No GUI and no second launch request until both downstream jobs are complete.
+            notes = fleet('mailbox', '--run', plan['id'])
+            assert len([m for m in notes if m['kind'] == 'handoff']) == 3
+            summaries = [m['body'] for m in notes if m['kind'] == 'result']
+            assert len(summaries) == 2 and any('ImageGrid' in m for m in summaries) and any('SQLite' in m for m in summaries)
+            assert not fleet('mailbox', '--run', plan['id'], '--unresolved')
+            print("PASS  automatic dispatch while closed, two-way messages and scoped handoffs")
+            snapshot('batch-2', '--verify-plan')
+        for index, worker in enumerate(workers):
+            if worker['status'] != 'merged':
+                def current_check():
+                    report = fleet('report', '--run', plan['id'])
+                    return next(t for t in report['tasks'] if t.get('worker', {}).get('id') == worker['id'])['checks'][0]
+                if current_check()['state'] != 'passed':
+                    snapshot('recheck-' + str(count), '--verify-plan')
+                check = current_check()
+                assert check['state'] == 'passed' and check['testExit'] == 0 and check['review'], check
+                if count == 2 and index == 1:
+                    meter = fleet('budget', '--run', plan['id'])
+                    assert meter['planning']['tokens'] == 100
+                    assert sum(m['tokens'] for m in meter['workers'].values()) == 550, meter
+                    paused = fleet('budget', '--run', plan['id'], '--usd', str(meter['total']['usd']))
+                    assert paused['paused']
+                fleet('adopt', '--worker', worker['id'])
+                if count == 2 and index == 1:
+                    snapshot('paused')
+                    # The runtime must also gate follow-ups submitted directly to an existing session.
+                    sid = worker['conversationId']
+                    runtime('agent-submit', '--provider', 'codex', '--session', sid,
+                            '--worktree', 'id:' + worker['worktreeId'], '--prompt', 'must remain queued')
+                    subprocess.run([tools / 'toolula', 'runtime', 'agent-drain'], env=env, check=True, timeout=15)
+                    active = runtime('agent-status')
+                    assert len(active) == 1 and active[0]['id'] == sid and active[0]['state'] == 'queued', active
+                    assert not runtime('agent-cancel', '--session', sid)['busy']
+                    print('PASS  direct follow-up remains queued while capped and can be cancelled')
+                    assert fleet('budget', '--run', plan['id'])['paused']
+                    assert len(fleet('workers')) == 2
+                    assert not fleet('budget', '--run', plan['id'], '--usd', '1')['paused']
+                    print('PASS  cost limit holds dependent tasks across processes, raising it resumes dispatch')
+                if count == 2 and index == 0:
+                    assert len(fleet('workers')) == 2
+        print('PASS  isolated workers, reviewed merges', count)
+    assert fleet('list')[0]['status'] == 'completed'
+    assert {p.name for p in repo.glob('*.txt')} == {'ui.txt', 'db.txt', 'tests.txt', 'review.txt'}
+    print('PASS  later workers inherited both prerequisite changes')
+    report = fleet('report', '--run', plan['id'])
+    assert report['completed'] and all(t['mergedCommit'] for t in report['tasks'])
+    assert (home / 'repairs').read_text().splitlines() == ['repair']
+    assert len(reviews) >= 4
+    meter = report['meter']
+    assert len(meter['workers']) == 4 and len(meter['reviews']) == 4
+    assert meter['total']['tokens'] == 1050 + len(reviews)*100, meter
+    assert meter['total']['usd'] == meter['total']['tokens']*5/1000000
+    assert meter['total']['estimatedTokens'] == 0
+    (Path('build/fleet-check') / 'report.json').write_text(json.dumps(report, indent=2, ensure_ascii=False))
+    print('PASS  one original-session repair, actual unittest runs, independent review and acceptance report')
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory(prefix='pelorus-plan-') as temp, ThreadingHTTPServer(('127.0.0.1', 0), Model) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            test(Path(temp).resolve(), server.server_port)
+        finally:
+            server.shutdown()

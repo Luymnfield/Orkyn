@@ -39,9 +39,9 @@ final class Dictation: ObservableObject {
     private func start() async {
         // 两个权限: 麦克风、语音识别
         let mic = await AVCaptureDevice.requestAccess(for: .audio)
-        guard mic else { error = String(localized: "没有麦克风权限：请在「系统设置 → 隐私与安全性 → 麦克风」里允许 Toolula Core"); return }
+        guard mic else { error = String(localized: "没有麦克风权限：请在「系统设置 → 隐私与安全性 → 麦克风」里允许 Orkyn"); return }
         let speech = await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) } }
-        guard speech == .authorized else { error = String(localized: "没有语音识别权限：请在「系统设置 → 隐私与安全性 → 语音识别」里允许 Toolula Core"); return }
+        guard speech == .authorized else { error = String(localized: "没有语音识别权限：请在「系统设置 → 隐私与安全性 → 语音识别」里允许 Orkyn"); return }
         guard let rec = SFSpeechRecognizer(locale: Self.locale) ?? SFSpeechRecognizer(), rec.isAvailable else {
             error = String(localized: "这台电脑上暂时用不了语音识别"); return
         }
@@ -163,7 +163,7 @@ struct DictationButton: View {
     var body: some View {
         Button { d.toggle(onText) } label: {
             Image(systemName: d.listening ? "mic.fill" : "mic").font(.title3)
-                .foregroundStyle(d.listening ? Color.red : Color.primary)
+                .foregroundStyle(d.listening ? PelorusTheme.danger : Color.primary)
                 .symbolEffect(.pulse, isActive: d.listening)
         }
         .buttonStyle(.plain)

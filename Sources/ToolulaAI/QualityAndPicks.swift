@@ -17,7 +17,7 @@ struct QualityCard: View {
                     ForEach(rows, id: \.0) { r in
                         HStack(spacing: 6) {
                             Image(systemName: r.2 ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                                .foregroundStyle(r.2 ? Color.green : Color.orange).font(.caption)
+                                .foregroundStyle(r.2 ? PelorusTheme.live : PelorusTheme.amber).font(.caption)
                             Text(r.0.locKey).font(.caption).frame(width: 52, alignment: .leading)
                             Text(verbatim: r.1).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
@@ -138,10 +138,10 @@ struct BlindCompareSheet: View {
     @State private var scene = "other"
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Text("哪一张更好？").font(.title3.weight(.semibold))
             Text("两个方案随机放在左右，不告诉你是哪个。点更好的那张（也可以按 ← →）。").font(.callout).foregroundStyle(.secondary)
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 side(leftIsChampion ? champion : challenger, key: "←")
                 side(leftIsChampion ? challenger : champion, key: "→")
             }

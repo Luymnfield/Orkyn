@@ -11,7 +11,7 @@ struct InspectorView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     StepCard(number: 1, title: "AI 识别", icon: "eye") {
                         if let item = store.current, !item.plans.isEmpty, !item.recognizing {
                             Button { store.recognize() } label: { Image(systemName: "arrow.clockwise") }
@@ -67,26 +67,25 @@ struct InspectorView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pelorusPrimary)
                 .tint(Color.toolula)
                 .controlSize(.large)
                 .help("用上面选的风格修选中的照片 (⌘E)")
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 let apps = EditorApp.allCases.filter(\.installed)
                 if !apps.isEmpty {
-                    Text("发送到").font(.caption).foregroundStyle(.secondary)
-                    ForEach(apps) { app in
-                        Button { store.send(to: app) } label: {
-                            HStack(spacing: 4) {
-                                Image(nsImage: app.icon).resizable().frame(width: 14, height: 14)
-                                Text(app.shortName).font(.caption).lineLimit(1)
+                    Menu {
+                        ForEach(apps) { app in
+                            Button { store.send(to: app) } label: {
+                                Label { Text(app.menuTitle) } icon: { Image(nsImage: app.icon) }
                             }
                         }
-                        .buttonStyle(.borderless)
-                        .disabled(store.selection.isEmpty || store.working)
-                        .help(Text(app.menuTitle))
+                    } label: {
+                        Label("发送到", systemImage: "square.and.arrow.up")
                     }
+                    .fixedSize()
+                    .disabled(store.selection.isEmpty || store.working)
                 }
                 Spacer()
                 Button { withAnimation(.easeOut(duration: 0.15)) { advancedOpen.toggle() } } label: {
@@ -133,8 +132,8 @@ struct StepCard<Trailing: View, Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 if let number {
                     Text(verbatim: "\(number)").font(.caption2.weight(.bold)).foregroundStyle(Color.toolula)
                         .frame(width: 18, height: 18).background(Color.toolula.opacity(0.16), in: Circle())
@@ -147,7 +146,7 @@ struct StepCard<Trailing: View, Content: View>: View {
             }
             content
         }
-        .padding(11)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.07)))
@@ -183,7 +182,7 @@ struct StylePicker: View {
     var isCustom: Bool { !Params.styles.contains(store.style) && !store.customStyles.contains(store.style) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 8) {
             Picker("类别", selection: $group) {
                 ForEach(Params.styleGroups) { g in Text(g.name.locKey).tag(g.name) }
                 if !store.customStyles.isEmpty { Text("我的").tag(Self.mine) }
@@ -197,7 +196,7 @@ struct StylePicker: View {
                     let on = store.style == full
                     Button { store.style = full } label: {
                         Text(verbatim: Self.shortName(full)).font(.caption).lineLimit(1)
-                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
                             .foregroundStyle(on ? Color.toolula : .primary)
                             .background(on ? Color.toolula.opacity(0.16) : Color.primary.opacity(0.06), in: Capsule())
                             .overlay(Capsule().stroke(on ? Color.toolula.opacity(0.55) : .clear))
@@ -258,7 +257,7 @@ struct ReferenceBox: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.15))
                 if let img = store.referenceImage {
@@ -327,7 +326,7 @@ struct ItemPanels: View {
     @AppStorage("photoAdjustOpen") private var adjustOpen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             if !item.analysis.isEmpty || item.ai != nil {
                 StepCard(title: "AI 的分析", icon: "text.bubble") { EmptyView() } content: {
                     VStack(alignment: .leading, spacing: 8) {
@@ -353,8 +352,8 @@ struct ItemPanels: View {
                         if let s = item.score {
                             HStack {
                                 Text("\(s) 分").bold()
-                                Text(String(repeating: "★", count: item.stars)).foregroundStyle(.yellow)
-                                if item.reject { Text("废片").foregroundStyle(.red) }
+                                Text(String(repeating: "★", count: item.stars)).foregroundStyle(PelorusTheme.amber)
+                                if item.reject { Text("废片").foregroundStyle(PelorusTheme.danger) }
                             }
                             Text(item.reason).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
@@ -405,7 +404,7 @@ struct ItemPanels: View {
             }
 
             DisclosureGroup(isExpanded: $adjustOpen) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
             Panel(title: "基础", icon: "sun.max", item: item, specs: Params.basic)
             Panel(title: "颜色", icon: "thermometer.medium", item: item, specs: Params.color)
             Panel(title: "细节与氛围", icon: "aqi.medium", item: item, specs: Params.presence)
@@ -433,7 +432,7 @@ struct ItemPanels: View {
                     .font(.subheadline.weight(.semibold))
             }
 
-            Text("预览由 Toolula Core 自己的引擎渲染；「发送到 Lightroom」后由 Lightroom 渲染，效果会略有不同。")
+            Text("预览由 Orkyn 自己的引擎渲染；「发送到 Lightroom」后由 Lightroom 渲染，效果会略有不同。")
                 .font(.caption2).foregroundStyle(.tertiary)
         }
     }
@@ -525,15 +524,15 @@ struct PlansPanel: View {
     @State private var blind = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 if !item.scene.isEmpty {
                     Text(item.scene).font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
                 if !item.issues.isEmpty {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         ForEach(item.issues, id: \.self) { i in
-                            Label(i, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.orange)
+                            Label(i, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(PelorusTheme.amber)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -609,10 +608,10 @@ struct PlanCard: View {
                 Button("用这个方案预览") { store.applyPlan(plan, to: item) }.controlSize(.small).disabled(!plan.complete)
             }
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(chosen ? Color.toolula.opacity(0.10) : Color.primary.opacity(0.04)))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(chosen ? Color.toolula.opacity(0.5) : .clear))
+        .background(RoundedRectangle(cornerRadius: 10).fill(chosen ? Color.toolula.opacity(0.10) : Color.primary.opacity(0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(chosen ? Color.toolula.opacity(0.5) : .clear))
     }
 }
 
@@ -638,7 +637,7 @@ struct PortraitPanel: View {
                     }
                 } content: {
                     let specs = showAll ? PortraitRetouch.specs : Array(PortraitRetouch.specs.prefix(4))
-                    VStack(spacing: 3) {
+                    VStack(spacing: 4) {
                         ForEach(specs) { spec in
                             HStack(spacing: 6) {
                                 Text(spec.label.locKey).font(.caption).frame(width: 70, alignment: .leading).lineLimit(1).minimumScaleFactor(0.8)
@@ -714,7 +713,7 @@ struct LocalPanel: View {
                     Text("发送到 Lightroom / Photoshop 时，会发送已经修好的 16 位 TIFF（AI 消除无法写进它们的参数文件）。")
                         .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                 } else if item.retouched {
-                    Text("发送到 Lightroom 时，局部调整会在导入后由 Toolula Core 插件自动做成 Lightroom 的 AI 蒙版，可以继续调；发送到 Photoshop 时是修好的 16 位 TIFF。")
+                    Text("发送到 Lightroom 时，局部调整会在导入后由 Orkyn 插件自动做成 Lightroom 的 AI 蒙版，可以继续调；发送到 Photoshop 时是修好的 16 位 TIFF。")
                         .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -739,8 +738,8 @@ struct LocalPanel: View {
                     Text(l.area.label).bold()
                     Text(summary(l)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     if MaskKind.lightroomOnly.contains(l.area) {
-                        Text("只在发送到 Lightroom 后生效（由 Lightroom 的 AI 风景蒙版做），Toolula Core 的预览里看不到").font(.caption2).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                        Button("下载语义分割模型（85 MB），Toolula Core 里也能用") { store.downloadSegmenter() }
+                        Text("只在发送到 Lightroom 后生效（由 Lightroom 的 AI 风景蒙版做），Orkyn 的预览里看不到").font(.caption2).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
+                        Button("下载语义分割模型（85 MB），Orkyn 里也能用") { store.downloadSegmenter() }
                             .controlSize(.small).disabled(store.working)
                     }
                 }
@@ -773,6 +772,6 @@ struct LocalPanel: View {
             }
         }
         .padding(8)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.04)))
     }
 }

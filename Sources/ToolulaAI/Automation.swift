@@ -323,8 +323,8 @@ final class AutomationStore: ObservableObject {
         }
     }
 
-    func answer(_ allow: Bool) {
-        guard let a = approval else { return }
+    func answer(_ request: UUID, _ allow: Bool) {
+        guard let a = approval, a.id == request else { return }
         approval = nil
         a.continuation.resume(returning: allow)
     }

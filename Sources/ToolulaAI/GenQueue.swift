@@ -148,8 +148,8 @@ struct TaskCenterButton: View {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: count > 0 ? "clock.arrow.2.circlepath" : "checklist")
                     if count > 0 {
-                        Text("\(count)").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 3).background(Capsule().fill(Color.toolula)).offset(x: 8, y: -6)
+                        Text("\(count)").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 4).background(Capsule().fill(Color.toolula)).offset(x: 8, y: -6)
                     }
                 }
             }
@@ -190,10 +190,10 @@ struct TaskCenterView: View {
                     Image(systemName: "checkmark.circle").font(.title).foregroundStyle(.secondary)
                     Text("没有正在进行的任务").foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity).padding(30)
+                .frame(maxWidth: .infinity).padding(32)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         generationSection
                         chatSection
                         otherSection
@@ -235,11 +235,11 @@ struct TaskCenterView: View {
                 Button { queue.cancel(j.id) } label: { Image(systemName: "xmark") }.help(Text("移出队列")).accessibilityLabel(Text("移出队列"))
             }
         case .done:
-            row(icon: icon, title: j.prompt, detail: String(localized: "完成 · \(elapsed(j))"), tint: .green) {
+            row(icon: icon, title: j.prompt, detail: String(localized: "完成 · \(elapsed(j))"), tint: PelorusTheme.live) {
                 Button("查看") { open() }
             }
         case .failed(let e):
-            row(icon: icon, title: j.prompt, detail: e, tint: .orange) { EmptyView() }
+            row(icon: icon, title: j.prompt, detail: e, tint: PelorusTheme.amber) { EmptyView() }
         case .cancelled:
             row(icon: icon, title: j.prompt, detail: String(localized: "已取消"), tint: .secondary) { EmptyView() }
         }
@@ -294,7 +294,7 @@ struct TaskCenterView: View {
                 Button("查看") { open() }
                 Button { cancel() } label: { Image(systemName: "stop.fill") }.help(Text("停止")).accessibilityLabel(Text("停止"))
             }
-            if steps > 0 { ProgressView(value: Double(step), total: Double(steps)).padding(.leading, 26) }
+            if steps > 0 { ProgressView(value: Double(step), total: Double(steps)).padding(.leading, 24) }
         }
     }
 
@@ -322,7 +322,7 @@ struct BatchPromptSheet: View {
     var lines: [String] { text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(kind == .image ? "批量画图" : "批量生成视频").font(.headline)
             Text("每行一个提示词，会用现在的模型和设置一个接一个生成。可以先加入，晚上让它慢慢做。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

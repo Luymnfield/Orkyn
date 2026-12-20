@@ -71,7 +71,7 @@ final class SetupWizardState: ObservableObject {
         // 1) 对话引擎 + 模型
         let bestChat = Recommender.picks().first { $0.role == .allround }?.best
         if LocalEngine.installed {
-            ok.append(Ready(icon: "checkmark.circle.fill", text: String(localized: "已检测到 LM Studio，Toolula Core 会直接使用它")))
+            ok.append(Ready(icon: "checkmark.circle.fill", text: String(localized: "已检测到 LM Studio，Orkyn 会直接使用它")))
             let hasModel = !ModelManager.shared.localChatModels.filter { !$0.isBuiltin }.isEmpty
                 || (bestChat.map { ModelDownloader.isInstalled($0.id) } ?? false)
             if !hasModel, let e = bestChat {
@@ -80,7 +80,7 @@ final class SetupWizardState: ObservableObject {
             }
         } else {
             if BuiltinEngine.installed {
-                ok.append(Ready(icon: "checkmark.circle.fill", text: String(localized: "Toolula Core 内置 AI 引擎已安装")))
+                ok.append(Ready(icon: "checkmark.circle.fill", text: String(localized: "Orkyn 内置 AI 引擎已安装")))
             } else {
                 list.append(Item(kind: .builtinEngine, icon: "cpu", title: String(localized: "内置 AI 引擎（llama.cpp，开源）"),
                                  detail: String(localized: "在本机运行对话和修图模型，不需要另外安装 LM Studio"), sizeGB: 0.02, on: !smallMac))
@@ -294,12 +294,12 @@ struct SetupWizard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header.padding(22)
+            header.padding(24)
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     ForEach(st.notes, id: \.self) { n in
-                        Label(n, systemImage: "info.circle").font(.callout).foregroundStyle(.orange)
+                        Label(n, systemImage: "info.circle").font(.callout).foregroundStyle(PelorusTheme.amber)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if !st.items.isEmpty {
@@ -309,14 +309,14 @@ struct SetupWizard: View {
                     if !st.ready.isEmpty {
                         Text("已经就绪").font(.headline).padding(.top, 4)
                         ForEach(st.ready) { r in
-                            Label(r.text, systemImage: r.icon).foregroundStyle(.green).font(.callout)
+                            Label(r.text, systemImage: r.icon).foregroundStyle(PelorusTheme.live).font(.callout)
                         }
                     }
                     if st.items.isEmpty && !st.running {
                         Label("这台 Mac 已经全部准备好了。", systemImage: "checkmark.seal.fill").font(.title3).foregroundStyle(Color.toolula)
                     }
                 }
-                .padding(22)
+                .padding(24)
             }
             Divider()
             footer.padding(16)
@@ -327,10 +327,10 @@ struct SetupWizard: View {
 
     var header: some View {
         HStack(spacing: 16) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+            PelorusMark(size: 64)
             VStack(alignment: .leading, spacing: 4) {
-                Text("设置向导").font(.title.bold())
-                Text("Toolula Core 检测了这台 Mac，下面是需要安装的内容。全部由 Toolula Core 自动下载安装，不需要你另外装软件。")
+                Text("设置向导").font(PelorusTheme.editorialFont(size: 26, weight: .semibold))
+                Text("Orkyn 检测了这台 Mac，下面是需要安装的内容。全部由 Orkyn 自动下载安装，不需要你另外装软件。")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Text(info.summary.isEmpty ? "" : info.summary).font(.callout.bold())
             }
@@ -346,7 +346,7 @@ struct SetupWizard: View {
                 Toggle(it.title, isOn: item.on).labelsHidden().toggleStyle(.checkbox)
             }
             Image(systemName: it.icon).foregroundStyle(Color.toolula).frame(width: 22)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(it.title).bold()
                     Spacer()
@@ -358,7 +358,7 @@ struct SetupWizard: View {
                     Text("\(st.stage)  \(Self.size(Double(st.bytes) / 1e9))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
                 if case .failed(let m) = it.status {
-                    Text(m).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    Text(m).font(.caption).foregroundStyle(PelorusTheme.danger).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
             }
         }
@@ -371,9 +371,9 @@ struct SetupWizard: View {
         switch s {
         case .waiting: Image(systemName: "circle").foregroundStyle(.secondary)
         case .running: ProgressView().controlSize(.small)
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live)
         case .skipped: Image(systemName: "minus.circle").foregroundStyle(.secondary)
-        case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber)
         }
     }
 
@@ -388,7 +388,7 @@ struct SetupWizard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("共需下载 \(Self.size(st.totalGB)) · 硬盘剩余 \(Self.size(free))").font(.callout).monospacedDigit()
                     if st.totalGB > free * 0.95 {
-                        Text("硬盘空间不够，请取消勾选一些项目").font(.caption).foregroundStyle(.red)
+                        Text("硬盘空间不够，请取消勾选一些项目").font(.caption).foregroundStyle(PelorusTheme.danger)
                     }
                 }
             }
@@ -406,13 +406,13 @@ struct SetupWizard: View {
                         st.start()
                     }
                 }
-                Button("完成") { close() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.toolula)
+                Button("完成") { close() }.keyboardShortcut(.defaultAction).buttonStyle(.pelorusPrimary)
             } else if st.items.isEmpty {
-                Button("完成") { close() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.toolula)
+                Button("完成") { close() }.keyboardShortcut(.defaultAction).buttonStyle(.pelorusPrimary)
             } else {
                 Button("以后再说") { close() }
                 Button("一键安装") { st.start() }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.toolula)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.pelorusPrimary)
                     .disabled(st.items.allSatisfy { !$0.on } || st.totalGB > SetupWizardState.freeGB * 0.95)
             }
         }

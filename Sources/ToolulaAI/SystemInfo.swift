@@ -179,7 +179,7 @@ final class SystemInfo: ObservableObject {
 struct UsageBar: View {
     let fraction: Double
     var height: CGFloat? = nil     // 设了就画成圆角粗条（主页大卡片用）
-    var color: Color { fraction > 0.9 ? .red : fraction > 0.75 ? .orange : .green }
+    var color: Color { fraction > 0.9 ? PelorusTheme.danger : fraction > 0.75 ? PelorusTheme.amber : PelorusTheme.accent }
     var body: some View {
         if let h = height {
             GeometryReader { g in
@@ -206,15 +206,15 @@ struct MachineBadge: View {
     }
 
     var compactBody: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 4) {
             Image(systemName: info.machine.contains("Book") ? "laptopcomputer" : "desktopcomputer").foregroundStyle(.secondary)
             Text(info.chip.replacingOccurrences(of: "Apple ", with: "")).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.6)
             Text(info.memory).font(.caption2).foregroundStyle(.secondary)
             UsageBar(fraction: info.usedGB / max(info.totalGB, 1))
-            Text("内存 \(Int(info.usedGB.rounded())) GB").font(.system(size: 9)).foregroundStyle(.secondary).monospacedDigit()
+            Text("内存 \(Int(info.usedGB.rounded())) GB").font(.system(size: 10)).foregroundStyle(.secondary).monospacedDigit()
             if let d = info.systemDisk {
-                UsageBar(fraction: d.usedFraction).padding(.top, 3)
-                Text("硬盘剩 \(SystemInfo.size(d.free))").font(.system(size: 9)).foregroundStyle(.secondary).monospacedDigit()
+                UsageBar(fraction: d.usedFraction).padding(.top, 4)
+                Text("硬盘剩 \(SystemInfo.size(d.free))").font(.system(size: 10)).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .help(helpText)

@@ -15,14 +15,12 @@ struct VideoView: View {
                            "A cat stretching on a sunny windowsill, curtains moving in the breeze"]
 
     var body: some View {
-        HStack(spacing: 0) {
-            if !store.items.isEmpty {
-                history.frame(width: 150)
-                Divider()
-            }
+        StudioWorkspace(hasHistory: !store.items.isEmpty, historyWidth: 150) {
+            history
+        } preview: {
             player
-            Divider()
-            settings.frame(width: 340)
+        } settings: {
+            settings
         }
         .task { models.scan(); await engine.check() }
         .onAppear { ComfyWarmup.enter("video") }
@@ -40,10 +38,10 @@ struct VideoView: View {
                 Button { NSWorkspace.shared.open(VideoStore.videosFolder) } label: { Image(systemName: "folder") }
                     .buttonStyle(.borderless).help(Text("在访达中打开视频文件夹")).accessibilityLabel(Text("在访达中打开视频文件夹"))
             }
-            .padding(.horizontal, 10).padding(.vertical, 9)
+            .padding(.horizontal, 12).padding(.vertical, 8)
             List(selection: $store.selected) {
                 ForEach(store.items) { v in
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         VideoThumb(path: v.path).frame(height: 70).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 5))
                         Text("\(String(format: "%.0f", v.seconds)) 秒 · \(v.model ?? "MiniMax H3")").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -72,7 +70,7 @@ struct VideoView: View {
     @ViewBuilder var player: some View {
         DarkCanvas {
             if store.running {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     if store.previewPath == nil, let live = store.livePreview {
                         Image(nsImage: live).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                             .frame(maxWidth: 640, maxHeight: 360)
@@ -97,7 +95,7 @@ struct VideoView: View {
                     PlayerView(url: URL(fileURLWithPath: v.path))
                         .id(v.id)
                         .aspectRatio(CGFloat(v.width) / CGFloat(max(v.height, 1)), contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
                         .shadow(color: .black.opacity(0.35), radius: 10)
                     Text(verbatim: v.prompt).font(.callout).foregroundStyle(.white.opacity(0.7)).lineLimit(2).textSelection(.enabled)
                         .multilineTextAlignment(.center)
@@ -114,7 +112,7 @@ struct VideoView: View {
                     VStack(spacing: 6) {
                         ForEach(Self.examples, id: \.self) { ex in
                             Button { store.prompt = ex } label: {
-                                Text(verbatim: ex).font(.caption).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 5)
+                                Text(verbatim: ex).font(.caption).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 4)
                                     .foregroundStyle(.white.opacity(0.8))
                                     .background(.white.opacity(0.08), in: Capsule())
                             }
@@ -142,7 +140,7 @@ struct VideoView: View {
                 Text("英文效果最好；可以加一行 Audio: 描述声音").font(.caption2).foregroundStyle(.secondary)
             }
             StepCard(number: 2, title: "首帧图片（可选）", icon: "photo") { EmptyView() } content: {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.15))
                         if let f = store.firstFrame, let img = NSImage(contentsOf: f) {
@@ -214,14 +212,14 @@ struct VideoView: View {
             }
         } footer: {
             if let e = store.error {
-                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)
+                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Button { GenQueue.shared.addVideos([store.prompt]) } label: {
                     Label(queue.busy ? "加入队列" : "生成视频", systemImage: queue.busy ? "text.badge.plus" : "film").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).tint(Color.toolula).controlSize(.large)
+                .buttonStyle(.pelorusPrimary).controlSize(.large)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(store.prompt.trimmingCharacters(in: .whitespaces).isEmpty || !models.isReady(models.selected))
                 Button { showBatch = true } label: { Image(systemName: "list.bullet.rectangle") }
@@ -243,7 +241,7 @@ struct VideoView: View {
     var engineLine: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Circle().fill(engine.online ? .green : .gray).frame(width: 7, height: 7)
+                Circle().fill(engine.online ? PelorusTheme.live : .gray).frame(width: 7, height: 7)
                 (engine.online ? Text("ComfyUI 在线（端口 \(String(engine.port))）") : Text("ComfyUI 未运行（生成时会自动在后台启动）"))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
@@ -255,11 +253,11 @@ struct VideoView: View {
             }
             if !ComfyEngine.installed {
                 HStack {
-                    Text("还没有视频引擎。设置向导可以一键安装（不需要另外装 ComfyUI）。").font(.caption).foregroundStyle(.orange)
+                    Text("还没有视频引擎。设置向导可以一键安装（不需要另外装 ComfyUI）。").font(.caption).foregroundStyle(PelorusTheme.amber)
                     Button("打开设置向导") { SetupWizardState.shared.show = true }.controlSize(.small)
                 }
             }
-            if let m = engine.message { Text(m).font(.caption).foregroundStyle(.orange) }
+            if let m = engine.message { Text(m).font(.caption).foregroundStyle(PelorusTheme.amber) }
         }
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct AutomationView: View {
+struct AutomationList: View {
     @EnvironmentObject var auto: AutomationStore
 
     static let templates: [AutomationTask] = [
@@ -13,38 +13,44 @@ struct AutomationView: View {
     ]
 
     var body: some View {
-        NavigationSplitView {
-            VStack(spacing: 0) {
-                Menu {
-                    Button("空白任务") { auto.add() }
-                    Divider()
-                    ForEach(Self.templates, id: \.name) { t in Button(String(localized: "模板：\(t.name)")) { auto.add(t) } }
-                } label: { Label("新建自动化", systemImage: "plus") }
-                    .padding(8)
-                List(selection: $auto.selected) {
-                    ForEach(auto.tasks) { t in
-                        HStack {
-                            Image(systemName: t.enabled ? "clock.badge.checkmark" : "clock").foregroundStyle(t.enabled ? .green : .secondary)
-                            VStack(alignment: .leading) {
-                                Text(t.name).lineLimit(1)
-                                Text(t.triggerText).font(.caption2).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if auto.runningTask == t.id { ProgressView().controlSize(.mini) }
-                        }.tag(t.id)
-                    }
+        VStack(spacing: 0) {
+            Menu {
+                Button("空白任务") { auto.add() }
+                Divider()
+                ForEach(Self.templates, id: \.name) { t in Button(String(localized: "模板：\(t.name)")) { auto.add(t) } }
+            } label: { Label("新建自动化", systemImage: "plus") }
+                .padding(8)
+            List(selection: $auto.selected) {
+                ForEach(auto.tasks) { t in
+                    HStack {
+                        Image(systemName: t.enabled ? "clock.badge.checkmark" : "clock").foregroundStyle(t.enabled ? PelorusTheme.live : .secondary)
+                        VStack(alignment: .leading) {
+                            Text(t.name).lineLimit(1)
+                            Text(t.triggerText).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if auto.runningTask == t.id { ProgressView().controlSize(.mini) }
+                    }.tag(t.id)
                 }
-                BackgroundToggle()
-                Toggle("登录 Mac 时自动打开（让自动化一直运行）", isOn: Binding(get: { auto.launchAtLogin }, set: { auto.setLaunchAtLogin($0) }))
-                    .font(.caption).padding(8)
             }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
-        } detail: {
+            .listStyle(.plain).scrollContentBackground(.hidden)
+            BackgroundToggle()
+            Toggle("登录 Mac 时自动打开（让自动化一直运行）", isOn: Binding(get: { auto.launchAtLogin }, set: { auto.setLaunchAtLogin($0) }))
+                .font(.caption).padding(8)
+        }
+    }
+}
+
+struct AutomationView: View {
+    @EnvironmentObject var auto: AutomationStore
+
+    var body: some View {
+        Group {
             if let id = auto.selected, auto.tasks.contains(where: { $0.id == id }) {
                 TaskEditor(taskId: id)
             } else {
                 VStack(spacing: 12) {
-                    Image(systemName: "clock.arrow.2.circlepath").font(.system(size: 44)).foregroundStyle(.green)
+                    Image(systemName: "clock.arrow.2.circlepath").font(.system(size: 44)).foregroundStyle(PelorusTheme.live)
                     Text("自动化").font(.title.bold())
                     Text("让本地 AI 按时间或在文件夹有新文件时自动干活。\nToolula AI 需要保持打开（可以设成登录时自动打开）。")
                         .multilineTextAlignment(.center).foregroundStyle(.secondary)
@@ -74,8 +80,8 @@ struct TaskEditor: View {
                         Label(String(localized: "「\(a.taskName)」想做一个超出允许范围的操作，允许吗？"), systemImage: "exclamationmark.shield").font(.headline)
                         Text(verbatim: a.summary).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                         HStack {
-                            Button("允许") { auto.answer(true) }.buttonStyle(.borderedProminent).tint(.green)
-                            Button("拒绝", role: .cancel) { auto.answer(false) }
+                            Button("允许") { auto.answer(a.id, true) }.buttonStyle(.pelorusPrimary)
+                            Button("拒绝", role: .cancel) { auto.answer(a.id, false) }
                         }
                     }
                     .padding(4)
@@ -156,7 +162,7 @@ struct TaskEditor: View {
                 (task.allowActions
                      ? Text("⚠️ AI 会在无人确认的情况下执行命令。只给你信任的任务打开，并在任务里写清楚不要删除文件。")
                      : Text("关闭时 AI 只能查看文件夹、读文件、修图和发通知，不能执行命令或改文件。"))
-                    .font(.caption).foregroundStyle(task.allowActions ? .orange : .secondary)
+                    .font(.caption).foregroundStyle(task.allowActions ? PelorusTheme.amber : .secondary)
                 if task.allowActions {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("只允许改动这些文件夹（不填 = 不限）")
@@ -214,7 +220,7 @@ struct RunRow: View {
                 MarkdownText(text: run.output)
                 HStack {
                     if let confirmTrial {
-                        Button("确认，以后正式执行") { confirmTrial() }.buttonStyle(.borderedProminent).tint(.green)
+                        Button("确认，以后正式执行") { confirmTrial() }.buttonStyle(.pelorusPrimary)
                     }
                     UndoButton(turn: run.id)
                 }
@@ -225,10 +231,10 @@ struct RunRow: View {
         } label: {
             HStack {
                 Image(systemName: run.trial == true ? "testtube.2" : run.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                    .foregroundStyle(run.trial == true ? .blue : run.ok ? .green : .red)
+                    .foregroundStyle(run.trial == true ? PelorusTheme.accentText : run.ok ? PelorusTheme.live : PelorusTheme.danger)
                 Text(run.date, format: .dateTime.month().day().hour().minute())
-                if run.trial == true { Text("试运行").font(.caption).foregroundStyle(.blue) }
-                if (run.attempts ?? 1) > 1 { Text("重试过").font(.caption).foregroundStyle(.orange) }
+                if run.trial == true { Text("试运行").font(.caption).foregroundStyle(PelorusTheme.accentText) }
+                if (run.attempts ?? 1) > 1 { Text("重试过").font(.caption).foregroundStyle(PelorusTheme.amber) }
                 Text(run.output.replacingOccurrences(of: "\n", with: " ")).lineLimit(1).foregroundStyle(.secondary)
             }
         }

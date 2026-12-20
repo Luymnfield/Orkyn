@@ -6,64 +6,19 @@ struct ContentView: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
-        HStack(spacing: 0) {
-            if !store.photos.isEmpty {
-                FilmstripView().frame(width: 104)
-                Divider()
+        VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                photoActionBar.fixedSize(horizontal: true, vertical: false)
+                photoActionBar.labelStyle(.iconOnly)
             }
-            ViewerView()
-            Divider()
-            InspectorView().frame(width: 330)
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Button { openPanel(store) } label: { Label("添加照片", systemImage: "plus") }
-                    .help("添加照片或文件夹（也可以直接拖进窗口）")
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
-                Toggle(isOn: Binding(get: { store.eraseMode }, set: { on in
-                    store.eraseMode = on
-                    if on { store.viewMode = .after }
-                })) { Label("AI 消除", systemImage: "eraser") }
-                    .toggleStyle(.button)
-                    .labelStyle(.titleAndIcon)
-                    .disabled(store.current == nil)
-                    .help("用笔刷涂掉路人、杂物、电线，AI 自动补上背景")
-                Menu {
-                    ForEach(MaskKind.allCases) { k in
-                        Button { store.addLocal(k) } label: { Label(k.label, systemImage: k.icon) }
-                    }
-                } label: { Label("局部", systemImage: "circle.lefthalf.filled") }
-                    .labelStyle(.titleAndIcon)
-                    .disabled(store.current == nil)
-                    .help("只调某一块：人脸、皮肤、眼睛、天空、背景…")
-                Menu {
-                    Button("导出 JPEG（原尺寸）…") { store.exportJPEG(maxSide: nil) }
-                    Button("导出 JPEG（长边 2048，适合发图）…") { store.exportJPEG(maxSide: 2048) }
-                    Divider()
-                    Button("存成 Lightroom / Photoshop 预设…") { store.savePresetForAdobe() }
-                    Button("导出 LUT（Photoshop / Luminar / 视频软件通用）") { store.exportLUT() }
-                } label: { Label("导出", systemImage: "square.and.arrow.up") }
-                    .labelStyle(.titleAndIcon)
-                    .disabled(store.selection.isEmpty || store.working)
-                Menu {
-                    Button("AI 选片（打分、找废片）") { store.cull() }
-                    Button("AI 关键词和描述") { store.tag() }
-                    Divider()
-                    Button("整组对齐到当前照片（风格相同，曝光和白平衡逐张对齐）") { store.matchGroupToCurrent() }
-                        .disabled(store.selection.count < 2)
-                    Button("把选中的包围曝光合成 HDR") { store.mergeHDR() }
-                        .disabled(store.selection.count < 2)
-                    Divider()
-                    ForEach(EditorApp.allCases) { app in
-                        Button { store.send(to: app) } label: {
-                            Label { Text(app.menuTitle) } icon: { Image(nsImage: app.icon) }
-                        }
-                        .disabled(!app.installed)
-                    }
-                } label: { Label("更多", systemImage: "ellipsis.circle") }
-                    .disabled(store.selection.isEmpty || store.working)
-                    .help("AI 选片、关键词、发送到其他软件")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Divider().hidden().overlay(PelorusTheme.border)
+            StudioWorkspace(hasHistory: !store.photos.isEmpty, historyWidth: 104, settingsWidth: 330) {
+                FilmstripView()
+            } preview: {
+                ViewerView()
+            } settings: {
+                InspectorView()
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -78,8 +33,8 @@ struct ContentView: View {
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Color(nsColor: .windowBackgroundColor))
-                .overlay(alignment: .top) { Divider() }
+                .background(PelorusTheme.sidebar)
+                .overlay(alignment: .top) { Divider().hidden().overlay(PelorusTheme.border) }
             }
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -91,6 +46,81 @@ struct ContentView: View {
         } message: {
             Text(store.alert ?? "")
         }
+    }
+
+    private var photoActionBar: some View {
+        HStack(spacing: 8) {
+            Button { openPanel(store) } label: {
+                Label("添加照片", systemImage: "plus")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help("添加照片或文件夹（也可以直接拖进窗口）")
+
+            Spacer()
+
+            Toggle(isOn: Binding(get: { store.eraseMode }, set: { on in
+                store.eraseMode = on
+                if on { store.viewMode = .after }
+            })) {
+                Label("AI 消除", systemImage: "eraser")
+            }
+            .toggleStyle(.button)
+            .controlSize(.small)
+            .disabled(store.current == nil)
+            .help("用笔刷涂掉路人、杂物、电线，AI 自动补上背景")
+
+            Menu {
+                ForEach(MaskKind.allCases) { k in
+                    Button { store.addLocal(k) } label: { Label(k.label, systemImage: k.icon) }
+                }
+            } label: {
+                Label("局部", systemImage: "circle.lefthalf.filled")
+            }
+            .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
+            .controlSize(.small)
+            .disabled(store.current == nil)
+            .help("只调某一块：人脸、皮肤、眼睛、天空、背景…")
+
+            Menu {
+                Button("导出 JPEG（原尺寸）…") { store.exportJPEG(maxSide: nil) }
+                Button("导出 JPEG（长边 2048，适合发图）…") { store.exportJPEG(maxSide: 2048) }
+                Divider()
+                Button("存成 Lightroom / Photoshop 预设…") { store.savePresetForAdobe() }
+                Button("导出 LUT（Photoshop / Luminar / 视频软件通用）") { store.exportLUT() }
+            } label: {
+                Label("导出", systemImage: "square.and.arrow.up")
+            }
+            .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
+            .controlSize(.small)
+            .disabled(store.selection.isEmpty || store.working)
+
+            Menu {
+                Button("AI 选片（打分、找废片）") { store.cull() }
+                Button("AI 关键词和描述") { store.tag() }
+                Divider()
+                Button("整组对齐到当前照片（风格相同，曝光和白平衡逐张对齐）") { store.matchGroupToCurrent() }
+                    .disabled(store.selection.count < 2)
+                Button("把选中的包围曝光合成 HDR") { store.mergeHDR() }
+                    .disabled(store.selection.count < 2)
+                Divider()
+                ForEach(EditorApp.allCases) { app in
+                    Button { store.send(to: app) } label: {
+                        Label { Text(app.menuTitle) } icon: { Image(nsImage: app.icon) }
+                    }
+                    .disabled(!app.installed)
+                }
+            } label: {
+                Label("更多", systemImage: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
+            .controlSize(.small)
+            .disabled(store.selection.isEmpty || store.working)
+            .help("AI 选片、关键词、发送到其他软件")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(PelorusTheme.canvas)
     }
 }
 
@@ -123,7 +153,7 @@ struct FilmstripView: View {
             } label: {
                 Label(store.filter.rawValue.locKey, systemImage: "line.3.horizontal.decrease").font(.caption)
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
             .fixedSize()
             .padding(.vertical, 8)
             .help("筛选：全部 / 精选 / 隐藏废片")
@@ -143,7 +173,7 @@ struct FilmstripView: View {
 
             Text("\(store.visiblePhotos.count) 张").font(.caption2).foregroundStyle(.secondary).padding(.vertical, 6)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PelorusTheme.sidebar)
     }
 }
 
@@ -168,14 +198,14 @@ struct ThumbCell: View {
         .opacity(item.reject ? 0.4 : 1)
         .overlay(alignment: .bottomLeading) {
             if item.stars > 0 {
-                Text(String(repeating: "★", count: item.stars)).font(.system(size: 8)).foregroundStyle(.yellow)
-                    .padding(.horizontal, 3).padding(.vertical, 1).background(.black.opacity(0.55), in: Capsule()).padding(3)
+                Text(String(repeating: "★", count: item.stars)).font(.system(size: 10)).foregroundStyle(PelorusTheme.amber)
+                    .padding(.horizontal, 4).padding(.vertical, 1).background(.black.opacity(0.55), in: Capsule()).padding(4)
             }
         }
         .overlay(alignment: .topTrailing) {
             if item.ai != nil || !item.portrait.isEmpty {
-                Image(systemName: "wand.and.stars").font(.system(size: 9, weight: .semibold)).foregroundStyle(.white)
-                    .padding(3).background(Color.toolula.opacity(0.9), in: Circle()).padding(3)
+                Image(systemName: "wand.and.stars").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
+                    .padding(4).background(Color.toolula.opacity(0.9), in: Circle()).padding(4)
             }
         }
         .frame(maxWidth: .infinity)
@@ -202,9 +232,9 @@ struct ViewerView: View {
                 VStack {
                     Spacer()
                     if store.eraseMode {
-                        EraseBar(item: item).padding(.bottom, 50)
+                        EraseBar(item: item).padding(.bottom, 48)
                     } else {
-                        ViewModeBar(holdOriginal: holdOriginal).padding(.bottom, 14)
+                        ViewModeBar(holdOriginal: holdOriginal).padding(.bottom, 16)
                     }
                 }
             } else {
@@ -235,7 +265,7 @@ struct ViewModeBar: View {
             ForEach(ViewMode.allCases) { m in
                 let on = holdOriginal ? m == .before : store.viewMode == m
                 Button { store.viewMode = m } label: {
-                    Text(label(m)).font(.caption).padding(.horizontal, 11).padding(.vertical, 5)
+                    Text(label(m)).font(.caption).padding(.horizontal, 12).padding(.vertical, 4)
                         .foregroundStyle(on ? Color.white : Color.white.opacity(0.7))
                         .background(on ? Color.white.opacity(0.18) : .clear, in: Capsule())
                         .contentShape(Capsule())
@@ -244,7 +274,7 @@ struct ViewModeBar: View {
             }
             Text("按住 \\ 看原图").font(.caption2).foregroundStyle(.white.opacity(0.45)).padding(.horizontal, 8)
         }
-        .padding(3)
+        .padding(4)
         .background(Color(white: 0.22), in: Capsule())
         .overlay(Capsule().stroke(.white.opacity(0.08)))
     }
@@ -263,17 +293,17 @@ struct EmptyDropView: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "photo.on.rectangle.angled").font(.system(size: 46, weight: .light)).foregroundStyle(.white.opacity(0.55))
+        VStack(spacing: 16) {
+            Image(systemName: "photo.on.rectangle.angled").font(.system(size: 44, weight: .light)).foregroundStyle(.white.opacity(0.55))
             Text("把照片拖到这里开始修图").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
             Text("支持 RAW、JPEG、HEIC，也可以拖入整个文件夹").font(.callout).foregroundStyle(.white.opacity(0.55))
-            Button { openPanel(store) } label: { Text("选择照片…").padding(.horizontal, 10) }
-                .buttonStyle(.borderedProminent).tint(Color.toolula).controlSize(.large)
+            Button { openPanel(store) } label: { Text("选择照片…").padding(.horizontal, 12) }
+                .buttonStyle(.pelorusPrimary).controlSize(.large)
                 .padding(.top, 4)
         }
         .padding(40)
         .frame(maxWidth: 460)
-        .background(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6])))
+        .background(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6])))
     }
 }
 
@@ -325,7 +355,7 @@ struct CompareView: View {
                 .shadow(color: .black.opacity(0.25), radius: 8)
             } else if item.status == String(localized: "无法读取") {
                 VStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(PelorusTheme.amber)
                     Text("无法读取这张照片（macOS 不支持这个格式，或文件已损坏）").foregroundStyle(.secondary)
                 }.frame(width: geo.size.width, height: geo.size.height)
             } else {
@@ -335,7 +365,7 @@ struct CompareView: View {
     }
 
     func tag(_ s: String) -> some View {
-        Text(verbatim: s).font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
+        Text(verbatim: s).font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 4)
             .background(.black.opacity(0.5)).foregroundStyle(.white).clipShape(Capsule()).padding(.horizontal, 8)
     }
 
@@ -403,10 +433,10 @@ struct EraseBar: View {
                 }
             }
             .font(.caption).foregroundStyle(.white)
-            .padding(.horizontal, 10).padding(.vertical, 4)
+            .padding(.horizontal, 12).padding(.vertical, 4)
             .background(.black.opacity(0.55), in: Capsule())
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(.secondary)
                 Slider(value: $store.eraseBrush, in: 0.006...0.08).frame(width: 110)
                     .help(Text("笔刷大小"))
@@ -417,12 +447,12 @@ struct EraseBar: View {
                 Button { store.undoErase() } label: { Image(systemName: "arrow.uturn.backward") }
                     .help(Text("撤销上一次消除")).accessibilityLabel(Text("撤销上一次消除")).disabled(item.patches.isEmpty || store.erasing)
                 Button { store.eraseNow() } label: { Label("消除", systemImage: "eraser").fixedSize() }
-                    .buttonStyle(.borderedProminent).tint(Color.toolula)
+                    .buttonStyle(.pelorusPrimary)
                     .disabled(store.eraseStrokes.isEmpty || store.erasing)
                     .keyboardShortcut(.return, modifiers: [])
                 Button("完成") { store.eraseMode = false }.fixedSize()
             }
-            .padding(.horizontal, 14).padding(.vertical, 8)
+            .padding(.horizontal, 16).padding(.vertical, 8)
             .background(.regularMaterial, in: Capsule())
             .shadow(radius: 6)
         }

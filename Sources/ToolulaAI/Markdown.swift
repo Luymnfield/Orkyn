@@ -30,7 +30,8 @@ enum MarkdownParser {
         return parse(lines: lines[...])
     }
 
-    static func parse(lines: ArraySlice<String>) -> [MDBlock] {
+    static func parse(lines: ArraySlice<String>, depth: Int = 0) -> [MDBlock] {
+        guard depth < 16 else { return [.paragraph(lines.joined(separator: "\n"))] }
         var out: [MDBlock] = []
         var para: [String] = []
         func flush() {
@@ -114,7 +115,7 @@ enum MarkdownParser {
                     if s.hasPrefix(" ") { s = s.dropFirst() }
                     inner.append(String(s)); j += 1
                 }
-                out.append(.quote(parse(lines: inner[...])))
+                out.append(.quote(parse(lines: inner[...], depth: depth + 1)))
                 i = j
                 continue
             }
@@ -448,7 +449,8 @@ enum SyntaxHighlighter {
                 out.append((i..<e, isKey ? .key : .string)); i = e; continue
             }
             if c.isNumber, i == code.startIndex || !(code[code.index(before: i)].isLetter || code[code.index(before: i)] == "_") {
-                var j = i
+                // Some Unicode numbers (such as ①) are not hex digits. Always consume the first character.
+                var j = code.index(after: i)
                 while j < end, code[j].isHexDigit || code[j] == "." || code[j] == "x" || code[j] == "_" { j = code.index(after: j) }
                 out.append((i..<j, .number)); i = j; continue
             }
@@ -572,7 +574,7 @@ struct MDBlockView: View {
                 }
             }
         case .quote(let inner):
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
                 RoundedRectangle(cornerRadius: 2).fill(Color.toolula.opacity(0.6)).frame(width: 3)
                 MDBlocksView(blocks: inner).foregroundStyle(.secondary)
             }
@@ -620,18 +622,18 @@ struct CodeBlockView: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text("复制代码"))
             }
-            .padding(.horizontal, 10).padding(.vertical, 5)
+            .padding(.horizontal, 12).padding(.vertical, 4)
             .background(Color.primary.opacity(0.05))
             ScrollView(.horizontal) {
                 Text(SyntaxHighlighter.highlight(code, lang: lang))
                     .font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled)
-                    .padding(10)
+                    .padding(12)
             }
         }
         .background(Color.black.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.08)))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.08)))
     }
 }
 
@@ -676,7 +678,7 @@ struct MDTableView: View {
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(minWidth: 40, maxWidth: 360, alignment: alignment(i))
-            .padding(.horizontal, 10).padding(.vertical, 6)
+            .padding(.horizontal, 12).padding(.vertical, 6)
             .overlay(alignment: .trailing) { if i < header.count - 1 { Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 1) } }
     }
 }

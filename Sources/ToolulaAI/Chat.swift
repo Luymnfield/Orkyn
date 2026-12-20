@@ -63,7 +63,7 @@ enum Agent {
         // 所以不变的内容放前面, 会变的 (记忆、技能、日期、电脑和磁盘空间、工作目录) 放最后; 时间只精确到天。
         // 新对话第一次要全部读一遍 (qwen3.8-27b 约 160 token/秒), 所以写得尽量短。
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd EEEE"; f.locale = Locale(identifier: "zh_CN")
-        var s = "你是 Toolula Core，运行在用户 Mac 本机的离线 AI 助手。默认用\(Lang.aiLanguage)回答（用户用别的语言就跟随），简洁清楚，可用 Markdown。"
+        var s = "你是 Orkyn，运行在用户 Mac 本机的离线 AI 助手。默认用\(Lang.aiLanguage)回答（用户用别的语言就跟随），简洁清楚，可用 Markdown。"
         if tools {
             s += """
 
@@ -217,7 +217,8 @@ enum SystemInfoSnapshot {
 // MARK: - 对话页的状态
 
 struct PendingApproval: Identifiable {
-    let id = UUID()
+    let id: UUID
+    var mailboxID: String { "approval-" + id.uuidString }
     let conversationId: UUID
     let call: ToolCall
     let summary: String
@@ -242,15 +243,21 @@ final class ChatStore: ObservableObject {
     @Published var conversations: [Conversation] = []
     @Published var selected: UUID?
     @Published var running: Set<UUID> = []
-    @Published var approval: PendingApproval?
+    @Published private(set) var approvals: [PendingApproval] = []
+
+    func approval(for conversation: UUID) -> PendingApproval? {
+        approvals.first { $0.conversationId == conversation }
+    }
     @Published var compressing: Set<UUID> = []
     let live = LiveStream()
     @Published var contextLimits: [String: Int] = [:]     // 模型 id -> 上下文长度 (token)
     weak var photoStore: Store?
     private var tasks: [UUID: Task<Void, Never>] = [:]
     let storage: ConversationStorage
+    private let syncCoreIndex: Bool
 
     init(root: URL? = nil) {
+        syncCoreIndex = (root == nil)
         storage = root.map { ConversationStorage(root: $0) } ?? ConversationStorage(dir: AppPaths.chats, backups: AppPaths.backups, legacy: AppPaths.dataFile("conversations.json"))
         let list = storage.load()
         // 启动时清掉没说过话的空对话
@@ -265,6 +272,7 @@ final class ChatStore: ObservableObject {
     func save() {
         storage.save(conversations)
         SpotlightIndex.schedule(conversations)
+        if syncCoreIndex { CoreBridge.shared.indexConversations(conversations) }
     }
 
     var current: Conversation? { conversations.first { $0.id == selected } }
@@ -274,7 +282,7 @@ final class ChatStore: ObservableObject {
     @discardableResult
     func newConversation() -> UUID {
         // 已经有一个空对话就直接用它, 不再堆一堆"新对话"
-        if let empty = conversations.first(where: { $0.messages.isEmpty && !running.contains($0.id) }) {
+        if let empty = conversations.first(where: { $0.messages.isEmpty && $0.workDir == NSHomeDirectory() && !running.contains($0.id) }) {
             selected = empty.id
             return empty.id
         }
@@ -289,6 +297,7 @@ final class ChatStore: ObservableObject {
         stop(id)
         conversations.removeAll { $0.id == id }
         if selected == id { selected = conversations.first?.id }
+        if syncCoreIndex { CoreBridge.shared.removeConversation(id: id) }
         save()
     }
 
@@ -314,7 +323,7 @@ final class ChatStore: ObservableObject {
     func stop(_ id: UUID) {
         tasks[id]?.cancel()
         tasks[id] = nil
-        if let a = approval, a.conversationId == id { approval = nil; a.continuation.resume(returning: false) }
+        for request in approvals where request.conversationId == id { answerApproval(request.id, false) }
         running.remove(id)
     }
 
@@ -597,7 +606,7 @@ final class ChatStore: ObservableObject {
         return (r.ok ? "" : "（子助手没能完成）") + String(r.text.prefix(6000)) + "\n（子助手用了 \(r.steps) 步）"
     }
 
-    /// 做了一分钟以上的任务, 用户不在看 Toolula Core 时发通知
+    /// 做了一分钟以上的任务, 用户不在看 Orkyn 时发通知
     private func notifyIfLong(_ id: UUID, started: Date) {
         Notifier.requestPermission()
         guard Date().timeIntervalSince(started) > 60, !NSApp.isActive || selected != id,
@@ -614,7 +623,7 @@ final class ChatStore: ObservableObject {
         }
     }
 
-    /// 任务中途停下了 (退出了 Toolula Core、步数用完): 返回给用户看的说明, 没停在半路就返回 nil
+    /// 任务中途停下了 (退出了 Orkyn、步数用完): 返回给用户看的说明, 没停在半路就返回 nil
     static func interrupted(_ c: Conversation) -> String? {
         guard let last = c.messages.last else { return nil }
         if last.paused == true { return String(localized: "任务做到一半，步数用完先停下了。") }
@@ -635,7 +644,7 @@ final class ChatStore: ObservableObject {
             guard let i = c.messages.lastIndex(where: { $0.role == "assistant" && !$0.toolCalls.isEmpty }) else { return }
             let done = Set(c.messages[(i + 1)...].compactMap(\.toolCallId))
             for call in c.messages[i].toolCalls where !done.contains(call.id) {
-                c.messages.append(ChatMessage(role: "tool", text: "（Toolula Core 中途退出了，这一步没有执行）", toolCallId: call.id, toolName: call.name))
+                c.messages.append(ChatMessage(role: "tool", text: "（Orkyn 中途退出了，这一步没有执行）", toolCallId: call.id, toolName: call.name))
             }
         }
         selected = id
@@ -793,27 +802,37 @@ final class ChatStore: ObservableObject {
         contextLimits[model] = await ModelManager.shared.contextLimit(model)
     }
 
-    private func askApproval(_ id: UUID, _ call: ToolCall, _ summary: String) async -> Bool {
-        if conversations.first(where: { $0.id == id })?.autoApprove == true { return true }
+    func askApproval(_ id: UUID, _ call: ToolCall, _ summary: String) async -> Bool {
+        guard !Task.isCancelled, let conversation = conversations.first(where: { $0.id == id }) else { return false }
+        if conversation.autoApprove { return true }
         selected = id
-        return await withCheckedContinuation { cont in
-            approval = PendingApproval(conversationId: id, call: call, summary: summary, continuation: cont)
+        let requestID = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { cont in
+                approvals.append(PendingApproval(id: requestID, conversationId: id, call: call, summary: summary, continuation: cont))
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.answerApproval(requestID, false) }
         }
     }
 
-    func answerApproval(_ allow: Bool, always: Bool = false) {
-        guard let a = approval else { return }
-        approval = nil
-        if always { update(a.conversationId) { $0.autoApprove = true }; save() }
-        a.continuation.resume(returning: allow)
+    func answerApproval(_ requestID: UUID, _ allow: Bool, always: Bool = false) {
+        guard let index = approvals.firstIndex(where: { $0.id == requestID }) else { return }
+        let request = approvals.remove(at: index)
+        if always && allow { update(request.conversationId) { $0.autoApprove = true }; save() }
+        if syncCoreIndex {
+            try? CoreBridge.shared.database?.resolveMailboxMessage(id: request.mailboxID, resolution: allow ? "approved" : "rejected")
+            FleetOrchestrator.shared.reload()
+        }
+        request.continuation.resume(returning: allow)
     }
 }
 
 
-/// 项目说明: 工作目录 (和它上面直到主目录的各层) 里的 TOOLULA.md, 每次对话自动带上。
-/// 工作目录里没有 TOOLULA.md 时, 也认 AGENTS.md / CLAUDE.md (别的 AI 工具写的同类说明)。
+/// 项目说明: 工作目录 (和它上面直到主目录的各层) 里的 ORKYN.md / TOOLULA.md, 每次对话自动带上。
+/// 工作目录里没有 ORKYN.md / TOOLULA.md 时, 也认 AGENTS.md / CLAUDE.md (别的 AI 工具写的同类说明)。
 enum ProjectNotes {
-    static let names = ["TOOLULA.md", "AGENTS.md", "CLAUDE.md"]
+    static let names = ["ORKYN.md", "PELORUS.md", "TOOLULA.md", "AGENTS.md", "CLAUDE.md"]
 
     /// 找到的说明文件 (近的在后面)
     static func files(workDir: String) -> [URL] {
@@ -823,7 +842,7 @@ enum ProjectNotes {
         var out: [URL] = []
         var first = true
         while true {
-            let candidates = first ? names : ["TOOLULA.md"]
+            let candidates = first ? names : ["ORKYN.md", "PELORUS.md", "TOOLULA.md"]
             if let f = candidates.map({ dir.appendingPathComponent($0) }).first(where: { fm.fileExists(atPath: $0.path) }) { out.insert(f, at: 0) }
             first = false
             if dir.path == home || dir.path == "/" || !dir.path.hasPrefix(home) { break }

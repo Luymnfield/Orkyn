@@ -1,80 +1,81 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct ChatView: View {
+struct ChatHistoryList: View {
     @EnvironmentObject var chat: ChatStore
     @State private var confirmDeleteAll = false
-    @State private var query = ""
-
-    /// 搜索时: (对话, 命中的片段); 不搜索时全部
-    var shown: [(Conversation, String)] {
-        chat.conversations.compactMap { c in ChatSearch.match(c, query).map { (c, $0) } }
-    }
+    var shown: [Conversation] { chat.conversations.filter { !$0.messages.isEmpty || chat.running.contains($0.id) } }
 
     var body: some View {
-        NavigationSplitView {
-            VStack(spacing: 0) {
-                Button { chat.newConversation() } label: {
-                    Label("新对话", systemImage: "square.and.pencil").frame(maxWidth: .infinity)
-                }
-                .controlSize(.large)
-                .focusEffectDisabled()
-                .padding(8)
-                List(selection: $chat.selected) {
-                    ForEach(shown, id: \.0.id) { c, hit in
-                        VStack(alignment: .leading, spacing: 2) {
-                            ConversationRow(conversation: c, running: chat.running.contains(c.id)) { chat.delete(c.id) }
-                            if !hit.isEmpty {
-                                Text(hit).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                            }
-                        }
-                        .tag(c.id)
-                        .contextMenu {
-                            Button("导出为 Markdown…") { ChatExport.save(c, pdf: false) }
-                            Button("导出为 PDF…") { ChatExport.save(c, pdf: true) }
-                            Divider()
-                            Button("删除对话", role: .destructive) { chat.delete(c.id) }
-                            Divider()
-                            Button("删除所有空对话") { chat.deleteEmpty() }
-                        }
-                    }
-                    if !query.isEmpty && shown.isEmpty {
-                        Text("没有找到包含「\(query)」的对话").font(.callout).foregroundStyle(.secondary)
+        VStack(spacing: 0) {
+            HStack {
+                Text("最近的对话").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                Spacer()
+            }.padding(.horizontal, 16).padding(.bottom, 6)
+            List(selection: $chat.selected) {
+                ForEach(shown) { c in
+                    ConversationRow(conversation: c, running: chat.running.contains(c.id)) { chat.delete(c.id) }
+                    .tag(c.id)
+                    .contextMenu {
+                        Button("导出为 Markdown…") { ChatExport.save(c, pdf: false) }
+                        Button("导出为 PDF…") { ChatExport.save(c, pdf: true) }
+                        Divider()
+                        Button("删除对话", role: .destructive) { chat.delete(c.id) }
+                        Divider()
+                        Button("删除所有空对话") { chat.deleteEmpty() }
                     }
                 }
-                .listStyle(.sidebar)
-                .searchable(text: $query, placement: .sidebar, prompt: Text("搜索对话"))
-                .onDeleteCommand { if let id = chat.selected { chat.delete(id) } }
+            }
+            .overlay(alignment: .topLeading) {
+                if shown.isEmpty {
+                    Text("还没有对话").font(.callout).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 16).padding(.top, 6)
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .onDeleteCommand { if let id = chat.selected { chat.delete(id) } }
 
-                if !chat.conversations.isEmpty {
-                    HStack {
-                        Text("\(chat.conversations.count) 个对话").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Menu {
-                            Button("删除所有空对话") { chat.deleteEmpty() }
-                            Button("删除全部对话…", role: .destructive) { confirmDeleteAll = true }
-                        } label: { Image(systemName: "trash") }
-                        .accessibilityLabel(Text("删除对话"))
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
-                        .help(Text("删除对话"))
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+            if !shown.isEmpty {
+                HStack {
+                    Text(verbatim: String(shown.count)).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Menu {
+                        Button("删除所有空对话") { chat.deleteEmpty() }
+                        Button("删除全部对话…", role: .destructive) { confirmDeleteAll = true }
+                    } label: { Image(systemName: "trash") }
+                    .accessibilityLabel(Text("删除对话"))
+                    .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help(Text("删除对话"))
                 }
+                .padding(.horizontal, 12).padding(.vertical, 8)
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
-            .confirmationDialog(Text("删除全部 \(chat.conversations.count) 个对话？"), isPresented: $confirmDeleteAll) {
-                Button("删除全部", role: .destructive) { chat.deleteAll() }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text("删除后无法恢复。")
-            }
-        } detail: {
+        }
+        .confirmationDialog(Text("删除全部 \(chat.conversations.count) 个对话？"), isPresented: $confirmDeleteAll) {
+            Button("删除全部", role: .destructive) { chat.deleteAll() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("删除后无法恢复。")
+        }
+    }
+}
+
+struct ChatView: View {
+    @EnvironmentObject var chat: ChatStore
+
+    var body: some View {
+        Group {
             if let c = chat.current {
-                ConversationView(conversationId: c.id)
+                ConversationView(conversationId: c.id, inWorkbench: false).id(c.id)
             } else {
-                EmptyChat()
+                Color.clear.task {
+                    if chat.current == nil {
+                        if let first = chat.conversations.first(where: { !$0.messages.isEmpty }) {
+                            chat.selected = first.id
+                        } else { chat.newConversation() }
+                    }
+                }
             }
         }
     }
@@ -110,24 +111,13 @@ struct ConversationRow: View {
     }
 }
 
-struct EmptyChat: View {
-    @EnvironmentObject var chat: ChatStore
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "bubble.left.and.text.bubble.right").font(.system(size: 48)).foregroundStyle(.green)
-            Text("Toolula Core").font(.largeTitle.bold())
-            MachineBadge().frame(width: 320)
-            Text("完全在本机运行的 AI：聊天、执行命令、整理文件、修图、自动化").foregroundStyle(.secondary)
-            Button("开始新对话") { chat.newConversation() }.controlSize(.large)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
 struct ConversationView: View {
     @EnvironmentObject var chat: ChatStore
     @ObservedObject var models = ModelManager.shared
+    @ObservedObject var workbench = WorkbenchState.shared
     let conversationId: UUID
+    var inWorkbench: Bool = false
+    var branchName: String? = nil
     @State private var input = ""
     @State private var images: [String] = []
     @State private var docs: [DocAttachment] = []
@@ -138,58 +128,138 @@ struct ConversationView: View {
     var isRunning: Bool { chat.running.contains(conversationId) }
 
     var body: some View {
+        let isEmptyChat = conv?.messages.filter({ $0.hidden != true }).isEmpty ?? true
         VStack(spacing: 0) {
-            messagesView
-            Divider()
-            composer
+            if isEmptyChat {
+                heroEmptyView
+            } else {
+                messagesView
+                composer
+            }
         }
-        .toolbar { toolbarContent }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background(PelorusTheme.canvas)
         .onDrop(of: [.fileURL], isTargeted: nil) { p in
             loadURLs(p) { urls in addFiles(urls) }
             return true
         }
+        .task(id: conv?.model) { if let m = conv?.model { await chat.refreshContextLimit(m) } }
+        .task(id: "\(conversationId)|\(conv?.model ?? "")|\(conv?.agent ?? false)") {
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { chat.warmUp(conversationId) }
+        }
     }
 
-    // MARK: 工具栏
+    private var heroEmptyView: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 24)
 
-    @ToolbarContentBuilder
-    var toolbarContent: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            if let conv {
-                Picker("模型", selection: Binding(get: { conv.model }, set: { v in chat.update(conversationId) { $0.model = v }; chat.save() })) {
-                    ForEach(models.chatModels) { m in
-                        Text(m.displayName + (m.vision ? " 👁" : "") + (m.loaded ? " ●" : "") + (m.isCloud ? " ☁︎" : "")).tag(m.id)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    PelorusMark(size: 30)
+                    Text("Orkyn，接下来做什么？")
+                        .font(TypeScale.greeting)
+                        .foregroundStyle(PelorusTheme.ink)
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.bottom, 6)
+
+                if inWorkbench && !workbench.changedFiles.isEmpty {
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.triangle.branch")
+                            .font(.caption)
+                            .foregroundStyle(PelorusTheme.accentText)
+                        Text("\(workbench.changedFiles.count) 个文件存在未提交变更 · 引擎就绪")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("查看更改") {
+                            workbench.openInspector(.changes)
+                        }
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                        .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
+                        .buttonStyle(.plain)
                     }
-                    if models.model(conv.model) == nil { Text(conv.model).tag(conv.model) }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(PelorusTheme.border))
                 }
-                .frame(width: 220)
-                .help("选择这个对话用的本地模型（👁=能看图，●=已加载）")
-                .accessibilityLabel(Text("模型"))
 
-                Picker("思考", selection: Binding(get: { conv.reasoning }, set: { v in chat.update(conversationId) { $0.reasoning = v } })) {
-                    Text("不思考（快）").tag("none"); Text("思考：低").tag("low"); Text("思考：中").tag("medium"); Text("思考：高").tag("high")
-                }
-                .frame(width: 130)
-                .accessibilityLabel(Text("思考"))
+                composerBox
+                composerFooterControls
 
-                Toggle(isOn: Binding(get: { conv.agent }, set: { v in chat.update(conversationId) { $0.agent = v } })) {
-                    Label("可执行操作", systemImage: "hammer")
-                }
-                .toggleStyle(.button)
-                .help("打开后 AI 可以执行命令、读写文件、修图（每条命令会先问你）")
+                heroWorkQueue
+                    .padding(.top, 12)
+            }
+            .frame(maxWidth: 660)
+            .padding(.horizontal, 32)
 
-                ComputerControlButton()
+            Spacer(minLength: 48)
+        }
+    }
 
+    @ViewBuilder
+    private var heroWorkQueue: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            let activeWorkers = inWorkbench ? workbench.worktrees.filter { $0.status == .working || $0.status == .inReview } : []
+            ForEach(activeWorkers.prefix(2)) { wt in
                 Button {
-                    let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false
-                    p.directoryURL = URL(fileURLWithPath: conv.workDir)
-                    if p.runModal() == .OK, let u = p.url { chat.update(conversationId) { $0.workDir = u.path }; chat.save() }
+                    workbench.selectedWorktreeId = wt.id
                 } label: {
-                    Label((conv.workDir as NSString).lastPathComponent, systemImage: "folder")
+                    HStack(spacing: 8) {
+                        Image(systemName: "bubble.left.and.text.bubble.right")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("进行中")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(PelorusTheme.amber)
+                        Text(verbatim: wt.displayName ?? wt.name)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
                 }
-                .help("工作目录：\(conv.workDir)")
+                .buttonStyle(.plain)
+            }
+
+            if inWorkbench && !workbench.changedFiles.isEmpty {
+                Button {
+                    workbench.openInspector(.changes)
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.triangle.branch")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("继续未提交的工作")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if activeWorkers.isEmpty && (!inWorkbench || workbench.changedFiles.isEmpty) {
+                let quickPrompts = [
+                    String(localized: "审查当前项目未提交的修改并给出改进建议"),
+                    String(localized: "看看下载文件夹里有什么，帮我按类型整理一下"),
+                    String(localized: "把桌面上的照片用日系清新风格修好并导出")
+                ]
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: Space.s)], spacing: Space.s) {
+                    ForEach(Array(zip(["checklist", "folder", "camera.filters"], quickPrompts)), id: \.1) { icon, prompt in
+                        SuggestionCard(icon: icon, text: prompt) { input = prompt }
+                    }
+                }
+                .padding(.top, Space.xs)
             }
         }
+        .padding(.horizontal, 4)
     }
 
     // MARK: 消息
@@ -197,7 +267,7 @@ struct ConversationView: View {
     var messagesView: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: 16) {
                     if let conv {
                         if conv.messages.isEmpty { suggestions }
                         let results = toolResults(conv)
@@ -222,28 +292,29 @@ struct ConversationView: View {
                         if chat.compressing.contains(conversationId) {
                             HStack { ProgressView().controlSize(.small); Text("正在压缩较早的对话…").foregroundStyle(.secondary) }
                         }
-                        if let a = chat.approval, a.conversationId == conversationId { ApprovalCard(approval: a) }
+                        if let a = chat.approval(for: conversationId) { ApprovalCard(approval: a) }
                         if !isRunning, let why = ChatStore.interrupted(conv) {
                             HStack(spacing: 8) {
-                                Image(systemName: "pause.circle").foregroundStyle(.orange)
+                                Image(systemName: "pause.circle").foregroundStyle(PelorusTheme.amber)
                                 Text(why).font(.callout).foregroundStyle(.secondary)
-                                Button("继续") { chat.resume(conversationId) }.buttonStyle(.borderedProminent).tint(.green)
+                                Button("继续") { chat.resume(conversationId) }.buttonStyle(.pelorusPrimary)
                             }
                             .padding(8)
-                            .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                            .background(PelorusTheme.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                         }
                         if isRunning { ThinkingIndicator(live: chat.live, last: conv.messages.last, conversationId: conversationId) }
                     }
                     Color.clear.frame(height: 1).id("bottom")
                         .background(LiveScroller(live: chat.live, proxy: proxy))
                 }
-                .padding(20)
-                .frame(maxWidth: 860)
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 20)
+                .frame(maxWidth: 740)
+                .frame(minWidth: 0, maxWidth: .infinity)
             }
             .onChange(of: conv?.messages.last?.text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
             .onChange(of: conv?.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
-            .onChange(of: chat.approval?.id) { _, _ in withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
+            .onChange(of: chat.approval(for: conversationId)?.id) { _, _ in withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
         }
     }
 
@@ -264,18 +335,35 @@ struct ConversationView: View {
     }
 
     var suggestions: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("试试这些：").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                PelorusMark(size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: "Orkyn")
+                        .font(PelorusTheme.editorialFont(size: 24, weight: .semibold))
+                    Text("试试这些：")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 12)
+
             let items = [String(localized: "我的 Mac 还剩多少硬盘空间？哪些文件夹最占地方？"),
                          String(localized: "看看下载文件夹里有什么，帮我按类型整理一下"),
                          String(localized: "把桌面上的照片用日系清新风格修好并导出"),
                          String(localized: "写一个 Python 脚本，把一个文件夹里的图片批量缩小到 2000 像素"),
                          String(localized: "解释一下 MLX 和 GGUF 有什么区别")]
-            ForEach(items, id: \.self) { s in
-                Button { input = s } label: {
-                    Text(s).frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                        .background(Color.gray.opacity(0.1)).clipShape(RoundedRectangle(cornerRadius: 8))
-                }.buttonStyle(.plain)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(items, id: \.self) { s in
+                    Button { input = s } label: {
+                        Text(s)
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .pelorusCard(elevated: true, cornerRadius: 10)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
     }
@@ -304,7 +392,19 @@ struct ConversationView: View {
     }
 
     var composer: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
+            composerBox
+            composerFooterControls
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .frame(maxWidth: 740)
+        .frame(minWidth: 0, maxWidth: .infinity)
+    }
+
+    private var composerBox: some View {
+        VStack(alignment: .leading, spacing: 8) {
             if !docs.isEmpty || !reading.isEmpty || docError != nil {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -313,11 +413,11 @@ struct ConversationView: View {
                         }
                         ForEach(reading, id: \.self) { n in
                             HStack(spacing: 6) { ProgressView().controlSize(.mini); Text(n).lineLimit(1) }
-                                .font(.callout).padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                                .font(.callout).padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
                         }
                         if let docError {
-                            Text(docError).font(.caption).foregroundStyle(.red).lineLimit(2)
+                            Text(docError).font(.caption).foregroundStyle(PelorusTheme.danger).lineLimit(2)
                         }
                     }
                 }
@@ -336,59 +436,225 @@ struct ConversationView: View {
                         }
                     }
                     if let conv, !(models.model(conv.model)?.vision ?? false) {
-                        Text("当前模型看不了图片，请切换到带 👁 的模型").font(.caption).foregroundStyle(.orange)
+                        Text("当前模型看不了图片，请切换到带 👁 的模型").font(.caption).foregroundStyle(PelorusTheme.amber)
                     }
                 }
             }
             DictationPreview()
-            HStack(alignment: .bottom, spacing: 8) {
-                Button {
-                    let p = NSOpenPanel(); p.allowsMultipleSelection = true; p.canChooseDirectories = false
-                    if p.runModal() == .OK { addFiles(p.urls) }
-                } label: { Image(systemName: "paperclip").font(.title3) }
-                .buttonStyle(.plain).help("添加图片或文档：PDF、Word、Excel、PPT、文本、代码（也可以直接拖进来）")
-                .accessibilityLabel(Text("添加图片或文档"))
 
-                DictationButton { t in input += (input.isEmpty || input.hasSuffix(" ") ? "" : " ") + t }
+            if inWorkbench && !workbench.changedFiles.isEmpty && !(conv?.messages.filter({ $0.hidden != true }).isEmpty ?? true) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.triangle.branch")
+                                .font(.caption2)
+                                .foregroundStyle(PelorusTheme.accentText)
+                            Text("\(workbench.changedFiles.count) 个文件已修改")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(workbench.changedFiles.prefix(5), id: \.path) { file in
+                            Button {
+                                let staged = workbench.gitSnapshot?.changes.first(where: { $0.path == file.path }).map { $0.staged && !$0.unstaged } ?? false
+                                workbench.openDiffTab(path: file.path, staged: staged)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(verbatim: file.status)
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(file.status.contains("?") ? PelorusTheme.live : PelorusTheme.accentText)
+                                    Text(verbatim: (file.path as NSString).lastPathComponent)
+                                        .font(.caption2.monospaced())
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(PelorusTheme.surface, in: Capsule())
+                                .overlay(Capsule().stroke(PelorusTheme.border))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                }
+            }
 
+            VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .topLeading) {
                     if input.isEmpty {
-                        Text("给 Toolula Core 发消息…（⌘↩ 发送）").foregroundStyle(.tertiary).padding(.horizontal, 5).padding(.vertical, 8)
+                        Text("描述任务或提出问题")
+                            .font(.body)
+                            .foregroundStyle(PelorusTheme.subtle)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 6)
                     }
                     TextEditor(text: $input)
                         .font(.body)
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 36, maxHeight: 140)
+                        .frame(minHeight: 38, maxHeight: 140)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(4)
-                .background(Color(nsColor: .textBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
 
-                if isRunning {
-                    Button { chat.stop(conversationId) } label: { Image(systemName: "stop.circle.fill").font(.title) }
-                        .buttonStyle(.plain).foregroundStyle(.red).help("停止")
+                HStack(spacing: 8) {
+                    Button {
+                        let p = NSOpenPanel(); p.allowsMultipleSelection = true; p.canChooseDirectories = false
+                        if p.runModal() == .OK { addFiles(p.urls) }
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    .help("添加图片或文档：PDF、Word、Excel、PPT、文本、代码（也可以直接拖进来）")
+                    .accessibilityLabel(Text("添加图片或文档"))
+
+                    if let conv {
+                        Button {
+                            chat.update(conversationId) { $0.autoApprove.toggle() }
+                            chat.save()
+                        } label: {
+                            ComposerToggle(icon: conv.autoApprove ? "checkmark.shield.fill" : "shield", title: "自动允许", on: conv.autoApprove)
+                        }
+                        .buttonStyle(.plain)
+                        .help(conv.autoApprove ? Text("已开启自动允许命令") : Text("执行命令前询问确认"))
+                        .accessibilityLabel(Text("安全确认"))
+
+                        Button {
+                            chat.update(conversationId) { $0.agent.toggle() }
+                            chat.save()
+                        } label: {
+                            ComposerToggle(icon: conv.agent ? "hammer.fill" : "hammer", title: "可操作", on: conv.agent)
+                        }
+                        .buttonStyle(.plain)
+                        .help("打开后 AI 可以执行命令、读写文件、修图（每条命令会先问你）")
+                        .accessibilityLabel(Text("可执行操作"))
+                    }
+
+                    Spacer()
+
+                    DictationButton { t in input += (input.isEmpty || input.hasSuffix(" ") ? "" : " ") + t }
+
+                    if isRunning {
+                        Button { chat.stop(conversationId) } label: {
+                            Image(systemName: "stop.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(PelorusTheme.sendForeground)
+                                .frame(width: 26, height: 26)
+                                .background(PelorusTheme.sendFill, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("停止")
                         .accessibilityLabel(Text("停止"))
-                } else {
-                    Button { sendNow() } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
-                        .buttonStyle(.plain).foregroundStyle(.green)
+                    } else {
+                        let empty = (input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && images.isEmpty && docs.isEmpty) || !reading.isEmpty
+                        Button { sendNow() } label: {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(empty ? Color.secondary.opacity(0.6) : PelorusTheme.sendForeground)
+                                .frame(width: 26, height: 26)
+                                .background(empty ? PelorusTheme.surfaceMuted : PelorusTheme.sendFill, in: Circle())
+                        }
+                        .buttonStyle(.plain)
                         .accessibilityLabel(Text("发送"))
                         .keyboardShortcut(.return, modifiers: .command)
-                        .disabled((input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && images.isEmpty && docs.isEmpty) || !reading.isEmpty)
+                        .disabled(empty)
+                    }
                 }
             }
-            if let conv { ContextBar(conv: conv, running: isRunning).padding(.leading, 30) }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(PelorusTheme.border))
+            .shadow(color: .black.opacity(0.045), radius: 10, y: 2)
         }
-        .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 8)
-        .frame(maxWidth: 900)
-        .frame(maxWidth: .infinity)
-        .task(id: conv?.model) { if let m = conv?.model { await chat.refreshContextLimit(m) } }
-        // 打开对话 / 换模型 / 开关工具时, 后台先把模型和提示词缓存准备好
-        .task(id: "\(conversationId)|\(conv?.model ?? "")|\(conv?.agent ?? false)") {
-            try? await Task.sleep(for: .milliseconds(600))
-            if !Task.isCancelled { chat.warmUp(conversationId) }
+    }
+
+    private func setFolder(_ path: String) {
+        chat.update(conversationId) { $0.workDir = path }
+        chat.save()
+    }
+
+    @ViewBuilder
+    private var composerFooterControls: some View {
+        if let conv {
+            let currentModelName = models.model(conv.model)?.displayName ?? (conv.model.split(separator: "/").last.map(String.init) ?? conv.model)
+            let reasonTitle: String = switch conv.reasoning {
+            case "low": String(localized: "低")
+            case "medium": String(localized: "中")
+            case "high": String(localized: "高")
+            default: String(localized: "快")
+            }
+
+            let branch = conv.workDir == workbench.selectedWorktree?.path ? branchName : nil
+            ViewThatFits(in: .horizontal) {
+                footerRow(conv, name: currentModelName, reasonTitle: reasonTitle, branch: branch, compact: false)
+                    .fixedSize(horizontal: false, vertical: true)
+                footerRow(conv, name: currentModelName, reasonTitle: reasonTitle, branch: branch, compact: true)
+            }
         }
+    }
+
+    private func footerRow(_ conv: Conversation, name currentModelName: String, reasonTitle: String, branch: String?, compact: Bool) -> some View {
+        HStack(spacing: compact ? 6 : 12) {
+            Menu {
+                Button("个人") { setFolder(NSHomeDirectory()) }
+                ForEach(workbench.worktrees) { tree in
+                    Button(tree.displayName ?? tree.name) { setFolder(tree.path) }
+                }
+                Divider()
+                Button("选择文件夹…") {
+                    let p = NSOpenPanel()
+                    p.canChooseDirectories = true
+                    p.canChooseFiles = false
+                    p.directoryURL = URL(fileURLWithPath: conv.workDir)
+                    if p.runModal() == .OK, let url = p.url { setFolder(url.path) }
+                }
+            } label: {
+                let folder = conv.workDir == NSHomeDirectory() ? String(localized: "个人") : (conv.workDir as NSString).lastPathComponent
+                let shownBranch = branch.flatMap { !compact && !$0.isEmpty && $0 != folder ? $0 : nil }
+                ComposerChip(icon: "folder", text: folder, detail: shownBranch, maxWidth: compact ? 66 : 150)
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .help(Text("工作目录：\(conv.workDir)"))
+
+            Spacer(minLength: 4)
+
+            if !compact && !conv.messages.isEmpty {
+                ContextBar(conv: conv, running: isRunning, compact: true)
+            }
+
+            Menu {
+                ForEach(models.chatModels) { m in
+                    Button {
+                        chat.update(conversationId) { $0.model = m.id }
+                        chat.save()
+                    } label: {
+                        let mark = conv.model == m.id ? "✓ " : ""
+                        Text(verbatim: mark + m.displayName + (m.vision ? " 👁" : "") + (m.isCloud ? " ☁︎" : ""))
+                    }
+                }
+            } label: {
+                ComposerChip(icon: "cpu", text: currentModelName, maxWidth: compact ? 96 : 200)
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .help(Text("选择对话模型"))
+            .accessibilityLabel(Text("模型"))
+
+            Menu {
+                Button("快") { chat.update(conversationId) { $0.reasoning = "none" } }
+                Button("低") { chat.update(conversationId) { $0.reasoning = "low" } }
+                Button("中") { chat.update(conversationId) { $0.reasoning = "medium" } }
+                Button("高") { chat.update(conversationId) { $0.reasoning = "high" } }
+            } label: {
+                ComposerChip(icon: "gauge.with.dots.needle.33percent", text: reasonTitle)
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .help(Text("推理强度"))
+            .accessibilityLabel(Text("思考"))
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 4)
     }
 
     func sendNow() {
@@ -400,6 +666,90 @@ struct ConversationView: View {
         images = []
         docs = []
         docError = nil
+    }
+}
+
+/// A starter prompt. Reads as clickable at rest and lifts slightly on hover.
+struct SuggestionCard: View {
+    let icon: String
+    let text: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(hovering ? PelorusTheme.accentText : PelorusTheme.subtle)
+                Text(verbatim: text)
+                    .font(.callout)
+                    .foregroundStyle(PelorusTheme.ink)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2, reservesSpace: true)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Space.m)
+            .background(hovering ? PelorusTheme.surface : PelorusTheme.surfaceMuted.opacity(0.7),
+                        in: RoundedRectangle(cornerRadius: Radius.card))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card)
+                .stroke(hovering ? PelorusTheme.borderStrong : PelorusTheme.border))
+            .shadow(color: .black.opacity(hovering ? 0.06 : 0), radius: 8, y: 2)
+            .contentShape(RoundedRectangle(cornerRadius: Radius.card))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+    }
+}
+
+/// Icon when off; icon plus a word in a tinted capsule when on, so the state is readable at a glance.
+struct ComposerToggle: View {
+    let icon: String
+    let title: LocalizedStringKey
+    let on: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 13))
+            if on { Text(title).font(TypeScale.caption.weight(.medium)) }
+        }
+        .foregroundStyle(on ? PelorusTheme.accentText : PelorusTheme.subtle)
+        .padding(.horizontal, on ? 8 : 0)
+        .frame(minWidth: 24, minHeight: 24)
+        .background(on ? PelorusTheme.accent.opacity(0.12) : .clear, in: Capsule())
+        .contentShape(Capsule())
+        .animation(.easeOut(duration: 0.15), value: on)
+    }
+}
+
+/// One look for every control under the composer: same size, neutral color, a chevron where it opens a menu.
+struct ComposerChip: View {
+    let icon: String
+    let text: String
+    var detail: String? = nil
+    var maxWidth: CGFloat = 200
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 10, weight: .medium))
+            Text(verbatim: text).lineLimit(1).truncationMode(.middle).frame(maxWidth: maxWidth)
+            if let detail {
+                Image(systemName: "arrow.triangle.branch").font(.system(size: 9)).foregroundStyle(PelorusTheme.tertiary)
+                Text(verbatim: detail).lineLimit(1).truncationMode(.middle).frame(maxWidth: 120)
+                    .foregroundStyle(PelorusTheme.tertiary)
+            }
+            Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(PelorusTheme.tertiary)
+        }
+        .font(TypeScale.caption.weight(.medium))
+        .foregroundStyle(PelorusTheme.subtle)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(PelorusTheme.ink.opacity(hovering ? 0.08 : 0.04), in: Capsule())
+        .contentShape(Capsule())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
     }
 }
 
@@ -425,7 +775,7 @@ struct MessageView: View, Equatable {
 
     /// 鼠标移上去才显示, 不占地方 (正在回答时不能编辑/分支)
     @ViewBuilder func actionBar(user: Bool) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button { copy(message.text) } label: { Image(systemName: "doc.on.doc") }
                 .help(Text("复制")).accessibilityLabel(Text("复制"))
             if user, actions.edit != nil {
@@ -463,7 +813,7 @@ struct MessageView: View, Equatable {
                             ForEach(message.images, id: \.self) { p in
                                 if let img = ThumbCache.image(p) {
                                     Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).frame(maxHeight: 140)
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
                                 }
                             }
                         }
@@ -474,8 +824,8 @@ struct MessageView: View, Equatable {
                                 .font(.body).scrollContentBackground(.hidden)
                                 .frame(minWidth: 320, minHeight: 60, maxHeight: 200)
                                 .padding(6)
-                                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
+                                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
                             HStack {
                                 Text("后面的回答会被替换").font(.caption).foregroundStyle(.secondary)
                                 Button("取消") { editing = false }
@@ -485,14 +835,15 @@ struct MessageView: View, Equatable {
                                     if !t.isEmpty { actions.edit?(t) }
                                 }
                                 .keyboardShortcut(.return, modifiers: .command)
-                                .buttonStyle(.borderedProminent).tint(.green)
+                                .buttonStyle(.pelorusPrimary)
                             }
                         }
                     } else if !message.text.isEmpty {
                         Text(message.text).textSelection(.enabled)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Color.green.opacity(0.18))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .padding(.horizontal, 16).padding(.vertical, 8)
+                            .background(PelorusTheme.userBubble)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(PelorusTheme.border))
                     }
                     if !editing { actionBar(user: true) }
                 }
@@ -516,7 +867,7 @@ struct MessageView: View, Equatable {
                 }
                 if let e = message.error {
                     HStack(alignment: .top) {
-                        Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).textSelection(.enabled)
+                        Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).textSelection(.enabled)
                         Button("重试") { onRetry() }
                     }
                 }
@@ -579,7 +930,7 @@ struct ToolCallCard: View {
             Button { open.toggle() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: result == nil ? "hourglass" : "checkmark.circle.fill")
-                        .foregroundStyle(result == nil ? Color.secondary : Color.green)
+                        .foregroundStyle(result == nil ? Color.secondary : PelorusTheme.live)
                     Text(title).font(.system(.callout, design: .monospaced)).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption)
@@ -594,9 +945,10 @@ struct ToolCallCard: View {
                 .frame(maxHeight: 220)
             }
         }
-        .padding(8)
-        .background(Color.gray.opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(12)
+        .background(PelorusTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(PelorusTheme.border))
     }
 }
 
@@ -608,7 +960,7 @@ struct AgentPlanCard: View {
         let steps = PlanState.steps(call.args)
         let cur = PlanState.current(call.args)
         let done = cur == 0 || cur > steps.count
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Label("计划", systemImage: "list.bullet.clipboard").font(.callout.weight(.semibold))
                 Spacer()
@@ -619,16 +971,17 @@ struct AgentPlanCard: View {
                 let state = done || i + 1 < cur ? 2 : (i + 1 == cur ? 1 : 0)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: state == 2 ? "checkmark.circle.fill" : state == 1 ? "arrow.right.circle.fill" : "circle")
-                        .foregroundStyle(state == 2 ? Color.green : state == 1 ? Color.toolula : Color.secondary)
+                        .foregroundStyle(state == 2 ? PelorusTheme.live : state == 1 ? PelorusTheme.accentText : Color.secondary)
                     Text(verbatim: s).font(.callout)
                         .foregroundStyle(state == 0 ? .secondary : .primary)
                         .fontWeight(state == 1 ? .medium : .regular)
                 }
             }
         }
-        .padding(10)
-        .background(Color.gray.opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(12)
+        .background(PelorusTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(PelorusTheme.border))
         .accessibilityElement(children: .combine)
     }
 }
@@ -642,7 +995,7 @@ struct StuckBar: View {
     var body: some View {
         let cloud = models.cloudModels
         HStack(spacing: 8) {
-            Image(systemName: "lightbulb").foregroundStyle(.yellow)
+            Image(systemName: "lightbulb").foregroundStyle(PelorusTheme.amber)
             if cloud.isEmpty {
                 Text("这个任务对本地模型有点难。在「模型」页添加云端模型后，可以交给更强的模型来做。")
                     .font(.callout).foregroundStyle(.secondary)
@@ -660,7 +1013,7 @@ struct StuckBar: View {
             }
         }
         .padding(8)
-        .background(Color.yellow.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+        .background(PelorusTheme.amber.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
@@ -669,7 +1022,7 @@ struct ApprovalCard: View {
     let approval: PendingApproval
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Label("AI 想要执行这个操作，允许吗？", systemImage: "exclamationmark.shield").font(.headline)
             Text(approval.summary)
                 .font(.system(.body, design: .monospaced))
@@ -677,16 +1030,16 @@ struct ApprovalCard: View {
                 .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.black.opacity(0.06)).clipShape(RoundedRectangle(cornerRadius: 6))
             HStack {
-                Button("允许") { chat.answerApproval(true) }.keyboardShortcut(.return, modifiers: [])
-                    .buttonStyle(.borderedProminent).tint(.green)
-                Button("本对话都允许") { chat.answerApproval(true, always: true) }
-                Button("拒绝", role: .cancel) { chat.answerApproval(false) }.keyboardShortcut(.escape, modifiers: [])
+                Button("允许") { chat.answerApproval(approval.id, true) }.keyboardShortcut(chat.approvals.count == 1 ? KeyboardShortcut(.return, modifiers: []) : nil)
+                    .buttonStyle(.pelorusPrimary)
+                Button("本对话都允许") { chat.answerApproval(approval.id, true, always: true) }
+                Button("拒绝", role: .cancel) { chat.answerApproval(approval.id, false) }.keyboardShortcut(chat.approvals.count == 1 ? KeyboardShortcut(.escape, modifiers: []) : nil)
             }
         }
         .padding(12)
-        .background(Color.orange.opacity(0.12))
+        .background(PelorusTheme.amber.opacity(0.12))
         .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.orange.opacity(0.5)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(PelorusTheme.amber.opacity(0.5)))
     }
 }
 
@@ -696,7 +1049,7 @@ struct ComputerControlButton: View {
     var body: some View {
         Button { cc.showPanel.toggle() } label: {
             Label("操作电脑", systemImage: cc.enabled ? "cursorarrow.click.badge.clock" : "cursorarrow.click")
-                .foregroundStyle(cc.enabled ? Color.toolula : .primary)
+                .foregroundStyle(cc.enabled ? PelorusTheme.accentText : PelorusTheme.subtle)
         }
         .help(Text("让 AI 操作 Mac 上的程序（快捷指令、AppleScript、点击按钮、输入文字）"))
         .popover(isPresented: $cc.showPanel, arrowEdge: .bottom) { ComputerControlPanel() }
@@ -712,6 +1065,7 @@ struct ContextBar: View {
     @ObservedObject var models = ModelManager.shared
     let conv: Conversation
     let running: Bool
+    var compact: Bool = false
 
     var body: some View {
         let limit = chat.contextLimits[conv.model] ?? 0
@@ -719,44 +1073,55 @@ struct ContextBar: View {
         let frac = limit > 0 ? Double(used) / Double(limit) : 0
         let threshold = ModelManager.compressThreshold(limit)
         let nearly = limit > 0 && Double(used) > Double(threshold) * 0.8
-        HStack(spacing: 10) {
-            if let notes = ProjectNotes.files(workDir: conv.workDir).last, conv.agent {
+        HStack(spacing: 8) {
+            if !compact, let notes = ProjectNotes.files(workDir: conv.workDir).last, conv.agent {
                 Label("项目说明", systemImage: "doc.text")
+                    .lineLimit(1)
                     .help(Text(verbatim: notes.path))
                     .onTapGesture { NSWorkspace.shared.open(notes) }
             }
             if limit > 0 && !conv.messages.isEmpty {
-                HStack(spacing: 6) {
-                    UsageBar(fraction: frac, height: 5).frame(width: 70)
-                    Text("上下文 \(Self.k(used)) / \(Self.k(limit))").monospacedDigit()
+                HStack(spacing: 4) {
+                    UsageBar(fraction: frac, height: 5).frame(width: compact ? 44 : 70)
+                    Text(compact ? "\(Self.k(used))/\(Self.k(limit))" : "上下文 \(Self.k(used)) / \(Self.k(limit))")
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("上下文用量"))
                 .accessibilityValue(Text("\(String(Int(frac * 100)))%，\(Self.k(used)) / \(Self.k(limit))"))
                 .help(Text("这个对话发给 AI 的内容大约占了模型上下文的 \(String(Int(frac * 100)))%。越长越慢；超过 \(Self.k(threshold)) 时会自动压缩较早的对话（可在模型页关闭）。"))
             }
-            if let st = conv.lastStats, st.promptTokens > 0 {
+            if !compact, let st = conv.lastStats, st.promptTokens > 0 {
                 Text(statsText(st)).lineLimit(1).truncationMode(.tail)
                     .help(Text("上一次回答：开始回答前读提示词用的时间；括号里是直接复用缓存、不用重新读的比例；后面是输出速度。"))
             }
-            Spacer(minLength: 4)
+            if !compact { Spacer(minLength: 4) }
             if conv.summary != nil {
                 Button("取消压缩") { chat.uncompress(conv.id) }
                     .buttonStyle(.link).disabled(running)
+                    .lineLimit(1)
                     .help(Text("之后发给 AI 的又是完整对话"))
             }
             Button {
                 Task { await chat.compress(conv.id) }
             } label: {
-                if chat.compressing.contains(conv.id) { ProgressView().controlSize(.mini) } else { Label("压缩对话", systemImage: "arrow.down.right.and.arrow.up.left") }
+                if chat.compressing.contains(conv.id) {
+                    ProgressView().controlSize(.mini)
+                } else if compact {
+                    Image(systemName: "arrow.down.right.and.arrow.up.left")
+                } else {
+                    Label("压缩对话", systemImage: "arrow.down.right.and.arrow.up.left").lineLimit(1)
+                }
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(chat.compressing.contains(conv.id) ? Text("正在压缩对话") : Text("压缩对话"))
             .disabled(running || chat.compressing.contains(conv.id) || chat.compressibleRange(conv) == nil)
             .help(Text("让 AI 把较早的对话写成摘要，只保留最近两轮原文，回答更快。至少要有 3 轮对话才能压缩。"))
         }
-        .font(.caption)
-        .foregroundStyle(nearly ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+        .font(compact ? .caption2 : .caption)
+        .foregroundStyle(nearly ? AnyShapeStyle(PelorusTheme.amber) : AnyShapeStyle(.secondary))
     }
 
     func statsText(_ st: ChatStats) -> String {
@@ -925,8 +1290,8 @@ struct DocChip: View {
         }
         .font(.callout)
         .frame(maxWidth: 240, alignment: .leading)
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         .help(doc.note ?? doc.source)
         .onTapGesture {
             if FileManager.default.fileExists(atPath: doc.source) { NSWorkspace.shared.open(URL(fileURLWithPath: doc.source)) }
@@ -953,7 +1318,7 @@ struct DictationPreview: View {
     var body: some View {
         if d.listening {
             HStack(spacing: 6) {
-                Image(systemName: "waveform").foregroundStyle(.red).symbolEffect(.variableColor, isActive: true)
+                Image(systemName: "waveform").foregroundStyle(PelorusTheme.danger).symbolEffect(.variableColor, isActive: true)
                 Text(d.partial.isEmpty ? String(localized: "正在听…") : d.partial).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 Spacer()
             }

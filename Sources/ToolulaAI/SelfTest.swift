@@ -13,6 +13,8 @@ enum SelfTest {
 
 #if TOOLULA_SELFTEST
 import Carbon.HIToolbox
+import PDFKit
+import ToolulaCore
 
 /// 用 CGEvent 模拟按键 (自测用)
 enum SelfTestKeys {
@@ -47,7 +49,8 @@ enum SelfTestKeys {
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: down)
             e?.flags = flags
-            e?.post(tap: .cghidEventTap)
+            // Keep shortcuts in the test process even if another app gains focus.
+            e?.postToPid(getpid())
         }
     }
 }
@@ -146,6 +149,393 @@ extension AppDelegate {
             try? await Task.sleep(for: .seconds(1.5))
             guard let store = self.store, let chat = self.chat, let app = self.app else { return }
             if let s = val("--section"), let sec = AppSection.allCases.first(where: { "\($0)" == s }) { app.section = sec }
+            if args.contains("--git-test") || args.contains("--github-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = true
+                wb.addProject(path: home + "/PhotoShelf", kind: .git)
+                wb.openInspector(.changes)
+                if args.contains("--github-test") {
+                    wb.openGitHub()
+                    try? await Task.sleep(for: .seconds(1))
+                } else { wb.openDiffTab(path: "Sources/PhotoIndex.swift") }
+            }
+            if args.contains("--preview-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               let filename = val("--preview-test"), ["Notes.md","Guide.pdf","Icon.png"].contains(filename) {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = true
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                wb.openInspector(.files)
+                wb.openFileTab(path: filename)
+                try? await Task.sleep(for: .seconds(1.5))
+            }
+            if args.contains("--bot-memory-test") || args.contains("--bot-delegation-test") || args.contains("--github-trigger-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = false
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                BotOrchestrator.shared.reload()
+                wb.showBotsBoard = true
+                try? await Task.sleep(for: .seconds(1))
+            }
+            if args.contains("--design-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = false
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                wb.openBrowserTab(url: "https://example.invalid/")
+                try? await Task.sleep(for: .seconds(3))
+            }
+            if args.contains("--linear-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = false
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                wb.openLinear()
+                try? await Task.sleep(for: .seconds(1))
+                if args.contains("--linear-draft"), let tree = wb.selectedWorktree,
+                   let issue = LinearInbox.shared.page?.issues.first {
+                    wb.openLinearDraft(issue, provider: .codex, tree: tree, leaf: wb.activeLayout.firstLeafId)
+                }
+            }
+            if args.contains("--terminal-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
+                let wb = WorkbenchState.shared
+                let folder = home + "/PhotoShelf"
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = true
+                wb.addProject(path: folder, kind: .folder)
+                let script = #"""
+                printf '\033[1;36mPhotoShelf\033[0m  \033[2m~/PhotoShelf\033[0m\n\n'
+                printf '\033[32m❯\033[0m  swift test --filter PhotoIndexTests\n'
+                printf '\033[2mBuilding for debugging…\033[0m\n'
+                printf 'Index  20%%\r\033[2KIndex  \033[36m100%%\033[0m   1,280 张照片\n\n'
+                printf '\033[?1049h\033[2Jalternate\033[?1049l'
+                printf '\033[32m✓\033[0m  Import metadata           0.14 s\n'
+                printf '\033[32m✓\033[0m  Find duplicate photos     0.08 s\n'
+                printf '\033[32m✓\033[0m  Search by tag             0.02 s\n\n'
+                printf '\033[1;32m3 tests passed\033[0m  \033[2m·  0.24 s\033[0m\n\n\033[32m❯\033[0m  '
+                read -r line
+                """#
+                if let tree = wb.selectedWorktree,
+                   let session = try? TerminalManager.shared.createSession(worktreeId: tree.id, workDir: folder,
+                       title: "zsh", shell: "/bin/zsh", arguments: ["-f", "-c", script]) {
+                    wb.openTab(WorkspaceTab(title: "zsh", kind: .terminal(handle: session.handle)))
+                }
+                if args.contains("--accounts-test"), let db = CoreBridge.shared.database,
+                   let window = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }) {
+                    for (label, kind, depleted) in [("Studio", "api", 0), ("Personal", "login", 0), ("Archive", "api", 1)] {
+                        try? db.db.run("INSERT OR IGNORE INTO claude_accounts(id,label,kind,depleted) VALUES (?,?,?,?)",
+                                       [.text(UUID().uuidString), .text(label), .text(kind), .int(Int64(depleted))])
+                    }
+                    var policy = ClaudeRouting()
+                    policy.automatic = true
+                    policy.managed = true
+                    try? ClaudeAccounts(db).save(policy)
+                    let sheet = NSWindow(contentViewController: NSHostingController(rootView:
+                        ClaudeAccountsView().frame(width: 580, height: 460)))
+                    window.beginSheet(sheet, completionHandler: nil)
+                }
+            }
+            if args.contains("--editor-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
+                let wb = WorkbenchState.shared
+                let folder = home + "/PhotoShelf"
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = true
+                wb.addProject(path: folder, kind: .folder)
+                wb.openFileTab(path: "README.md")
+                wb.openFileTab(path: "Sources/PhotoIndex.swift", line: 12)
+                wb.openInspector(.files)
+                if let tab = wb.focusedLeaf.activeTabId, let tree = wb.selectedWorktree {
+                    let editor = EditorRegistry.shared.editor(tab: tab, tree: tree.id,
+                        root: URL(fileURLWithPath: tree.path), path: "Sources/PhotoIndex.swift")
+                    for _ in 0..<50 {
+                        if editor.file != nil && editor.view.window != nil { break }
+                        try? await Task.sleep(for: .milliseconds(100))
+                    }
+                    try? await Task.sleep(for: .milliseconds(250))
+                    let range = (editor.view.string as NSString).range(of: "photos.filter { seen.insert($0.id).inserted }")
+                    if range.location != NSNotFound {
+                        editor.view.window?.makeFirstResponder(editor.view)
+                        editor.view.setSelectedRange(range)
+                        if args.contains("--editor-agent"), let snippet = editor.snippet {
+                            wb.openAgent(.codex, draft: snippet)
+                        }
+                    }
+                }
+            }
+            if args.contains("--fleet-plan-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               NativeAgent.codex.executable == home + "/bin/codex",
+               let db = CoreBridge.shared.database {
+                let wb = WorkbenchState.shared
+                let repo = home + "/PhotoShelf"
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = false
+                wb.addProject(path: repo, kind: .git)
+                do {
+                    if let tree = try db.worktree(path: repo) {
+                        wb.selectedWorktreeId = tree.id
+                        if args.contains("--generate-plan"), let provider = ModelManager.shared.providers.first,
+                           URL(string: provider.baseURL)?.host == "127.0.0.1" {
+                            var plan = try await FleetSupervisor.propose(
+                                goal: "开发图片管理系统，支持浏览、搜索和重复图片检测，补齐测试并优化性能。",
+                                model: "cloud:\(provider.id.uuidString)/planner", parentId: tree.id, provider: .codex)
+                            if args.contains("--verify-plan") {
+                                plan.budget = FleetBudget(tokens: 100000, usd: 1, usdPerMillion: 5)
+                                plan.checks?.test = .python
+                                plan.checks?.review = true
+                                plan.checks?.repair = true
+                            }
+                            try db.saveDraft(plan, replacing: nil)
+                        }
+                        if args.contains("--launch-plan"),
+                           let plan = try db.fleetPlan(parentId: tree.id) ?? db.listFleetRuns().first.flatMap({ try db.fleetPlan(runId: $0.id) }),
+                           plan.provider == .codex, plan.parentId == tree.id {
+                            let ready = plan.ready(try db.listFleetWorkers(runId: plan.id))
+                            _ = await FleetOrchestrator.shared.launch(plan, tasks: ready.map(\.id))
+                        }
+                    }
+                    if args.contains("--verify-plan") && !args.contains("--generate-plan") {
+                        let fleet = FleetOrchestrator.shared
+                        for _ in 0..<45 {
+                            fleet.reload()
+                            await fleet.reviewPending()
+                            let checks = try db.latestChecks()
+                            if !checks.isEmpty && checks.count == fleet.workers.count && checks.values.allSatisfy({ ![.queued,.testing,.awaitingReview,.reviewing,.repairing].contains($0.state) }) { break }
+                            try await Task.sleep(for: .milliseconds(300))
+                        }
+                        fleet.reload()
+                    }
+                } catch { print(error.localizedDescription) }
+                wb.showFleetBoard = true
+            }
+            // The lifecycle test supplies a private checkout and a local, scripted Codex executable.
+            if args.contains("--agent-runtime-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               NativeAgent.codex.executable == home + "/bin/codex" {
+                let wb = WorkbenchState.shared
+                let folder = home + "/RuntimeDemo"
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = true
+                wb.addProject(path: folder, kind: .folder)
+                if let wt = wb.selectedWorktree, wt.path == URL(fileURLWithPath: folder).standardizedFileURL.path, let db = CoreBridge.shared.database {
+                    let session = AgentSession(worktreeId: wt.id, provider: .codex)
+                    try? db.saveAgentSession(session)
+                    wb.openAgent(.codex, id: session.id)
+                    if let controller = try? AgentWorkspace.shared.controller(id: session.id, worktree: wt) {
+                        controller.draft = "检查图片索引的数据库迁移，执行回归测试并汇总结果。"
+                        controller.send()
+                    }
+                }
+                try? await Task.sleep(for: .seconds(1.6))
+            }
+            if args.contains("--task-search-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               let db = CoreBridge.shared.database {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                if let tree = wb.selectedWorktree {
+                    let runtime = AgentRuntime(store: db)
+                    let session = AgentSession(worktreeId: tree.id, provider: .claude)
+                    _ = try? runtime.submit(session, prompt: "为照片图库增加增量索引", requireApproval: true)
+                    let idle = AgentSession(worktreeId: tree.id, provider: .codex)
+                    if let queued = try? runtime.submit(idle, prompt: "检查图片导入性能", requireApproval: true) {
+                        try? runtime.cancel(queued.id)
+                    }
+                    // Publish an inert credit wait atomically, with managed routing disabled in the fixture.
+                    try? db.db.transaction {
+                        var paused = AgentSession(worktreeId: tree.id, provider: .claude)
+                        let entry = AgentEntry(.user, "修复重复导入时的缩略图缓存")
+                        paused.entries.append(entry)
+                        paused.busy = true
+                        try db.saveAgentSession(paused)
+                        try db.db.run("INSERT INTO agent_turns(session_id,turn_id,waiting_credit) VALUES(?,?,1)",
+                                      [.text(paused.id.uuidString), .text(entry.id.uuidString)])
+                    }
+                    try? await Task.sleep(for: .seconds(1.3))
+                    if !args.contains("--open-requests") {
+                        app.taskSearch = true
+                        app.showPalette = true
+                    }
+                }
+            }
+            if args.contains("--open-requests") { app.showRequests = true }
+            if args.contains("--needs-you-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               NativeAgent.codex.executable == home + "/bin/codex" {
+                // Inert examples exercise the same continuation queue as real tool calls.
+                for (title, tool, summary) in [
+                    ("图片索引", "shell", "swift test --filter ImageIndexTests"),
+                    ("数据库迁移", "write_file", "写入 Migrations/003_add_thumbnail_index.sql")
+                ] {
+                    let conversation = Conversation(title: title, model: "test", workDir: "~/RuntimeDemo")
+                    chat.conversations.append(conversation)
+                    let call = ToolCall(id: UUID().uuidString, name: tool, arguments: "{}")
+                    Task { _ = await chat.askApproval(conversation.id, call, summary) }
+                }
+                app.showRequests = true
+            }
+            if args.contains("--demo-workbench") {
+                app.section = .workspace
+                let wb = WorkbenchState.shared
+                let demoBase = FileManager.default.temporaryDirectory.appendingPathComponent("toolula-demo-\(UUID().uuidString.prefix(6))", isDirectory: true)
+                let demoRepo = demoBase.appendingPathComponent("ToolulaAI", isDirectory: true)
+                let demoPhotos = demoBase.appendingPathComponent("TokyoTrip", isDirectory: true)
+                try? FileManager.default.createDirectory(at: demoRepo, withIntermediateDirectories: true)
+                try? FileManager.default.createDirectory(at: demoPhotos, withIntermediateDirectories: true)
+                func git(_ a: [String], _ dir: URL) {
+                    let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+                    p.arguments = a; p.currentDirectoryURL = dir; try? p.run(); p.waitUntilExit()
+                }
+                git(["init", "-b", "main"], demoRepo)
+                git(["config", "user.email", "demo@toolula.com"], demoRepo)
+                git(["config", "user.name", "Toolula"], demoRepo)
+                try? Data("# Orkyn\n".utf8).write(to: demoRepo.appendingPathComponent("README.md"))
+                try? Data("import SwiftUI\n".utf8).write(to: demoRepo.appendingPathComponent("RootView.swift"))
+                git(["add", "."], demoRepo)
+                git(["commit", "-m", "init"], demoRepo)
+                wb.addProject(path: demoPhotos.path, kind: .folder)
+                wb.addProject(path: demoRepo.path, kind: .git)
+                if let repoMain = wb.worktrees.first(where: { $0.path == demoRepo.standardizedFileURL.path }) {
+                    wb.createChildWorktree(name: "feat-pelorus-ui", parent: repoMain)
+                }
+                if let wt = wb.selectedWorktree {
+                    wb.setWorktreeStatus(wt, status: .working)
+                    wb.setWorktreeComment(wt, comment: "Claude × Orca 三栏工作台联调中")
+                    try? Data("# Orkyn\n\nClaude × Orca Agent Workbench.\n".utf8).write(to: URL(fileURLWithPath: wt.path).appendingPathComponent("README.md"))
+                    try? Data("新修图预设：胶片高光柔和，保留肤质纹理。\n".utf8).write(to: URL(fileURLWithPath: wt.path).appendingPathComponent("ORKYN.md"))
+                    let heroOnly = args.contains("--demo-hero")
+                    var conv = Conversation(model: ModelManager.shared.chatModel)
+                    conv.title = heroOnly ? "新会话" : "优化 Orkyn 工作台与多 Agent 协同"
+                    conv.workDir = wt.path
+                    if !heroOnly {
+                        conv.messages = [
+                            ChatMessage(role: "user", text: "帮我检查 Phase 2 的终端与工作区测试是否全部通过，并列出变更。"),
+                            ChatMessage(role: "assistant", text: "已通过 `ToolulaCore` 的 `TerminalManager`（`openpty`）和 `WorkspaceManager` 完成验证：\n\n1. **测试结果**：`ToolulaCoreTests` 7/7 通过，`ToolulaAITests` 99/99 通过。\n2. **工作区状态**：当前处于 `feat-pelorus-ui` 隔离分支，`README.md` 与 `ORKYN.md` 已记录更新。\n3. 右侧栏可直接点击文件查看 Git Diff，或点击顶部标签切换到终端与内置浏览器。")
+                        ]
+                    }
+                    chat.conversations.insert(conv, at: 0)
+                    chat.selected = conv.id
+                    chat.save()
+                    if let session = try? TerminalManager.shared.createSession(
+                        worktreeId: wt.id,
+                        workDir: wt.path,
+                        title: "zsh",
+                        command: "echo 'swift test: 106/106 passed (0 failures)' && sleep 5"
+                    ) {
+                        if !heroOnly {
+                            wb.openTab(WorkspaceTab(title: "zsh", kind: .terminal(handle: session.handle)))
+                        }
+                    }
+                    wb.openExistingChat(conv, chat: chat)
+                    if args.contains("--demo-fleet") {
+                        _ = FleetOrchestrator.shared.dispatch(
+                            title: "并行重构设置面板与测试修复",
+                            prompt: "重构设置面板视觉层级，并确保全部 106 项单测 0 失败。",
+                            parent: wt,
+                            strategy: .raceBranches,
+                            specs: [
+                                FleetWorkerSpec(role: "方案 A", runner: .pelorusLocal),
+                                FleetWorkerSpec(role: "Claude CLI", runner: .claudeCode)
+                            ],
+                            chat: chat,
+                            launchExecution: false
+                        )
+                        if let firstRun = FleetOrchestrator.shared.runs.first,
+                           let firstWorker = FleetOrchestrator.shared.workers(for: firstRun.id).first {
+                            FleetOrchestrator.shared.postNeedsYou(
+                                runId: firstRun.id,
+                                workerId: firstWorker.id,
+                                worktreeId: firstWorker.worktreeId,
+                                from: firstWorker.role,
+                                title: "需要确认自动合并前的格式化脚本执行权限",
+                                body: "swiftformat Sources/ && swift test"
+                            )
+                        }
+                        wb.showFleetBoard = true
+                        wb.inspectorPanel = nil
+                    } else if args.contains("--demo-agent") {
+                        var session = AgentSession(worktreeId: wt.id, provider: .codex)
+                        session.remoteID = UUID()
+                        session.entries = [
+                            AgentEntry(.user, "检查当前分支的改动，告诉我提交前还要做什么。"),
+                            AgentEntry(.assistant, "我会先核对工作区状态，再检查文档差异。"),
+                            AgentEntry(.tool, "git status --short", detail: " M README.md\n?? ORKYN.md", succeeded: true),
+                            AgentEntry(.tool, "git diff -- README.md", detail: "+ Claude × Orca Agent Workbench.", succeeded: true),
+                            AgentEntry(.assistant, "README.md 新增了工作台介绍，ORKYN.md 还没有加入版本控制。\n\n提交前请确认 ORKYN.md 里的本地预设是否应该与团队共享。")
+                        ]
+                        try? CoreBridge.shared.database?.saveAgentSession(session)
+                        wb.openAgent(.codex, id: session.id)
+                        wb.inspectorPanel = .changes
+                    } else if args.contains("--demo-bots") {
+                        let proj = wb.projects.first { $0.id == wt.projectId }
+                        let guardBot = BotOrchestrator.shared.createBot(
+                            name: "NightlyGuard",
+                            role: "CI & Diff 巡检官",
+                            preamble: "每日早 9 点自动创建隔离 Child Worktree 检查单元测试与编译警告，若有异常则提交到 Needs You 邮箱。",
+                            project: proj,
+                            worktree: wt,
+                            runner: .claudeCode,
+                            scheduleKind: .cron,
+                            cronExpression: "0 9 * * 1-5",
+                            workspaceMode: .isolatedChildWorktree
+                        )
+                        _ = BotOrchestrator.shared.createBot(
+                            name: "RepoSentinel",
+                            role: "心跳守护者",
+                            preamble: "每 5 分钟巡检仓库状态与后台 Fleet 运行进度，发现阻塞或报错即时告警。",
+                            project: proj,
+                            worktree: wt,
+                            runner: .pelorusLocal,
+                            scheduleKind: .heartbeat,
+                            workspaceMode: .mainCheckout,
+                            heartbeatSeconds: 300
+                        )
+                        _ = BotOrchestrator.shared.triggerBot(
+                            guardBot,
+                            reason: "cron",
+                            chat: chat,
+                            launchExecution: false
+                        )
+                        wb.showBotsBoard = true
+                        wb.inspectorPanel = nil
+                    } else if args.contains("--demo-usage") {
+                        wb.inspectorPanel = .usage
+                        ModelUsageBridge.shared.refresh(force: true)
+                    } else {
+                        if heroOnly { app.section = .chat }
+                        wb.inspectorPanel = heroOnly ? nil : .changes
+                    }
+                    wb.showSidebar = true
+                    wb.showInspector = true
+                    wb.refreshRuntimeMetrics()
+                }
+                try? await Task.sleep(for: .seconds(1.5))
+                if args.contains("--demo-usage") {
+                    for _ in 0..<25 where ModelUsageBridge.shared.isScanning {
+                        try? await Task.sleep(for: .milliseconds(200))
+                    }
+                }
+            }
             var log = ""
             if !files.isEmpty {
                 store.add(urls: files.map { URL(fileURLWithPath: $0) })
@@ -723,10 +1113,9 @@ extension AppDelegate {
                     try? await Task.sleep(for: .seconds(1))
                     while chat.running.contains(id) {
                         // 要执行命令等需要确认的操作: 记下来并拒绝 (自测不替用户批准)
-                        if let a = chat.approval, a.conversationId == id {
+                        if let a = chat.approval(for: id) {
                             log += "doc-approval: \(a.call.name) \(a.summary)\n"
-                            chat.approval = nil
-                            a.continuation.resume(returning: false)
+                            chat.answerApproval(a.id, false)
                         }
                         try? await Task.sleep(for: .seconds(0.5))
                     }
@@ -933,10 +1322,38 @@ extension AppDelegate {
                 }
             }
             try? await Task.sleep(for: .seconds(1))
-            if let w0 = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }), let w = Optional(w0.attachedSheet ?? w0), let v = w.contentView,
+            if let w0 = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }),
+               let w = Optional(w0.attachedSheet ?? w0),
+               let v = w.contentView?.superview ?? w.contentView,
                let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                 v.cacheDisplay(in: v.bounds, to: rep)
+                if val("--preview-test") == "Guide.pdf" {
+                    // PDFKit uses a tiled layer which may not appear in cacheDisplay.
+                    func pdfView(in view: NSView) -> PDFView? {
+                        if let pdf = view as? PDFView { return pdf }
+                        for child in view.subviews {
+                            if let pdf = pdfView(in: child) { return pdf }
+                        }
+                        return nil
+                    }
+                    if let pdf = pdfView(in: v), pdf.window === w, pdf.visiblePages.contains(where: {
+                        $0.string?.contains("PhotoShelf") == true
+                    }) { log += "preview: visible PDF fixture, pages=\(pdf.document?.pageCount ?? 0)\n" }
+                }
+                // cacheDisplay omits the Core Animation layer that paints the PTY background.
+                if args.contains("--terminal-test"), let context = NSGraphicsContext(bitmapImageRep: rep) {
+                    NSGraphicsContext.saveGraphicsState()
+                    NSGraphicsContext.current = context
+                    v.effectiveAppearance.performAsCurrentDrawingAppearance {
+                        NSColor(PelorusTheme.canvas).setFill()
+                        NSRect(origin: .zero, size: rep.size).fill(using: .destinationOver)
+                    }
+                    NSGraphicsContext.restoreGraphicsState()
+                }
                 try? rep.representation(using: .png, properties: [:])?.write(to: out)
+                if let zb = w.standardWindowButton(.zoomButton) {
+                    log += "trafficLights maxX=\(zb.frame.maxX) midY=\(zb.frame.midY) windowH=\(w.frame.height)\n"
+                }
             }
             log += store.photos.map { "\($0.name)\t\($0.status)\t\($0.analysis.prefix(120))\t\($0.settings.count) params" }.joined(separator: "\n")
             // 自动检查 / 口味这类说明 (以【开头的段落) 单独列出来, 测试时好查
@@ -947,6 +1364,11 @@ extension AppDelegate {
             try? log.write(to: out.deletingPathExtension().appendingPathExtension("txt"), atomically: true, encoding: .utf8)
             SetupWizardState.shared.show = false   // 打开着的窗口会挡住退出
             app.showPalette = false
+            if args.contains("--open-requests") { app.showRequests = false }
+            if args.contains("--needs-you-test") {
+                app.showRequests = false
+                for request in chat.approvals { chat.answerApproval(request.id, false) }
+            }
             QuickAsk.shared.close()
             for w in NSApp.windows { w.attachedSheet.map { w.endSheet($0) } }
             try? await Task.sleep(for: .seconds(0.5))

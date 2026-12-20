@@ -419,7 +419,7 @@ struct AllModelsPage: View {
                 Button { inv.scan() } label: { Label("重新扫描", systemImage: "arrow.clockwise") }.disabled(inv.scanning)
             }
             if let e = inv.error {
-                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
+                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.callout)
             }
             if inv.items.isEmpty && !inv.scanning {
                 Text("硬盘上没有找到模型。").foregroundStyle(.secondary)
@@ -458,12 +458,12 @@ struct DiskModelRow: View {
     var body: some View {
         let warnings = inv.warnings(model)
         HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(model.name).bold().lineLimit(1).truncationMode(.middle)
                     pill("占用 \(DiskModel.size(model.bytes))", .gray)
-                    if inv.loaded(model) { pill("已加载到内存", .green) }
-                    if inv.inUse(model) { pill("正在使用", .orange) }
+                    if inv.loaded(model) { pill("已加载到内存", PelorusTheme.live) }
+                    if inv.inUse(model) { pill("正在使用", PelorusTheme.amber) }
                 }
                 Text(verbatim: (model.location.path as NSString).abbreviatingWithTildeInPath)
                     .font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -478,6 +478,7 @@ struct DiskModelRow: View {
             Spacer()
             HStack(spacing: 6) {
                 Button { NSWorkspace.shared.activateFileViewerSelecting(model.urls.isEmpty ? [model.location] : model.urls) } label: { Image(systemName: "folder") }
+                    .accessibilityLabel(Text("在访达中显示"))
                     .help(Text("在访达中显示"))
                 Button(role: .destructive) { confirm = true } label: {
                     if inv.deleting == model.id { HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("删除中…") } }
@@ -487,7 +488,7 @@ struct DiskModelRow: View {
             }
             .controlSize(.small)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
         .confirmationDialog(Text("删除「\(model.name)」？"), isPresented: $confirm) {
             Button((model.kind == .ollama ? "用 Ollama 删除" : "移到废纸篓").locKey, role: .destructive) { inv.delete(model) }
         } message: {
