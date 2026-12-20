@@ -8974,5 +8974,177 @@
  "开启开发者模式后，右键频道或成员即可复制 ID。消息以 !orkyn 开头，例如 “!orkyn 修复导入时的重复照片”。": [
   "With Developer Mode on, right-click a channel or member to copy its ID. Start messages with !orkyn, for example “!orkyn fix duplicate photos on import”.",
   "Mit aktiviertem Entwicklermodus kopierst du IDs per Rechtsklick auf einen Kanal oder ein Mitglied. Beginne Nachrichten mit !orkyn, zum Beispiel „!orkyn behebe doppelte Fotos beim Import“."
+ ],
+ "组建你的鲸群": [
+  "Build your pod",
+  "Stell deinen Pod zusammen"
+ ],
+ "每位成员负责一件事，在隔离的工作区里干活，结果先交给你确认。": [
+  "Each member owns one job, works in an isolated workspace and hands results to you for review.",
+  "Jedes Mitglied hat eine Aufgabe, arbeitet in einem isolierten Arbeitsbereich und legt dir die Ergebnisse zur Prüfung vor."
+ ],
+ "自定义 Bot": [
+  "Custom Bot",
+  "Eigener Bot"
+ ],
+ "鲸群": [
+  "Pod",
+  "Pod"
+ ],
+ "每位成员都是一个普通 Bot，创建后仍可修改职责、计划和权限。": [
+  "Every member is an ordinary Bot. You can change its role, schedule and permissions later.",
+  "Jedes Mitglied ist ein normaler Bot. Rolle, Zeitplan und Berechtigungen kannst du später ändern."
+ ],
+ "没有找到 Claude Code、Codex、Gemini CLI 或 Aider。请先安装其中一个。": [
+  "Claude Code, Codex, Gemini CLI or Aider not found. Install one first.",
+  "Claude Code, Codex, Gemini CLI oder Aider nicht gefunden. Installiere zuerst eines davon."
+ ],
+ "节奏": [
+  "Rhythm",
+  "Rhythmus"
+ ],
+ "到点自动运行，不用逐次确认": [
+  "Run on schedule without asking each time",
+  "Planmäßig ausführen, ohne jedes Mal zu fragen"
+ ],
+ "运行结果仍会进入运行记录，由你决定是否采纳。": [
+  "Results still land in the run history, and you decide whether to adopt them.",
+  "Ergebnisse landen weiterhin im Verlauf, und du entscheidest, ob du sie übernimmst."
+ ],
+ "到点后会先放进“待处理”，你确认后才运行。": [
+  "Each scheduled run waits in Needs You until you confirm it.",
+  "Jeder geplante Lauf wartet unter „Anfragen“, bis du ihn bestätigst."
+ ],
+ "加入鲸群": [
+  "Add to pod",
+  "Zum Pod hinzufügen"
+ ],
+ "选一位成员加入": [
+  "Choose a member",
+  "Wähle ein Mitglied"
+ ],
+ "安排 %@": [
+  "Set up %@",
+  "%@ einrichten"
+ ],
+ "%@ 已加入鲸群": [
+  "%@ joined the pod",
+  "%@ ist dem Pod beigetreten"
+ ],
+ "频道": [
+  "Channel",
+  "Kanal"
+ ],
+ "筹备中": [
+  "Coming soon",
+  "Demnächst"
+ ],
+ "还需要在 Bots 页的“GitHub 触发”里为这个仓库设置允许的账号。": [
+  "Also set the allowed accounts for this repository under GitHub triggers on the Bots board.",
+  "Lege außerdem unter „GitHub-Trigger“ auf der Bots-Seite die erlaubten Konten für dieses Repository fest."
+ ],
+ "还需要在 Bots 页的“Slack / Discord”里连接服务并添加这个频道。": [
+  "Also connect the service and add this channel under Slack / Discord on the Bots board.",
+  "Verbinde außerdem den Dienst und füge diesen Kanal unter „Slack / Discord“ auf der Bots-Seite hinzu."
+ ],
+ "守夜人": [
+  "Night Watch",
+  "Nachtwache"
+ ],
+ "审稿员": [
+  "Reviewer",
+  "Gutachter"
+ ],
+ "频道值班": [
+  "Channel Concierge",
+  "Kanaldienst"
+ ],
+ "鲸群主管": [
+  "Pod Lead",
+  "Pod-Leitung"
+ ],
+ "额度管家": [
+  "Quota Keeper",
+  "Kontingentwächter"
+ ],
+ "相册管家": [
+  "Photo Steward",
+  "Fotoverwalter"
+ ],
+ "虎鲸": [
+  "Orca",
+  "Orca"
+ ],
+ "独角鲸": [
+  "Narwhal",
+  "Narwal"
+ ],
+ "白鲸": [
+  "Beluga",
+  "Beluga"
+ ],
+ "座头鲸": [
+  "Humpback",
+  "Buckelwal"
+ ],
+ "章鱼": [
+  "Octopus",
+  "Oktopus"
+ ],
+ "水獭": [
+  "Otter",
+  "Otter"
+ ],
+ "每晚 2:00": [
+  "Nightly at 2:00",
+  "Nachts um 2:00"
+ ],
+ "GitHub 评论": [
+  "GitHub comments",
+  "GitHub-Kommentare"
+ ],
+ "频道消息": [
+  "Channel messages",
+  "Kanalnachrichten"
+ ],
+ "每周一 9:00": [
+  "Mondays at 9:00",
+  "Montags um 9:00"
+ ],
+ "持续": [
+  "Always on",
+  "Laufend"
+ ],
+ "新照片": [
+  "New photos",
+  "Neue Fotos"
+ ],
+ "每晚在隔离分支上跑完整测试，失败就尝试修好，早上把结果交给你。": [
+  "Runs the full test suite on an isolated branch every night, tries to fix failures and hands you the result in the morning.",
+  "Führt jede Nacht alle Tests auf einem isolierten Branch aus, versucht Fehler zu beheben und legt dir morgens das Ergebnis vor."
+ ],
+ "有人在 PR 评论 /orkyn 时读完改动，按严重程度写出审查意见，由你确认后发回。": [
+  "When someone comments /orkyn on a PR, reads the whole change and drafts review notes by severity for you to approve.",
+  "Wenn jemand /orkyn in einem PR kommentiert, liest er die Änderung und entwirft nach Schweregrad sortierte Anmerkungen zur Freigabe."
+ ],
+ "在 Slack 或 Discord 里回答关于这个仓库的问题，附上文件位置，回复先给你过目。": [
+  "Answers questions about this repository in Slack or Discord with file locations, and shows you each reply first.",
+  "Beantwortet in Slack oder Discord Fragen zu diesem Repository mit Dateiangaben und zeigt dir jede Antwort zuerst."
+ ],
+ "每周一整理过去 7 天的变化、未完成的工作和风险，把合适的事委派给其他成员。": [
+  "Every Monday sums up the last 7 days, open work and risks, and delegates suitable tasks to other members.",
+  "Fasst jeden Montag die letzten 7 Tage, offene Arbeit und Risiken zusammen und delegiert passende Aufgaben an andere Mitglieder."
+ ],
+ "盯着 Claude、Codex 的用量，接近上限时把不急的任务挪到有余量的账号或本地模型。": [
+  "Watches Claude and Codex usage and moves non-urgent work to accounts with headroom or a local model near the limit.",
+  "Beobachtet die Nutzung von Claude und Codex und verlagert nicht dringende Arbeit nahe dem Limit auf Konten mit Spielraum oder ein lokales Modell."
+ ],
+ "用本地模型给新照片去重、分类、按你的风格修图，全程不离开这台 Mac。": [
+  "Deduplicates, sorts and retouches new photos in your style with a local model. Nothing leaves this Mac.",
+  "Entfernt Duplikate, sortiert und bearbeitet neue Fotos in deinem Stil mit einem lokalen Modell. Nichts verlässt diesen Mac."
+ ],
+ "蝠鲼": [
+  "Manta ray",
+  "Mantarochen"
  ]
 }

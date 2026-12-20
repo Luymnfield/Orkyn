@@ -45,7 +45,7 @@ final class DaemonServerTests: XCTestCase {
         try db.db.exec("DROP TABLE connector_events;")
         try db.db.setUserVersion(4)
         let upgraded = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try upgraded.db.userVersion, 21)
+        XCTAssertEqual(try upgraded.db.userVersion, 22)
         XCTAssertEqual(try upgraded.getBot(selector: bot.id)?.preamble, "Keep me")
         XCTAssertTrue(try upgraded.listConnectorEvents().isEmpty)
     }

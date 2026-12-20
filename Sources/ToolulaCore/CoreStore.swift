@@ -585,6 +585,14 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(21)
             }
         }
+        if version < 22 {
+            try db.transaction {
+                if try !db.query("PRAGMA table_info(bots)").contains(where: { $0.string("name") == "species" }) {
+                    try db.exec("ALTER TABLE bots ADD COLUMN species TEXT;")
+                }
+                try db.setUserVersion(22)
+            }
+        }
     }
 
     // MARK: - Projects
@@ -1356,6 +1364,7 @@ public final class ToolulaDatabase: @unchecked Sendable {
             .double(bot.createdAt.timeIntervalSince1970),
             .double(bot.updatedAt.timeIntervalSince1970)
         ])
+        try db.run("UPDATE bots SET species=? WHERE id=?", [bot.species.map { .text($0.rawValue) } ?? .null, .text(bot.id)])
     }
 
     public func listBots(projectId: String? = nil) throws -> [BotRecord] {
@@ -1512,6 +1521,7 @@ public final class ToolulaDatabase: @unchecked Sendable {
             enabled: row.bool("enabled"),
             memoryJournal: row.string("memory_journal") ?? "",
             connectors: connectors,
+            species: row.string("species").flatMap(PodSpecies.init(rawValue:)),
             lastRunAt: row.date("last_run_at"),
             nextRunAt: row.date("next_run_at"),
             lastHeartbeatAt: row.date("last_heartbeat_at"),

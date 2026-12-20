@@ -174,7 +174,7 @@ extension AppDelegate {
                 wb.openFileTab(path: filename)
                 try? await Task.sleep(for: .seconds(1.5))
             }
-            if args.contains("--bot-memory-test") || args.contains("--bot-delegation-test") || args.contains("--github-trigger-test") || args.contains("--chat-trigger-test"),
+            if args.contains("--bot-memory-test") || args.contains("--bot-delegation-test") || args.contains("--github-trigger-test") || args.contains("--chat-trigger-test") || args.contains("--pod-test"),
                let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
                 let wb = WorkbenchState.shared
                 app.section = .workspace

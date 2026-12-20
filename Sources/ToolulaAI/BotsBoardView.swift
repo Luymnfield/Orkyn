@@ -11,6 +11,8 @@ struct BotsBoardView: View {
     @EnvironmentObject var chat: ChatStore
 
     @State private var showCreateSheet = false
+    @State private var showPod = false
+    @State private var podStart: PodSpecies?
     @State private var editingBot: BotRecord?
     @State private var teamBot: BotRecord?
     @State private var journalBot: BotRecord?
@@ -70,6 +72,11 @@ struct BotsBoardView: View {
         }
         .background(PelorusTheme.canvas)
         .tint(PelorusTheme.accent)
+        .sheet(isPresented: $showPod) {
+            PodPickerSheet(bots: bots, projects: workbench.projects, preferredProject: currentProject, initial: podStart) {
+                showCreateSheet = true
+            }
+        }
         .sheet(isPresented: $showCreateSheet) {
             BotEditorSheet(
                 existing: nil,
@@ -122,6 +129,20 @@ struct BotsBoardView: View {
             if SelfTest.isActive, CommandLine.arguments.contains("--chat-trigger-test") {
                 showChat = true
             }
+            if SelfTest.isActive, CommandLine.arguments.contains("--pod-picker") {
+                podStart = CommandLine.arguments.contains("--pod-orca") ? .orca : nil
+                showPod = true
+            }
+            if SelfTest.isActive, CommandLine.arguments.contains("--pod-hired"), bots.bots.isEmpty,
+               let project = workbench.projects.first {
+                for member in PodMember.roster where member.ready {
+                    var bot = bots.createBot(name: member.nameText, role: member.role, preamble: member.preamble,
+                                             project: project, runner: .codex, scheduleKind: member.schedule,
+                                             cronExpression: member.cron, workspaceMode: member.workspace)
+                    bot.species = member.species
+                    _ = bots.saveBot(bot)
+                }
+            }
             if SelfTest.isActive, CommandLine.arguments.contains("--bot-delegation-test") {
                 teamBot = bots.bots.first { $0.name == "PhotoShelf" }
             }
@@ -157,7 +178,7 @@ struct BotsBoardView: View {
                         .foregroundStyle(PelorusTheme.subtle)
                         .font(.callout)
                 }
-                Button { showCreateSheet = true } label: {
+                Button { podStart = nil; showPod = true } label: {
                     Label("新建 Bot", systemImage: "plus")
                         .font(.callout.weight(.semibold))
                         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -368,58 +389,27 @@ struct BotsBoardView: View {
 
     // MARK: - Empty Notice with One-Click Templates
 
+    private var currentProject: ProjectRecord? {
+        workbench.selectedWorktree.flatMap { wt in workbench.projects.first { $0.id == wt.projectId } } ?? workbench.projects.first
+    }
+
     private var emptyBotsNotice: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("还没有配置持久化 Bot")
-                .font(.callout.weight(.semibold))
-            Text("每个 Bot 可绑定独立项目与执行器，按 Cron 计划或 Heartbeat 心跳醒来自动拉起隔离 Git Child Worktree 工作，结果直接投递进邮箱等待采纳。")
-                .font(.caption)
-                .foregroundStyle(PelorusTheme.subtle)
-
-            HStack(spacing: 8) {
-                Button("新建自定义 Bot") {
-                    showCreateSheet = true
-                }
-                .buttonStyle(.pelorusPrimary)
-                .tint(PelorusTheme.accent)
-                .controlSize(.small)
-
-                Button("模板：夜间测试巡检 Bot") {
-                    _ = bots.createBot(
-                        name: "NightlyGuard",
-                        role: "CI & Diff 巡检官",
-                        preamble: "运行项目测试套件，检查近期未提交风险和警告，若有失败则定位根因并提出修复补丁。",
-                        project: workbench.selectedWorktree.flatMap { wt in workbench.projects.first { $0.id == wt.projectId } } ?? workbench.projects.first,
-                        worktree: workbench.selectedWorktree,
-                        runner: .pelorusLocal,
-                        scheduleKind: .cron,
-                        cronExpression: "0 9 * * 1-5",
-                        workspaceMode: .isolatedChildWorktree
-                    )
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-
-                Button("模板：心跳健康守护 Bot") {
-                    _ = bots.createBot(
-                        name: "RepoSentinel",
-                        role: "工作区心跳守护者",
-                        preamble: "检查仓库构建状态、未处理变更与测试健康度；无异常保持静默，有回归问题时汇总上报。",
-                        project: workbench.selectedWorktree.flatMap { wt in workbench.projects.first { $0.id == wt.projectId } } ?? workbench.projects.first,
-                        worktree: workbench.selectedWorktree,
-                        runner: .pelorusLocal,
-                        scheduleKind: .heartbeat,
-                        workspaceMode: .mainCheckout,
-                        heartbeatSeconds: 300
-                    )
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("组建你的鲸群").font(TypeScale.title)
+                Text("每位成员负责一件事，在隔离的工作区里干活，结果先交给你确认。")
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
             }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
+                ForEach(PodMember.roster) { member in
+                    Button { podStart = member.species; showPod = true } label: { PodMemberCard(member: member) }
+                        .buttonStyle(.plain).disabled(!member.ready)
+                }
+            }
+            Button("自定义 Bot") { showCreateSheet = true }
+                .buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
         }
-        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .pelorusCard(elevated: true, cornerRadius: 10)
     }
 }
 
@@ -438,6 +428,8 @@ private struct BotCard: View {
     let onViewJournal: () -> Void
     let onDelete: () -> Void
 
+    private var member: PodMember? { PodMember.member(bot.species) }
+
     private var scheduleBadge: String {
         switch bot.scheduleKind {
         case .manual: return "手动"
@@ -450,14 +442,23 @@ private struct BotCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                StatusDot(color: isRunning ? PelorusTheme.live : PelorusTheme.subtle.opacity(bot.enabled ? 0.6 : 0.28),
-                          size: 8, pulsing: isRunning)
+                if let species = bot.species {
+                    PodSeal(species: species, size: 28, muted: !bot.enabled)
+                        .overlay(alignment: .bottomTrailing) {
+                            if isRunning { StatusDot(color: PelorusTheme.live, size: 7, pulsing: true).offset(x: 2, y: 2) }
+                        }
+                } else {
+                    StatusDot(color: isRunning ? PelorusTheme.live : PelorusTheme.subtle.opacity(bot.enabled ? 0.6 : 0.28),
+                              size: 8, pulsing: isRunning)
+                }
 
                 Text(verbatim: bot.name)
                     .font(.callout.weight(.semibold))
                     .lineLimit(1)
 
-                Text(verbatim: bot.role)
+                Group {
+                    if let member = PodMember.member(bot.species) { Text(member.creature) } else { Text(verbatim: bot.role) }
+                }
                     .font(.caption2)
                     .foregroundStyle(PelorusTheme.subtle)
                     .padding(.horizontal, 6)
@@ -481,7 +482,15 @@ private struct BotCard: View {
                     .foregroundStyle(PelorusTheme.subtle)
                 Text(verbatim: "·")
                     .foregroundStyle(.tertiary)
-                Label(scheduleBadge, systemImage: bot.scheduleKind == .heartbeat ? "waveform.path.ecg" : "clock")
+                Group {
+                    // Pod members keep their readable rhythm until the schedule is edited.
+                    if let member, member.schedule == bot.scheduleKind,
+                       bot.scheduleKind == .manual || member.cron == bot.cronExpression {
+                        Label { Text(member.rhythm) } icon: { Image(systemName: "clock") }
+                    } else {
+                        Label(scheduleBadge, systemImage: bot.scheduleKind == .heartbeat ? "waveform.path.ecg" : "clock")
+                    }
+                }
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(PelorusTheme.subtle)
                 if let projectName {
@@ -494,7 +503,9 @@ private struct BotCard: View {
                 }
             }
 
-            Text(verbatim: bot.preamble)
+            Group {
+                if let member, member.preamble == bot.preamble { Text(member.duty) } else { Text(verbatim: bot.preamble) }
+            }
                 .font(.caption)
                 .foregroundStyle(PelorusTheme.subtle)
                 .lineLimit(2)

@@ -57,6 +57,13 @@ public struct BotConnectorBinding: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+/// Members of the Orkyn pod. Each species is a built-in role with its own seal.
+public enum PodSpecies: String, Codable, Sendable, CaseIterable, Identifiable {
+    case orca, narwhal, beluga, humpback, octopus, manta
+
+    public var id: String { rawValue }
+}
+
 /// Persistent autonomous Bot entity with its own persona, schedule, memory journal, runner, and project binding.
 public struct BotRecord: Codable, Sendable, Identifiable, Hashable {
     public var id: String
@@ -76,6 +83,8 @@ public struct BotRecord: Codable, Sendable, Identifiable, Hashable {
     public var enabled: Bool
     public var memoryJournal: String
     public var connectors: [BotConnectorBinding]
+    /// Set for Bots created from a pod member. Nil for custom Bots.
+    public var species: PodSpecies?
     public var lastRunAt: Date?
     public var nextRunAt: Date?
     public var lastHeartbeatAt: Date?
@@ -100,6 +109,7 @@ public struct BotRecord: Codable, Sendable, Identifiable, Hashable {
         enabled: Bool = true,
         memoryJournal: String = "",
         connectors: [BotConnectorBinding] = [],
+        species: PodSpecies? = nil,
         lastRunAt: Date? = nil,
         nextRunAt: Date? = nil,
         lastHeartbeatAt: Date? = nil,
@@ -123,6 +133,7 @@ public struct BotRecord: Codable, Sendable, Identifiable, Hashable {
         self.enabled = enabled
         self.memoryJournal = memoryJournal
         self.connectors = connectors
+        self.species = species
         self.lastRunAt = lastRunAt
         self.nextRunAt = nextRunAt
         self.lastHeartbeatAt = lastHeartbeatAt
