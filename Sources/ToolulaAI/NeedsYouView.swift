@@ -297,7 +297,7 @@ struct NeedsYouView: View {
                 Text("发布结果未知，请先到频道里核对").font(.caption).foregroundStyle(PelorusTheme.amber)
             }
             if let link = thread.link {
-                Link(thread.platform == .slack ? "在 Slack 打开" : "在 Discord 打开", destination: link)
+                Link("在 \(thread.platform.title) 打开", destination: link)
                     .tint(PelorusTheme.accentText)
             }
             Button("忽略") { bots.dismissChatReply(thread) }.disabled(busy)

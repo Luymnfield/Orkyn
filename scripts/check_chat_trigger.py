@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory(prefix="orkyn-chat-") as temp:
                "--prompt", "修复相册问题", "--workspace-mode", "main")["id"]
     call("bots", "connector-add", "--bot", bot, "--kind", "slack", "--target", CHANNEL)
     call("bots", "connector-add", "--bot", bot, "--kind", "discord", "--target", DISCORD_CHANNEL)
+    call("bots", "connector-add", "--bot", bot, "--kind", "linear", "--target", "ENG")
 
     assert fails("chat", "connect", "--platform", "slack")
     call("chat", "connect", "--platform", "slack", stdin="xapp-1-test\nxoxb-test\n")
@@ -59,6 +60,11 @@ with tempfile.TemporaryDirectory(prefix="orkyn-chat-") as temp:
     assert fails("chat", "trigger", "--platform", "slack", "--channel", "general", "--allow", ALICE)
     call("chat", "trigger", "--platform", "slack", "--channel", CHANNEL, "--label", "photos", "--allow", ALICE)
     call("chat", "trigger", "--platform", "discord", "--channel", DISCORD_CHANNEL, "--label", "相册", "--allow", DISCORD_ANN)
+    call("chat", "connect", "--platform", "linear", stdin="lin_api_test0000000000000000\n")
+    assert fails("chat", "trigger", "--platform", "linear", "--channel", "ENG-1", "--allow", "alice@example.com")
+    assert fails("chat", "trigger", "--platform", "linear", "--channel", "ENG", "--allow", ALICE)
+    call("chat", "trigger", "--platform", "linear", "--channel", "eng", "--allow", "Alice@Example.com")
+    assert call("chat", "status")[2]["connected"]
     print("PASS  tokens stay in the test home; channel IDs and member IDs validated")
 
     server = subprocess.Popen([cli, "serve", "--port", "0"], env=env, stdout=subprocess.DEVNULL)
@@ -101,8 +107,13 @@ with tempfile.TemporaryDirectory(prefix="orkyn-chat-") as temp:
     discord = say("!orkyn 看看相册缩略图", user=DISCORD_ANN, ts="323456789012345679", platform="discord", channel=DISCORD_CHANNEL)
     assert discord["result"] == "queued", discord
     call("runtime", "reject", "--run", discord["runIds"][0])
-    assert len(call("bots", "runs")) == 2
-    print("PASS  outsiders rejected; chatter ignored; one pending request per message")
+    linear = call("chat", "simulate", "--platform", "linear", "--channel", "ENG", "--user", "alice@example.com",
+                  "--name", "Alice", "--id", "c-1", "--issue", "issue-1", "--issue-title", "ENG-7 · 导入重复",
+                  "--text", "!orkyn 看一下 ENG-7")
+    assert linear["result"] == "queued", linear
+    call("runtime", "reject", "--run", linear["runIds"][0])
+    assert len(call("bots", "runs")) == 3
+    print("PASS  outsiders rejected; chatter ignored; one pending request per message; Linear comments by email")
 
     assert not (project / "received.txt").exists()
     call("runtime", "approve", "--run", run)
@@ -127,6 +138,7 @@ with tempfile.TemporaryDirectory(prefix="orkyn-chat-") as temp:
     binary = app / "Contents/MacOS/Orkyn"
     for name, flags in (("light", ["--chat-trigger-test"]), ("dark", ["--chat-trigger-test"]),
                         ("discord-light", ["--chat-trigger-test", "--discord"]),
+                        ("linear-light", ["--chat-trigger-test", "--linear"]),
                         ("reply-light", ["--bot-delegation-test", "--open-requests"]),
                         ("reply-dark", ["--bot-delegation-test", "--open-requests"])):
         target = out / (name + ".png")

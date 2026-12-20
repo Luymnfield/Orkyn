@@ -138,7 +138,7 @@ final class BotOrchestrator: ObservableObject {
                 case .success(let row):
                     self.lastError = row.reply == .posted ? nil : row.error
                     if row.reply == .posted {
-                        ToastCenter.shared.show(thread.platform == .slack ? "已发布到 Slack" : "已发布到 Discord",
+                        ToastCenter.shared.show("已发布到 \(thread.platform.title)",
                                                 icon: "arrowshape.turn.up.left.fill")
                     }
                 case .failure(let error): self.lastError = error.localizedDescription

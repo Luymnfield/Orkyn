@@ -9322,5 +9322,73 @@
  "在本机找出连拍和重复的照片，留下最清楚的一张，其余移到待整理文件夹，随时可以撤销。": [
   "Finds bursts and duplicate photos on this Mac, keeps the sharpest and moves the rest to a holding folder. Undo any time.",
   "Findet Serien und doppelte Fotos auf diesem Mac, behält das schärfste und verschiebt den Rest in einen Ablageordner. Jederzeit rückgängig."
+ ],
+ "消息触发": [
+  "Message triggers",
+  "Nachrichten-Auslöser"
+ ],
+ "Slack、Discord 与 Linear": [
+  "Slack, Discord and Linear",
+  "Slack, Discord und Linear"
+ ],
+ "在 Linear 的 Settings → Security & access → API keys 创建个人 API 密钥。回复会以你的账号发在原评论下。": [
+  "Create a personal API key in Linear under Settings → Security & access → API keys. Replies are posted under the original comment as you.",
+  "Erstelle in Linear unter Settings → Security & access → API keys einen persönlichen API-Schlüssel. Antworten erscheinen unter dem ursprünglichen Kommentar in deinem Namen."
+ ],
+ "API 密钥（lin_api_…）": [
+  "API key (lin_api_…)",
+  "API-Schlüssel (lin_api_…)"
+ ],
+ "团队 key，如 ENG": [
+  "Team key, e.g. ENG",
+  "Team-Schlüssel, z. B. ENG"
+ ],
+ "团队 key 是该团队 issue 编号的前缀，如 ENG-123 中的 ENG。在 issue 下评论 “!orkyn 修复导入时的重复照片”，Bot 会收到 issue 标题作为上下文，回复发在该评论下。": [
+  "The team key is the prefix of its issue IDs, such as ENG in ENG-123. Comment “!orkyn fix duplicate photos on import” on an issue; the Bot gets the issue title as context and the reply goes under that comment.",
+  "Der Team-Schlüssel ist das Präfix der Issue-IDs, etwa ENG in ENG-123. Kommentiere „!orkyn doppelte Fotos beim Import beheben“ unter einem Issue; der Bot erhält den Issue-Titel als Kontext, die Antwort erscheint unter dem Kommentar."
+ ],
+ "允许的成员在频道或 Linear 评论里以命令开头发消息，即可向绑定的 CLI Bot 提出请求。请求需你在“待处理”中确认。完成后先生成回复草稿，由你回复到原讨论串。": [
+  "Allowed members start a channel message or Linear comment with the command to request work from bound CLI Bots. You approve each request under Requests. The result becomes a reply draft that you post to the original thread.",
+  "Erlaubte Mitglieder beginnen eine Kanalnachricht oder einen Linear-Kommentar mit dem Befehl, um gebundene CLI-Bots zu beauftragen. Du bestätigst jede Anfrage unter „Anfragen“. Das Ergebnis wird ein Antwortentwurf, den du im ursprünglichen Thread veröffentlichst."
+ ],
+ "在 %@ 打开": [
+  "Open in %@",
+  "In %@ öffnen"
+ ],
+ "已发布到 %@": [
+  "Posted to %@",
+  "In %@ veröffentlicht"
+ ],
+ "尚无 CLI Bot 绑定此团队。请在 Bot 配置中添加 linear 连接器，目标填写团队 key。": [
+  "No CLI Bot is bound to this team. Add a linear connector with the team key as target in the Bot settings.",
+  "Kein CLI-Bot ist an dieses Team gebunden. Füge in den Bot-Einstellungen einen linear-Connector mit dem Team-Schlüssel als Ziel hinzu."
+ ],
+ "允许的成员邮箱，用逗号分隔": [
+  "Allowed member emails, comma-separated",
+  "Erlaubte Mitglieder-E-Mails, durch Kommas getrennt"
+ ],
+ "允许的成员邮箱": [
+  "Allowed member emails",
+  "Erlaubte Mitglieder-E-Mails"
+ ],
+ "添加团队": [
+  "Add team",
+  "Team hinzufügen"
+ ],
+ "已添加团队": [
+  "Team added",
+  "Team hinzugefügt"
+ ],
+ "密钥只保存在本机钥匙串，与 Linear 收件箱共用。Orkyn 每 30 秒拉取新评论，不需要公网地址。": [
+  "The key stays in this Mac's Keychain and is shared with the Linear inbox. Orkyn checks for new comments every 30 seconds; no public address is needed.",
+  "Der Schlüssel bleibt im Schlüsselbund dieses Macs und wird mit dem Linear-Eingang geteilt. Orkyn prüft alle 30 Sekunden auf neue Kommentare; keine öffentliche Adresse nötig."
+ ],
+ "还需要在 Bots 页的“消息触发”里连接服务并添加这个频道或团队。": [
+  "You also need to connect the service and add this channel or team under Message triggers on the Bots page.",
+  "Verbinde außerdem den Dienst und füge diesen Kanal oder dieses Team unter „Nachrichten-Auslöser“ auf der Bots-Seite hinzu."
+ ],
+ "在 Slack、Discord 或 Linear 评论里回答关于这个仓库的问题，附上文件位置，回复先给你过目。": [
+  "Answers questions about this repo in Slack, Discord or Linear comments with file locations. You review each reply first.",
+  "Beantwortet Fragen zu diesem Repo in Slack, Discord oder Linear-Kommentaren mit Dateiangaben. Du prüfst jede Antwort zuerst."
  ]
 }

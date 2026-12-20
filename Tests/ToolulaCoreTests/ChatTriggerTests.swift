@@ -229,4 +229,80 @@ final class ChatTriggerTests: XCTestCase {
         server.finishChat(message("!orkyn from socket", ts: "9"), try store.ingestChat(message("!orkyn from socket", ts: "9")))
         XCTAssertEqual(try store.listConnectorEvents().first?.summary, "Awaiting approval")
     }
+
+    // MARK: Linear
+
+    private let issueID = "9f0c4a6e-2b51-4c1e-9d0a-5a7c3f1e8b22"
+
+    private func linearPage(_ comments: [[String: Any]]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["data": ["comments": ["nodes": comments]]])
+    }
+
+    private func comment(_ id: String, _ body: String, email: String? = "Alice@Example.com", parent: String? = nil,
+                         bot: Bool = false) -> [String: Any] {
+        var node: [String: Any] = [
+            "id": id, "body": body, "createdAt": "2026-12-20T10:00:00.000Z",
+            "url": "https://linear.app/acme/issue/ENG-42/import#comment-\(id.prefix(8))",
+            "issue": ["id": issueID, "identifier": "ENG-42", "title": "Duplicate photos after import",
+                      "url": "https://linear.app/acme/issue/ENG-42", "team": ["key": "ENG"]]
+        ]
+        if let email { node["user"] = ["id": "u1", "name": "Alice", "email": email] }
+        if let parent { node["parent"] = ["id": parent] }
+        if bot { node["botActor"] = ["id": "b1"] }
+        return node
+    }
+
+    func testLinearCommentsBecomeRequestsAndRepliesStayInTheThread() throws {
+        bot.connectors = [BotConnectorBinding(kind: .linear, target: "ENG")]
+        try store.upsertBot(bot)
+        try store.saveChatTrigger(platform: .linear, channel: "eng", allowed: ["ALICE@example.com"])
+        XCTAssertEqual(try store.chatTrigger(platform: .linear, channel: "ENG")?.allowed, ["alice@example.com"])
+
+        let parsed = try LinearFrame.parse(linearPage([
+            comment("c-root", "!orkyn check the importer"),
+            comment("c-reply", "!orkyn and the cache", parent: "c-root"),
+            comment("c-bot", "!orkyn from an integration", email: nil, bot: true),
+            ["id": "broken"]
+        ]))
+        XCTAssertEqual(parsed.count, 3, "Malformed comments are dropped")
+        XCTAssertEqual(parsed[0].author, "alice@example.com")
+        XCTAssertEqual(parsed[0].thread, issueID + "/c-root")
+        XCTAssertEqual(parsed[1].thread, issueID + "/c-root", "Replies go to the root of the comment thread")
+        XCTAssertTrue(parsed[2].fromBot)
+
+        let run = try queued(store.ingestChat(parsed[0]))
+        XCTAssertEqual(try store.ingestChat(parsed[2]), .ignored("Message from a bot"))
+        XCTAssertEqual(run.triggerReason, "linear:#ENG")
+        XCTAssertTrue(run.summary.contains("in team ENG\nOn: ENG-42 · Duplicate photos after import"))
+        XCTAssertTrue(run.summary.hasSuffix("check the importer"))
+        XCTAssertEqual(try store.chatThread(run: run.id)?.link?.host, "linear.app")
+
+        var stranger = parsed[0]
+        stranger.id = "c-other"
+        stranger.author = "mallory@example.com"
+        XCTAssertEqual(try store.ingestChat(stranger), .rejected("Alice is not allowed"))
+
+        try runtime.approve(run.id)
+        XCTAssertEqual(try runtime.runNext()?.status, .completed)
+        XCTAssertEqual(try store.postChatReply(run: run.id, poster: poster).reply, .posted)
+        XCTAssertEqual(poster.sent.first?.0, .linear)
+        XCTAssertEqual(poster.sent.first?.1, "ENG")
+        XCTAssertEqual(poster.sent.first?.2, issueID + "/c-root")
+    }
+
+    func testLinearValidationAndErrors() throws {
+        XCTAssertThrowsError(try store.saveChatTrigger(platform: .linear, channel: "ENG-42", allowed: ["a@example.com"]))
+        XCTAssertThrowsError(try store.saveChatTrigger(platform: .linear, channel: "ENG", allowed: ["alice"]))
+        XCTAssertThrowsError(try LinearFrame.parse(Data(#"{"errors":[{"message":"bad","extensions":{"code":"AUTHENTICATION_ERROR"}}]}"#.utf8))) {
+            guard case LinearPollError.fatal = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertThrowsError(try LinearFrame.parse(Data("nope".utf8))) {
+            guard case LinearPollError.retry = $0 else { return XCTFail("\($0)") }
+        }
+        // Only validated team keys reach the query text.
+        let query = LinearFrame.query(teams: ["ENG", "X\"]}){evil}", "OPS"], since: Date(timeIntervalSince1970: 0))
+        XCTAssertTrue(query.contains(#"in: ["ENG","OPS"]"#))
+        XCTAssertFalse(query.contains("evil"))
+        XCTAssertTrue(query.contains(#"gt: "1970-01-01T00:00:00.000Z""#))
+    }
 }

@@ -278,7 +278,7 @@ private enum ToolulaCLI {
         }
         func platform() throws -> ChatPlatform {
             let name = try args.requireOption("platform").lowercased()
-            guard let value = ChatPlatform(rawValue: name) else { throw CLIError("Use --platform slack|discord.") }
+            guard let value = ChatPlatform(rawValue: name) else { throw CLIError("Use --platform slack|discord|linear.") }
             return value
         }
         func line(_ t: ChatThread) -> String {
@@ -303,7 +303,7 @@ private enum ToolulaCLI {
                 try credentials.connect(.slack, botToken: words.first { $0.hasPrefix("xoxb-") } ?? "",
                                         appToken: words.first { $0.hasPrefix("xapp-") })
             } else {
-                try credentials.connect(.discord, botToken: words.first ?? "")
+                try credentials.connect(p, botToken: words.first ?? "")
             }
             emit(true, "Saved \(p.title) token. A running Orkyn gateway connects within 20 seconds.")
         case "disconnect":
@@ -319,7 +319,10 @@ private enum ToolulaCLI {
             let channel = try args.requireOption("channel")
             let existing = try db.chatTrigger(platform: p, channel: channel)
             let allowed = args.options["allow"].map { $0.split(separator: ",").map(String.init) } ?? existing?.allowed ?? []
-            guard !allowed.isEmpty else { throw CLIError("Name at least one member ID with --allow U0123,U0456.") }
+            guard !allowed.isEmpty else {
+                throw CLIError(p == .linear ? "Name at least one member email with --allow a@example.com."
+                                            : "Name at least one member ID with --allow U0123,U0456.")
+            }
             let auto: Bool
             switch args.options["auto-reply"] {
             case nil: auto = existing?.autoReply ?? false
@@ -359,10 +362,12 @@ private enum ToolulaCLI {
             let p = try platform()
             let channel = try args.requireOption("channel")
             let id = args.options["id"] ?? String(Int(Date().timeIntervalSince1970 * 1000))
+            // Linear threads carry the issue: --issue <uuid> --issue-title "ENG-1 · Title".
             let message = ChatInbound(platform: p, workspace: args.options["workspace"] ?? "", channel: channel,
-                                      id: p == .slack ? channel + "/" + id : id, thread: id,
+                                      id: p == .slack ? channel + "/" + id : id,
+                                      thread: p == .linear ? (args.options["issue"] ?? "issue") + "/" + id : id,
                                       author: try args.requireOption("user"), authorName: args.options["name"] ?? "",
-                                      text: try args.requireOption("text"))
+                                      text: try args.requireOption("text"), context: args.options["issue-title"] ?? "")
             let outcome = try db.ingestChat(message)
             struct Outcome: Encodable { let result: String; let note: String; let runIds: [String] }
             let result: Outcome
@@ -1438,8 +1443,8 @@ private enum ToolulaCLI {
           github trigger --repo <owner/name> --allow <login,...> [--command /orkyn] [--auto-reply on|off] [--rotate]
           github replies [--all] | reply --run <id> [--post [--checked] | --dismiss]
                                                Signed GitHub comments request Bots; review replies to the thread
-          chat status | connect --platform slack|discord (tokens on stdin) | disconnect --platform <p>
-          chat trigger --platform <p> --channel <id> --allow <member-id,...> [--label <name>] [--command !orkyn] [--auto-reply on|off]
+          chat status | connect --platform slack|discord|linear (tokens on stdin) | disconnect --platform <p>
+          chat trigger --platform <p> --channel <id|team-key> --allow <member-id|email,...> [--label <name>] [--command !orkyn] [--auto-reply on|off]
           chat triggers [--platform <p>] | trigger-remove --platform <p> --channel <id>
           chat replies [--all] | reply --run <id> [--post [--checked] | --dismiss]
                                                Slack/Discord channel messages request Bots; review replies in the thread
@@ -1515,8 +1520,8 @@ private struct AgentContextSchema: Encodable {
             .init(name: "github trigger", summary: "Accept signed /orkyn comments for --repo from --allow logins; prints a new webhook secret"),
             .init(name: "github replies", summary: "List unpublished replies to GitHub threads"),
             .init(name: "github reply", summary: "Show, --post (after review) or --dismiss the reply for --run"),
-            .init(name: "chat connect", summary: "Save a Slack (xapp- and xoxb-) or Discord bot token read from stdin to the Keychain"),
-            .init(name: "chat trigger", summary: "Accept !orkyn messages in a Slack or Discord --channel from --allow member IDs"),
+            .init(name: "chat connect", summary: "Save a Slack (xapp- and xoxb-) or Discord bot token, or a Linear API key, read from stdin to the Keychain"),
+            .init(name: "chat trigger", summary: "Accept !orkyn messages in a Slack or Discord --channel, or Linear issue comments in a team (--channel ENG), from --allow member IDs or emails"),
             .init(name: "chat replies", summary: "List unpublished replies to Slack and Discord threads"),
             .init(name: "chat reply", summary: "Show, --post (after review) or --dismiss the chat reply for --run"),
             .init(name: "bots connector-add", summary: "Bind a Slack, GitHub, Linear, Discord, or Webhook connector to a Bot"),

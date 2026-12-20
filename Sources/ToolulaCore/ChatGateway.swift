@@ -7,6 +7,8 @@ import Security
 public struct ChatCredentials: Sendable {
     public enum Key: String, CaseIterable, Sendable {
         case slackApp = "slack.app", slackBot = "slack.bot", discordBot = "discord.bot"
+        /// Shared with the Linear inbox, which stores it under its own Keychain item.
+        case linear = "linear.api"
     }
 
     private let file: URL?
@@ -20,7 +22,15 @@ public struct ChatCredentials: Sendable {
     }
 
     public func connected(_ platform: ChatPlatform) -> Bool {
-        platform == .slack ? read(.slackApp) != nil && read(.slackBot) != nil : read(.discordBot) != nil
+        keys(platform).allSatisfy { read($0) != nil }
+    }
+
+    func keys(_ platform: ChatPlatform) -> [Key] {
+        switch platform {
+        case .slack: return [.slackApp, .slackBot]
+        case .discord: return [.discordBot]
+        case .linear: return [.linear]
+        }
     }
 
     /// Validates the shape only. The gateway reports whether the service accepts the token.
@@ -39,11 +49,16 @@ public struct ChatCredentials: Sendable {
                 throw BotRuntime.Failure("Paste the bot token from the Discord Developer Portal (Bot → Reset Token).")
             }
             try write(.discordBot, bot)
+        case .linear:
+            guard bot.count >= 20, bot.count < 200, bot.utf8.allSatisfy({ (33...126).contains($0) }) else {
+                throw BotRuntime.Failure("Paste a personal API key from Linear (Settings → Security & access → API keys).")
+            }
+            try write(.linear, bot)
         }
     }
 
     public func disconnect(_ platform: ChatPlatform) throws {
-        for key in platform == .slack ? [Key.slackApp, .slackBot] : [.discordBot] { try remove(key) }
+        for key in keys(platform) { try remove(key) }
     }
 
     func read(_ key: Key) -> String? {
@@ -90,9 +105,10 @@ public struct ChatCredentials: Sendable {
     }
 
     private func query(_ key: Key) -> [String: Any] {
+        // The Linear inbox saved its key first; both features use that one item.
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "com.toolula.orkyn.chat",
-         kSecAttrAccount as String: key.rawValue,
+         kSecAttrService as String: key == .linear ? "com.toolula.ai.linear" : "com.toolula.orkyn.chat",
+         kSecAttrAccount as String: key == .linear ? "personal" : key.rawValue,
          kSecAttrSynchronizable as String: false]
     }
 }
@@ -139,6 +155,16 @@ public struct ChatHTTPPoster: ChatPoster {
                 "allowed_mentions": ["parse": [String]()],
                 "message_reference": ["message_id": thread, "fail_if_not_exists": false]
             ])
+        case .linear:
+            guard let key = credentials.read(.linear) else { throw ChatPostError.missingToken(.linear) }
+            let parts = thread.split(separator: "/").map(String.init)
+            guard parts.count == 2 else { throw ChatPostError.failed("Missing Linear issue for this reply.") }
+            request = URLRequest(url: URL(string: "https://api.linear.app/graphql")!)
+            request.setValue(key, forHTTPHeaderField: "Authorization")
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "query": "mutation OrkynReply($input: CommentCreateInput!) { commentCreate(input: $input) { success comment { url } } }",
+                "variables": ["input": ["issueId": parts[0], "parentId": parts[1], "body": text]]
+            ])
         }
         request.httpMethod = "POST"
         request.timeoutInterval = 20
@@ -159,6 +185,15 @@ public struct ChatHTTPPoster: ChatPoster {
                 throw ChatPostError.failed("Discord returned HTTP \(status)" + ((json["message"] as? String).map { ": " + $0 } ?? "."))
             }
             return nil
+        case .linear:
+            if status >= 500 { throw ChatPostError.uncertain }
+            if status == 401 || status == 403 { throw ChatPostError.failed("Linear rejected the API key.") }
+            let created = (json["data"] as? [String: Any])?["commentCreate"] as? [String: Any]
+            guard status == 200, created?["success"] as? Bool == true else {
+                let message = ((json["errors"] as? [[String: Any]])?.first?["message"] as? String) ?? "HTTP \(status)"
+                throw ChatPostError.failed("Linear: " + message)
+            }
+            return (created?["comment"] as? [String: Any])?["url"] as? String
         }
     }
 
@@ -281,6 +316,52 @@ enum DiscordFrame: Equatable {
     }
 }
 
+/// Linear issue comments from one poll. Comments by integrations are marked as bot messages.
+enum LinearFrame {
+    static func parse(_ data: Data) throws -> [ChatInbound] {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw LinearPollError.retry("Linear sent an unreadable response.")
+        }
+        if let errors = object["errors"] as? [[String: Any]], !errors.isEmpty {
+            let codes = errors.compactMap { ($0["extensions"] as? [String: Any])?["code"] as? String }
+            if codes.contains("AUTHENTICATION_ERROR") { throw LinearPollError.fatal("Linear rejected the API key.") }
+            throw LinearPollError.retry("Linear: " + (errors.first?["message"] as? String ?? "query failed"))
+        }
+        guard let comments = ((object["data"] as? [String: Any])?["comments"] as? [String: Any])?["nodes"] as? [[String: Any]]
+        else { throw LinearPollError.retry("Linear sent an unreadable response.") }
+        return comments.compactMap { node in
+            guard let id = node["id"] as? String, let body = node["body"] as? String,
+                  let issue = node["issue"] as? [String: Any], let issueID = issue["id"] as? String,
+                  let team = (issue["team"] as? [String: Any])?["key"] as? String else { return nil }
+            let user = node["user"] as? [String: Any]
+            let root = (node["parent"] as? [String: Any])?["id"] as? String ?? id
+            let title = (issue["identifier"] as? String ?? "") + " · " + (issue["title"] as? String ?? "")
+            return ChatInbound(platform: .linear, workspace: node["url"] as? String ?? issue["url"] as? String ?? "",
+                               channel: team, id: id, thread: issueID + "/" + root,
+                               author: (user?["email"] as? String ?? user?["id"] as? String ?? "").lowercased(),
+                               authorName: user?["name"] as? String ?? "", text: body,
+                               fromBot: user == nil || node["botActor"] is [String: Any], context: title)
+        }
+    }
+
+    /// Team keys are validated before they reach the query, and the date is ours.
+    static func query(teams: [String], since: Date) -> String {
+        let format = ISO8601DateFormatter()
+        format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let keys = teams.filter { ChatPlatform.linear.validChannel($0) }.map { "\"\($0)\"" }.joined(separator: ",")
+        return """
+            query OrkynComments { comments(first: 50, orderBy: createdAt, filter: { createdAt: { gt: "\(format.string(from: since))" }, \
+            issue: { team: { key: { in: [\(keys)] } } } }) { nodes { id body createdAt url parent { id } user { id name email } \
+            botActor { id } issue { id identifier title url team { key } } } } }
+            """
+    }
+}
+
+enum LinearPollError: Error {
+    case retry(String)
+    case fatal(String)
+}
+
 // MARK: - Gateway
 
 /// Keeps one outbound WebSocket per connected service, so no public address is needed.
@@ -333,9 +414,8 @@ public final class ChatGateway: @unchecked Sendable {
 
     private func reconcile() {
         for platform in ChatPlatform.allCases {
-            let tokens: [String]? = platform == .slack
-                ? credentials.read(.slackApp).flatMap { app in credentials.read(.slackBot).map { [app, $0] } }
-                : credentials.read(.discordBot).map { [$0] }
+            let values = credentials.keys(platform).compactMap { credentials.read($0) }
+            let tokens: [String]? = values.count == credentials.keys(platform).count ? values : nil
             let wanted = tokens != nil && !((try? db.chatTriggers(platform: platform)) ?? []).isEmpty
             if let client = clients[platform], !wanted || client.tokens != tokens! {
                 client.stop()
@@ -343,8 +423,14 @@ public final class ChatGateway: @unchecked Sendable {
                 set(platform, .off)
             }
             guard wanted, clients[platform] == nil, let tokens else { continue }
-            let client: ChatSocketClient = platform == .slack
-                ? SlackSocketClient(tokens: tokens, queue: queue) : DiscordGatewayClient(tokens: tokens, queue: queue)
+            let client: ChatSocketClient
+            switch platform {
+            case .slack: client = SlackSocketClient(tokens: tokens, queue: queue)
+            case .discord: client = DiscordGatewayClient(tokens: tokens, queue: queue)
+            case .linear: client = LinearPollClient(tokens: tokens, queue: queue) { [weak self] in
+                    ((try? self?.db.chatTriggers(platform: .linear)) ?? []).map(\.channel)
+                }
+            }
             client.onState = { [weak self] state in self?.set(platform, state) }
             client.onMessage = { [weak self] message in self?.deliver(message) }
             clients[platform] = client
@@ -580,5 +666,75 @@ final class DiscordGatewayClient: ChatSocketClient, @unchecked Sendable {
     private func beat() {
         acknowledged = false
         send(["op": 1, "d": sequence.map { $0 as Any } ?? NSNull()])
+    }
+}
+
+/// Linear has no socket for personal keys and webhooks need a public address, so poll comments every 30 seconds.
+final class LinearPollClient: ChatSocketClient, @unchecked Sendable {
+    static let interval: Double = 30
+    private let teams: () -> [String]
+    private var since = Date().addingTimeInterval(-10 * 60)
+    /// Comments already handed to ingest. The window overlaps by a few seconds, so this keeps delivery single.
+    private var seen: [String] = []
+    private var running = false
+    private var delay = LinearPollClient.interval
+
+    init(tokens: [String], queue: DispatchQueue, teams: @escaping () -> [String]) {
+        self.teams = teams
+        super.init(tokens: tokens, queue: queue)
+    }
+
+    override func start() {
+        running = true
+        onState?(.connecting)
+        poll()
+    }
+
+    override func stop() { running = false }
+
+    private func poll() {
+        guard running else { return }
+        let keys = teams()
+        guard !keys.isEmpty else { return schedule() }
+        var request = URLRequest(url: URL(string: "https://api.linear.app/graphql")!, timeoutInterval: 25)
+        request.httpMethod = "POST"
+        request.setValue(tokens[0], forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let started = Date()
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["query": LinearFrame.query(teams: keys, since: since.addingTimeInterval(-5))])
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            self?.queue.async {
+                guard let self, self.running else { return }
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                do {
+                    if status == 401 || status == 403 { throw LinearPollError.fatal("Linear rejected the API key.") }
+                    guard error == nil, let data, status == 200 || status == 400 else {
+                        throw LinearPollError.retry(status == 429 ? "Linear rate limit reached." : "Could not reach Linear.")
+                    }
+                    for message in try LinearFrame.parse(data) where !self.seen.contains(message.id) {
+                        self.seen.append(message.id)
+                        self.onMessage?(message)
+                    }
+                    self.seen = Array(self.seen.suffix(500))
+                    self.since = started
+                    self.delay = Self.interval
+                    self.connected()
+                    self.schedule()
+                } catch LinearPollError.fatal(let reason) {
+                    self.running = false
+                    self.onState?(.failed(reason))
+                } catch LinearPollError.retry(let reason) {
+                    self.onState?(.failed(reason))
+                    self.delay = min(self.delay * 2, 300)
+                    self.schedule()
+                } catch {
+                    self.schedule()
+                }
+            }
+        }.resume()
+    }
+
+    private func schedule() {
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in self?.poll() }
     }
 }

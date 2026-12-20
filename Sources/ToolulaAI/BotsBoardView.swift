@@ -112,7 +112,8 @@ struct BotsBoardView: View {
             GitHubTriggersSheet(bots: bots, gateway: daemon.descriptor?.baseURLString)
         }
         .sheet(isPresented: $showChat) {
-            ChatTriggersSheet(bots: bots, platform: CommandLine.arguments.contains("--discord") ? .discord : .slack)
+            ChatTriggersSheet(bots: bots, platform: CommandLine.arguments.contains("--discord") ? .discord
+                              : CommandLine.arguments.contains("--linear") ? .linear : .slack)
         }
         .sheet(item: $quotaBot) { bot in QuotaKeeperSheet(bot: bot, bots: bots) }
         .sheet(item: $albumBot) { bot in AlbumSheet(bot: bot, bots: bots) }
@@ -255,7 +256,7 @@ struct BotsBoardView: View {
             Button("GitHub 触发") { showGitHub = true }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
-            Button("Slack / Discord") { showChat = true }
+            Button("消息触发") { showChat = true }.help(Text("Slack、Discord 与 Linear"))
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
 

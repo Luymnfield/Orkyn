@@ -55,7 +55,7 @@ struct PodMember: Identifiable {
             connectors: [.github]),
         PodMember(
             species: .beluga, name: "频道值班", nameText: String(localized: "频道值班"), creature: "白鲸",
-            duty: "在 Slack 或 Discord 里回答关于这个仓库的问题，附上文件位置，回复先给你过目。",
+            duty: "在 Slack、Discord 或 Linear 评论里回答关于这个仓库的问题，附上文件位置，回复先给你过目。",
             rhythm: "频道消息",
             role: "Channel Concierge",
             preamble: """
@@ -63,7 +63,7 @@ struct PodMember: Identifiable {
                 先在代码里找到依据再回答，引用 文件路径:行号。不确定就说不确定，并给出下一步该查哪里。
                 回复会发到聊天频道：用短句，不超过 15 行，不用标题，代码片段不超过 10 行。不修改文件，不提交。
                 """,
-            connectors: [.slack, .discord]),
+            connectors: [.slack, .discord, .linear]),
         PodMember(
             species: .humpback, name: "鲸群主管", nameText: String(localized: "鲸群主管"), creature: "座头鲸",
             duty: "每周一整理过去 7 天的变化、未完成的工作和风险，把合适的事委派给其他成员。",
@@ -358,10 +358,10 @@ struct PodPickerSheet: View {
                         HStack {
                             if member.connectors.count > 1 {
                                 Picker("", selection: $connector) {
-                                    ForEach(member.connectors) { Text(verbatim: $0 == .slack ? "Slack" : "Discord").tag($0) }
-                                }.labelsHidden().pickerStyle(.segmented).frame(width: 150)
+                                    ForEach(member.connectors) { Text(verbatim: $0 == .slack ? "Slack" : $0 == .discord ? "Discord" : "Linear").tag($0) }
+                                }.labelsHidden().pickerStyle(.segmented).frame(width: 210)
                             }
-                            TextField(connector == .github ? "owner/name" : "频道 ID", text: $target)
+                            TextField(connector == .github ? "owner/name" : connector == .linear ? "团队 key，如 ENG" : "频道 ID", text: $target)
                                 .textFieldStyle(.roundedBorder)
                         }
                     }
@@ -381,7 +381,7 @@ struct PodPickerSheet: View {
             if !member.connectors.isEmpty {
                 Text(connector == .github
                      ? "还需要在 Bots 页的“GitHub 触发”里为这个仓库设置允许的账号。"
-                     : "还需要在 Bots 页的“Slack / Discord”里连接服务并添加这个频道。")
+                     : "还需要在 Bots 页的“消息触发”里连接服务并添加这个频道或团队。")
                     .font(.caption).foregroundStyle(PelorusTheme.tertiary)
             }
             HStack {
@@ -396,7 +396,8 @@ struct PodPickerSheet: View {
     }
 
     private func hire(_ member: PodMember) {
-        let link = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        let link = connector == .linear ? raw.uppercased() : raw
         bots.lastError = nil
         var record = bots.createBot(
             name: member.nameText, role: member.role, preamble: member.preamble,
