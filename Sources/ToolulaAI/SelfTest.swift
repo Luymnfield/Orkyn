@@ -1416,3 +1416,49 @@ extension AppDelegate {
     }
 }
 #endif
+
+#if TOOLULA_SELFTEST
+extension SelfTest {
+    /// Sample shots for the manta: two bursts, one exact copy and a few singles, inside the test home.
+    static func albumFolder() -> URL? {
+        guard let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty else { return nil }
+        let folder = URL(fileURLWithPath: home).appendingPathComponent("Album", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder.appendingPathComponent("Trip"), withIntermediateDirectories: true)
+        func scene(_ seed: UInt64, blur: Double = 0, shift: CGFloat = 0) -> CGImage? {
+            var rng = seed
+            func next() -> CGFloat { rng = rng &* 6364136223846793005 &+ 1442695040888963407; return CGFloat(rng >> 33) / CGFloat(1 << 31) }
+            guard let ctx = CGContext(data: nil, width: 900, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return nil }
+            ctx.setFillColor(CGColor(red: next(), green: next(), blue: next(), alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: 900, height: 600))
+            for _ in 0..<40 {
+                ctx.setFillColor(CGColor(red: next(), green: next(), blue: next(), alpha: 1))
+                let rect = CGRect(x: next() * 900 + shift, y: next() * 600, width: next() * 220 + 20, height: next() * 160 + 20)
+                next() > 0.5 ? ctx.fillEllipse(in: rect) : ctx.fill(rect)
+            }
+            guard let image = ctx.makeImage(), blur > 0 else { return ctx.makeImage() }
+            let blurred = CIImage(cgImage: image).clampedToExtent().applyingFilter("CIGaussianBlur", parameters: ["inputRadius": blur])
+            return CIContext().createCGImage(blurred, from: CIImage(cgImage: image).extent)
+        }
+        let shots: [(String, UInt64, Double, CGFloat, String)] = [
+            ("IMG_2101.jpg", 11, 0, 0, "2026:08:02 09:12:00"), ("IMG_2102.jpg", 11, 0.5, 5, "2026:08:02 09:12:02"),
+            ("IMG_2103.jpg", 11, 0.4, 3, "2026:08:02 09:12:03"), ("IMG_2110.jpg", 12, 0, 0, "2026:08:02 11:40:00"),
+            ("IMG_2120.jpg", 13, 0.5, 4, "2026:08:03 18:05:00"), ("IMG_2121.jpg", 13, 0, 0, "2026:08:03 18:05:01"),
+            ("IMG_2130.jpg", 14, 0, 0, "2026:08:04 07:30:00"),
+        ]
+        for (name, seed, blur, shift, taken) in shots {
+            let url = folder.appendingPathComponent(name)
+            guard !FileManager.default.fileExists(atPath: url.path), let image = scene(seed, blur: blur, shift: shift),
+                  let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil) else { continue }
+            CGImageDestinationAddImage(dest, image, [kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: taken]] as CFDictionary)
+            CGImageDestinationFinalize(dest)
+        }
+        let copy = folder.appendingPathComponent("Trip/IMG_2130 copy.jpg")
+        if !FileManager.default.fileExists(atPath: copy.path) {
+            try? FileManager.default.copyItem(at: folder.appendingPathComponent("IMG_2130.jpg"), to: copy)
+        }
+        return folder
+    }
+}
+#endif

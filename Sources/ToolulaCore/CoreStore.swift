@@ -593,6 +593,26 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(22)
             }
         }
+        if version < 23 {
+            try db.transaction {
+                try db.exec("""
+                CREATE TABLE IF NOT EXISTS pod_settings (
+                    bot_id TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS pod_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+                    at REAL NOT NULL, text TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_pod_log ON pod_log(bot_id, id);
+                CREATE TABLE IF NOT EXISTS quota_holds (
+                    run_id TEXT PRIMARY KEY REFERENCES bot_runs(id) ON DELETE CASCADE,
+                    label TEXT NOT NULL, used REAL NOT NULL, resets_at REAL, held_at REAL NOT NULL
+                );
+                """)
+                try db.setUserVersion(23)
+            }
+        }
     }
 
     // MARK: - Projects

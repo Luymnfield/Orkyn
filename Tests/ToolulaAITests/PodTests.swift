@@ -18,7 +18,8 @@ final class PodTests: XCTestCase {
                 XCTAssertTrue(box.width > 10 && box.height > 10 && CGRect(x: 0, y: 0, width: 100, height: 100).contains(box), "\(species)")
             }
         }
-        for member in PodMember.roster where member.ready {
+        XCTAssertEqual(Set(PodMember.roster.filter(\.local).map(\.species)), [.octopus, .manta])
+        for member in PodMember.roster where member.ready && !member.local {
             XCTAssertFalse(member.preamble.isEmpty, member.role)
             if member.schedule == .cron {
                 XCTAssertNotNil(CronExpressionMatcher(expression: member.cron), member.role)
@@ -30,7 +31,7 @@ final class PodTests: XCTestCase {
 
     func testSpeciesSurvivesSaveAndCustomBotsHaveNone() throws {
         let db = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try db.db.userVersion, 22)
+        XCTAssertEqual(try db.db.userVersion, 23)
         var watch = BotRecord(name: "守夜人", role: "Night Watch", preamble: "x", runner: .codex, species: .orca)
         try db.upsertBot(watch)
         try db.upsertBot(BotRecord(name: "Custom", role: "", preamble: ""))

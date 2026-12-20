@@ -14,6 +14,8 @@ public final class BotRuntime: Sendable {
     private let paths: [String]
     /// Nil outside the real data home, so tests never reach Slack or Discord.
     private let chatPoster: ChatPoster?
+    /// Same rule as chat: live readings only for the real data home.
+    private let quota: QuotaSource?
     private var sql: SQLiteDB { store.db }
     private var manager: WorkspaceManager { WorkspaceManager(store: store, layout: layout) }
     public static let capacity = 2
@@ -25,14 +27,16 @@ public final class BotRuntime: Sendable {
         self.layout = layout
         self.paths = paths
         chatPoster = ChatHTTPPoster.automatic(layout: layout)
+        quota = QuotaSources.automatic(layout: layout)
     }
 
-    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], chatPoster: ChatPoster) {
+    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], chatPoster: ChatPoster?, quota: QuotaSource? = nil) {
         self.store = store
         accounts = ClaudeAccounts(store)
         self.layout = layout
         self.paths = paths
         self.chatPoster = chatPoster
+        self.quota = quota
     }
 
     init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], vault: any ClaudeVault) {
@@ -41,6 +45,7 @@ public final class BotRuntime: Sendable {
         self.layout = layout
         self.paths = paths
         chatPoster = nil
+        quota = nil
     }
 
     public func recentIDs() throws -> Set<String> {
@@ -236,9 +241,12 @@ public final class BotRuntime: Sendable {
         return count
     }
 
-    private func claim() throws -> Job? {
+    private func claim(now: Date = Date()) throws -> Job? {
         try AgentRuntime(store: store).recover()
+        // Read files before taking the write lock.
+        let readings = try store.quotaSteward() == nil ? [] : quota?.readings() ?? []
         return try sql.transaction {
+            let steward = try store.quotaSteward()
             guard try recoverWorkers() < Self.capacity else { return nil }
             let rows = try sql.query("""
                 SELECT j.* FROM runtime_jobs j JOIN bot_runs b ON b.id=j.run_id JOIN bots ON bots.id=b.bot_id
@@ -265,6 +273,11 @@ public final class BotRuntime: Sendable {
                 }
                 var job = Job(run: run, bot: bot, prompt: prompt)
                 job.retrying = row.bool("waiting_credit")
+                if let steward, !job.retrying, QuotaPolicy.deferrable.contains(run.triggerReason),
+                   let reading = steward.policy.blocking(bot.runner, in: readings, now: now) {
+                    try store.holdForQuota(run, bot: bot, steward: steward.bot, reading: reading, now: now)
+                    continue
+                }
                 if job.retrying {
                     guard let checkout = row.string("credit_checkout"), let wt = try store.worktree(id: checkout),
                           wt.projectId == bot.projectId, wt.branch == run.branch else {
@@ -287,6 +300,7 @@ public final class BotRuntime: Sendable {
                     job.run.worktreeId = wt.id
                 }
                 job.run.status = .running
+                try store.releaseQuotaHold(job.run, bot: bot, steward: steward?.bot, now: now)
                 try store.upsertBotRun(job.run)
                 try sql.run("UPDATE runtime_jobs SET owner_pid=? WHERE run_id=?", [.int(Int64(getpid())), .text(id)])
                 return job

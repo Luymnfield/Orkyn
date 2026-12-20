@@ -18,6 +18,8 @@ struct PodMember: Identifiable {
     var connectors: [BotConnectorKind] = []
     /// Members that still need app features are listed but cannot be hired yet.
     var ready = true
+    /// Runs inside Orkyn on this Mac: no CLI, no project, no network.
+    var local = false
 
     var id: String { species.rawValue }
 
@@ -76,14 +78,14 @@ struct PodMember: Identifiable {
             schedule: .cron, cron: "0 9 * * 1"),
         PodMember(
             species: .octopus, name: "额度管家", nameText: String(localized: "额度管家"), creature: "章鱼",
-            duty: "盯着 Claude、Codex 的用量，接近上限时把不急的任务挪到有余量的账号或本地模型。",
+            duty: "盯着 Claude、Codex 的额度，接近上限时让定时任务先等一等，额度回落后自动放行。你手动发起的任务不受影响。",
             rhythm: "持续",
-            role: "Quota Keeper", preamble: "", ready: false),
+            role: "Quota Keeper", preamble: "", local: true),
         PodMember(
             species: .manta, name: "相册管家", nameText: String(localized: "相册管家"), creature: "蝠鲼",
-            duty: "用本地模型给新照片去重、分类、按你的风格修图，全程不离开这台 Mac。",
-            rhythm: "新照片",
-            role: "Photo Steward", preamble: "", ready: false),
+            duty: "在本机找出连拍和重复的照片，留下最清楚的一张，其余移到待整理文件夹，随时可以撤销。",
+            rhythm: "手动",
+            role: "Photo Steward", preamble: "", local: true),
     ]
 }
 
@@ -211,6 +213,7 @@ struct PodPickerSheet: View {
     @State private var connector: BotConnectorKind = .github
     @State private var target = ""
     @State private var autoApprove = false
+    @State private var folder = ""
     @State private var issue: String?
 
     /// CLI runners found on this Mac, in order of preference.
@@ -263,17 +266,74 @@ struct PodPickerSheet: View {
         target = ""
         issue = nil
         autoApprove = false
+        folder = ""
     }
 
-    private func setup(_ member: PodMember) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 16) {
-                PodSeal(species: member.species, size: 56)
-                VStack(alignment: .leading, spacing: 4) {
+    private func intro(_ member: PodMember) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            PodSeal(species: member.species, size: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
                     Text(member.creature).font(.caption).foregroundStyle(PelorusTheme.subtle)
-                    Text(member.duty).fixedSize(horizontal: false, vertical: true)
+                    if member.local { LocalBadge() }
                 }
+                Text(member.duty).fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    /// Local members need no project or runner. The manta needs a folder; the octopus starts with standard limits.
+    private func localSetup(_ member: PodMember) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            intro(member)
+            if member.species == .manta {
+                HStack(spacing: 10) {
+                    Text("文件夹").foregroundStyle(PelorusTheme.subtle)
+                    Text(verbatim: folder.isEmpty ? String(localized: "稍后在卡片上选择") : (folder as NSString).abbreviatingWithTildeInPath)
+                        .lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(folder.isEmpty ? PelorusTheme.tertiary : PelorusTheme.ink)
+                    Spacer()
+                    Button("选择…") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseDirectories = true
+                        panel.canChooseFiles = false
+                        if panel.runModal() == .OK, let url = panel.url { folder = url.path }
+                    }
+                }
+                Text("只读取这个文件夹。整理时把多余的照片移到其中的“\(AlbumSweep.holdingFolder)”，不会删除任何文件。")
+                    .font(.caption).foregroundStyle(PelorusTheme.tertiary)
+            } else {
+                Text("默认在 5 小时窗口用到 85%、每周窗口用到 95% 时让定时任务等待。加入后可以在卡片上调整。")
+                    .font(.caption).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("返回") { chosen = nil; issue = nil }
+                Spacer()
+                Button("加入鲸群") { hireLocal(member) }
+                    .buttonStyle(.pelorusPrimary)
+                    .keyboardShortcut(.return, modifiers: .command)
+            }
+        }
+    }
+
+    private func hireLocal(_ member: PodMember) {
+        bots.lastError = nil
+        let record = bots.hireLocal(member)
+        if member.species == .manta, !folder.isEmpty { bots.savePodSettings(AlbumSettings(folder: folder), for: record) }
+        if member.species == .octopus { bots.savePodSettings(QuotaPolicy.standard, for: record) }
+        if let error = bots.lastError { issue = error; return }
+        ToastCenter.shared.show("\(member.nameText) 已加入鲸群", icon: "checkmark.circle.fill")
+        dismiss()
+    }
+
+    @ViewBuilder
+    private func setup(_ member: PodMember) -> some View {
+        if member.local { localSetup(member) } else { cliSetup(member) }
+    }
+
+    private func cliSetup(_ member: PodMember) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            intro(member)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
                 GridRow {
                     Text("项目").foregroundStyle(PelorusTheme.subtle)
@@ -366,6 +426,7 @@ struct PodMemberCard: View {
                     Text(member.name).font(.headline)
                     Text(member.creature).font(.caption).foregroundStyle(PelorusTheme.tertiary)
                     Spacer(minLength: 0)
+                    if member.local { LocalBadge() }
                     Text(member.ready ? member.rhythm : "筹备中")
                         .font(.caption2.weight(.medium))
                         .padding(.horizontal, 6).padding(.vertical, 2)

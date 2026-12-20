@@ -875,17 +875,7 @@ public enum LocalUsageScanner {
         }
 
         // 4. Codex CLI
-        let codexDirs = [
-            options.codexHomeDirectory.appendingPathComponent("sessions", isDirectory: true),
-            options.orcaSupportDirectory.appendingPathComponent("codex-runtime-home/home/sessions", isDirectory: true)
-        ].filter { isDirectory($0) }
-        var seenCodexPaths = Set<String>()
-        var codexFiles: [(URL, Int64)] = []
-        for dir in codexDirs {
-            let std = dir.standardizedFileURL.path
-            guard seenCodexPaths.insert(std).inserted else { continue }
-            codexFiles.append(contentsOf: collectFiles(under: dir, where: { $0.pathExtension == "jsonl" }))
-        }
+        let (codexDirs, codexFiles) = codexSessionFiles(options)
         let codexAvailable = !codexFiles.isEmpty || !codexDirs.isEmpty
         var codexRecords: [RawRecord] = []
         for (file, mtimeMs) in codexFiles where mtimeMs >= earliestCutoffMs {
@@ -935,13 +925,7 @@ public enum LocalUsageScanner {
             }
         }
 
-        var quotaReadings = readOrcaQuotaReadings(in: options.orcaSupportDirectory)
-        // Codex records its own windows in session logs. Prefer them over a copied Orca reading.
-        let codexQuota = latestCodexQuota(codexFiles, nowMs: nowMs)
-        if !codexQuota.isEmpty {
-            quotaReadings.removeAll { $0.key.contains("|codex|") }
-            quotaReadings.append(contentsOf: codexQuota)
-        }
+        let quotaReadings = mergedQuota(options, codexFiles: codexFiles)
         let orcaStats = readOrcaStats(in: options.orcaSupportDirectory) ?? options.fallbackOrcaStats
 
         let sortedLimits = allRateLimits.sorted { $0.occurredAt > $1.occurredAt }
@@ -1359,6 +1343,35 @@ public enum LocalUsageScanner {
         return (records, limits)
     }
 
+    private static func codexSessionFiles(_ options: LocalUsageScanOptions) -> ([URL], [(URL, Int64)]) {
+        let dirs = [
+            options.codexHomeDirectory.appendingPathComponent("sessions", isDirectory: true),
+            options.orcaSupportDirectory.appendingPathComponent("codex-runtime-home/home/sessions", isDirectory: true)
+        ].filter { isDirectory($0) }
+        var seen = Set<String>()
+        var files: [(URL, Int64)] = []
+        for dir in dirs where seen.insert(dir.standardizedFileURL.path).inserted {
+            files.append(contentsOf: collectFiles(under: dir, where: { $0.pathExtension == "jsonl" }))
+        }
+        return (dirs, files)
+    }
+
+    private static func mergedQuota(_ options: LocalUsageScanOptions, codexFiles: [(URL, Int64)]) -> [QuotaReading] {
+        var readings = readOrcaQuotaReadings(in: options.orcaSupportDirectory)
+        // Codex records its own windows in session logs. Prefer them over a copied Orca reading.
+        let codex = latestCodexQuota(codexFiles, nowMs: options.nowMs)
+        if !codex.isEmpty {
+            readings.removeAll { $0.key.contains("|codex|") }
+            readings.append(contentsOf: codex)
+        }
+        return readings
+    }
+
+    /// Quota windows only, without walking token logs. Cheap enough for every scheduler tick.
+    public static func quotaReadings(options: LocalUsageScanOptions = LocalUsageScanOptions()) -> [QuotaReading] {
+        mergedQuota(options, codexFiles: codexSessionFiles(options).1)
+    }
+
     private static func readOrcaQuotaReadings(in dir: URL) -> [QuotaReading] {
         let url = dir.appendingPathComponent("orca-usage-readings.json")
         guard let data = try? Data(contentsOf: url),
@@ -1409,6 +1422,8 @@ public enum LocalUsageScanner {
         switch key {
         case "local|claude|default|session": return "Claude 5h Session"
         case "local|claude|default|weekly": return "Claude Weekly"
+        case "local|codex|default|session": return "Codex 5h"
+        case "local|codex|default|weekly": return "Codex Weekly"
         case "local|antigravity|default|gemini-5h": return "Antigravity Gemini 5h"
         case "local|antigravity|default|gemini-weekly": return "Antigravity Gemini Weekly"
         default:

@@ -426,6 +426,24 @@ toolula chat disconnect --platform discord
 
 Run `swift test --filter ChatTriggerTests` for member lists, commands, revocation, retries, reply states and the Slack and Discord frame parsers. After building both app variants, run `python3 scripts/check_chat_trigger.py`. It uses a temporary home where tokens go to a local file, the gateway stays offline and replies are written to `chat-outbox.jsonl`. It feeds messages through the same checks with `toolula chat simulate`, runs the Bot with a stand-in Codex and captures light and dark views in `build/chat-trigger-check/`. It never contacts Slack or Discord.
 
+## The pod
+
+**New Bot** opens the pod: six ready-made members, each an ordinary Bot with a tuned role, schedule and workspace. You can still edit them after hiring.
+
+| Member | Does | Runs |
+| --- | --- | --- |
+| Night Watch (orca) | Runs the full test suite nightly on an isolated branch and tries to fix failures | CLI, 02:00 |
+| Reviewer (narwhal) | Reviews a PR when someone comments `/orkyn` | CLI, GitHub comment |
+| Channel Concierge (beluga) | Answers questions about the repo in Slack or Discord | CLI, chat message |
+| Pod Lead (humpback) | Writes a weekly report and delegates work | CLI, Monday 09:00 |
+| Quota Keeper (octopus) | Holds scheduled runs while a tool is over its quota limit | Local |
+| Photo Steward (manta) | Finds bursts and duplicate photos and keeps the sharpest | Local |
+
+The two local members never call a model in the cloud. Each keeps a logbook of what it decided.
+
+- **Quota Keeper.** Runs started by `cron`, `interval` or `heartbeat` wait while the default account of their tool (Claude, Codex or Antigravity) is at or above its limit: 85% of the 5-hour window and 95% of the weekly window by default. They start once the window resets or drops. Runs you start, retries, and runs from GitHub comments, chat or delegation never wait. Readings come from Orca's usage file and Codex session logs, and a reading older than its window is ignored. Turning the octopus off releases everything.
+- **Photo Steward.** Reads one folder you choose. It groups photos taken within 10 minutes whose Apple Vision feature prints are close, along with byte-identical files from any date, and suggests keeping the sharpest. **Move out** moves the rest into `Orkyn 待整理/<date>/` inside that folder, with a `moves.json` record. Nothing is deleted, and the last tidy can be undone.
+
 ## Background CLI Bots
 
 In **Bots**, choose a CLI runner and a project. **Run now** opens an interactive session in the app. **Run in background** starts the bundled worker, which can finish after you quit Orkyn. The board distinguishes requests waiting for approval from authorized jobs waiting for a worker. Cancel a background run from its row. Retry creates a new run with the saved input. Review partial edits before retrying.

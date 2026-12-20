@@ -18,6 +18,8 @@ struct BotsBoardView: View {
     @State private var journalBot: BotRecord?
     @State private var showGitHub = false
     @State private var showChat = false
+    @State private var quotaBot: BotRecord?
+    @State private var albumBot: BotRecord?
 
     var body: some View {
         ScrollViewReader { reader in
@@ -112,6 +114,8 @@ struct BotsBoardView: View {
         .sheet(isPresented: $showChat) {
             ChatTriggersSheet(bots: bots, platform: CommandLine.arguments.contains("--discord") ? .discord : .slack)
         }
+        .sheet(item: $quotaBot) { bot in QuotaKeeperSheet(bot: bot, bots: bots) }
+        .sheet(item: $albumBot) { bot in AlbumSheet(bot: bot, bots: bots) }
         .sheet(item: $journalBot) { bot in
             BotMemorySheet(bot: bot) {
                 journalBot = nil
@@ -135,13 +139,25 @@ struct BotsBoardView: View {
             }
             if SelfTest.isActive, CommandLine.arguments.contains("--pod-hired"), bots.bots.isEmpty,
                let project = workbench.projects.first {
-                for member in PodMember.roster where member.ready {
+                for member in PodMember.roster where member.local {
+                    let bot = bots.hireLocal(member)
+                    if member.species == .manta, let folder = SelfTest.albumFolder() {
+                        bots.savePodSettings(AlbumSettings(folder: folder.path), for: bot)
+                    }
+                }
+                for member in PodMember.roster where member.ready && !member.local {
                     var bot = bots.createBot(name: member.nameText, role: member.role, preamble: member.preamble,
                                              project: project, runner: .codex, scheduleKind: member.schedule,
                                              cronExpression: member.cron, workspaceMode: member.workspace)
                     bot.species = member.species
                     _ = bots.saveBot(bot)
                 }
+            }
+            if SelfTest.isActive, CommandLine.arguments.contains("--pod-quota") {
+                quotaBot = bots.bots.first { $0.species == .octopus }
+            }
+            if SelfTest.isActive, CommandLine.arguments.contains("--pod-album") {
+                albumBot = bots.bots.first { $0.species == .manta }
             }
             if SelfTest.isActive, CommandLine.arguments.contains("--bot-delegation-test") {
                 teamBot = bots.bots.first { $0.name == "PhotoShelf" }
@@ -316,6 +332,10 @@ struct BotsBoardView: View {
                     bot: bot,
                     isRunning: bots.runs.contains { $0.botId == bot.id && ($0.status == .running || $0.status == .needsUser) },
                     projectName: workbench.projects.first(where: { $0.id == bot.projectId })?.name,
+                    localNote: localNote(bot),
+                    onOpenPod: {
+                        if bot.species == .octopus { quotaBot = bot } else { albumBot = bot }
+                    },
                     onRunNow: {
                         _ = bots.triggerBot(bot, reason: "manual", chat: chat)
                     },
@@ -338,6 +358,22 @@ struct BotsBoardView: View {
                     }
                 )
             }
+        }
+    }
+
+    /// The one-line status a local member shows instead of runner and project.
+    private func localNote(_ bot: BotRecord) -> String? {
+        switch bot.species {
+        case .octopus:
+            guard bot.enabled else { return String(localized: "已暂停，任务不再等待") }
+            let held = bots.quotaHolds.count
+            if held > 0 { return String(localized: "\(held) 个定时任务在等额度") }
+            let policy = bots.podSettings(QuotaPolicy.self, for: bot) ?? .standard
+            return String(localized: "上限 5 小时 \(Int(policy.sessionLimit))% · 每周 \(Int(policy.weeklyLimit))%")
+        case .manta:
+            let folder = bots.podSettings(AlbumSettings.self, for: bot)?.folder ?? ""
+            return folder.isEmpty ? String(localized: "还没有选择文件夹") : (folder as NSString).abbreviatingWithTildeInPath
+        default: return nil
         }
     }
 
@@ -365,6 +401,7 @@ struct BotsBoardView: View {
                     run: run,
                     isBackground: bots.backgroundIDs.contains(run.id),
                     waiting: bots.waitingCreditIDs.contains(run.id),
+                    held: bots.quotaHolds[run.id],
                     canStart: bot?.enabled == true,
                     supportsBackground: bot?.runner.executableName != nil && bot?.projectId != nil,
                     onBackground: { bots.approveBackground(run) },
@@ -419,6 +456,8 @@ private struct BotCard: View {
     let bot: BotRecord
     let isRunning: Bool
     let projectName: String?
+    var localNote: String?
+    var onOpenPod: () -> Void = {}
     let onRunNow: () -> Void
     let onBackground: () -> Void
     let onHeartbeat: () -> Void
@@ -476,6 +515,19 @@ private struct BotCard: View {
                     .accessibilityLabel(Text("启用或暂停 Bot"))
             }
 
+            if let member, member.local {
+                HStack(spacing: 6) {
+                    LocalBadge()
+                    Text(verbatim: "·").foregroundStyle(.tertiary)
+                    Label { Text(member.rhythm) } icon: { Image(systemName: "clock") }
+                    if let localNote {
+                        Text(verbatim: "·").foregroundStyle(.tertiary)
+                        Text(verbatim: localNote).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(PelorusTheme.subtle)
+            } else {
             HStack(spacing: 6) {
                 Label(bot.runner.displayName, systemImage: "cpu")
                     .font(.caption2)
@@ -502,6 +554,7 @@ private struct BotCard: View {
                         .lineLimit(1)
                 }
             }
+            }
 
             Group {
                 if let member, member.preamble == bot.preamble { Text(member.duty) } else { Text(verbatim: bot.preamble) }
@@ -527,6 +580,23 @@ private struct BotCard: View {
 
             Divider().hidden().overlay(PelorusTheme.border)
 
+            if let member, member.local {
+                HStack(spacing: 6) {
+                    Button(member.species == .octopus ? "额度与日志" : "整理相册", action: onOpenPod)
+                        .buttonStyle(.bordered)
+                        .foregroundStyle(PelorusTheme.accentText)
+                        .controlSize(.small)
+                    Spacer()
+                    Menu {
+                        Button("删除 Bot", role: .destructive, action: onDelete)
+                    } label: {
+                        Image(systemName: "ellipsis.circle").foregroundStyle(PelorusTheme.subtle)
+                    }
+                    .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
+                    .fixedSize()
+                    .accessibilityLabel(Text("更多 Bot 操作"))
+                }
+            } else {
             HStack(spacing: 6) {
                 Button("立即运行", action: onRunNow)
                     .buttonStyle(.bordered)
@@ -567,6 +637,7 @@ private struct BotCard: View {
                 .fixedSize()
                 .accessibilityLabel(Text("更多 Bot 操作"))
             }
+            }
         }
         .padding(16)
         .pelorusCard(elevated: true, cornerRadius: 10)
@@ -583,6 +654,7 @@ private struct BotRunRow: View {
     let run: BotRunRecord
     let isBackground: Bool
     let waiting: Bool
+    var held: QuotaHold?
     let canStart: Bool
     let supportsBackground: Bool
     let onBackground: () -> Void
@@ -606,7 +678,9 @@ private struct BotRunRow: View {
     private var statusTitle: LocalizedStringKey {
         switch run.status {
         case .running: return "正在运行"
-        case .queued: return waiting ? "等待 Claude 余额恢复" : isBackground ? "排队中" : "待确认"
+        case .queued:
+            if let held { return "等额度 · \(held.label) \(Int(held.used.rounded()))%" }
+            return waiting ? "等待 Claude 余额恢复" : isBackground ? "排队中" : "待确认"
         case .needsUser: return "待确认"
         case .completed: return "已完成"
         case .failed: return "执行失败"

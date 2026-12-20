@@ -9146,5 +9146,181 @@
  "蝠鲼": [
   "Manta ray",
   "Mantarochen"
+ ],
+ "已暂停，任务不再等待": [
+  "Paused. Nothing waits.",
+  "Pausiert. Nichts wartet."
+ ],
+ "%@ 个定时任务在等额度": [
+  "%@ scheduled runs waiting for quota",
+  "%@ geplante Läufe warten auf Kontingent"
+ ],
+ "上限 5 小时 %lld% · 每周 %lld%": [
+  "Limits 5h %lld% · weekly %lld%",
+  "Grenzen 5 Std. %lld% · Woche %lld%"
+ ],
+ "还没有选择文件夹": [
+  "No folder chosen yet",
+  "Noch kein Ordner gewählt"
+ ],
+ "等额度 · %@ %lld%": [
+  "Waiting for quota · %@ %lld%",
+  "Wartet auf Kontingent · %@ %lld%"
+ ],
+ "文件夹": [
+  "Folder",
+  "Ordner"
+ ],
+ "稍后在卡片上选择": [
+  "Choose later on the card",
+  "Später auf der Karte wählen"
+ ],
+ "只读取这个文件夹。整理时把多余的照片移到其中的“%@”，不会删除任何文件。": [
+  "Reads only this folder. Tidying moves extra photos into “%@” inside it and never deletes a file.",
+  "Liest nur diesen Ordner. Beim Aufräumen werden überzählige Fotos in „%@“ darin verschoben, nie gelöscht."
+ ],
+ "默认在 5 小时窗口用到 85%、每周窗口用到 95% 时让定时任务等待。加入后可以在卡片上调整。": [
+  "By default, scheduled runs wait once the 5-hour window reaches 85% or the weekly window 95%. You can change this on the card.",
+  "Standardmäßig warten geplante Läufe, sobald das 5‑Stunden-Fenster 85 % oder das Wochenfenster 95 % erreicht. Auf der Karte änderbar."
+ ],
+ "暂无额度数据。Claude 和 Antigravity 需要 Orca 记录的用量文件，Codex 读取本机会话日志。": [
+  "No quota data yet. Claude and Antigravity need Orca's usage file; Codex is read from local session logs.",
+  "Noch keine Kontingentdaten. Claude und Antigravity brauchen Orcas Nutzungsdatei; Codex wird aus lokalen Sitzungsprotokollen gelesen."
+ ],
+ "正在等待": [
+  "Waiting",
+  "Wartet"
+ ],
+ "%@ 重置": [
+  "Resets %@",
+  "Zurückgesetzt %@"
+ ],
+ "不调用云端模型，文件不会离开这台 Mac": [
+  "No cloud models. Files never leave this Mac.",
+  "Keine Cloud-Modelle. Dateien verlassen diesen Mac nicht."
+ ],
+ "关掉额度管家后，所有任务都不再等待。": [
+  "With the Quota Keeper off, nothing waits.",
+  "Ist der Kontingentwächter aus, wartet nichts."
+ ],
+ "定时任务等待中": [
+  "Scheduled runs waiting",
+  "Geplante Läufe warten"
+ ],
+ "航海日志": [
+  "Logbook",
+  "Logbuch"
+ ],
+ "相似度": [
+  "Similarity",
+  "Ähnlichkeit"
+ ],
+ "严格": [
+  "Strict",
+  "Streng"
+ ],
+ "标准": [
+  "Standard",
+  "Standard"
+ ],
+ "宽松": [
+  "Loose",
+  "Locker"
+ ],
+ "越宽松，越多照片会被当成相似": [
+  "The looser, the more photos count as similar",
+  "Je lockerer, desto mehr Fotos gelten als ähnlich"
+ ],
+ "还没有记录。": [
+  "Nothing logged yet.",
+  "Noch keine Einträge."
+ ],
+ "撤销上次整理（%lld 张）": [
+  "Undo last tidy (%lld photos)",
+  "Letztes Aufräumen rückgängig (%lld Fotos)"
+ ],
+ "移到“%@”，不会删除": [
+  "Moves to “%@”, never deletes",
+  "Verschiebt nach „%@“, löscht nie"
+ ],
+ "移出 %lld 张": [
+  "Move %lld out",
+  "%lld verschieben"
+ ],
+ "正在本机分析 %@ / %@ 张": [
+  "Analysing on this Mac: %@ / %@",
+  "Analyse auf diesem Mac: %@ / %@"
+ ],
+ "扫描了 %@ 张，没有发现相似照片。": [
+  "Scanned %@ photos. No similar ones found.",
+  "%@ Fotos geprüft. Keine ähnlichen gefunden."
+ ],
+ "%@ 张里有 %lld 组相似，星标是建议保留的一张。取消勾选的组不会动。": [
+  "%@ photos, %lld similar groups. The starred one is the suggested keeper. Unchecked groups stay put.",
+  "%@ Fotos, %lld ähnliche Gruppen. Das markierte Foto wird behalten. Abgewählte Gruppen bleiben unverändert."
+ ],
+ "按拍摄时间找出连拍和重复文件，用 Apple Vision 在本机比对画面，再按清晰度挑出最好的一张。": [
+  "Finds bursts and duplicate files by capture time, compares them on this Mac with Apple Vision and picks the sharpest.",
+  "Findet Serien und doppelte Dateien nach Aufnahmezeit, vergleicht sie lokal mit Apple Vision und wählt das schärfste Foto."
+ ],
+ "选择": [
+  "Choose",
+  "Wählen"
+ ],
+ "全程本地": [
+  "Fully local",
+  "Komplett lokal"
+ ],
+ "定时、间隔和心跳触发的任务，在对应工具的额度超过上限时先等待；额度重置或回落后自动放行。你手动发起、GitHub 评论和聊天消息触发的任务照常运行。": [
+  "Runs started by a schedule, interval or heartbeat wait while their tool is over its limit, and go once the quota resets or drops. Runs you start, and those from GitHub comments or chat messages, run as usual.",
+  "Läufe aus Zeitplan, Intervall oder Heartbeat warten, solange ihr Tool über der Grenze liegt, und starten, sobald das Kontingent zurückgesetzt wird oder sinkt. Von dir, GitHub-Kommentaren oder Chatnachrichten gestartete Läufe laufen normal."
+ ],
+ "5 小时窗口": [
+  "5-hour window",
+  "5‑Stunden-Fenster"
+ ],
+ "每周窗口": [
+  "Weekly window",
+  "Wochenfenster"
+ ],
+ "当前额度": [
+  "Current quota",
+  "Aktuelles Kontingent"
+ ],
+ "额度与日志": [
+  "Quota & logbook",
+  "Kontingent & Logbuch"
+ ],
+ "整理相册": [
+  "Tidy album",
+  "Album aufräumen"
+ ],
+ "额度上限": [
+  "Quota limits",
+  "Kontingentgrenzen"
+ ],
+ "开始扫描": [
+  "Start scan",
+  "Scan starten"
+ ],
+ "完全相同": [
+  "Identical",
+  "Identisch"
+ ],
+ "连拍": [
+  "Burst",
+  "Serie"
+ ],
+ "已移出 %lld 张": [
+  "Moved %lld out",
+  "%lld verschoben"
+ ],
+ "盯着 Claude、Codex 的额度，接近上限时让定时任务先等一等，额度回落后自动放行。你手动发起的任务不受影响。": [
+  "Watches Claude and Codex quota. Near the limit, scheduled runs wait and go again once it drops. Runs you start are never held.",
+  "Beobachtet das Kontingent von Claude und Codex. Nahe der Grenze warten geplante Läufe und starten, sobald es sinkt. Von dir gestartete Läufe warten nie."
+ ],
+ "在本机找出连拍和重复的照片，留下最清楚的一张，其余移到待整理文件夹，随时可以撤销。": [
+  "Finds bursts and duplicate photos on this Mac, keeps the sharpest and moves the rest to a holding folder. Undo any time.",
+  "Findet Serien und doppelte Fotos auf diesem Mac, behält das schärfste und verschiebt den Rest in einen Ablageordner. Jederzeit rückgängig."
  ]
 }

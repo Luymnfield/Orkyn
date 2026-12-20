@@ -155,6 +155,8 @@ final class BotOrchestrator: ObservableObject {
 
     @Published var focusedRunID: String?
     @Published private(set) var waitingCreditIDs: Set<String> = []
+    /// Scheduled runs the octopus is holding, by run ID.
+    @Published private(set) var quotaHolds: [String: QuotaHold] = [:]
     @Published var selectedBotId: String?
     @Published var lastError: String?
     @Published private(set) var backgroundIDs: Set<String> = []
@@ -280,6 +282,8 @@ final class BotOrchestrator: ObservableObject {
                 WHERE j.waiting_credit=1 AND b.status='queued' AND j.cancel_requested=0
                 """).compactMap { $0.string("run_id") })
             if waitingCreditIDs != waiting { waitingCreditIDs = waiting }
+            let holds = Dictionary(try db.quotaHolds().map { ($0.runId, $0) }, uniquingKeysWith: { a, _ in a })
+            if holds != quotaHolds { quotaHolds = holds }
             if records != bots { bots = records }
             if recent != runs { runs = recent }
             if ids != backgroundIDs { backgroundIDs = ids }
@@ -353,6 +357,32 @@ final class BotOrchestrator: ObservableObject {
         reload()
         selectedBotId = bot.id
         return bot
+    }
+
+    // MARK: - Pod settings and logbook
+
+    func podSettings<T: Decodable>(_ type: T.Type, for bot: BotRecord) -> T? {
+        try? db?.podSettings(type, bot: bot.id)
+    }
+
+    func savePodSettings<T: Encodable>(_ value: T, for bot: BotRecord) {
+        do { try db?.savePodSettings(value, bot: bot.id) } catch { lastError = error.localizedDescription }
+    }
+
+    func podLog(for bot: BotRecord, limit: Int = 50) -> [PodLogEntry] {
+        (try? db?.podLog(bot: bot.id, limit: limit)) ?? []
+    }
+
+    func logPod(_ bot: BotRecord, _ text: String) {
+        try? db?.appendPodLog(bot: bot.id, text)
+    }
+
+    /// Hires a local member: no project, no CLI, nothing scheduled by the runtime.
+    @discardableResult
+    func hireLocal(_ member: PodMember) -> BotRecord {
+        var bot = createBot(name: member.nameText, role: member.role, preamble: "", project: nil, runner: .pelorusLocal)
+        bot.species = member.species
+        return saveBot(bot)
     }
 
     func toggleEnabled(_ bot: BotRecord) {
