@@ -48,7 +48,7 @@ struct StatusBar: View {
     }
 
     private var pending: Int {
-        chat.approvals.count + (automations.approval == nil ? 0 : 1) + bots.pendingRequests.count + bots.githubReplies.count
+        chat.approvals.count + (automations.approval == nil ? 0 : 1) + bots.pendingRequests.count + bots.unpublishedReplies
             + fleet.pendingRequests.count + workbench.agentReviews.count
     }
 

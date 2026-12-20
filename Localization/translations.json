@@ -8838,5 +8838,141 @@
  "网关": [
   "Gateway",
   "Gateway"
+ ],
+ "自动回复": [
+  "Auto reply",
+  "Automatisch antworten"
+ ],
+ "尚无 CLI Bot 绑定此频道。请在 Bot 配置中添加 %@ 连接器，目标填写频道 ID。": [
+  "No CLI Bot is bound to this channel yet. Add a %@ connector to a Bot with the channel ID as its target.",
+  "Noch kein CLI-Bot ist an diesen Kanal gebunden. Füge einem Bot einen %@-Connector mit der Kanal-ID als Ziel hinzu."
+ ],
+ "允许的成员 ID，用逗号分隔": [
+  "Allowed member IDs, comma separated",
+  "Erlaubte Mitglieds-IDs, durch Kommas getrennt"
+ ],
+ "添加频道": [
+  "Add channel",
+  "Kanal hinzufügen"
+ ],
+ "显示名称（可选）": [
+  "Display name (optional)",
+  "Anzeigename (optional)"
+ ],
+ "允许的成员 ID": [
+  "Allowed member IDs",
+  "Erlaubte Mitglieds-IDs"
+ ],
+ "Slack 与 Discord": [
+  "Slack and Discord",
+  "Slack und Discord"
+ ],
+ "允许的成员在频道里以命令开头发消息，即可向绑定该频道的 CLI Bot 提出请求。请求需你在“待处理”中确认。完成后先生成回复草稿，由你回复到原讨论串。": [
+  "Allowed members start a channel message with the command to send a request to the CLI Bots bound to that channel. You confirm each request in Needs You. When it finishes, Orkyn drafts a reply, and you post it to the original thread.",
+  "Erlaubte Mitglieder beginnen eine Kanalnachricht mit dem Befehl, um eine Anfrage an die an diesen Kanal gebundenen CLI-Bots zu senden. Du bestätigst jede Anfrage unter „Anfragen“. Danach erstellt Orkyn einen Antwortentwurf, den du im ursprünglichen Thread veröffentlichst."
+ ],
+ "未连接": [
+  "Not connected",
+  "Nicht verbunden"
+ ],
+ "令牌已保存 · 网关未运行": [
+  "Token saved · gateway not running",
+  "Token gespeichert · Gateway läuft nicht"
+ ],
+ "已连接": [
+  "Connected",
+  "Verbunden"
+ ],
+ "令牌已保存 · 添加频道后连接": [
+  "Token saved · connects once you add a channel",
+  "Token gespeichert · verbindet sich, sobald du einen Kanal hinzufügst"
+ ],
+ "等待连接": [
+  "Waiting to connect",
+  "Wartet auf Verbindung"
+ ],
+ "断开": [
+  "Disconnect",
+  "Trennen"
+ ],
+ "令牌只保存在本机钥匙串。Orkyn 主动连接服务，不需要公网地址。": [
+  "Tokens are stored only in this Mac's Keychain. Orkyn connects out to the service, so no public address is needed.",
+  "Tokens werden nur im Schlüsselbund dieses Macs gespeichert. Orkyn verbindet sich selbst mit dem Dienst, daher ist keine öffentliche Adresse nötig."
+ ],
+ "发布结果未知，请先到频道里核对": [
+  "Result unknown. Check the channel first",
+  "Ergebnis unbekannt. Prüfe zuerst den Kanal"
+ ],
+ "回复到讨论串": [
+  "Reply in thread",
+  "Im Thread antworten"
+ ],
+ "在 Slack 打开": [
+  "Open in Slack",
+  "In Slack öffnen"
+ ],
+ "在 Discord 打开": [
+  "Open in Discord",
+  "In Discord öffnen"
+ ],
+ "已发布到 Slack": [
+  "Posted to Slack",
+  "In Slack veröffentlicht"
+ ],
+ "已发布到 Discord": [
+  "Posted to Discord",
+  "In Discord veröffentlicht"
+ ],
+ "令牌已保存到钥匙串": [
+  "Token saved to the Keychain",
+  "Token im Schlüsselbund gespeichert"
+ ],
+ "已添加频道": [
+  "Channel added",
+  "Kanal hinzugefügt"
+ ],
+ "频道 ID，如 C0123ABCD": [
+  "Channel ID, e.g. C0123ABCD",
+  "Kanal-ID, z. B. C0123ABCD"
+ ],
+ "频道 ID": [
+  "Channel ID",
+  "Kanal-ID"
+ ],
+ "App-Level Token（xapp-…）": [
+  "App-Level Token (xapp-…)",
+  "App-Level-Token (xapp-…)"
+ ],
+ "Bot Token（xoxb-…）": [
+  "Bot Token (xoxb-…)",
+  "Bot-Token (xoxb-…)"
+ ],
+ "Bot Token": [
+  "Bot Token",
+  "Bot-Token"
+ ],
+ "频道 ID 或 Webhook URL": [
+  "Channel ID or webhook URL",
+  "Kanal-ID oder Webhook-URL"
+ ],
+ "owner/name 或 Webhook URL": [
+  "owner/name or webhook URL",
+  "owner/name oder Webhook-URL"
+ ],
+ "在 api.slack.com/apps 创建应用：开启 Socket Mode 并生成带 connections:write 的 App-Level Token；在 Event Subscriptions 订阅 message.channels（私有频道加 message.groups）；Bot Token 需要 chat:write 和 channels:history。把应用加入频道后粘贴两个令牌。": [
+  "Create an app at api.slack.com/apps: turn on Socket Mode and generate an App-Level Token with connections:write; under Event Subscriptions subscribe to message.channels (add message.groups for private channels); the Bot Token needs chat:write and channels:history. Add the app to the channel, then paste both tokens.",
+  "Erstelle eine App unter api.slack.com/apps: Aktiviere den Socket Mode und erzeuge ein App-Level-Token mit connections:write; abonniere unter Event Subscriptions message.channels (für private Kanäle zusätzlich message.groups); das Bot-Token braucht chat:write und channels:history. Füge die App dem Kanal hinzu und füge dann beide Tokens ein."
+ ],
+ "在 Discord Developer Portal 创建应用，于 Bot 页开启 Message Content Intent 并重置令牌；用 OAuth2 URL Generator 勾选 bot 与 Send Messages、Read Message History 邀请到服务器。": [
+  "Create an application in the Discord Developer Portal. On the Bot page, turn on Message Content Intent and reset the token. Use the OAuth2 URL Generator with bot, Send Messages and Read Message History to invite it to your server.",
+  "Erstelle eine Anwendung im Discord Developer Portal. Aktiviere auf der Bot-Seite den Message Content Intent und setze das Token zurück. Lade den Bot mit dem OAuth2 URL Generator (bot, Send Messages, Read Message History) auf deinen Server ein."
+ ],
+ "频道 ID 在频道详情底部；成员 ID 在个人资料 ⋯ → 复制成员 ID。消息以 !orkyn 开头，例如 “!orkyn 修复导入时的重复照片”。": [
+  "The channel ID is at the bottom of the channel details; member IDs are under profile ⋯ → Copy member ID. Start messages with !orkyn, for example “!orkyn fix duplicate photos on import”.",
+  "Die Kanal-ID steht unten in den Kanaldetails; Mitglieds-IDs findest du im Profil unter ⋯ → Mitglieds-ID kopieren. Beginne Nachrichten mit !orkyn, zum Beispiel „!orkyn behebe doppelte Fotos beim Import“."
+ ],
+ "开启开发者模式后，右键频道或成员即可复制 ID。消息以 !orkyn 开头，例如 “!orkyn 修复导入时的重复照片”。": [
+  "With Developer Mode on, right-click a channel or member to copy its ID. Start messages with !orkyn, for example “!orkyn fix duplicate photos on import”.",
+  "Mit aktiviertem Entwicklermodus kopierst du IDs per Rechtsklick auf einen Kanal oder ein Mitglied. Beginne Nachrichten mit !orkyn, zum Beispiel „!orkyn behebe doppelte Fotos beim Import“."
  ]
 }

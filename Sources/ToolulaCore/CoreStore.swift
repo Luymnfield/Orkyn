@@ -554,6 +554,37 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(20)
             }
         }
+        if version < 21 {
+            try db.transaction {
+                try db.exec("""
+                CREATE TABLE IF NOT EXISTS chat_triggers (
+                    platform TEXT NOT NULL, channel TEXT NOT NULL, label TEXT NOT NULL DEFAULT '',
+                    allowed TEXT NOT NULL DEFAULT '[]', command TEXT NOT NULL DEFAULT '!orkyn',
+                    auto_reply INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL,
+                    PRIMARY KEY (platform, channel)
+                );
+                CREATE TABLE IF NOT EXISTS chat_threads (
+                    run_id TEXT PRIMARY KEY REFERENCES bot_runs(id) ON DELETE CASCADE,
+                    bot_id TEXT NOT NULL, platform TEXT NOT NULL, workspace TEXT NOT NULL DEFAULT '',
+                    channel TEXT NOT NULL, message_id TEXT NOT NULL, thread_id TEXT NOT NULL,
+                    author TEXT NOT NULL, author_name TEXT NOT NULL DEFAULT '', excerpt TEXT NOT NULL DEFAULT '',
+                    previous TEXT UNIQUE, reply TEXT NOT NULL DEFAULT 'none',
+                    body TEXT, url TEXT, error TEXT, updated_at REAL
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_message ON chat_threads(platform, message_id, bot_id) WHERE previous IS NULL;
+                CREATE TRIGGER IF NOT EXISTS draft_chat_reply AFTER UPDATE OF status ON bot_runs
+                WHEN NEW.status IN ('completed','failed','cancelled') AND NEW.status != OLD.status BEGIN
+                    UPDATE chat_threads SET
+                        reply = CASE WHEN NEW.status='cancelled' THEN 'dismissed' ELSE 'draft' END,
+                        body = (SELECT 'Orkyn · '||b.name||' · '||NEW.status FROM bots b WHERE b.id=NEW.bot_id)
+                               ||char(10)||char(10)||NEW.summary,
+                        updated_at = NEW.finished_at
+                    WHERE run_id=NEW.id AND reply='none';
+                END;
+                """)
+                try db.setUserVersion(21)
+            }
+        }
     }
 
     // MARK: - Projects

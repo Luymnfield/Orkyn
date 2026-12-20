@@ -118,7 +118,9 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 [使用说明](../README.md#github-comment-triggers) · [核心测试](../Tests/ToolulaCoreTests/GitHubTriggerTests.swift) · [网关与界面联调](../scripts/check_github_trigger.py)
 
-**下一步**　接入 Slack / Discord / Linear 双向消息与权限管理。扩展 Orca 插件 SDK 兼容性、插件市场，并将多账号和额度切换扩展到更多提供商。
+**Slack 与 Discord 触发（本地验收）**　在 Bots 页面的“Slack / Discord”中保存令牌，并为频道设置允许的成员。Orkyn 通过 Slack Socket Mode 和 Discord Gateway 主动连接，不需要公网地址；令牌保存在钥匙串。成员发送以 `!orkyn` 开头的消息时，会向绑定该频道的 CLI Bot 提出请求。机器人消息、编辑、名单外成员和缺少命令的消息都不会创建请求，每个频道最多积压 20 条待确认请求。已配置的频道拒绝本地 Webhook 注入。每项请求需在“待处理”中确认，批准、重试和执行前都会重新检查名单与连接器。结果先生成回复草稿，由用户回复到原讨论串；发布结果不确定时需先到频道核对。自动回复需按频道开启。[回归测试](../Tests/ToolulaCoreTests/ChatTriggerTests.swift) 覆盖名单、撤销、重试、回复状态和两种协议的消息解析；[联调脚本](../scripts/check_chat_trigger.py) 在隔离目录中走通完整流程并截图，不连接真实服务。真实工作区与服务器的连接需另行验证。
+
+**下一步**　接入 Linear 双向消息。扩展 Orca 插件 SDK 兼容性、插件市场，并将多账号和额度切换扩展到更多提供商。
 
 **验收**　受信事件按授权触发指定 Bot，结果回到原线程。无效签名或越权事件不会启动任务。重启后保留记忆和来源记录。
 

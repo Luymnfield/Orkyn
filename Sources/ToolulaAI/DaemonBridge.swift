@@ -11,6 +11,8 @@ final class DaemonBridge: ObservableObject {
     @Published var descriptor: PelorusDaemonDescriptor?
     @Published var recentEvents: [ConnectorEventRecord] = []
     @Published var lastError: String?
+    /// Live Slack and Discord connections owned by the embedded gateway.
+    @Published private(set) var chatStates: [ChatPlatform: ChatGateway.State] = [:]
 
     private var server: PelorusDaemonServer?
     @Published private(set) var sseClientCount = 0
@@ -80,6 +82,13 @@ final class DaemonBridge: ObservableObject {
             }
         }
 
+        srv.chat.onStateChange = { [weak self, weak srv] platform, state in
+            Task { @MainActor in
+                guard let self, let srv, self.server === srv || self.server == nil else { return }
+                self.chatStates[platform] = state
+            }
+        }
+
         let desc = try srv.start()
         self.server = srv
         self.descriptor = desc
@@ -88,7 +97,11 @@ final class DaemonBridge: ObservableObject {
         reloadEvents()
     }
 
+    /// Applies token or channel changes now instead of at the next periodic check.
+    func refreshChat() { server?.chat.refresh() }
+
     func stop() {
+        chatStates = [:]
         server?.stop()
         server = nil
         descriptor = nil

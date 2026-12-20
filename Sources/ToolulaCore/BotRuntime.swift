@@ -12,6 +12,8 @@ public final class BotRuntime: Sendable {
     private let accounts: ClaudeAccounts
     private let layout: CorePathLayout
     private let paths: [String]
+    /// Nil outside the real data home, so tests never reach Slack or Discord.
+    private let chatPoster: ChatPoster?
     private var sql: SQLiteDB { store.db }
     private var manager: WorkspaceManager { WorkspaceManager(store: store, layout: layout) }
     public static let capacity = 2
@@ -22,6 +24,15 @@ public final class BotRuntime: Sendable {
         accounts = ClaudeAccounts(store)
         self.layout = layout
         self.paths = paths
+        chatPoster = ChatHTTPPoster.automatic(layout: layout)
+    }
+
+    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], chatPoster: ChatPoster) {
+        self.store = store
+        accounts = ClaudeAccounts(store)
+        self.layout = layout
+        self.paths = paths
+        self.chatPoster = chatPoster
     }
 
     init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], vault: any ClaudeVault) {
@@ -29,6 +40,7 @@ public final class BotRuntime: Sendable {
         accounts = ClaudeAccounts(store, vault: vault)
         self.layout = layout
         self.paths = paths
+        chatPoster = nil
     }
 
     public func recentIDs() throws -> Set<String> {
@@ -52,6 +64,7 @@ public final class BotRuntime: Sendable {
             throw Failure("Bot workspace changed. Create a new request.")
         }
         try store.checkGitHubThread(run, bot: bot)
+        try store.checkChatThread(run, bot: bot)
         let delegated = try store.checkDelegation(run, bot: bot, approving: prompt)
         let instructions = delegated ? "" : try store.delegationInstructions(for: bot)
         let memory = try BotMemory(bot: bot, layout: layout).context()
@@ -184,9 +197,14 @@ public final class BotRuntime: Sendable {
             guard try sql.query("SELECT 1 FROM github_threads WHERE previous=?", [.text(id)]).isEmpty else {
                 throw Failure("This GitHub request has already been retried.")
             }
+            try store.checkChatThread(old, bot: bot)
+            guard try sql.query("SELECT 1 FROM chat_threads WHERE previous=?", [.text(id)]).isEmpty else {
+                throw Failure("This chat request has already been retried.")
+            }
             try store.upsertBotRun(run)
             try store.linkRetry(run.id, previous: id)
             try store.linkGitHubRetry(run.id, previous: id)
+            try store.linkChatRetry(run.id, previous: id)
             try sql.run("""
                 INSERT INTO runtime_jobs(run_id,prompt,project_id,runner,workspace_mode)
                 SELECT ?,prompt,project_id,runner,workspace_mode FROM runtime_jobs WHERE run_id=?
@@ -240,7 +258,7 @@ public final class BotRuntime: Sendable {
                     try finish(&run, status: .failed, output: "Bot configuration changed before execution.", code: nil)
                     continue
                 }
-                do { _ = try store.checkDelegation(run, bot: bot); try store.checkGitHubThread(run, bot: bot) }
+                do { _ = try store.checkDelegation(run, bot: bot); try store.checkGitHubThread(run, bot: bot); try store.checkChatThread(run, bot: bot) }
                 catch let error as Failure {
                     try finish(&run, status: .failed, output: error.localizedDescription, code: nil)
                     continue
@@ -487,6 +505,7 @@ public final class BotRuntime: Sendable {
         ConnectorDispatcher.notifyBotRun(bot: job.bot, status: job.run.status.rawValue, reason: job.run.triggerReason,
                                          summary: job.run.summary, changedFiles: job.run.changedFileCount)
         if let gh = ToolulaDatabase.replyCLI(paths: paths) { store.postAutomaticReplies(gh: gh) }
+        if let chatPoster { store.postAutomaticChatReplies(poster: chatPoster) }
         return job.run
     }
 }

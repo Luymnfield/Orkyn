@@ -74,6 +74,85 @@ final class BotOrchestrator: ObservableObject {
         do { try db?.dismissGitHubReply(run: thread.runID); lastError = nil } catch { lastError = error.localizedDescription }
     }
 
+    /// Unpublished replies to Slack and Discord threads.
+    @Published private(set) var chatReplies: [ChatThread] = []
+    @Published private(set) var chatTriggers: [ChatTrigger] = []
+    private let chatCredentials = ChatCredentials()
+
+    var unpublishedReplies: Int { githubReplies.count + chatReplies.count }
+
+    func chatConnected(_ platform: ChatPlatform) -> Bool { chatCredentials.connected(platform) }
+
+    func connectChat(_ platform: ChatPlatform, botToken: String, appToken: String?) throws {
+        try chatCredentials.connect(platform, botToken: botToken, appToken: appToken)
+        DaemonBridge.shared.refreshChat()
+        objectWillChange.send()
+    }
+
+    func disconnectChat(_ platform: ChatPlatform) {
+        do { try chatCredentials.disconnect(platform); lastError = nil } catch { lastError = error.localizedDescription }
+        DaemonBridge.shared.refreshChat()
+        objectWillChange.send()
+    }
+
+    func saveChatTrigger(platform: ChatPlatform, channel: String, label: String, allowed: [String],
+                         command: String, autoReply: Bool) throws {
+        defer { reload(); DaemonBridge.shared.refreshChat() }
+        try db?.saveChatTrigger(platform: platform, channel: channel, label: label, allowed: allowed,
+                                command: command, autoReply: autoReply)
+    }
+
+    func removeChatTrigger(_ trigger: ChatTrigger) {
+        defer { reload(); DaemonBridge.shared.refreshChat() }
+        do { try db?.removeChatTrigger(platform: trigger.platform, channel: trigger.channel); lastError = nil }
+        catch { lastError = error.localizedDescription }
+    }
+
+    /// Bots bound to a channel ID through an enabled Slack or Discord connector.
+    func boundBots(_ platform: ChatPlatform, channel: String) -> [BotRecord] {
+        bots.filter { bot in
+            bot.enabled && bot.projectId != nil && bot.runner.executableName != nil && bot.connectors.contains {
+                $0.enabled && $0.kind == platform.connector && !$0.isOutbound &&
+                $0.target.trimmingCharacters(in: .whitespacesAndNewlines) == channel
+            }
+        }
+    }
+
+    /// Channel IDs named by enabled CLI Bots without a trigger yet.
+    func suggestedChannels(_ platform: ChatPlatform) -> [String] {
+        let taken = Set(chatTriggers.filter { $0.platform == platform }.map(\.channel))
+        let named = bots.filter { $0.enabled && $0.runner.executableName != nil }.flatMap(\.connectors)
+            .filter { $0.enabled && $0.kind == platform.connector && !$0.isOutbound }
+            .map { $0.target.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return Array(Set(named).subtracting(taken)).filter { !$0.isEmpty }.sorted()
+    }
+
+    func publishChatReply(_ thread: ChatThread, checked: Bool = false) {
+        guard let db, publishing.insert(thread.runID).inserted else { return }
+        let poster = ChatHTTPPoster.automatic(layout: CoreBridge.shared.layout) ?? ChatHTTPPoster()
+        Task.detached {
+            let outcome = Result { try db.postChatReply(run: thread.runID, checked: checked, poster: poster) }
+            await MainActor.run {
+                self.publishing.remove(thread.runID)
+                switch outcome {
+                case .success(let row):
+                    self.lastError = row.reply == .posted ? nil : row.error
+                    if row.reply == .posted {
+                        ToastCenter.shared.show(thread.platform == .slack ? "已发布到 Slack" : "已发布到 Discord",
+                                                icon: "arrowshape.turn.up.left.fill")
+                    }
+                case .failure(let error): self.lastError = error.localizedDescription
+                }
+                self.reload()
+            }
+        }
+    }
+
+    func dismissChatReply(_ thread: ChatThread) {
+        defer { reload() }
+        do { try db?.dismissChatReply(run: thread.runID); lastError = nil } catch { lastError = error.localizedDescription }
+    }
+
     @Published var focusedRunID: String?
     @Published private(set) var waitingCreditIDs: Set<String> = []
     @Published var selectedBotId: String?
@@ -191,6 +270,10 @@ final class BotOrchestrator: ObservableObject {
             if replies != githubReplies { githubReplies = replies }
             let triggers = try db.githubTriggers()
             if triggers != githubTriggers { githubTriggers = triggers }
+            let chats = try db.chatThreads(replies: [.draft, .failed, .uncertain])
+            if chats != chatReplies { chatReplies = chats }
+            let channels = try db.chatTriggers()
+            if channels != chatTriggers { chatTriggers = channels }
             let ids = try runtime?.recentIDs() ?? []
             let waiting = Set(try db.db.query("""
                 SELECT run_id FROM runtime_jobs j JOIN bot_runs b ON b.id=j.run_id

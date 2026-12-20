@@ -77,7 +77,7 @@ final class LinearTests: XCTestCase {
         try db.db.exec("DROP TABLE linear_sessions")
         try db.db.setUserVersion(16)
         let migrated = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try migrated.db.userVersion, 20)
+        XCTAssertEqual(try migrated.db.userVersion, 21)
         let result = try LinearClient.decode(Self.page(mine: true), status: 200, mine: true, after: nil)
         let issue = try XCTUnwrap(result.issues.first)
         let session = try migrated.newLinearSession(issue, worktree: tree.id, provider: .codex)

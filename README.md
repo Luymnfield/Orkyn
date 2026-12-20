@@ -106,7 +106,7 @@ Open the Bots board in Orkyn to review the queued request and select **Run now**
 
 - Use `GET /health` for service status and `GET /v1/events` for a live SSE stream. Use `GET /v1/connectors/events?limit=20` for recent history.
 - Send JSON to `POST /v1/webhooks/{github|slack|linear|discord|webhook}` or include a `kind` field at `POST /v1/connectors/ingest`. The server accepts fixed-length request bodies up to 4 MiB.
-- Bind to `127.0.0.1`, `localhost`, or `::1`. The gateway trusts local processes and verifies provider signatures only for repositories with a [GitHub comment trigger](#github-comment-triggers). Keep it private. Do not expose it through a public tunnel.
+- Bind to `127.0.0.1`, `localhost`, or `::1`. The gateway trusts local processes and verifies provider signatures only for repositories with a [GitHub comment trigger](#github-comment-triggers). Channels with a [Slack or Discord trigger](#slack-and-discord-triggers) refuse these endpoints and take requests only through the authenticated connection. Keep it private. Do not expose it through a public tunnel.
 
 ## Coding sessions in Orkyn
 
@@ -394,6 +394,37 @@ toolula github reply --run brun_1a2b3c4d --post     # or --dismiss
 ```
 
 Run `swift test --filter GitHubTriggerTests` for signatures, replay, allowlists, revocation, retries and reply states. After building both app variants, run `python3 scripts/check_github_trigger.py`. It signs comments the way GitHub does and sends them to a gateway in a temporary home. A local stand-in for Codex runs the Bot, and a stand-in `gh` records the published reply. The script captures light and dark views in `build/github-trigger-check/` and never contacts GitHub.
+
+## Slack and Discord triggers
+
+Let selected members of a Slack or Discord channel request work from a Bot. As with GitHub, a message only creates a request: you approve it locally, and the reply goes back to the message's thread after you review it.
+
+Orkyn opens an outbound connection to each service (Slack Socket Mode and the Discord Gateway), so the gateway never needs a public address. The connection runs while the Orkyn app or `toolula serve` hosts the gateway, and only when a token is saved and at least one channel is configured. Messages sent while it is offline are not replayed.
+
+1. Create the bot.
+   - **Slack:** at [api.slack.com/apps](https://api.slack.com/apps) turn on Socket Mode and create an App-Level Token with `connections:write`. Under Event Subscriptions subscribe to `message.channels`, plus `message.groups` for private channels. Give the bot token `chat:write` and `channels:history` (`groups:history` for private channels), install the app and add it to the channel.
+   - **Discord:** in the [Developer Portal](https://discord.com/developers/applications) turn on **Message Content Intent** on the Bot page and reset the token. Invite the bot with the `bot` scope and the Send Messages and Read Message History permissions.
+2. Bind a CLI Bot to a project and add a **slack** or **discord** connector whose target is the channel ID.
+3. On the Bots board choose **Slack / Discord**, paste the token(s) and choose **Connect**, then add the channel ID with the member IDs allowed to send commands.
+4. In the channel, send `!orkyn check duplicate imports and add tests`. When several Bots are bound, start with a Bot name or ID: `!orkyn PhotoShelf Fixer: …`.
+
+Messages from bots, edits, messages without the command and members outside the list never create a request. Each message creates at most one request per Bot, and a channel holds at most 20 unapproved requests. Requests appear in **Needs You** with the author and an excerpt. The prompt marks the text as untrusted input. Orkyn checks the channel, the member list and the Bot's connector again at approval, at retry and before the job starts. A configured channel refuses requests sent to the local `/v1/webhooks/slack` or `/v1/webhooks/discord` endpoint, so only the authenticated connection can create them.
+
+When the run finishes or fails, Needs You shows the reply draft. **Reply in thread** posts it once as a thread reply in Slack or as a reply to the original Discord message, with mentions disabled. If Orkyn can't confirm the post, check the channel before choosing **Checked, publish again**. **Auto reply** per channel skips the review, so turn it on only if you accept unreviewed Bot output there.
+
+Tokens are stored in the login Keychain (service `com.toolula.orkyn.chat`). `toolula chat connect` reads them from standard input so they don't appear in the process list or shell history.
+
+```sh
+printf '%s\n%s\n' "$SLACK_APP_TOKEN" "$SLACK_BOT_TOKEN" | toolula chat connect --platform slack
+toolula chat trigger --platform slack --channel C0123ABCD --label photos --allow U0123ABCD,U0456EFGH
+toolula chat trigger --platform discord --channel 223456789012345678 --allow 123456789012345678
+toolula chat status
+toolula chat replies
+toolula chat reply --run brun_1a2b3c4d --post     # or --dismiss
+toolula chat disconnect --platform discord
+```
+
+Run `swift test --filter ChatTriggerTests` for member lists, commands, revocation, retries, reply states and the Slack and Discord frame parsers. After building both app variants, run `python3 scripts/check_chat_trigger.py`. It uses a temporary home where tokens go to a local file, the gateway stays offline and replies are written to `chat-outbox.jsonl`. It feeds messages through the same checks with `toolula chat simulate`, runs the Bot with a stand-in Codex and captures light and dark views in `build/chat-trigger-check/`. It never contacts Slack or Discord.
 
 ## Background CLI Bots
 

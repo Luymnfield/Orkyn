@@ -95,6 +95,8 @@ public final class PelorusDaemonServer: @unchecked Sendable {
     public var onBotTriggered: (@Sendable (_ bot: BotRecord, _ run: BotRunRecord, _ prompt: String?) -> Void)?
     public var onMailboxResolved: (@Sendable (_ itemId: String, _ approved: Bool, _ note: String?) -> Void)?
     public var onConnectorIngested: (@Sendable (_ event: ConnectorEventRecord) -> Void)?
+    /// Outbound Slack and Discord connections. Not started in an isolated test home.
+    public private(set) lazy var chat = ChatGateway(db: db)
 
     private let queue = DispatchQueue(label: "pelorus.daemon.server", qos: .userInitiated)
     private let lock = NSLock()
@@ -221,10 +223,15 @@ public final class PelorusDaemonServer: @unchecked Sendable {
             stop()
             throw error
         }
+        if (ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"] ?? "").isEmpty, layout.root == CorePathLayout.default.root {
+            chat.onMessage = { [weak self] message, outcome in self?.finishChat(message, outcome) }
+            chat.start()
+        }
         return desc
     }
 
     public func stop() {
+        chat.stop()
         listener?.cancel()
         listener = nil
 
@@ -683,6 +690,13 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         }
 
         let extracted = extractWebhookMetadata(kind: kind, payload: rawObj, headers: headers)
+        // Channels with a chat trigger accept requests only through the authenticated Slack or Discord connection.
+        if let platform = ChatPlatform(rawValue: kind.rawValue),
+           !extracted.target.isEmpty, try db.chatTrigger(platform: platform, channel: extracted.target) != nil {
+            sendError(conn: conn, status: "403 Forbidden",
+                      message: "This channel takes requests only through the \(platform.title) connection.")
+            return
+        }
         let (matchedBots, triggeredRuns, eventRecord) = try db.db.transaction {
             let bots = try db.listBots().filter(\.enabled)
             let matchedBots = bots.filter { bot in
@@ -777,6 +791,31 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         }
         struct Response: Encodable { let event: ConnectorEventRecord; let note: String; let triggeredRunIds: [String] }
         try sendEnvelope(conn: conn, result: Response(event: record, note: note, triggeredRunIds: runs.map(\.id)))
+    }
+
+    /// Records a chat message that reached a configured channel, whatever the outcome.
+    func finishChat(_ message: ChatInbound, _ outcome: ChatIngest) {
+        let runs: [BotRunRecord]
+        let note: String
+        switch outcome {
+        case .queued(let queued): runs = queued; note = "Awaiting approval"
+        case .ignored(let reason): runs = []; note = reason
+        case .rejected(let reason): runs = []; note = "Rejected: " + reason
+        case .unconfigured: return
+        }
+        // Our own replies and chatter without the command are not worth an event row.
+        if case .ignored(let reason) = outcome, ["No command", "Message from a bot"].contains(reason) { return }
+        let record = ConnectorEventRecord(kind: message.platform.connector, target: message.channel, eventName: "message",
+                                          summary: note, matchedBotIds: runs.map(\.botId))
+        try? db.recordConnectorEvent(record)
+        onConnectorIngested?(record)
+        for run in runs {
+            guard let bot = try? db.getBot(selector: run.botId) else { continue }
+            onBotTriggered?(bot, run, nil)
+            broadcastSSE(event: "bot.triggered", data: [
+                "botId": .string(bot.id), "botName": .string(bot.name), "runId": .string(run.id), "reason": .string(run.triggerReason)
+            ])
+        }
     }
 
     private func extractWebhookMetadata(

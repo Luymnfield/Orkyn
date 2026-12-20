@@ -15,6 +15,7 @@ struct BotsBoardView: View {
     @State private var teamBot: BotRecord?
     @State private var journalBot: BotRecord?
     @State private var showGitHub = false
+    @State private var showChat = false
 
     var body: some View {
         ScrollViewReader { reader in
@@ -101,6 +102,9 @@ struct BotsBoardView: View {
         .sheet(isPresented: $showGitHub) {
             GitHubTriggersSheet(bots: bots, gateway: daemon.descriptor?.baseURLString)
         }
+        .sheet(isPresented: $showChat) {
+            ChatTriggersSheet(bots: bots, platform: CommandLine.arguments.contains("--discord") ? .discord : .slack)
+        }
         .sheet(item: $journalBot) { bot in
             BotMemorySheet(bot: bot) {
                 journalBot = nil
@@ -114,6 +118,9 @@ struct BotsBoardView: View {
             }
             if SelfTest.isActive, CommandLine.arguments.contains("--github-trigger-test") {
                 showGitHub = true
+            }
+            if SelfTest.isActive, CommandLine.arguments.contains("--chat-trigger-test") {
+                showChat = true
             }
             if SelfTest.isActive, CommandLine.arguments.contains("--bot-delegation-test") {
                 teamBot = bots.bots.first { $0.name == "PhotoShelf" }
@@ -209,6 +216,9 @@ struct BotsBoardView: View {
             Spacer(minLength: 8)
 
             Button("GitHub 触发") { showGitHub = true }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+            Button("Slack / Discord") { showChat = true }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
 
@@ -768,7 +778,9 @@ private struct BotEditorSheet: View {
                     ForEach(BotConnectorKind.allCases) { k in Text(verbatim: k.rawValue).tag(k) }
                 }
                 .frame(width: 150)
-                TextField("频道 / 仓库或 Webhook URL", text: $connectorTarget)
+                TextField(connectorKind == .slack || connectorKind == .discord ? "频道 ID 或 Webhook URL"
+                          : connectorKind == .github ? "owner/name 或 Webhook URL" : "频道 / 仓库或 Webhook URL",
+                          text: $connectorTarget)
                     .textFieldStyle(.roundedBorder)
             }
 

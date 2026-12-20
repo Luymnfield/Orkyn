@@ -29,6 +29,9 @@ struct NeedsYouView: View {
         for thread in bots.githubReplies where thread.reply != .uncertain {
             list.append(("g" + thread.runID, { bots.publishGitHubReply(thread) }))
         }
+        for thread in bots.chatReplies where thread.reply != .uncertain {
+            list.append(("m" + thread.runID, { bots.publishChatReply(thread) }))
+        }
         return list
     }
 
@@ -66,7 +69,7 @@ struct NeedsYouView: View {
                 Text(verbatim: error).foregroundStyle(PelorusTheme.danger).padding()
             }
             if !waiting && workbench.agentReviews.isEmpty && chat.approvals.isEmpty && automations.approval == nil &&
-                bots.pendingRequests.isEmpty && bots.githubReplies.isEmpty && fleet.pendingRequests.isEmpty {
+                bots.pendingRequests.isEmpty && bots.unpublishedReplies == 0 && fleet.pendingRequests.isEmpty {
                 ContentUnavailableView("暂无待处理请求", systemImage: "checkmark.circle")
             } else {
                 AdaptiveScroll {
@@ -95,6 +98,9 @@ struct NeedsYouView: View {
                         }
                         ForEach(bots.githubReplies) { thread in
                             mark("g" + thread.runID, replyCard(thread))
+                        }
+                        ForEach(bots.chatReplies) { thread in
+                            mark("m" + thread.runID, chatReplyCard(thread))
                         }
                         ForEach(fleet.pendingRequests) { item in
                             card("square.stack.3d.up", item.title, item.fromName, item.body) {
@@ -271,9 +277,32 @@ struct NeedsYouView: View {
                 Text("发布结果未知，请先到 GitHub 核对").font(.caption).foregroundStyle(PelorusTheme.amber)
             }
             Link("在 GitHub 打开", destination: URL(string: "https://github.com/\(thread.repo)/issues/\(thread.number)")!)
+                .tint(PelorusTheme.accentText)
             Button("忽略") { bots.dismissGitHubReply(thread) }.disabled(busy)
             Button(thread.reply == .uncertain ? "已核对，再次发布" : "发布到 GitHub") {
                 bots.publishGitHubReply(thread, checked: thread.reply == .uncertain)
+            }.buttonStyle(.pelorusPrimary).disabled(busy)
+        }
+    }
+
+    private func chatReplyCard(_ thread: ChatThread) -> some View {
+        let bot = bots.bots.first { $0.id == thread.botID }?.name ?? thread.botID
+        let channel = bots.chatTriggers.first { $0.platform == thread.platform && $0.channel == thread.channel }?.name ?? thread.channel
+        let author = thread.authorName.isEmpty ? thread.author : thread.authorName
+        let context = [thread.platform.title, author, thread.excerpt, thread.error].compactMap { $0 }.filter { !$0.isEmpty }
+            .joined(separator: " · ")
+        let busy = bots.publishing.contains(thread.runID)
+        return card("bubble.left.and.bubble.right", "\(bot) → #\(channel)", context, thread.body ?? "") {
+            if thread.reply == .uncertain {
+                Text("发布结果未知，请先到频道里核对").font(.caption).foregroundStyle(PelorusTheme.amber)
+            }
+            if let link = thread.link {
+                Link(thread.platform == .slack ? "在 Slack 打开" : "在 Discord 打开", destination: link)
+                    .tint(PelorusTheme.accentText)
+            }
+            Button("忽略") { bots.dismissChatReply(thread) }.disabled(busy)
+            Button(thread.reply == .uncertain ? "已核对，再次发布" : "回复到讨论串") {
+                bots.publishChatReply(thread, checked: thread.reply == .uncertain)
             }.buttonStyle(.pelorusPrimary).disabled(busy)
         }
     }

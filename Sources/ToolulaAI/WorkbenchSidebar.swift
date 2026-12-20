@@ -161,7 +161,7 @@ struct WorkbenchSidebar: View {
             }
             SidebarNavRow(icon: "magnifyingglass", title: "搜索", active: searchOpen) { searchOpen.toggle() }
             let pending = chat.approvals.count + (automations.approval == nil ? 0 : 1)
-                + bots.pendingRequests.count + bots.githubReplies.count + fleet.pendingRequests.count + workbench.agentReviews.count
+                + bots.pendingRequests.count + bots.unpublishedReplies + fleet.pendingRequests.count + workbench.agentReviews.count
                 + workbench.waitingForCredit.count + bots.waitingCreditIDs.count
             if pending > 0 {
                 SidebarNavRow(icon: "tray.full", title: "待处理", badge: String(pending)) { app.showRequests = true }
