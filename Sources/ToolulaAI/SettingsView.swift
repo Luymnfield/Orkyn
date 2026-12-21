@@ -1,87 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// 统一设置窗口 (⌘,)。各页面里原有的入口还在, 但以这里为准。
-enum SettingsTab: Int, CaseIterable, Identifiable {
-    case general, models, computer, connections, shortcuts, privacy, diagnostics, claude
-    var id: Int { rawValue }
-    var title: LocalizedStringKey {
-        switch self {
-        case .claude: return "账号中心"
-        case .general: return "通用"
-        case .models: return "模型与加速"
-        case .computer: return "操作电脑"
-        case .connections: return "外部工具"
-        case .shortcuts: return "快捷键"
-        case .privacy: return "隐私与数据"
-        case .diagnostics: return "诊断"
-        }
-    }
-    var icon: String {
-        switch self {
-        case .claude: return "person.2"
-        case .general: return "gearshape"
-        case .models: return "bolt.horizontal"
-        case .computer: return "cursorarrow.click"
-        case .connections: return "puzzlepiece.extension"
-        case .shortcuts: return "command"
-        case .privacy: return "lock.shield"
-        case .diagnostics: return "stethoscope"
-        }
-    }
-}
-
-struct SettingsView: View {
-    @AppStorage("settingsTab") private var tab = SettingsTab.general.rawValue
-
-    var body: some View {
-        TabView(selection: $tab) {
-            ForEach(SettingsTab.allCases) { t in
-                Group {
-                    switch t {
-                    case .claude: AccountCenter()
-                    case .general: GeneralSettings()
-                    case .models: ScrollView { AccelerationBlock().padding(20) }
-                    case .computer: ScrollView { ComputerControlPanel().frame(maxWidth: .infinity) }
-                    case .connections: MCPSettings()
-                    case .shortcuts: ShortcutSettings()
-                    case .privacy: PrivacySettings()
-                    case .diagnostics: DiagnosticsSettings()
-                    }
-                }
-                .tabItem { Label(t.title, systemImage: t.icon) }
-                .tag(t.rawValue)
-            }
-        }
-        .frame(width: 640, height: 520)
-    }
-}
-
 struct GeneralSettings: View {
     @EnvironmentObject var automations: AutomationStore
-    @AppStorage("appearance") private var appearance = AppAppearance.system
 
     var body: some View {
         Form {
-            Picker("外观", selection: $appearance) {
-                ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
-            }
-            .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
-            Section("插件市场") {
-                ForEach(["light", "dark", "terminal"], id: \.self) { slot in
-                    if let palette = PluginThemes.shared.active[slot] {
-                        HStack {
-                            Label(palette.title, systemImage: palette.terminal ? "terminal" : palette.mode == "dark" ? "moon" : "sun.max")
-                            Spacer()
-                            Button("恢复默认") { PluginThemes.shared.toggle(palette) }
-                        }
-                    }
-                }
-                HStack {
-                    Button("插件市场") { WindowOpener.open?(id: "market") }
-                    Button("GitHub 资源中心") { WindowOpener.open?(id: "resources") }
-                }
-            }
             Section("语言") {
                 LanguagePicker()
                 Text("支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Français、Español、Português、Русский。AI 默认也用这种语言回答。")
@@ -98,6 +22,35 @@ struct GeneralSettings: View {
             }
             Section {
                 Button("设置向导…") { SetupWizardState.shared.show = true; WindowOpener.showMain() }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct AppearanceSettings: View {
+    @AppStorage("appearance") private var appearance = AppAppearance.system
+
+    var body: some View {
+        Form {
+            Picker("外观", selection: $appearance) {
+                ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+            }
+            .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
+            Section("主题") {
+                ForEach(["light", "dark", "terminal"], id: \.self) { slot in
+                    if let palette = PluginThemes.shared.active[slot] {
+                        HStack {
+                            Label(palette.title, systemImage: palette.terminal ? "terminal" : palette.mode == "dark" ? "moon" : "sun.max")
+                            Spacer()
+                            Button("恢复默认") { PluginThemes.shared.toggle(palette) }
+                        }
+                    }
+                }
+                HStack {
+                    Button("插件市场") { WindowOpener.open?(id: "market") }
+                    Button("GitHub 资源中心") { WindowOpener.open?(id: "resources") }
+                }
             }
         }
         .formStyle(.grouped)

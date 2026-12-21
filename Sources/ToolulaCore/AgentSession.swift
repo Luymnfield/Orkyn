@@ -135,6 +135,7 @@ public struct AgentHistoryItem: Identifiable, Sendable {
     public let id: UUID
     public let provider: NativeAgent
     public let title: String
+    public let updatedAt: Date
 }
 
 extension ToolulaDatabase {
@@ -177,12 +178,13 @@ extension ToolulaDatabase {
 
     public func agentHistory(worktreeId: String) throws -> [AgentHistoryItem] {
         try db.query("""
-        SELECT id, provider, title FROM agent_sessions WHERE worktree_id = ? ORDER BY updated_at DESC
+        SELECT id, provider, title, updated_at FROM agent_sessions WHERE worktree_id = ? ORDER BY updated_at DESC
         """, [.text(worktreeId)]).compactMap { row in
             guard let id = row.string("id").flatMap(UUID.init(uuidString:)),
                   let provider = row.string("provider").flatMap(NativeAgent.init(rawValue:)),
                   let title = row.string("title") else { return nil }
-            return AgentHistoryItem(id: id, provider: provider, title: title)
+            return AgentHistoryItem(id: id, provider: provider, title: title,
+                                    updatedAt: Date(timeIntervalSince1970: row.double("updated_at") ?? 0))
         }
     }
 }

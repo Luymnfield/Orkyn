@@ -66,7 +66,6 @@ struct CommandPalette: View {
     @State private var history: [TaskSession] = []
     @State private var historyError: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openSettings) private var openSettings
     nonisolated(unsafe) static var seed = ""      // 自测用: 打开时预填的搜索词
     @State private var query = CommandPalette.seed
     @State private var index = 0
@@ -118,7 +117,7 @@ struct CommandPalette: View {
                            keywords: "\(s) go page \(s.rawValue)") { app.section = s })
         }
         c.append(.init(id: "settings", kind: .setting, icon: "gearshape", title: String(localized: "打开设置"), subtitle: "⌘,", keywords: "settings preferences") {
-            openSettings()
+            app.openSettings()
         })
         if let cur = chat.current, !cur.messages.isEmpty {
             c.append(.init(id: "export-md", kind: .action, icon: "square.and.arrow.up", title: String(localized: "导出当前对话为 Markdown"), keywords: "export markdown md") {

@@ -286,7 +286,7 @@ final class ChatStore: ObservableObject {
             selected = empty.id
             return empty.id
         }
-        let c = Conversation(model: ModelManager.shared.chatModel)
+        let c = Conversation(model: CLIChatModel.defaultChatModel)
         conversations.insert(c, at: 0)
         selected = c.id
         save()
@@ -427,6 +427,12 @@ final class ChatStore: ObservableObject {
         while step < budget {
             step += 1
             guard let conv = conversations.first(where: { $0.id == id }), !Task.isCancelled else { return }
+            if let (provider, _) = CLIChatModel.parse(conv.model) {
+                update(id) { c in
+                    c.messages.append(ChatMessage(role: "assistant", text: String(localized: "\(provider.name) 在代码页运行。请在输入框发送，或换一个本机/API 模型。")))
+                }
+                return
+            }
             if turnModel == nil {
                 await prepareDocs(id)
                 // 等正在进行的预热做完再发 (两个请求一起算反而更慢; 预热的是这个对话就正好用上缓存)

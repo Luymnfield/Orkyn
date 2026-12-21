@@ -1,0 +1,266 @@
+import SwiftUI
+
+/// Every settings page, shown inside the main window (⌘,).
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case general, appearance, shortcuts, privacy
+    case cloud, acceleration, mcp, computer
+    case codex, claude, gemini, relay
+    case diagnostics
+
+    var id: String { rawValue }
+
+    enum Group: CaseIterable {
+        case preferences, ai, accounts, support
+        var title: LocalizedStringKey {
+            switch self {
+            case .preferences: return "偏好设置"
+            case .ai: return "AI 能力"
+            case .accounts: return "AI 账号"
+            case .support: return "支持"
+            }
+        }
+    }
+
+    var isProvider: Bool { [.claude, .codex, .gemini].contains(self) }
+    var heading: String { isProvider ? String(localized: "AI 提供商账号") : title }
+
+    var group: Group {
+        switch self {
+        case .general, .appearance, .shortcuts, .privacy: return .preferences
+        case .cloud, .acceleration, .mcp, .computer: return .ai
+        case .codex, .claude, .gemini, .relay: return .accounts
+        case .diagnostics: return .support
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .general: return String(localized: "通用")
+        case .appearance: return String(localized: "外观")
+        case .shortcuts: return String(localized: "快捷键")
+        case .privacy: return String(localized: "隐私与数据")
+        case .cloud: return String(localized: "云端 API")
+        case .acceleration: return String(localized: "本机模型加速")
+        case .mcp: return String(localized: "MCP 服务器")
+        case .computer: return String(localized: "操作电脑")
+        case .codex: return "Codex"
+        case .claude: return "Claude"
+        case .gemini: return "Gemini"
+        case .relay: return String(localized: "跨助手接力")
+        case .diagnostics: return String(localized: "诊断")
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .general: return String(localized: "语言、启动方式和助手的自动核查。")
+        case .appearance: return String(localized: "浅色或深色外观，以及从插件市场安装的主题。")
+        case .shortcuts: return String(localized: "快速提问小窗和处理选中文字的全局快捷键。")
+        case .privacy: return String(localized: "存储位置、聚焦搜索、备份和清除数据。")
+        case .cloud: return String(localized: "添加 OpenAI、Anthropic、Gemini 等 API 服务商，对话页就能直接选它们的模型。")
+        case .acceleration: return String(localized: "本机模型的推测解码、快模型分流和上下文压缩。")
+        case .mcp: return String(localized: "给助手接入外部工具。")
+        case .computer: return String(localized: "让助手点击、输入和截图所需的系统权限。")
+        case .codex: return String(localized: "Codex 的独立登录、Bot 执行账号和额度用完时的处理。")
+        case .claude: return String(localized: "Claude Code 和 Anthropic API 使用的账号与密钥。")
+        case .gemini: return String(localized: "Gemini CLI 的多个 Google 登录。")
+        case .relay: return String(localized: "一个助手的所有账号都没有额度时，交给下一个助手继续。")
+        case .diagnostics: return String(localized: "导出诊断报告和查看日志。")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .general: return "gearshape"
+        case .appearance: return "paintpalette"
+        case .shortcuts: return "command"
+        case .privacy: return "lock.shield"
+        case .cloud: return "cloud"
+        case .acceleration: return "bolt.horizontal"
+        case .mcp: return "puzzlepiece.extension"
+        case .computer: return "cursorarrow.click"
+        case .codex: return "hexagon"
+        case .claude: return "staroflife"
+        case .gemini: return "sparkle"
+        case .relay: return "arrow.triangle.swap"
+        case .diagnostics: return "stethoscope"
+        }
+    }
+
+    /// Extra words the sidebar search matches, in both Chinese and English.
+    private var keywords: String {
+        switch self {
+        case .general: return "语言 language 启动 登录 login 后台 background 向导 wizard 核查 verify"
+        case .appearance: return "主题 theme 深色 dark 浅色 light 插件 plugin 市场 market 资源"
+        case .shortcuts: return "快捷键 hotkey shortcut 小窗 翻译 改写"
+        case .privacy: return "存储 storage 备份 backup 缓存 cache 删除 delete 聚焦 spotlight"
+        case .cloud: return "api key 密钥 openai anthropic gemini deepseek openrouter groq mistral ollama 服务商 provider 模型 model"
+        case .acceleration: return "加速 推测解码 draft 快模型 fast 压缩 compress 上下文 context 本地 local"
+        case .mcp: return "mcp 工具 tools server"
+        case .computer: return "辅助功能 accessibility 屏幕录制 screen 权限 permission"
+        case .codex: return "codex openai chatgpt 账号 account 换号 switch 额度 quota"
+        case .claude: return "claude anthropic api key 账号 account 余额 balance 密钥"
+        case .gemini: return "gemini google 账号 account"
+        case .relay: return "接力 relay 交接 handoff 额度 quota"
+        case .diagnostics: return "诊断 diagnostics 日志 log 报告 report"
+        }
+    }
+
+    func matches(_ query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return q.isEmpty || [title, summary, keywords].contains { $0.lowercased().contains(q) }
+    }
+
+    static func results(for query: String) -> [SettingsPage] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = allCases.filter { $0.matches(q) || ($0.isProvider && $0.heading.localizedCaseInsensitiveContains(q)) }
+        let exact = matches.first { $0.title.caseInsensitiveCompare(q) == .orderedSame }
+        let provider = exact?.isProvider == true ? exact : matches.first(where: \.isProvider)
+        return matches.filter { !$0.isProvider || $0 == provider }
+    }
+
+    @MainActor @ViewBuilder
+    var content: some View {
+        switch self {
+        case .general: GeneralSettings()
+        case .appearance: AppearanceSettings()
+        case .shortcuts: ShortcutSettings()
+        case .privacy: PrivacySettings()
+        case .cloud: CloudProviderSettings()
+        case .acceleration: ScrollView { AccelerationBlock().padding(20) }
+        case .mcp: MCPSettings()
+        case .computer: ScrollView { ComputerControlPanel().frame(maxWidth: .infinity).padding(.vertical, 20) }
+        case .codex, .claude, .gemini: AccountCenter(expanded: self)
+        case .relay: RelaySettings()
+        case .diagnostics: DiagnosticsSettings()
+        }
+    }
+}
+
+/// Settings fill the main window: pages on the left, the chosen page on the right.
+struct SettingsScreen: View {
+    @EnvironmentObject var app: AppState
+    let page: SettingsPage
+    @State private var query = ""
+    @FocusState private var searching: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 240)
+            detail
+                .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 16))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(PelorusTheme.border))
+                .padding(.trailing, 10).padding(.vertical, 10)
+        }
+        .background(PelorusTheme.sidebar)
+        .onExitCommand { app.closeSettings() }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { app.closeSettings() } label: {
+                Label("返回应用", systemImage: "arrow.left")
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("[", modifiers: .command)
+            .padding(.top, 40)
+
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(PelorusTheme.tertiary)
+                TextField("搜索设置", text: $query)
+                    .textFieldStyle(.plain)
+                    .focused($searching)
+                    .onSubmit {
+                        let items = SettingsPage.results(for: query)
+                        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if let first = items.first(where: { $0.title.caseInsensitiveCompare(q) == .orderedSame }) ?? items.first {
+                            app.settingsPage = first
+                        }
+                    }
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(PelorusTheme.tertiary) }
+                        .buttonStyle(.plain).accessibilityLabel(Text("清除"))
+                }
+            }
+            .padding(.horizontal, 9).padding(.vertical, 6)
+            .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(PelorusTheme.border))
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    let shown = SettingsPage.results(for: query)
+                    ForEach(SettingsPage.Group.allCases, id: \.self) { group in
+                        let items = shown.filter { $0.group == group }
+                        if !items.isEmpty {
+                            Text(group.title)
+                                .font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.tertiary)
+                                .padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 2)
+                            ForEach(items) { item in row(item) }
+                        }
+                    }
+                    if shown.isEmpty {
+                        Text("没有匹配的设置").font(.callout).foregroundStyle(.secondary).padding(8)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+    }
+
+    private func row(_ item: SettingsPage) -> some View {
+        let selected = item == page || (page.isProvider && item.isProvider)
+        return Button { app.settingsPage = item } label: {
+            Label { Text(verbatim: item.heading) } icon: {
+                Image(systemName: item.isProvider ? "person.crop.circle.badge.checkmark" : item.icon).frame(width: 18)
+            }
+            .font(.body.weight(selected ? .semibold : .regular))
+            .foregroundStyle(PelorusTheme.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(selected ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var detail: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Button("设置") { searching = true }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(PelorusTheme.tertiary)
+                Text(verbatim: page.heading).fontWeight(.medium)
+                Spacer()
+                Button { app.closeSettings() } label: {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 26, height: 26)
+                }
+                .buttonStyle(.plain)
+                .help(Text("关闭设置"))
+                .accessibilityLabel(Text("关闭设置"))
+            }
+            .font(.callout)
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            PelorusTheme.border.frame(height: 1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: page.heading).font(TypeScale.display)
+                Text(verbatim: page.isProvider ? String(localized: "管理编程助手的登录和自动切换。用量来自本机记录。") : page.summary).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 28)
+            .frame(maxWidth: 780, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 4)
+            page.content
+                .scrollContentBackground(.hidden)
+                .frame(maxWidth: 780, maxHeight: .infinity)
+                .frame(maxWidth: .infinity)
+                .id(page)
+        }
+        .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+    }
+}

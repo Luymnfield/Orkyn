@@ -10002,5 +10002,225 @@
  "接力的助手使用它自己的登录。交接说明只包含需求、改过的文件、工作区状态和最近进展，不包含原会话的完整记录。": [
   "The receiving assistant uses its own sign-in. The brief contains only the request, edited files, workspace state and recent progress, not the full original transcript.",
   "Der übernehmende Assistent nutzt seine eigene Anmeldung. Die Notiz enthält nur Anfrage, geänderte Dateien, Arbeitsbereichsstatus und letzten Fortschritt, nicht den vollständigen Verlauf."
+ ],
+ "%@ 在代码页运行。请在输入框发送，或换一个本机/API 模型。": [
+  "%@ runs on the Code page. Send from the message box, or pick a local or API model.",
+  "%@ läuft auf der Code-Seite. Sende über das Eingabefeld oder wähle ein lokales oder API-Modell."
+ ],
+ "%@ 本机会话：%@。点一下导入并在代码页继续，原记录不会被修改。": [
+  "%1$@ session on this Mac: %2$@. Click to import and continue on the Code page. The original transcript is not changed.",
+  "%1$@-Sitzung auf diesem Mac: %2$@. Klicke zum Importieren und Fortsetzen auf der Code-Seite. Das Original bleibt unverändert."
+ ],
+ "%lld 个模型": [
+  "Models · %lld",
+  "Modelle · %lld"
+ ],
+ "AI 提供商账号": [
+  "Provider accounts",
+  "Anbieterkonten"
+ ],
+ "AI 能力": [
+  "AI capabilities",
+  "KI-Funktionen"
+ ],
+ "AI 账号": [
+  "AI accounts",
+  "KI-Konten"
+ ],
+ "CLI 默认": [
+  "CLI default",
+  "CLI-Standard"
+ ],
+ "Claude Code 和 Anthropic API 使用的账号与密钥。": [
+  "Accounts and keys for Claude Code and the Anthropic API.",
+  "Konten und Schlüssel für Claude Code und die Anthropic-API."
+ ],
+ "Codex 的独立登录、Bot 执行账号和额度用完时的处理。": [
+  "Separate Codex sign-ins, the account Bots run with, and what happens when quota runs out.",
+  "Getrennte Codex-Anmeldungen, das Konto für Bots und was bei erschöpftem Kontingent passiert."
+ ],
+ "Gemini CLI 的多个 Google 登录。": [
+  "Multiple Google sign-ins for Gemini CLI.",
+  "Mehrere Google-Anmeldungen für Gemini CLI."
+ ],
+ "MCP 服务器": [
+  "MCP servers",
+  "MCP-Server"
+ ],
+ "一个助手的所有账号都没有额度时，交给下一个助手继续。": [
+  "When every account of an assistant is out of quota, the next assistant continues.",
+  "Wenn alle Konten eines Assistenten erschöpft sind, macht der nächste Assistent weiter."
+ ],
+ "主题": [
+  "Themes",
+  "Themes"
+ ],
+ "仅用量": [
+  "Usage only",
+  "Nur Nutzung"
+ ],
+ "偏好设置": [
+  "Preferences",
+  "Einstellungen"
+ ],
+ "全部 %lld 个本机会话…": [
+  "All %lld local sessions…",
+  "Alle %lld lokalen Sitzungen…"
+ ],
+ "关闭设置": [
+  "Close settings",
+  "Einstellungen schließen"
+ ],
+ "分屏": [
+  "Split view",
+  "Geteilte Ansicht"
+ ],
+ "命令行助手暂时不能接收附件。请移除附件，或在提示里写上文件路径。": [
+  "CLI assistants can’t take attachments yet. Remove them, or put the file paths in your message.",
+  "CLI-Assistenten können noch keine Anhänge empfangen. Entferne sie oder nenne die Dateipfade in deiner Nachricht."
+ ],
+ "存储位置、聚焦搜索、备份和清除数据。": [
+  "Storage location, Spotlight, backups and deleting data.",
+  "Speicherort, Spotlight, Backups und Löschen von Daten."
+ ],
+ "导出诊断报告和查看日志。": [
+  "Export diagnostic reports and view logs.",
+  "Diagnoseberichte exportieren und Protokolle ansehen."
+ ],
+ "快速提问小窗和处理选中文字的全局快捷键。": [
+  "Global shortcuts for Quick Ask and for working with selected text.",
+  "Globale Kurzbefehle für Schnellfrage und markierten Text."
+ ],
+ "搜索所有模型…": [
+  "Search all models…",
+  "Alle Modelle durchsuchen…"
+ ],
+ "搜索设置": [
+  "Search settings",
+  "Einstellungen durchsuchen"
+ ],
+ "支持": [
+  "Support",
+  "Support"
+ ],
+ "新建编程会话": [
+  "New coding session",
+  "Neue Code-Sitzung"
+ ],
+ "无法打开会话。": [
+  "Can’t open the session.",
+  "Die Sitzung kann nicht geöffnet werden."
+ ],
+ "无法打开这个文件夹：%@": [
+  "Can’t open this folder: %@",
+  "Dieser Ordner kann nicht geöffnet werden: %@"
+ ],
+ "本机": [
+  "This Mac",
+  "Dieser Mac"
+ ],
+ "本机会话": [
+  "Local sessions",
+  "Lokale Sitzungen"
+ ],
+ "本机最近的会话": [
+  "Recent sessions on this Mac",
+  "Letzte Sitzungen auf diesem Mac"
+ ],
+ "本机模型加速": [
+  "Local model speed",
+  "Lokale Modellbeschleunigung"
+ ],
+ "本机模型的推测解码、快模型分流和上下文压缩。": [
+  "Speculative decoding, fast-model routing and context compression for local models.",
+  "Spekulatives Dekodieren, Weiterleitung an schnelle Modelle und Kontextkomprimierung für lokale Modelle."
+ ],
+ "本机用量": [
+  "Local usage",
+  "Lokale Nutzung"
+ ],
+ "没有匹配的设置": [
+  "No matching settings",
+  "Keine passenden Einstellungen"
+ ],
+ "没有找到 %@ 命令行。请先安装并登录。": [
+  "%@ CLI not found. Install it and sign in first.",
+  "%@-CLI nicht gefunden. Installiere sie und melde dich zuerst an."
+ ],
+ "浅色或深色外观，以及从插件市场安装的主题。": [
+  "Light or dark appearance, and themes from the plugin marketplace.",
+  "Helles oder dunkles Erscheinungsbild und Themes aus dem Plugin-Marktplatz."
+ ],
+ "添加 API…": [
+  "Add API…",
+  "API hinzufügen…"
+ ],
+ "添加 OpenAI、Anthropic、Gemini 等 API 服务商，对话页就能直接选它们的模型。": [
+  "Add API providers such as OpenAI, Anthropic or Gemini to pick their models in Chat.",
+  "Füge API-Anbieter wie OpenAI, Anthropic oder Gemini hinzu, um ihre Modelle im Chat zu wählen."
+ ],
+ "添加为项目": [
+  "Add as project",
+  "Als Projekt hinzufügen"
+ ],
+ "用命令行里设置的模型": [
+  "Uses the model set in the CLI",
+  "Nutzt das in der CLI eingestellte Modell"
+ ],
+ "用本机 %@ 的登录。发送后在代码页打开会话。": [
+  "Uses your %@ sign-in on this Mac. Sending opens a session on the Code page.",
+  "Nutzt deine %@-Anmeldung auf diesem Mac. Beim Senden wird eine Sitzung auf der Code-Seite geöffnet."
+ ],
+ "管理编程助手的登录和自动切换。用量来自本机记录。": [
+  "Manage sign-ins and automatic switching. Usage is based on local records.",
+  "Anmeldungen und automatischen Wechsel verwalten. Die Nutzung basiert auf lokalen Daten."
+ ],
+ "给助手接入外部工具。": [
+  "Connect external tools to the assistant.",
+  "Externe Werkzeuge mit dem Assistenten verbinden."
+ ],
+ "让助手点击、输入和截图所需的系统权限。": [
+  "System permissions the assistant needs to click, type and take screenshots.",
+  "Systemberechtigungen, mit denen der Assistent klicken, tippen und Bildschirmfotos machen kann."
+ ],
+ "设置…": [
+  "Settings…",
+  "Einstellungen…"
+ ],
+ "语言、启动方式和助手的自动核查。": [
+  "Language, startup and automatic checks of assistant results.",
+  "Sprache, Start und automatische Prüfung der Ergebnisse."
+ ],
+ "跨助手接力": [
+  "Cross-assistant relay",
+  "Assistentenübergreifende Übergabe"
+ ],
+ "返回应用": [
+  "Back to app",
+  "Zurück zur App"
+ ],
+ "这个任务对本地模型有点难。在「设置 › 云端 API」添加服务商后，可以交给更强的模型来做。": [
+  "This task is hard for a local model. Add a provider in Settings › Cloud API to hand it to a stronger model.",
+  "Diese Aufgabe ist für ein lokales Modell schwierig. Füge unter Einstellungen › Cloud-API einen Anbieter hinzu, um sie einem stärkeren Modell zu geben."
+ ],
+ "这个会话的文件夹已经不存在：%@": [
+  "This session’s folder no longer exists: %@",
+  "Der Ordner dieser Sitzung existiert nicht mehr: %@"
+ ],
+ "这台 Mac 上 Claude Code 和 Codex 的会话。点一下会把它的文件夹加为项目，导入会话并在代码页继续。": [
+  "Claude Code and Codex sessions on this Mac. Click one to add its folder as a project, import it and continue on the Code page.",
+  "Claude-Code- und Codex-Sitzungen auf diesem Mac. Klicke auf eine, um ihren Ordner als Projekt hinzuzufügen, sie zu importieren und auf der Code-Seite fortzusetzen."
+ ],
+ "全部 %lld 个会话": [
+  "View all %lld sessions",
+  "Alle %lld Sitzungen"
+ ],
+ "刚刚": [
+  "Now",
+  "Jetzt"
+ ],
+ "工具输出": [
+  "Tool output",
+  "Werkzeugausgabe"
  ]
 }

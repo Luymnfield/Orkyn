@@ -168,14 +168,6 @@ struct ToolulaAIApp: App {
         }
         .defaultSize(width: 940, height: 640)
 
-        // 统一设置 (⌘,)
-        SwiftUI.Settings {
-            SettingsView()
-                .environmentObject(chat)
-                .environmentObject(automations)
-                .environmentObject(app)
-        }
-
         // 后台常驻时菜单栏里的图标
         MenuBarExtra(isInserted: $backgroundMode) {
             MenuBarContent()
@@ -185,6 +177,10 @@ struct ToolulaAIApp: App {
             Image(systemName: automations.runningTask == nil ? "sparkles" : "sparkles.rectangle.stack")
         }
         .commands {
+            // 设置在主窗口里打开 (⌘,)
+            CommandGroup(replacing: .appSettings) {
+                Button("设置…") { app.openSettings() }.keyboardShortcut(",")
+            }
             CommandGroup(replacing: .newItem) {
                 Button("新对话") { app.newChat(chat) }.keyboardShortcut("n")
                 Button("添加照片…") { app.section = .photo; openPanel(store) }.keyboardShortcut("o")

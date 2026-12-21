@@ -12,15 +12,20 @@ struct WorkbenchSidebar: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatStore
     @EnvironmentObject var automations: AutomationStore
-    @Environment(\.openSettings) private var openSettings
 
     @State private var newChildParent: WorktreeRecord?
     @State private var newChildName = ""
+    @State private var choosingAgent = false
     @State private var searchOpen = false
 
     var body: some View {
         VStack(spacing: 0) {
             sidebarTopHeader
+                .task { workbench.refreshLocalSessions() }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    workbench.refreshLocalSessions()
+                }
+                .onChange(of: workbench.worktrees.map(\.path)) { _, _ in workbench.refreshLocalSessions(force: true) }
             modePicker
             primaryNavSection
             PelorusTheme.border.frame(height: 1).padding(.horizontal, 16).padding(.vertical, 8)
@@ -39,7 +44,7 @@ struct WorkbenchSidebar: View {
             sidebarFooter
         }
         .ignoresSafeArea(.container, edges: .top)
-        .frame(minWidth: 218, idealWidth: 236, maxWidth: 276, maxHeight: .infinity)
+        .frame(minWidth: 246, idealWidth: 262, maxWidth: 326, maxHeight: .infinity)
         .background(PelorusTheme.sidebar)
         .onChange(of: app.section) { _, _ in searchOpen = false }
         .sheet(item: $newChildParent) { parent in
@@ -107,7 +112,7 @@ struct WorkbenchSidebar: View {
             .accessibilityLabel(Text("命令面板…")).help(Text("命令面板…"))
         }
         .padding(.trailing, 12)
-        .frame(height: 32)
+        .frame(height: 40)
         .clipped()
         .padding(.bottom, 6)
         .background(TrafficLightMeasure { endX in
@@ -137,13 +142,15 @@ struct WorkbenchSidebar: View {
             workbench.showBotsBoard = false
             app.section = section
         } label: {
-            Label { Text(title) } icon: { Image(systemName: icon).font(.system(size: 11, weight: .medium)) }
-                .labelStyle(.titleAndIcon)
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 12, weight: .medium))
+                Text(title)
+            }
                 .font(.callout.weight(active ? .semibold : .regular))
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 4)
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.subtle)
-                .frame(maxWidth: .infinity, minHeight: 27)
+                .frame(maxWidth: .infinity, minHeight: 30)
                 .background(active ? PelorusTheme.surface : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
@@ -154,13 +161,63 @@ struct WorkbenchSidebar: View {
     private var primaryNavSection: some View {
         VStack(spacing: 2) {
             if app.section == .workspace || app.section == .chat {
-                SidebarNavRow(icon: "square.and.pencil", title: "新对话") {
-                    searchOpen = false
-                    app.newChat(chat)
+                if app.section == .workspace {
+                    Button {
+                        searchOpen = false
+                        if workbench.selectedWorktree != nil || workbench.pickAndAddProject() {
+                            choosingAgent = true
+                        }
+                    } label: {
+                        HStack {
+                            Image(systemName: "square.and.pencil")
+                            Text("新建编程会话").fontWeight(.medium)
+                            Spacer()
+                            Image(systemName: "chevron.down").font(.caption)
+                        }
+                        .padding(.horizontal, 12).frame(height: 35)
+                        .foregroundStyle(PelorusTheme.onAccent)
+                        .background(PelorusTheme.accent, in: RoundedRectangle(cornerRadius: 10))
+                    }.buttonStyle(.plain)
+                        .popover(isPresented: $choosingAgent, arrowEdge: .bottom) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                if let wt = workbench.selectedWorktree {
+                                    Label(wt.displayName ?? wt.name, systemImage: "folder").lineLimit(1)
+                                        .font(.caption).foregroundStyle(PelorusTheme.subtle).padding(8)
+                                }
+                                ForEach(NativeAgent.allCases, id: \.self) { agent in
+                                    Button {
+                                        choosingAgent = false
+                                        workbench.openAgent(agent)
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            ProviderMark(name: agent.name)
+                                            Text(verbatim: agent.name)
+                                            Spacer()
+                                            Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+                                        }.padding(8).contentShape(Rectangle())
+                                    }.buttonStyle(.plain)
+                                }
+                                Divider()
+                                SidebarNavRow(icon: "bubble.left", title: "新对话") {
+                                    choosingAgent = false
+                                    app.newChat(chat)
+                                }
+                                SidebarNavRow(icon: "clock.arrow.circlepath", title: "编程会话历史") {
+                                    choosingAgent = false
+                                    workbench.agentHistoryLeaf = workbench.focusedLeaf.id
+                                }
+                            }.padding(8).frame(width: 232)
+                        }
+                } else {
+                    SidebarNavRow(icon: "square.and.pencil", title: "新对话") {
+                        searchOpen = false
+                        app.newChat(chat)
+                    }
                 }
             }
             SidebarNavRow(icon: "magnifyingglass", title: "搜索", active: searchOpen) { searchOpen.toggle() }
-            let pending = chat.approvals.count + (automations.approval == nil ? 0 : 1)
+            let pending =
+                chat.approvals.count + (automations.approval == nil ? 0 : 1)
                 + bots.pendingRequests.count + bots.unpublishedReplies + fleet.pendingRequests.count + workbench.agentReviews.count
                 + workbench.waitingForCredit.count + bots.waitingCreditIDs.count
             if pending > 0 {
@@ -168,13 +225,20 @@ struct WorkbenchSidebar: View {
             }
             if app.section == .workspace {
                 let count = fleet.activeWorkersCount + fleet.unresolvedMailboxCount
-                SidebarNavRow(icon: "square.stack.3d.up", title: "分配台", badge: count > 0 ? String(count) : nil, active: workbench.showFleetBoard) {
-                    searchOpen = false
-                    workbench.showFleetBoard = true
-                }
-                SidebarNavRow(icon: "cpu", title: "Bots", badge: bots.activeBotCount > 0 ? String(bots.activeBotCount) : nil, active: workbench.showBotsBoard) {
-                    searchOpen = false
-                    workbench.showBotsBoard = true
+                HStack(spacing: 0) {
+                    SidebarNavRow(
+                        icon: "square.stack.3d.up", title: "分配台", badge: count > 0 ? String(count) : nil, active: workbench.showFleetBoard
+                    ) {
+                        searchOpen = false
+                        workbench.showFleetBoard = true
+                    }
+                    SidebarNavRow(
+                        icon: "cpu", title: "Bots", badge: bots.activeBotCount > 0 ? String(bots.activeBotCount) : nil,
+                        active: workbench.showBotsBoard
+                    ) {
+                        searchOpen = false
+                        workbench.showBotsBoard = true
+                    }
                 }
             } else if app.section == .chat {
                 SidebarNavRow(icon: "folder.badge.plus", title: "添加项目") {
@@ -242,6 +306,9 @@ struct WorkbenchSidebar: View {
                         )
                     }
                 }
+                if !workbench.unclaimedLocal.isEmpty {
+                    UnclaimedSessionsSection(workbench: workbench)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 12)
@@ -263,7 +330,7 @@ struct WorkbenchSidebar: View {
                     Button(ap.title) { AppAppearance.apply(ap) }
                 }
                 Divider()
-                Button { openSettings() } label: { Label("打开设置", systemImage: "gearshape") }
+                Button { app.openSettings() } label: { Label("打开设置", systemImage: "gearshape") }
             } label: {
                 HStack(spacing: 8) {
                     PelorusMark(size: 26)
@@ -288,6 +355,9 @@ struct WorkbenchSidebar: View {
             .help(Text("Orkyn · 本地 AI 与设置"))
 
             Spacer(minLength: 4)
+            Button { app.openSettings() } label: {
+                Image(systemName: "gearshape").font(.system(size: 15)).frame(width: 28, height: 28)
+            }.buttonStyle(.plain).help(Text("打开设置")).accessibilityLabel(Text("打开设置"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -323,13 +393,13 @@ private struct SidebarNavLabel: View {
     var active = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: active ? .semibold : .regular))
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.subtle)
                 .frame(width: 18)
             Text(title)
-                .font(.callout.weight(active ? .semibold : .regular))
+                .font(.body.weight(active ? .semibold : .regular))
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.ink)
                 .lineLimit(1)
             if let trailingBadge {
@@ -352,56 +422,9 @@ private struct ProjectTreeSection: View {
     let project: ProjectRecord
     @ObservedObject var workbench: WorkbenchState
     let onNewChild: (WorktreeRecord) -> Void
-    @State private var expanded = true
-    @State private var hover = false
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                Button {
-                    withAnimation(.easeOut(duration: 0.12)) { expanded.toggle() }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(verbatim: project.name)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(PelorusTheme.subtle)
-                            .lineLimit(1)
-                        if workbench.projects.contains(where: { $0.id != project.id && $0.name == project.name }) {
-                            // Same-named projects stay distinguishable by their parent folder.
-                            Text(verbatim: ((project.rootPath as NSString).deletingLastPathComponent as NSString).lastPathComponent)
-                                .font(.caption2).foregroundStyle(PelorusTheme.tertiary).lineLimit(1).truncationMode(.middle)
-                                .help(Text(verbatim: project.rootPath))
-                        }
-                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-
-                Spacer()
-
-                if hover {
-                    Button { workbench.pickAndAddProject() } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11))
-                            .foregroundStyle(PelorusTheme.subtle)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("添加项目"))
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .onHover { hover = $0 }
-
-            if expanded {
-                ForEach(workbench.rootWorktrees(in: project.id)) { wt in
-                    WorktreeTreeRow(worktree: wt, project: project, depth: 0, workbench: workbench, onNewChild: onNewChild)
-                }
-            }
+        ForEach(workbench.rootWorktrees(in: project.id)) { wt in
+            WorktreeTreeRow(worktree: wt, project: project, depth: 0, workbench: workbench, onNewChild: onNewChild)
         }
     }
 }
@@ -415,134 +438,351 @@ private struct WorktreeTreeRow: View {
     let onNewChild: (WorktreeRecord) -> Void
     @State private var hover = false
 
+    @State private var expanded = true
+    @State private var history: [AgentHistoryItem] = []
+
+    private var recent: [RecentSession] {
+        let local = workbench.localSessions(for: worktree)
+        let excluded = Set(local.map(\.id) + workbench.activeAgents.map(\.id))
+        let saved = history.filter { !excluded.contains($0.id) && $0.title != $0.provider.name }
+        return (local.map(RecentSession.init) + saved.map(RecentSession.init)).sorted { $0.date > $1.date }
+    }
+
     private var selected: Bool {
         app.section == .workspace && workbench.selectedWorktreeId == worktree.id
     }
 
     private var leadIcon: String {
         if project.kind == .folder { return "folder" }
-        return worktree.isMain ? "house" : "chevron.left.forwardslash.chevron.right"
+        return worktree.isMain ? "folder" : "arrow.triangle.branch"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Button {
-                app.section = .workspace
-                workbench.showFleetBoard = false
-                workbench.showBotsBoard = false
-                workbench.selectedWorktreeId = worktree.id
-                if worktree.unread {
-                    workbench.toggleWorktreeUnread(worktree)
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: leadIcon)
-                        .font(.system(size: 11))
-                        .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
-                        .frame(width: 16)
-
-                    Text(verbatim: worktree.displayName ?? worktree.name)
-                        .font(.callout.weight(selected ? .medium : .regular))
-                        .foregroundStyle(PelorusTheme.ink)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 4)
-
-                    if selected && !workbench.changedFiles.isEmpty {
-                        Text(verbatim: "+\(workbench.changedFiles.count)")
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(PelorusTheme.accentText)
+            HStack(spacing: 0) {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .medium)).foregroundStyle(PelorusTheme.subtle)
+                        .frame(width: 16, height: 28).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: worktree.name))
+                Button {
+                    expanded = true
+                    app.section = .workspace
+                    workbench.showFleetBoard = false
+                    workbench.showBotsBoard = false
+                    workbench.selectedWorktreeId = worktree.id
+                    if worktree.unread {
+                        workbench.toggleWorktreeUnread(worktree)
                     }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: leadIcon)
+                            .font(.system(size: 11))
+                            .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
+                            .frame(width: 16)
 
-                    if worktree.status == .working {
-                        StatusDot(color: PelorusTheme.live, size: 6, pulsing: true).help(Text("进行中"))
-                    } else if worktree.status == .blocked {
-                        StatusDot(color: PelorusTheme.danger, size: 6).help(Text("受阻"))
-                    } else if worktree.unread {
-                        StatusDot(color: PelorusTheme.amber, size: 6).help(Text("有新内容"))
-                    } else if worktree.status == .done {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(PelorusTheme.live)
-                    }
+                        Text(verbatim: worktree.displayName ?? worktree.name)
+                            .font(.body.weight(selected ? .semibold : .medium))
+                            .truncationMode(.middle)
+                            .help(Text(verbatim: worktree.path))
+                            .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.ink)
+                            .lineLimit(1)
 
-                    if hover {
-                        Button { onNewChild(worktree) } label: {
-                            Image(systemName: "plus")
-                                .font(.caption2)
-                                .foregroundStyle(PelorusTheme.subtle)
+                        Spacer(minLength: 4)
+
+                        if selected && !workbench.changedFiles.isEmpty {
+                            Text(verbatim: "+\(workbench.changedFiles.count)")
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(PelorusTheme.accentText)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("新建子工作区"))
-                        .help(Text("新建子工作区"))
+
+                        if worktree.status == .working {
+                            StatusDot(color: PelorusTheme.live, size: 6, pulsing: true).help(Text("进行中"))
+                        } else if worktree.status == .blocked {
+                            StatusDot(color: PelorusTheme.danger, size: 6).help(Text("受阻"))
+                        } else if worktree.unread {
+                            StatusDot(color: PelorusTheme.amber, size: 6).help(Text("有新内容"))
+                        } else if worktree.status == .done {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(PelorusTheme.live)
+                        }
+
+                        if hover {
+                            Button {
+                                onNewChild(worktree)
+                            } label: {
+                                Image(systemName: "plus")
+                                    .font(.caption2)
+                                    .foregroundStyle(PelorusTheme.subtle)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("新建子工作区"))
+                            .help(Text("新建子工作区"))
+                        }
+                    }
+                    .padding(.leading, CGFloat(6 + depth * 12))
+                    .padding(.trailing, 12)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(hover ? PelorusTheme.ink.opacity(0.055) : .clear)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusEffectDisabled()
+                .onHover { hover = $0 }
+                .contextMenu {
+                    Button("新建子工作区…") { onNewChild(worktree) }
+                    Menu("状态") {
+                        ForEach(WorkspaceStatus.allCases, id: \.self) { st in
+                            Button(st.displayTitle) { workbench.setWorktreeStatus(worktree, status: st) }
+                        }
+                    }
+                    Button(worktree.unread ? "标为已读" : "标为未读") {
+                        workbench.toggleWorktreeUnread(worktree)
+                    }
+                    Button("在访达中显示") {
+                        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: worktree.path)
+                    }
+                    if !worktree.isMain {
+                        Divider()
+                        Button("移除工作区", role: .destructive) {
+                            workbench.removeWorktree(worktree)
+                        }
                     }
                 }
-                .padding(.leading, CGFloat(10 + depth * 12))
-                .padding(.trailing, 12)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(selected ? PelorusTheme.navSelected : (hover ? PelorusTheme.navSelected.opacity(0.55) : .clear))
-                )
+
+            }
+            if expanded {
+                ForEach(workbench.activeAgents.filter { $0.worktreeId == worktree.id }) { job in
+                    Button {
+                        app.section = .workspace
+                        workbench.selectedWorktreeId = worktree.id
+                        workbench.openAgent(job.provider, id: job.id)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: job.state.icon)
+                                .foregroundStyle(job.state == .running ? PelorusTheme.live : PelorusTheme.subtle)
+                                .frame(width: 14)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: job.title.isEmpty ? job.provider.name : job.title).fontWeight(.medium).lineLimit(1)
+                                HStack(spacing: 4) {
+                                    Text(verbatim: job.provider.rawValue.capitalized)
+                                    Text(job.state.displayTitle).truncationMode(.middle)
+                                }.font(.caption2).foregroundStyle(
+                                    job.state == .waitingCredit || job.state == .awaitingApproval ? PelorusTheme.amber : PelorusTheme.subtle)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .lineLimit(1).font(.caption)
+                        .padding(.leading, CGFloat(24 + depth * 12)).padding(.trailing, 12)
+                        .padding(.vertical, 4).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(Text(verbatim: job.title))
+                    .accessibilityHint(Text(verbatim: job.title))
+                }
+
+                let sessions = recent
+                ForEach(sessions.prefix(3)) { item in
+                    LocalSessionRow(
+                        item: item, depth: depth, importing: workbench.importingLocal == item.id,
+                        active: selected
+                            && workbench.focusedLeaf.tabs.contains {
+                                $0.id == workbench.focusedLeaf.activeTabId && $0.kind == .agent(sessionId: item.id)
+                            }
+                    ) {
+                        app.section = .workspace
+                        if let external = item.external {
+                            Task { await workbench.openLocalSession(external, from: worktree) }
+                        } else {
+                            workbench.selectedWorktreeId = worktree.id
+                            workbench.openAgent(item.provider, id: item.id)
+                        }
+                    }
+                }
+                if sessions.count > 3 {
+                    Button {
+                        app.section = .workspace
+                        workbench.showFleetBoard = false
+                        workbench.showBotsBoard = false
+                        workbench.selectedWorktreeId = worktree.id
+                        workbench.agentHistoryLeaf = workbench.focusedLeafId ?? workbench.activeLayout.firstLeafId
+                    } label: {
+                        Text("全部 \(sessions.count) 个会话")
+                            .font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                            .padding(.leading, CGFloat(42 + depth * 12)).padding(.vertical, 2)
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                ForEach(workbench.children(of: worktree.id, in: project.id)) { child in
+                    WorktreeTreeRow(worktree: child, project: project, depth: depth + 1, workbench: workbench, onNewChild: onNewChild)
+                }
+            }
+        }
+        .task(id: workbench.activeAgents.filter { $0.worktreeId == worktree.id }.map(\.id)) {
+            let id = worktree.id
+            guard let db = CoreBridge.shared.database else { return }
+            let items = await Task.detached(priority: .utility) { (try? db.agentHistory(worktreeId: id)) ?? [] }.value
+            if !Task.isCancelled { history = items }
+        }
+    }
+}
+
+/// Local sessions in folders that are not projects yet. Clicking one adds its folder and continues there.
+private struct UnclaimedSessionsSection: View {
+    @ObservedObject var workbench: WorkbenchState
+    @EnvironmentObject var app: AppState
+    @State private var expanded = true
+    @State private var showAll = false
+
+    private struct Folder: Identifiable {
+        let path: String
+        var sessions: [ExternalAgentSession]
+        var id: String { path }
+        /// Claude Code worktrees read as `repo › worktree`.
+        var title: String {
+            let parts = path.components(separatedBy: "/.claude/worktrees/")
+            if parts.count == 2 { return (parts[0] as NSString).lastPathComponent + " › " + parts[1] }
+            return path == NSHomeDirectory() ? "~" : (path as NSString).lastPathComponent
+        }
+    }
+
+    private var folders: [Folder] {
+        var order: [String] = []
+        var map: [String: [ExternalAgentSession]] = [:]
+        for item in workbench.unclaimedLocal {
+            if map[item.directory] == nil { order.append(item.directory) }
+            map[item.directory, default: []].append(item)
+        }
+        return order.map { Folder(path: $0, sessions: map[$0] ?? []) }
+    }
+
+    var body: some View {
+        let all = folders
+        VStack(alignment: .leading, spacing: 2) {
+            Button {
+                withAnimation(.easeOut(duration: 0.12)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("本机会话").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                    Text(verbatim: "\(workbench.unclaimedLocal.count)").font(.caption2).foregroundStyle(PelorusTheme.tertiary)
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+                    Spacer()
+                }
+                .padding(.horizontal, 12).padding(.vertical, 4)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .focusEffectDisabled()
-            .onHover { hover = $0 }
-            .contextMenu {
-                Button("新建子工作区…") { onNewChild(worktree) }
-                Menu("状态") {
-                    ForEach(WorkspaceStatus.allCases, id: \.self) { st in
-                        Button(st.displayTitle) { workbench.setWorktreeStatus(worktree, status: st) }
-                    }
-                }
-                Button(worktree.unread ? "标为已读" : "标为未读") {
-                    workbench.toggleWorktreeUnread(worktree)
-                }
-                Button("在访达中显示") {
-                    NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: worktree.path)
-                }
-                if !worktree.isMain {
-                    Divider()
-                    Button("移除工作区", role: .destructive) {
-                        workbench.removeWorktree(worktree)
-                    }
-                }
-            }
-
-            ForEach(workbench.activeAgents.filter { $0.worktreeId == worktree.id }) { job in
-                Button {
-                    app.section = .workspace
-                    workbench.selectedWorktreeId = worktree.id
-                    workbench.openAgent(job.provider, id: job.id)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: job.state.icon)
-                            .foregroundStyle(job.state == .running ? PelorusTheme.live : PelorusTheme.subtle)
-                            .frame(width: 14)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: job.title.isEmpty ? job.provider.name : job.title).fontWeight(.medium).lineLimit(1)
-                            HStack(spacing: 4) {
-                                Text(verbatim: job.provider.rawValue.capitalized)
-                                Text(job.state.displayTitle).truncationMode(.middle)
-                            }.font(.caption2).foregroundStyle(job.state == .waitingCredit || job.state == .awaitingApproval ?
-                                                           PelorusTheme.amber : PelorusTheme.subtle)
+            .help(Text("这台 Mac 上 Claude Code 和 Codex 的会话。点一下会把它的文件夹加为项目，导入会话并在代码页继续。"))
+            if expanded {
+                ForEach(showAll ? all : Array(all.prefix(6))) { folder in
+                    HStack(spacing: 8) {
+                        Image(systemName: "folder").font(.system(size: 11)).foregroundStyle(PelorusTheme.subtle).frame(width: 16)
+                        Text(verbatim: folder.title).font(.callout).foregroundStyle(PelorusTheme.ink).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 4)
+                        Button {
+                            app.section = .workspace
+                            workbench.addProject(path: folder.path)
+                        } label: {
+                            Image(systemName: "plus").font(.caption2).foregroundStyle(PelorusTheme.subtle)
                         }
-                        Spacer(minLength: 0)
+                        .buttonStyle(.plain)
+                        .help(Text("添加为项目"))
+                        .accessibilityLabel(Text("添加为项目"))
                     }
-                    .lineLimit(1).font(.caption)
-                    .padding(.leading, CGFloat(24 + depth * 12)).padding(.trailing, 12)
-                    .padding(.vertical, 4).contentShape(Rectangle())
+                    .padding(.leading, 10).padding(.trailing, 12).padding(.vertical, 5)
+                    .help(Text(verbatim: folder.path))
+                    ForEach(folder.sessions.prefix(3)) { item in
+                        LocalSessionRow(item: RecentSession(item), depth: 0, importing: workbench.importingLocal == item.id) {
+                            app.section = .workspace
+                            Task { await workbench.openLocalSession(item) }
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(Text(verbatim: job.title))
-                .accessibilityHint(Text(verbatim: job.title))
-            }
-
-            ForEach(workbench.children(of: worktree.id, in: project.id)) { child in
-                WorktreeTreeRow(worktree: child, project: project, depth: depth + 1, workbench: workbench, onNewChild: onNewChild)
+                if all.count > 6 {
+                    Button(showAll ? "收起" : "显示全部 \(all.count) 个文件夹") { showAll.toggle() }
+                        .buttonStyle(.plain).font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                        .padding(.leading, 34).padding(.vertical, 2)
+                }
             }
         }
+    }
+}
+
+private struct RecentSession: Identifiable {
+    let id: UUID
+    let provider: NativeAgent
+    let title: String
+    let date: Date
+    let external: ExternalAgentSession?
+
+    init(_ item: ExternalAgentSession) {
+        id = item.id
+        provider = item.provider
+        title = item.title
+        date = item.updatedAt
+        external = item
+    }
+
+    init(_ item: AgentHistoryItem) {
+        id = item.id
+        provider = item.provider
+        title = item.title
+        date = item.updatedAt
+        external = nil
+    }
+}
+
+private struct LocalSessionRow: View {
+    let item: RecentSession
+    let depth: Int
+    let importing: Bool
+    var active = false
+    let open: () -> Void
+    @State private var hover = false
+
+    private static let age: DateComponentsFormatter = {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .abbreviated
+        f.allowedUnits = [.minute, .hour, .day, .weekOfMonth, .month, .year]
+        f.maximumUnitCount = 1
+        return f
+    }()
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 6) {
+                ProviderMark(name: item.provider.name, size: 13)
+                Text(verbatim: item.title)
+                    .lineLimit(1).truncationMode(.tail)
+                    .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.ink.opacity(0.85))
+                    .fontWeight(active ? .semibold : .regular)
+                Spacer(minLength: 4)
+                if importing {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    (item.date.timeIntervalSinceNow > -60 ? Text("刚刚") : Text(verbatim: Self.age.string(from: -item.date.timeIntervalSinceNow) ?? ""))
+                        .font(.caption2).foregroundStyle(PelorusTheme.tertiary).lineLimit(1)
+                }
+            }
+            .font(.callout)
+            .padding(.leading, CGFloat(22 + depth * 12)).padding(.trailing, 6)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 8).fill(active ? PelorusTheme.navSelected : hover ? PelorusTheme.ink.opacity(0.05) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(item.external == nil ? Text(verbatim: item.title) : Text("\(item.provider.name) 本机会话：\(item.title)。点一下导入并在代码页继续，原记录不会被修改。"))
+        .accessibilityLabel(Text(verbatim: item.provider.name + " " + item.title))
     }
 }
 

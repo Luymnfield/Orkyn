@@ -21,28 +21,17 @@ struct AgentHistoryView: View {
     @ObservedObject var workbench: WorkbenchState
     @State private var history: [AgentHistoryItem] = []
     @State private var external: [ExternalAgentSession] = []
-    @State private var importing: UUID?
     @State private var query = ""
     @State private var error: String?
 
     private func matches(_ text: String) -> Bool { query.isEmpty || text.localizedCaseInsensitiveContains(query) }
 
     private func open(_ item: ExternalAgentSession) {
-        guard let wt = workbench.selectedWorktree, let db = CoreBridge.shared.database, importing == nil else { return }
-        importing = item.id
+        guard let wt = workbench.selectedWorktree else { return }
         let leaf = workbench.agentHistoryLeaf
-        let layout = CoreBridge.shared.layout
         Task {
-            defer { importing = nil }
-            do {
-                let session = try await Task.detached {
-                    try ExternalSessions.importSession(item, worktree: wt, into: db, layout: layout)
-                }.value
-                // Drop a cached, closed conversation so the refreshed transcript shows. Never touch an open tab.
-                if !workbench.hasAgentTab(session.id) { AgentWorkspace.shared.close(session.id) }
-                workbench.openAgent(item.provider, id: session.id, inLeaf: leaf)
-                workbench.agentHistoryLeaf = nil
-            } catch { self.error = error.localizedDescription }
+            await workbench.openLocalSession(item, from: wt, inLeaf: leaf)
+            if workbench.lastError == nil { workbench.agentHistoryLeaf = nil } else { error = workbench.lastError }
         }
     }
 
@@ -85,13 +74,13 @@ struct AgentHistoryView: View {
                                 }.frame(width: 86, alignment: .leading)
                                 Text(verbatim: item.title).lineLimit(1)
                                 Spacer()
-                                if importing == item.id { ProgressView().controlSize(.mini) }
+                                if workbench.importingLocal == item.id { ProgressView().controlSize(.mini) }
                                 else if item.imported { Text("已导入").font(.caption).foregroundStyle(PelorusTheme.subtle) }
                                 Image(systemName: "square.and.arrow.down").foregroundStyle(PelorusTheme.subtle)
                             }
                             .padding(.vertical, 6).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(importing != nil)
+                        .buttonStyle(.plain).disabled(workbench.importingLocal != nil)
                         .help(Text("导入后在窗口中继续同一个会话。原记录文件不会被修改。"))
                     }
                 } header: {
@@ -112,7 +101,8 @@ struct AgentHistoryView: View {
             let db = CoreBridge.shared.database
             Task {
                 let layout = CoreBridge.shared.layout
-                external = await Task.detached { ExternalSessions.list(in: wt.path, store: db, layout: layout) }.value
+                let others = workbench.worktrees.map(\.path)
+                external = await Task.detached { ExternalSessions.list(in: wt.path, others: others, store: db, layout: layout) }.value
             }
         }
     }
@@ -149,7 +139,6 @@ private struct AgentConversation: View {
     @ObservedObject var model: AgentController
     let worktree: WorktreeRecord
     @ObservedObject var workbench: WorkbenchState
-    @State private var manageAccounts = false
     @State private var confirmExit = false
     @State private var customModel: String?
     @State private var codexModels: [CodexModel] = []
@@ -171,12 +160,6 @@ private struct AgentConversation: View {
         }
         .foregroundStyle(PelorusTheme.ink)
         .background(PelorusTheme.canvas)
-        .sheet(isPresented: $manageAccounts) {
-            VStack(spacing: 0) {
-                ClaudeAccountsView()
-                Button("完成") { manageAccounts = false }.keyboardShortcut(.cancelAction).padding(.bottom, 16)
-            }.frame(width: 580, height: 500).background(PelorusTheme.canvas)
-        }
         .alert("结束终端并返回对话？", isPresented: $confirmExit) {
             Button("结束终端", role: .destructive) { model.stop() }
             Button("取消", role: .cancel) {}
@@ -184,24 +167,37 @@ private struct AgentConversation: View {
             Text("正在执行的命令可能会中断。也可以在终端输入 /exit 正常退出。")
         }
         .onAppear { focused = model.draft.isEmpty }
+        .onChange(of: sessionTitle, initial: true) { _, display in
+            let session = model.session
+            if workbench.agentTitles[session.id] != display { workbench.agentTitles[session.id] = display }
+        }
+    }
+
+    private var sessionTitle: String {
+        if let item = workbench.localSessions(for: worktree).first(where: { $0.id == model.session.id }) {
+            return item.title
+        }
+        let title = model.session.title
+        if title.hasPrefix("<system-reminder>") || title.hasPrefix("Background (from the session") {
+            return provider.name
+        }
+        return title
     }
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image(systemName: "chevron.left.forwardslash.chevron.right").foregroundStyle(PelorusTheme.accentText)
-            Text(verbatim: provider.name).font(.callout.weight(.semibold))
-            if provider == .claude {
-                Button { manageAccounts = true } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "person.2")
-                        if let label = model.session.claudeAccount {
-                            Text(verbatim: label).frame(maxWidth: 105).truncationMode(.tail)
-                        }
+            Button {
+                app.openSettings(SettingsPage(rawValue: provider.rawValue))
+            } label: {
+                HStack(spacing: 6) {
+                    ProviderMark(name: provider.name)
+                    Text(verbatim: provider.name).font(.body.weight(.semibold))
+                    if provider == .claude, let label = model.session.claudeAccount {
+                        Text(verbatim: label).frame(maxWidth: 105).truncationMode(.tail)
                     }
-                }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
-                    .help("Claude 账号").accessibilityLabel(Text("Claude 账号"))
-            }
-            modelMenu
+                    Image(systemName: "chevron.down").font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                }
+            }.buttonStyle(.plain).help(Text("管理账号"))
             if model.session.busy {
                 if !model.awaitingApproval && !model.waitingCredit { ProgressView().controlSize(.mini) }
                 if model.stopping { Text("正在停止…") }
@@ -223,14 +219,14 @@ private struct AgentConversation: View {
                 }.foregroundStyle(PelorusTheme.subtle)
             }
             Spacer(minLength: 0)
-            Picker("会话模式", selection: Binding(
-                get: { model.terminal != nil },
-                set: { if $0 { model.openTerminal() } else if model.terminal != nil { confirmExit = true } }
-            )) {
-                Text("对话").tag(false)
-                Text("终端").tag(true)
-            }
-            .labelsHidden().pickerStyle(.segmented).frame(width: 116)
+            Button {
+                if model.terminal == nil { model.openTerminal() } else { confirmExit = true }
+            } label: {
+                Label(model.terminal == nil ? "终端" : "对话", systemImage: model.terminal == nil ? "terminal" : "bubble.left")
+                    .font(.callout.weight(.medium)).fixedSize()
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
+            }.buttonStyle(.plain)
             .disabled(!model.installed || model.session.remoteID == nil || (model.session.busy && model.terminal == nil) || model.stopping)
             .help(Text("收到会话 ID 后，可在两轮对话之间切换到终端"))
             Menu {
@@ -252,7 +248,7 @@ private struct AgentConversation: View {
         }
         .font(.caption).lineLimit(1)
         .padding(.horizontal, 20).padding(.vertical, 8)
-        .overlay(alignment: .bottom) { Divider() }
+        .overlay(alignment: .bottom) { PelorusTheme.border.frame(height: 1) }
     }
 
     /// Cheap for routine work, strong for hard problems. Applies from the next turn of the same session.
@@ -270,7 +266,7 @@ private struct AgentConversation: View {
             Button("其他模型…") { customModel = model.session.model ?? "" }
         } label: {
             HStack(spacing: 3) {
-                Image(systemName: "cpu")
+                Image(systemName: "slider.horizontal.3")
                 Text(verbatim: model.session.model ?? String(localized: "默认模型")).frame(maxWidth: 110).truncationMode(.tail)
             }
         }
@@ -305,12 +301,10 @@ private struct AgentConversation: View {
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 21) {
                     if model.session.entries.isEmpty {
                         VStack(spacing: 12) {
-                            Image(systemName: "chevron.left.forwardslash.chevron.right")
-                                .font(.title2).foregroundStyle(PelorusTheme.accentText)
-                                .frame(width: 48, height: 48).background(PelorusTheme.navSelected, in: Circle())
+                            ProviderMark(name: provider.name, size: 40)
                             Text(verbatim: provider.name).font(PelorusTheme.editorialFont(size: 26))
                             Text("从当前工作区开始。发送一条消息后，可在终端继续同一会话。")
                                 .foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.center)
@@ -356,20 +350,15 @@ private struct AgentConversation: View {
                     .foregroundStyle(PelorusTheme.amber)
             }
             TextField("描述你想完成的任务…", text: $model.draft, axis: .vertical)
-                .lineLimit(2...8).textFieldStyle(.plain).font(.body).focused($focused)
+                .lineLimit(2...8).textFieldStyle(.plain).font(.system(size: 15)).focused($focused)
                 .disabled(!model.installed)
                 .onSubmit { model.send() }
-            HStack(spacing: 8) {
-                Image(systemName: "folder")
-                Text(verbatim: worktree.displayName ?? worktree.name).lineLimit(1).help(worktree.path)
-                if let branch = worktree.branch, branch != (worktree.displayName ?? worktree.name) {
-                    Image(systemName: "arrow.triangle.branch")
-                    Text(verbatim: branch).lineLimit(1).truncationMode(.middle)
-                }
+            HStack(spacing: 10) {
+                modelMenu
                 Spacer()
                 if !model.session.busy {
                     Toggle("执行前确认", isOn: $model.requireApproval)
-                        .toggleStyle(.checkbox).fixedSize()
+                        .toggleStyle(.switch).controlSize(.mini).fixedSize()
                         .help("此会话的新任务会先进入待处理，批准后才会启动。")
                 }
                 Button {
@@ -385,8 +374,53 @@ private struct AgentConversation: View {
             }
             .font(.caption).foregroundStyle(PelorusTheme.subtle)
         }
-        .padding(16).pelorusCard(cornerRadius: 14)
-        .frame(maxWidth: 760).padding(.horizontal, 24).padding(.bottom, 20)
+        .padding(16).orkComposer()
+        .overlay(alignment: .bottomLeading) {
+            HStack(spacing: 8) {
+                Button {
+                    NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: worktree.path)
+                } label: {
+                    Label(worktree.displayName ?? worktree.name, systemImage: "folder")
+                }.buttonStyle(.plain).help(Text(verbatim: worktree.path))
+                if let branch = worktree.branch, branch != (worktree.displayName ?? worktree.name) {
+                    Label(branch, systemImage: "arrow.triangle.branch")
+                }
+            }.lineLimit(1).truncationMode(.middle).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                .padding(.horizontal, 8).offset(y: 25)
+        }
+        .frame(maxWidth: 760).padding(.horizontal, 24).padding(.bottom, 42)
+    }
+}
+
+enum AgentTranscript {
+    /// Only fold a complete tool event. Mixed prose and code must stay visible.
+    static func toolBlock(_ raw: String) -> (name: String, detail: String)? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        for tag in ["external_agent_tool_call", "external_agent_tool_result"] {
+            let close = "[/\(tag)]"
+            guard value.hasPrefix("[\(tag):") || value.hasPrefix("[\(tag)]"),
+                  let end = value.firstIndex(of: "]"), let tail = value.range(of: close),
+                  tail.upperBound == value.endIndex, tail.lowerBound > end else { continue }
+            let name = value[..<end].dropFirst(tag.count + 1).trimmingCharacters(in: CharacterSet(charactersIn: ": "))
+            let detail = value[value.index(after: end)..<tail.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            return (name.isEmpty ? String(localized: "工具输出") : name, detail)
+        }
+        return nil
+    }
+
+    /// Hide transport delimiters only when they occupy a whole line outside a code block.
+    static func displayText(_ raw: String) -> String {
+        guard raw.contains("external_agent_tool_result") || raw.contains("<EXTERNAL SESSION IMPORTED>") else { return raw }
+        var fence: String?
+        return raw.components(separatedBy: "\n").filter { line in
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let current = fence {
+                if trimmed.hasPrefix(current) { fence = nil }
+                return true
+            }
+            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") { fence = String(trimmed.prefix(3)) }
+            return !["<EXTERNAL SESSION IMPORTED>", "[external_agent_tool_result]", "[/external_agent_tool_result]"].contains(trimmed)
+        }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -404,9 +438,30 @@ private struct AgentEntryView: View {
                 .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 15))
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 32)
         case .assistant:
-            VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: name).font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.accentText)
-                Text(verbatim: entry.text).lineSpacing(4).textSelection(.enabled)
+            let text = AgentTranscript.displayText(entry.text)
+            if let block = AgentTranscript.toolBlock(entry.text) {
+                DisclosureGroup {
+                    Text(verbatim: block.detail).textSelection(.enabled).font(.callout.monospaced())
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                        .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))
+                } label: {
+                    Label(block.name, systemImage: "terminal").font(.callout)
+                        .foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                }
+            } else if !text.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 7) {
+                        ProviderMark(name: name, size: 16)
+                        Text(verbatim: name).font(.callout.weight(.semibold))
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(text, forType: .string)
+                        } label: { Image(systemName: "doc.on.doc").font(.caption) }
+                            .buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle)
+                            .accessibilityLabel(Text("复制")).help(Text("复制"))
+                    }
+                    MarkdownText(text: text).font(.system(size: 14)).lineSpacing(4)
+                }
             }
         case .tool:
             DisclosureGroup {
@@ -420,7 +475,7 @@ private struct AgentEntryView: View {
                     Text(verbatim: entry.text).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
                 }
             }
-            .padding(12).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
+            .padding(.vertical, 5).padding(.horizontal, 8)
         case .failure:
             Label { Text(verbatim: entry.text).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle") }
                 .foregroundStyle(PelorusTheme.amber)

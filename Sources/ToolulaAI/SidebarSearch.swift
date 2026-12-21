@@ -70,9 +70,16 @@ struct SidebarSearch: View {
             (scope != .project || paths.contains(item.tree.path)) &&
                 (query.isEmpty || (item.session.provider.name + " " + item.session.title).localizedCaseInsensitiveContains(query))
         }
+        let indexed = Set(agents.map(\.id))
+        let local = (workbench.worktrees.filter { scope != .project || paths.contains($0.path) }
+            .flatMap { workbench.localSessions(for: $0) } + (scope == .project ? [] : workbench.unclaimedLocal))
+            .filter { item in
+                !indexed.contains(item.id) && (query.isEmpty ||
+                    (item.title + " " + item.directory + " " + item.provider.name).localizedCaseInsensitiveContains(query))
+            }.sorted { $0.updatedAt > $1.updatedAt }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
-                if conversations.isEmpty && coding.isEmpty {
+                if conversations.isEmpty && coding.isEmpty && local.isEmpty {
                     Text("没有找到匹配的结果").font(.callout).foregroundStyle(PelorusTheme.subtle)
                 }
                 ForEach(conversations, id: \.0.id) { c, match in
@@ -91,6 +98,21 @@ struct SidebarSearch: View {
                         workbench.openAgent(item.session.provider, id: item.id)
                     } label: {
                         row(item.session.title, item.session.provider.name + " · " + item.tree.name)
+                    }
+                }
+                if !local.isEmpty {
+                    Text("本机会话").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                    ForEach(local) { item in
+                        Button {
+                            open = false
+                            app.section = .workspace
+                            let owner = workbench.worktrees.first { tree in
+                                workbench.localSessions(for: tree).contains { $0.id == item.id }
+                            }
+                            Task { await workbench.openLocalSession(item, from: owner) }
+                        } label: {
+                            row(item.title, item.provider.name + " · " + (item.directory as NSString).lastPathComponent)
+                        }
                     }
                 }
             }

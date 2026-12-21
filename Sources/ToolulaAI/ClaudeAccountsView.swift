@@ -2,6 +2,7 @@ import SwiftUI
 import ToolulaCore
 
 struct ClaudeAccountsView: View {
+    @Binding var expanded: SettingsPage?
     @State private var policy = ClaudeRouting()
     @State private var accounts: [ClaudeAccount] = []
     @State private var editing = false
@@ -12,12 +13,10 @@ struct ClaudeAccountsView: View {
     private var db: ClaudeAccounts? { CoreBridge.shared.database.map(ClaudeAccounts.init) }
 
     var body: some View {
-        VStack(spacing: 16) {
+        let current = policy.managed ? accounts.first(where: { $0.enabled && $0.kind == .api && (!policy.automatic || !$0.depleted) })?.label ?? "—" : "default"
+        AccountPanel(page: .claude, expanded: $expanded, count: accounts.count, current: current) {
             HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Claude 账号").font(.title2.weight(.semibold))
-                    Label("凭据仅保存在本机钥匙串", systemImage: "lock").font(.caption).foregroundStyle(PelorusTheme.subtle)
-                }
+                Label("凭据仅保存在本机钥匙串", systemImage: "lock").font(.caption).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
                 Button { editing = true } label: { Label("添加账号", systemImage: "plus") }
                     .buttonStyle(.pelorusPrimary)
@@ -35,22 +34,18 @@ struct ClaudeAccountsView: View {
                     .fixedSize(horizontal: false, vertical: true).font(.caption).foregroundStyle(PelorusTheme.subtle)
             }.toggleStyle(.switch).controlSize(.small).padding(16)
                 .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(accounts) { account in
-                        row(account)
-                        Divider()
-                    }
-                }
-            }
-            .overlay {
-                if accounts.isEmpty {
-                    Text("可添加多个 Anthropic API Key。订阅账号请在官方 CLI 登录。").foregroundStyle(PelorusTheme.subtle)
+            if accounts.isEmpty {
+                Text("可添加多个 Anthropic API Key。订阅账号请在官方 CLI 登录。")
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
+            } else {
+                ForEach(accounts) { account in
+                    PelorusTheme.border.frame(height: 1)
+                    row(account)
                 }
             }
             if let issue, !editing { Text(verbatim: issue).foregroundStyle(PelorusTheme.amber).textSelection(.enabled) }
         }
-        .padding(20).foregroundStyle(PelorusTheme.ink).background(PelorusTheme.canvas)
+        .foregroundStyle(PelorusTheme.ink)
         .onAppear { perform { _ in } }
         .sheet(isPresented: $editing, onDismiss: { name = ""; secret = ""; issue = nil }) { form }
         .alert("移除 Claude 账号？", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),

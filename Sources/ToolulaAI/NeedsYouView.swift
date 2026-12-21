@@ -11,7 +11,7 @@ struct NeedsYouView: View {
     @ObservedObject private var fleet = FleetOrchestrator.shared
     @ObservedObject private var bots = BotOrchestrator.shared
 
-    @State private var accounts = false
+
     /// Nothing is preselected, so ⌘↩ acts only after the user picks a card with the arrow keys.
     @State private var focused: String?
 
@@ -134,12 +134,6 @@ struct NeedsYouView: View {
         .frame(width: 580).frame(minHeight: 260, maxHeight: 640)
         .toastHost()
         .onDisappear { workbench.reviewError = nil }
-        .sheet(isPresented: $accounts) {
-            VStack(spacing: 0) {
-                ClaudeAccountsView()
-                Button("完成") { accounts = false }.keyboardShortcut(.cancelAction).padding(.bottom, 16)
-            }.frame(width: 580, height: 500).background(PelorusTheme.canvas)
-        }
     }
 
     private func jump(_ target: TaskLink.Target) {
@@ -152,7 +146,7 @@ struct NeedsYouView: View {
             HStack {
                 Label("等待 Claude 余额恢复", systemImage: "clock").font(.headline).foregroundStyle(PelorusTheme.amber)
                 Spacer()
-                Button("管理账号") { accounts = true }
+                Button("管理账号") { app.showRequests = false; app.openSettings(.claude) }
             }
             Text("开启自动切换后，可用账号恢复时会继续原任务。").font(.caption).foregroundStyle(.secondary)
             ForEach(workbench.waitingForCredit) { job in

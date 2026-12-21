@@ -22,9 +22,9 @@ final class WorkbenchState: ObservableObject {
         var icon: String {
             switch self {
             case .fleet: return "square.stack.3d.up"
-            case .changes: return "plusminus.circle"
+            case .changes: return "arrow.triangle.branch"
             case .browser: return "globe"
-            case .files: return "doc.on.doc"
+            case .files: return "folder"
             case .terminal: return "terminal"
             case .usage: return "chart.bar"
             case .runtime: return "bolt.horizontal.circle"
@@ -74,6 +74,14 @@ final class WorkbenchState: ObservableObject {
     @Published var layouts: [String: WorkspacePaneNode] = [:]
     @Published var focusedLeafId: UUID?
     @Published var agentHistoryLeaf: UUID?
+    @Published var agentTitles: [UUID: String] = [:]
+    /// Claude Code and Codex sessions on this Mac, keyed by the standardized project folder that owns them.
+    @Published var localSessions: [String: [ExternalAgentSession]] = [:]
+    /// Local sessions whose folder is not a project yet, newest first.
+    @Published var unclaimedLocal: [ExternalAgentSession] = []
+    @Published var importingLocal: UUID?
+    private var localScan: Task<Void, Never>?
+    private var localScanned = Date.distantPast
     @Published private(set) var activeAgents: [AgentRuntime.Active] = []
 
     @Published private(set) var agentReviews: [AgentRuntime.Review] = []
@@ -125,7 +133,7 @@ final class WorkbenchState: ObservableObject {
     @Published var showSidebar: Bool = UserDefaults.standard.object(forKey: "workbenchSidebar") as? Bool ?? true {
         didSet { UserDefaults.standard.set(showSidebar, forKey: "workbenchSidebar") }
     }
-    @Published var showInspector: Bool = UserDefaults.standard.object(forKey: "workbenchInspector") as? Bool ?? true {
+    @Published var showInspector: Bool = UserDefaults.standard.object(forKey: "workbenchInspector") as? Bool ?? false {
         didSet { UserDefaults.standard.set(showInspector, forKey: "workbenchInspector") }
     }
     @Published var revealInspector = false
@@ -536,9 +544,80 @@ final class WorkbenchState: ObservableObject {
         }
     }
 
+    private static func folder(_ path: String) -> String { URL(fileURLWithPath: path).standardizedFileURL.path }
+
+    /// Local CLI sessions for this worktree that Orkyn is not already running.
+    func localSessions(for worktree: WorktreeRecord) -> [ExternalAgentSession] {
+        let running = Set(activeAgents.map(\.id))
+        return (localSessions[Self.folder(worktree.path)] ?? []).filter { !running.contains($0.id) }
+    }
+
+    /// Reads local transcripts in the background. Reading only touches the start and end of each file.
+    func refreshLocalSessions(force: Bool = false) {
+        guard localScan == nil, force || Date().timeIntervalSince(localScanned) > 20,
+              let db = CoreBridge.shared.database else { return }
+        let paths = worktrees.map(\.path)
+        let layout = CoreBridge.shared.layout
+        localScanned = Date()
+        localScan = Task {
+            let (groups, unclaimed) = await Task.detached(priority: .utility) {
+                let all = ExternalSessions.all(store: db, layout: layout)
+                let targets = Set(paths.map { URL(fileURLWithPath: $0).standardizedFileURL.path })
+                // App data and temporary folders are not projects.
+                let skipped = [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library").path + "/",
+                               "/tmp/", "/private/", "/var/", "/Volumes/"]
+                let unclaimed = all.filter { item in
+                    !item.directory.isEmpty && !skipped.contains { (item.directory + "/").hasPrefix($0) }
+                        && ExternalSessions.owner(of: item.directory, among: targets) == nil
+                        && FileManager.default.fileExists(atPath: item.directory)
+                }
+                return (ExternalSessions.group(all, by: paths), unclaimed)
+            }.value
+            localSessions = groups
+            unclaimedLocal = unclaimed
+            localScan = nil
+            if paths != worktrees.map(\.path) { refreshLocalSessions(force: true) }
+        }
+    }
+
+    /// Imports a local session and continues it in its own folder. A folder that no longer exists continues in `worktree`.
+    func openLocalSession(_ item: ExternalAgentSession, from worktree: WorktreeRecord? = nil, inLeaf leaf: UUID? = nil) async {
+        guard importingLocal == nil, let db = CoreBridge.shared.database else { return }
+        var target = worktree
+        let dir = item.directory
+        if !dir.isEmpty, worktree.map({ Self.folder(dir) != Self.folder($0.path) }) ?? true, FileManager.default.fileExists(atPath: dir) {
+            if worktrees.first(where: { Self.folder($0.path) == Self.folder(dir) }) == nil {
+                addProject(path: dir, kind: Self.folder(dir) == Self.folder(NSHomeDirectory()) ? .folder : nil)
+            }
+            if let own = worktrees.first(where: { Self.folder($0.path) == Self.folder(dir) }) { target = own }
+        }
+        guard let target else {
+            lastError = String(localized: "这个会话的文件夹已经不存在：\(dir)")
+            return
+        }
+        selectedWorktreeId = target.id
+        showFleetBoard = false
+        showBotsBoard = false
+        importingLocal = item.id
+        defer { importingLocal = nil }
+        let tree = target
+        let layout = CoreBridge.shared.layout
+        do {
+            let session = try await Task.detached {
+                try ExternalSessions.importSession(item, worktree: tree, into: db, layout: layout)
+            }.value
+            // Drop a cached, closed conversation so the refreshed transcript shows. Never touch an open tab.
+            if !hasAgentTab(session.id) { AgentWorkspace.shared.close(session.id) }
+            openAgent(item.provider, id: session.id, inLeaf: leaf)
+            refreshLocalSessions(force: true)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
     func openNewChat(chat: ChatStore, inLeaf preferredLeaf: UUID? = nil) {
         guard let wt = selectedWorktree else { return }
-        var conv = Conversation(model: ModelManager.shared.chatModel)
+        var conv = Conversation(model: CLIChatModel.defaultChatModel)
         conv.workDir = wt.path
         conv.title = wt.displayName ?? wt.name
         chat.conversations.insert(conv, at: 0)

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Salt & Ink. Warm paper surfaces, near-black ink, and one indigo reserved for focus and actions.
+/// Salt & Ink. Neutral surfaces, near-black ink, and deep teal reserved for focus and actions.
 enum PelorusTheme {
     static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -14,26 +14,26 @@ enum PelorusTheme {
     }
 
     // Dark surfaces step up in lightness so cards separate from the canvas without heavy borders.
-    static var canvas: Color { PluginThemes.shared.adaptive("--background", 0xF7F5F0, 0x171614) }
-    static var sidebar: Color { PluginThemes.shared.adaptive("--sidebar", 0xEEEAE2, 0x11100E) }
-    static var surface: Color { PluginThemes.shared.adaptive("--card", 0xFFFDF9, 0x22201D) }
-    static var surfaceMuted: Color { PluginThemes.shared.adaptive("--muted", 0xF0ECE4, 0x1C1A18) }
-    static var surfaceRaised: Color { PluginThemes.shared.adaptive("--popover", 0xFFFDF9, 0x2A2723) }
-    static var navSelected: Color { PluginThemes.shared.adaptive("--accent", 0xE2E5EE, 0x262C3A) }
-    static var userBubble: Color { PluginThemes.shared.adaptive("--secondary", 0xECE8DF, 0x2A2723) }
+    static var canvas: Color { PluginThemes.shared.adaptive("--background", 0xFCFDFD, 0x1B1D20) }
+    static var sidebar: Color { PluginThemes.shared.adaptive("--sidebar", 0xF5F6F7, 0x141619) }
+    static var surface: Color { PluginThemes.shared.adaptive("--card", 0xFFFFFF, 0x24272B) }
+    static var surfaceMuted: Color { PluginThemes.shared.adaptive("--muted", 0xF4F5F6, 0x202327) }
+    static var surfaceRaised: Color { PluginThemes.shared.adaptive("--popover", 0xFFFFFF, 0x303439) }
+    static var navSelected: Color { PluginThemes.shared.adaptive("--accent", 0xE0EEEC, 0x233C3C) }
+    static var userBubble: Color { PluginThemes.shared.adaptive("--secondary", 0xEFF3F5, 0x303439) }
 
-    static var ink: Color { PluginThemes.shared.adaptive("--foreground", 0x1F1D19, 0xEDE8DE) }
-    static var subtle: Color { PluginThemes.shared.adaptive("--muted-foreground", 0x6A6459, 0xA49D90) }
+    static var ink: Color { PluginThemes.shared.adaptive("--foreground", 0x202327, 0xF3F4F5) }
+    static var subtle: Color { PluginThemes.shared.adaptive("--muted-foreground", 0x62686F, 0xADB4BA) }
     /// Hints, timestamps and examples. Still readable, clearly below body text.
-    static var tertiary: Color { PluginThemes.shared.adaptive("--muted-foreground", 0x756E62, 0x8A8377) }
+    static var tertiary: Color { PluginThemes.shared.adaptive("--muted-foreground", 0x696F76, 0x969EA6) }
     static var graphite: Color { ink }
     static var border: Color { ink.opacity(0.11) }
     static var borderStrong: Color { ink.opacity(0.21) }
 
     /// Reserved for primary actions, the current selection and keyboard focus. Information uses ink or subtle.
-    static var accent: Color { PluginThemes.shared.adaptive("--primary", 0x2D4A80, 0x9FB5E6) }
-    static var accentText: Color { PluginThemes.shared.adaptive("--primary", 0x2D4A80, 0x9FB5E6) }
-    static var onAccent: Color { PluginThemes.shared.adaptive("--primary-foreground", 0xFFFDF9, 0x141312) }
+    static var accent: Color { PluginThemes.shared.adaptive("--primary", 0x006F65, 0x72D8C6) }
+    static var accentText: Color { PluginThemes.shared.adaptive("--primary", 0x006F65, 0x72D8C6) }
+    static var onAccent: Color { PluginThemes.shared.adaptive("--primary-foreground", 0xFFFFFF, 0x141312) }
     static let disabledFill = adaptive(0xE8E4DB, 0x2C2925)
     static let disabledText = adaptive(0xA39C90, 0x6A645B)
 
@@ -45,7 +45,7 @@ enum PelorusTheme {
     static var sendFill: Color { ink }
     static var sendForeground: Color { canvas }
 
-    /// Headings snap to the type scale. Page titles use the serif display face; smaller headings stay sans.
+    /// Headings snap to the type scale. Use system type across all languages.
     static func editorialFont(size: CGFloat, weight: Font.Weight = .medium) -> Font {
         if size >= 24 { return TypeScale.display }
         return .system(size: size >= 18 ? 20 : 15, weight: weight == .regular ? .medium : weight)
@@ -80,10 +80,10 @@ enum Radius {
     static let control: CGFloat = 6, card: CGFloat = 10, panel: CGFloat = 14
 }
 
-/// System sans for UI. Serif (New York, Songti for CJK) only for greetings and page titles, like ink on paper.
+/// System sans for UI.
 enum TypeScale {
-    static let greeting = Font.system(size: 30, weight: .regular, design: .serif)
-    static let display = Font.system(size: 26, weight: .medium, design: .serif)
+    static let greeting = Font.system(size: 29, weight: .semibold)
+    static let display = Font.system(size: 25, weight: .semibold)
     static let title = Font.system(size: 20, weight: .semibold)
     static let section = Font.system(size: 15, weight: .semibold)
     static let body = Font.system(size: 13)
@@ -242,5 +242,70 @@ struct SkeletonRows: View {
             withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
         }
         .accessibilityLabel(Text("正在加载"))
+    }
+}
+
+/// Shared identity for session rows, usage, model selection and account settings.
+struct ProviderMark: View {
+    let name: String
+    var size: CGFloat = 18
+
+    var body: some View {
+        let key = name.lowercased()
+        Group {
+            if key.contains("claude") || key.contains("anthropic") {
+                Canvas { context, bounds in
+                    context.translateBy(x: bounds.width / 2, y: bounds.height / 2)
+                    for i in 0..<13 {
+                        context.rotate(by: .degrees(360 / 13.0))
+                        let length = size * (i % 3 == 0 ? 0.41 : 0.49)
+                        let ray = CGRect(x: -size * 0.044, y: -length, width: size * 0.088, height: length)
+                        context.fill(Path(roundedRect: ray, cornerRadius: size * 0.032), with: .color(PelorusTheme.adaptive(0xD6653F, 0xFF986E)))
+                    }
+                }
+            } else if key.contains("codex") || key.contains("openai") {
+                ZStack {
+                    RoundedRectangle(cornerRadius: size * 0.31).fill(PelorusTheme.ink)
+                    Image(systemName: "chevron.right").font(.system(size: size * 0.51, weight: .bold))
+                        .offset(x: -size * 0.11)
+                    Capsule().frame(width: size * 0.24, height: size * 0.08)
+                        .offset(x: size * 0.17, y: size * 0.18)
+                }.foregroundStyle(PelorusTheme.canvas)
+            } else if key.contains("gemini") || key.contains("google") {
+                Image(systemName: "sparkle").resizable().scaledToFit()
+                    .foregroundStyle(LinearGradient(colors: [.pink, .indigo, .cyan], startPoint: .topTrailing, endPoint: .bottomLeading))
+            } else if let symbol = ["deepseek": "water.waves", "openrouter": "arrow.triangle.branch",
+                                    "groq": "bolt.horizontal.circle", "mistral": "square.grid.3x3.fill",
+                                    "ollama": "desktopcomputer"][key] {
+                Image(systemName: symbol).resizable().scaledToFit()
+                    .foregroundStyle(key == "mistral" ? Color.orange : key == "deepseek" ? Color.blue : PelorusTheme.ink)
+            } else if key.contains("antigravity") {
+                Image(systemName: "mountain.2.fill").resizable().scaledToFit().foregroundStyle(.indigo)
+            } else {
+                Image(systemName: "cloud").resizable().scaledToFit().foregroundStyle(PelorusTheme.accent)
+            }
+        }
+        .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
+struct SettingsPanel<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(PelorusTheme.border))
+            .shadow(color: .black.opacity(0.025), radius: 3, y: 1)
+    }
+}
+
+extension View {
+    func orkComposer() -> some View {
+        background(PelorusTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 19))
+            .overlay(RoundedRectangle(cornerRadius: 19).stroke(PelorusTheme.ink.opacity(0.15)))
+            .shadow(color: .black.opacity(0.055), radius: 12, y: 4)
+            .shadow(color: .black.opacity(0.025), radius: 2, y: 1)
     }
 }

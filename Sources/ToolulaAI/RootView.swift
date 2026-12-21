@@ -63,6 +63,20 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// The settings page shown in the main window. `nil` shows the app.
+    @Published var settingsPage: SettingsPage?
+
+    func openSettings(_ page: SettingsPage? = nil) {
+        let last = SettingsPage(rawValue: UserDefaults.standard.string(forKey: "settingsPage") ?? "") ?? .general
+        settingsPage = page ?? settingsPage ?? last
+        WindowOpener.showMain()
+    }
+
+    func closeSettings() {
+        if let settingsPage { UserDefaults.standard.set(settingsPage.rawValue, forKey: "settingsPage") }
+        settingsPage = nil
+    }
+
     @Published var showGuide = false
     @Published var showRequests = false
     @Published var taskSearch = false
@@ -94,15 +108,19 @@ struct RootView: View {
     var body: some View {
         let showRightInspector = workbench.inspectorVisible && app.section == .workspace
         VStack(spacing: 0) {
-            HSplitView {
-                if workbench.showSidebar {
-                    WorkbenchSidebar(workbench: workbench)
-                }
-                WorkbenchCanvas(workbench: workbench)
-                    .frame(minWidth: 560, idealWidth: 976, maxWidth: .infinity, maxHeight: .infinity)
-                    .layoutPriority(1)
-                if showRightInspector {
-                    WorkbenchInspector(workbench: workbench)
+            if let page = app.settingsPage {
+                SettingsScreen(page: page)
+            } else {
+                HSplitView {
+                    if workbench.showSidebar {
+                        WorkbenchSidebar(workbench: workbench)
+                    }
+                    WorkbenchCanvas(workbench: workbench)
+                        .frame(minWidth: 560, idealWidth: 976, maxWidth: .infinity, maxHeight: .infinity)
+                        .layoutPriority(1)
+                    if showRightInspector {
+                        WorkbenchInspector(workbench: workbench)
+                    }
                 }
             }
             StatusBar(workbench: workbench)
@@ -114,6 +132,7 @@ struct RootView: View {
         .onAppear { workbench.reload(chat: chat) }
         .task { await workbench.observeAgents() }
         .onChange(of: app.section) { _, target in
+            app.closeSettings()
             if target != .workspace { workbench.revealInspector = false }
         }
         .onChange(of: workbench.focusedLeaf.activeTabId) { _, _ in workbench.revealInspector = false }
@@ -426,13 +445,22 @@ private struct StudioTileCard: View {
     let action: () -> Void
     @State private var hover = false
 
+    private var color: Color {
+        switch icon {
+        case "camera.filters": return PelorusTheme.accent
+        case "film": return PelorusTheme.adaptive(0xBE5933, 0xFFA478)
+        default: return PelorusTheme.adaptive(0x6952CA, 0xBBAAFF)
+        }
+    }
+
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Image(systemName: icon)
                         .font(.system(size: 15, weight: .regular))
-                        .foregroundStyle(hover ? PelorusTheme.accentText : .primary)
+                        .foregroundStyle(color).frame(width: 34, height: 34)
+                        .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 10))
                     Spacer()
                     Image(systemName: "arrow.up.right")
                         .font(.system(size: 10, weight: .medium))
@@ -450,10 +478,10 @@ private struct StudioTileCard: View {
                 }
             }
             .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 134, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(hover ? PelorusTheme.surface : PelorusTheme.surfaceMuted.opacity(0.55))
+                    .fill(hover ? color.opacity(0.07) : PelorusTheme.surface)
             )
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(hover ? PelorusTheme.borderStrong : PelorusTheme.border))
             .contentShape(Rectangle())

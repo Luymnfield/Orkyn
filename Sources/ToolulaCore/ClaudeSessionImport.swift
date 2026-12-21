@@ -11,6 +11,8 @@ public struct ExternalAgentSession: Identifiable, Equatable, Sendable {
     public let file: URL
     /// Imported before. Opening it again reads turns added in a terminal since then.
     public let imported: Bool
+    /// The folder the CLI was launched in.
+    public var directory = ""
 }
 
 /// Reads Claude Code's local transcripts. Orkyn never writes to them; `claude --resume` keeps ownership.
@@ -31,12 +33,23 @@ public struct ClaudeSessionImport: Sendable {
         return [byCharacter, byScalar, byUnit]
     }
 
-    /// Sessions launched in exactly `directory`, newest first. Only the head and tail of each file are read.
+    /// Sessions launched in `directory` or a folder inside it, newest first. Only the head and tail of each file are read.
     public func sessions(in directory: String, store: ToolulaDatabase? = nil) -> [ExternalAgentSession] {
-        let fm = FileManager.default
         let target = URL(fileURLWithPath: directory).standardizedFileURL.path
         let names = Self.folderNames(for: target)
-        let folders = ((try? fm.contentsOfDirectory(atPath: projects.path)) ?? []).filter(names.contains)
+        // Subfolders encode as the parent's name plus `-…`. The recorded cwd decides.
+        return scan(store: store) { folder in names.contains { folder == $0 || folder.hasPrefix($0 + "-") } }
+            .filter { ExternalSessions.contains(target, $0.directory) }
+    }
+
+    /// Every session on this Mac, newest first.
+    public func allSessions(store: ToolulaDatabase? = nil) -> [ExternalAgentSession] {
+        scan(store: store) { _ in true }
+    }
+
+    private func scan(store: ToolulaDatabase?, folders include: (String) -> Bool) -> [ExternalAgentSession] {
+        let fm = FileManager.default
+        let folders = ((try? fm.contentsOfDirectory(atPath: projects.path)) ?? []).filter(include)
         let imported = (try? store.map { try Self.importedIDs($0) }) ?? []
         let started = (try? store.map { try Self.startedIDs($0) }) ?? []
         var found: [ExternalAgentSession] = []
@@ -47,12 +60,12 @@ public struct ClaudeSessionImport: Sendable {
                 guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
                       let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .isSymbolicLinkKey]),
                       values.isSymbolicLink != true, !started.contains(id),
-                      let head = Self.peek(file, from: .head), head.cwd == target, let prompt = head.prompt
+                      let head = Self.peek(file, from: .head), let cwd = head.cwd, let prompt = head.prompt
                 else { continue }
                 let title = Self.peek(file, from: .tail)?.title ?? head.title ?? prompt
-                found.append(ExternalAgentSession(id: id, title: String(title.prefix(80)).replacingOccurrences(of: "\n", with: " "),
+                found.append(ExternalAgentSession(id: id, title: ExternalSessions.title(title),
                                                    updatedAt: values.contentModificationDate ?? .distantPast,
-                                                   file: file, imported: imported.contains(id)))
+                                                   file: file, imported: imported.contains(id), directory: cwd))
             }
         }
         return found.sorted { $0.updatedAt > $1.updatedAt }

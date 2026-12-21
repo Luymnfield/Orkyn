@@ -138,4 +138,45 @@ final class ClaudeSessionImportTests: XCTestCase {
             if let path = ProcessInfo.processInfo.environment["ORKYN_REAL_BRIEF"] { try brief.write(toFile: path, atomically: true, encoding: .utf8) }
         }
     }
+
+    func testSubfoldersBelongToTheClosestProject() throws {
+        let top = UUID(), worktree = UUID(), nested = UUID()
+        let claudeWorktree = project.appendingPathComponent(".claude/worktrees/busy-fox").path
+        let nestedProject = project.appendingPathComponent("app").path
+        try write(top)
+        try write(worktree, cwd: claudeWorktree)
+        try write(nested, cwd: nestedProject + "/src")
+        try write(UUID(), cwd: project.path + "-other")
+        let importer = ClaudeSessionImport(home: home)
+        XCTAssertEqual(Set(importer.sessions(in: project.path).map(\.id)), [top, worktree, nested])
+        XCTAssertEqual(importer.sessions(in: project.path).first { $0.id == worktree }?.directory, claudeWorktree)
+
+        let groups = ExternalSessions.grouped(by: [project.path, nestedProject], store: db, layout: CorePathLayout(root: root.appendingPathComponent("orkyn")),
+                                              claude: importer)
+        XCTAssertEqual(Set(groups[project.path]?.map(\.id) ?? []), [top, worktree])
+        XCTAssertEqual(groups[nestedProject]?.map(\.id), [nested])
+        XCTAssertFalse(ExternalSessions.contains(FileManager.default.homeDirectoryForCurrentUser.path,
+                                                 FileManager.default.homeDirectoryForCurrentUser.path + "/x"))
+    }
+
+    /// Optional timing check on real data: `ORKYN_REAL_GROUP_DIRS=/a:/b swift test --filter testRealGrouping`.
+    func testRealGrouping() throws {
+        guard let dirs = ProcessInfo.processInfo.environment["ORKYN_REAL_GROUP_DIRS"] else { throw XCTSkip("Set ORKYN_REAL_GROUP_DIRS") }
+        let started = Date()
+        let all = ExternalSessions.all(store: nil)
+        let groups = ExternalSessions.group(all, by: dirs.split(separator: ":").map(String.init))
+        print("REAL grouping", all.count, String(format: "%.2fs", Date().timeIntervalSince(started)))
+        for item in all.prefix(12) { print("REAL all", item.provider.rawValue, item.directory, item.title) }
+        for (folder, items) in groups.sorted(by: { $0.key < $1.key }) {
+            print("REAL", folder, items.count, items.prefix(3).map { "\($0.provider.rawValue): \($0.title)" })
+        }
+    }
+
+    func testTitlesDropInjectedWrappers() {
+        XCTAssertEqual(ExternalSessions.title("<system-reminder>\nLinked sessions\n</system-reminder>\n修复登录页"), "修复登录页")
+        XCTAssertEqual(ExternalSessions.title("[Conversation context carried over from an earlier agent.]\n继续发布"), "继续发布")
+        XCTAssertEqual(ExternalSessions.title("Background (from the session that started this one):\n[user] 调整标题"), "调整标题")
+        XCTAssertEqual(ExternalSessions.title("第一行\n第二行"), "第一行")
+        XCTAssertEqual(ExternalSessions.title("<b>未闭合"), "<b>未闭合")
+    }
 }

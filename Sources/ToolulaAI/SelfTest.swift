@@ -245,7 +245,7 @@ extension AppDelegate {
                     policy.managed = true
                     try? ClaudeAccounts(db).save(policy)
                     let sheet = NSWindow(contentViewController: NSHostingController(rootView:
-                        ClaudeAccountsView().frame(width: 580, height: 460)))
+                        ClaudeAccountsView(expanded: .constant(.claude)).frame(width: 580, height: 460)))
                     window.beginSheet(sheet, completionHandler: nil)
                 }
             }
@@ -1131,23 +1131,23 @@ extension AppDelegate {
                 }
             }
             if args.contains("--settings-shots") {
-                // 打开设置窗口, 每个标签截一张
+                // 在主窗口里打开设置 (和用户一样按 ⌘,), 每一页截一张
                 NSApp.activate(ignoringOtherApps: true)
                 try? await Task.sleep(for: .seconds(0.5))
-                SelfTestKeys.post("cmd+,")      // 和用户一样按 ⌘,
+                SelfTestKeys.post("cmd+,")
                 try? await Task.sleep(for: .seconds(1.5))
-                for t in SettingsTab.allCases {
-                    UserDefaults.standard.set(t.rawValue, forKey: "settingsTab")
+                let app = (NSApp.delegate as? AppDelegate)?.app
+                for page in SettingsPage.allCases {
+                    app?.settingsPage = page
                     try? await Task.sleep(for: .seconds(1.2))
-                    if let w = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.contains("Settings") == true }), let v = w.contentView?.superview ?? w.contentView,
+                    if let w = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.contains("main") == true }), let v = w.contentView?.superview ?? w.contentView,
                        let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                         v.cacheDisplay(in: v.bounds, to: rep)
-                        try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("settings-\(t.rawValue).png"))
+                        try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("settings-\(page.rawValue).png"))
                     }
                 }
-                log += "settings windows: " + NSApp.windows.filter(\.isVisible).map { "\($0.identifier?.rawValue ?? "nil")[\($0.title)]" }.joined(separator: ", ") + "\n"
-                UserDefaults.standard.set(0, forKey: "settingsTab")
-                NSApp.windows.first { $0.identifier?.rawValue.contains("Settings") == true }?.close()
+                log += "settings pages: \(SettingsPage.allCases.count)\n"
+                app?.closeSettings()
             }
             if args.contains("--ax-dump") {
                 // 和 VoiceOver 读到的一样: 遍历自己的辅助功能树, 找没有名字的按钮

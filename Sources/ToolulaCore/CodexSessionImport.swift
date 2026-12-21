@@ -12,21 +12,26 @@ public struct CodexSessionImport: Sendable {
         (["default"] + profiles.names()).compactMap { name in (try? profiles.home(for: name)).map { (name, $0) } }
     }
 
-    /// Threads started in exactly `directory`, newest first.
+    /// Threads started in `directory` or a folder inside it, newest first.
     public func sessions(in directory: String, store: ToolulaDatabase? = nil) -> [ExternalAgentSession] {
         let target = URL(fileURLWithPath: directory).standardizedFileURL.path
+        return allSessions(store: store).filter { ExternalSessions.contains(target, $0.directory) }
+    }
+
+    /// Recent threads from every home, newest first.
+    public func allSessions(store: ToolulaDatabase? = nil) -> [ExternalAgentSession] {
         let imported = (try? store.map { try ClaudeSessionImport.importedIDs($0, provider: .codex) }) ?? []
         let started = (try? store.map { try ClaudeSessionImport.startedIDs($0, provider: .codex) }) ?? []
         var found: [UUID: ExternalAgentSession] = [:]
         for (name, home) in homes {
             for (file, modified) in CodexRollouts.files(in: home).sorted(by: { $0.1 > $1.1 }).prefix(Self.scanLimit) {
-                guard let head = Self.head(file), head.cwd == target, let id = head.id ?? CodexRollouts.thread(file),
+                guard let head = Self.head(file), let cwd = head.cwd, let id = head.id ?? CodexRollouts.thread(file),
                       !started.contains(id), let title = head.prompt else { continue }
                 // The same thread can exist in two homes after a switch. Keep the newest copy.
                 if let existing = found[id], existing.updatedAt >= modified { continue }
                 found[id] = ExternalAgentSession(id: id, provider: .codex, codexProfile: name,
-                                                 title: String(title.prefix(80)).replacingOccurrences(of: "\n", with: " "),
-                                                 updatedAt: modified, file: file, imported: imported.contains(id))
+                                                 title: ExternalSessions.title(title),
+                                                 updatedAt: modified, file: file, imported: imported.contains(id), directory: cwd)
             }
         }
         return found.values.sorted { $0.updatedAt > $1.updatedAt }
@@ -149,9 +154,74 @@ public struct CodexSessionImport: Sendable {
 
 /// Conversations started outside Orkyn, for every CLI that keeps local transcripts.
 public enum ExternalSessions {
-    public static func list(in directory: String, store: ToolulaDatabase?, layout: CorePathLayout = .default) -> [ExternalAgentSession] {
-        (ClaudeSessionImport().sessions(in: directory, store: store)
-            + CodexSessionImport(profiles: BotProfiles(layout: layout)).sessions(in: directory, store: store))
+    /// A one-line title without tool-injected wrappers such as `<system-reminder>…</system-reminder>` or `[Context …]`.
+    static func title(_ raw: String) -> String {
+        var text = raw
+        while let open = text.range(of: #"^\s*<([A-Za-z_-]+)[^>]*>"#, options: .regularExpression) {
+            let tag = String(text[open].drop { $0 != "<" }.dropFirst().prefix { $0.isLetter || $0 == "_" || $0 == "-" })
+            guard let close = text.range(of: "</\(tag)>", range: open.upperBound..<text.endIndex) else { break }
+            text.removeSubrange(text.startIndex..<close.upperBound)
+        }
+        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while text.hasPrefix("["), let end = text.firstIndex(of: "]"), text.distance(from: text.startIndex, to: end) < 200 {
+            let rest = text[text.index(after: end)...].trimmingCharacters(in: .whitespacesAndNewlines)
+            if rest.isEmpty { break }
+            text = rest
+        }
+        if text.hasPrefix("Background (from the session that started this one):") {
+            let lines = text.split(whereSeparator: \.isNewline).dropFirst()
+            if let request = lines.first(where: { $0.hasPrefix("[user] ") || $0.hasPrefix("User: ") }) ?? lines.first {
+                text = String(request).replacingOccurrences(of: #"^(?:\[user\]|User:)\s*"#, with: "", options: .regularExpression)
+            }
+        }
+        let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? raw
+        return String(line.prefix(80))
+    }
+
+    /// `folder` is `path` or one of its parents. The home folder and `/` only hold sessions launched directly in them.
+    static func contains(_ folder: String, _ path: String) -> Bool {
+        if path == folder { return true }
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        return folder != "/" && folder != home && path.hasPrefix(folder + "/")
+    }
+
+    /// Every local Claude Code session and recent Codex thread, newest first.
+    public static func all(store: ToolulaDatabase?, layout: CorePathLayout = .default,
+                           claude: ClaudeSessionImport = ClaudeSessionImport()) -> [ExternalAgentSession] {
+        (claude.allSessions(store: store) + CodexSessionImport(profiles: BotProfiles(layout: layout)).allSessions(store: store))
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    /// The most specific of `folders` (standardized) that contains `directory`.
+    public static func owner(of directory: String, among folders: Set<String>) -> String? {
+        folders.filter { contains($0, directory) }.max { $0.count < $1.count }
+    }
+
+    /// Each session goes to the most specific folder that contains its launch folder.
+    public static func grouped(by folders: [String], store: ToolulaDatabase?, layout: CorePathLayout = .default,
+                               claude: ClaudeSessionImport = ClaudeSessionImport()) -> [String: [ExternalAgentSession]] {
+        group(all(store: store, layout: layout, claude: claude), by: folders)
+    }
+
+    public static func group(_ sessions: [ExternalAgentSession], by folders: [String]) -> [String: [ExternalAgentSession]] {
+        let targets = Set(folders.map { URL(fileURLWithPath: $0).standardizedFileURL.path })
+        var groups: [String: [ExternalAgentSession]] = [:]
+        for item in sessions {
+            guard let owner = owner(of: item.directory, among: targets) else { continue }
+            groups[owner, default: []].append(item)
+        }
+        return groups.mapValues { $0.sorted { $0.updatedAt > $1.updatedAt } }
+    }
+
+    /// Sessions for `directory`, leaving out those that belong to a more specific folder in `others`.
+    public static func list(in directory: String, others: [String] = [], store: ToolulaDatabase?,
+                            layout: CorePathLayout = .default) -> [ExternalAgentSession] {
+        let target = URL(fileURLWithPath: directory).standardizedFileURL.path
+        let nested = others.map { URL(fileURLWithPath: $0).standardizedFileURL.path }
+            .filter { $0 != target && contains(target, $0) }
+        return (ClaudeSessionImport().sessions(in: target, store: store)
+            + CodexSessionImport(profiles: BotProfiles(layout: layout)).sessions(in: target, store: store))
+            .filter { item in !nested.contains { contains($0, item.directory) } }
             .sorted { $0.updatedAt > $1.updatedAt }
     }
 

@@ -137,8 +137,8 @@ struct WorkbenchCanvas: View {
             .padding(.leading, 4)
         }
         .padding(.horizontal, 16)
-        .frame(height: 32)
-        .padding(.bottom, 6)
+        .frame(height: 44)
+        .padding(.bottom, 2)
         .background(PelorusTheme.canvas)
     }
 
@@ -179,35 +179,25 @@ struct WorkbenchCanvas: View {
                 HStack(spacing: 6) {
                     AddTabMenu(leafId: leaf.id, workbench: workbench)
 
-                    Button {
-                        workbench.splitLeaf(leaf.id, axis: .horizontal, chat: chat)
-                    } label: {
-                        Image(systemName: "rectangle.split.2x1")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                    }
-                    .buttonStyle(.plain)
-                    .focusEffectDisabled()
-                    .accessibilityLabel(Text("左右分屏"))
-                    .help(Text("左右分屏"))
-
-                    Button {
-                        workbench.splitLeaf(leaf.id, axis: .vertical, chat: chat)
-                    } label: {
-                        Image(systemName: "rectangle.split.1x2")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                    }
-                    .buttonStyle(.plain)
-                    .focusEffectDisabled()
-                    .accessibilityLabel(Text("上下分屏"))
-                    .help(Text("上下分屏"))
+                    Menu {
+                        Button { workbench.splitLeaf(leaf.id, axis: .horizontal, chat: chat) } label: {
+                            Label("左右分屏", systemImage: "rectangle.split.2x1")
+                        }
+                        Button { workbench.splitLeaf(leaf.id, axis: .vertical, chat: chat) } label: {
+                            Label("上下分屏", systemImage: "rectangle.split.1x2")
+                        }
+                    } label: { Image(systemName: "rectangle.split.2x1").frame(width: 24, height: 24) }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(Text("分屏"))
                 }
             }
 
             if !workbench.inspectorVisible && workbench.selectedWorktree != nil {
+                ForEach([WorkbenchState.InspectorTab.changes, .files, .terminal, .browser]) { tab in
+                    Button { workbench.openInspector(tab) } label: {
+                        Image(systemName: tab.icon).frame(width: 24, height: 24)
+                    }.buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle)
+                        .accessibilityLabel(Text(tab.rawValue.locKey)).help(Text(tab.rawValue.locKey))
+                }
                 Button { workbench.toggleInspector() } label: {
                     Image(systemName: "sidebar.right")
                         .font(.system(size: 13))
@@ -221,8 +211,8 @@ struct WorkbenchCanvas: View {
             }
         }
         .padding(.horizontal, 16)
-        .frame(height: 32)
-        .padding(.bottom, 6)
+        .frame(height: 44)
+        .padding(.bottom, 2)
         .background(PelorusTheme.canvas)
     }
 
@@ -421,45 +411,85 @@ private struct ConversationLauncherFallback: View {
     @EnvironmentObject var chat: ChatStore
 
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            PelorusMark(size: 40)
-            Text("Orkyn，接下来做什么？")
-                .font(TypeScale.greeting)
-                .foregroundStyle(PelorusTheme.ink)
-            HStack(spacing: 12) {
-                Button { workbench.openNewChat(chat: chat, inLeaf: leafId) } label: {
-                    Label("新对话", systemImage: "bubble.left.and.text.bubble.right")
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(PelorusTheme.sendForeground)
-                        .background(PelorusTheme.sendFill, in: Capsule())
+        ScrollView {
+            VStack(spacing: 22) {
+                PelorusMark(size: 48)
+                Text(verbatim: worktree.displayName ?? worktree.name)
+                    .font(TypeScale.greeting).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 10) {
+                    ForEach(NativeAgent.allCases, id: \.self) { agent in
+                        Button {
+                            workbench.openAgent(agent, inLeaf: leafId)
+                        } label: {
+                            VStack(spacing: 10) {
+                                ProviderMark(name: agent.name, size: 26)
+                                Text(verbatim: agent.name).font(.body.weight(.medium))
+                            }.frame(maxWidth: .infinity).padding(.vertical, 18)
+                                .pelorusCard(cornerRadius: 14).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
                 }
-                .buttonStyle(.plain)
-
-                Button { workbench.openNewTerminal(inLeaf: leafId) } label: {
-                    Label("终端", systemImage: "terminal")
+                HStack(spacing: 18) {
+                    Button {
+                        workbench.openNewChat(chat: chat, inLeaf: leafId)
+                    } label: {
+                        Label("新对话", systemImage: "bubble.left")
+                    }
+                    Button {
+                        workbench.openNewTerminal(inLeaf: leafId)
+                    } label: {
+                        Label("终端", systemImage: "terminal")
+                    }
+                    Button {
+                        workbench.openBrowserTab(inLeaf: leafId)
+                    } label: {
+                        Label("浏览器", systemImage: "globe")
+                    }
+                    Button {
+                        workbench.agentHistoryLeaf = leafId
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }.help(Text("编程会话历史")).accessibilityLabel(Text("编程会话历史"))
+                }.buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle)
+                let local = workbench.localSessions(for: worktree)
+                if !local.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("本机最近的会话").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                            .padding(.horizontal, 10).padding(.bottom, 4)
+                        ForEach(local.prefix(5)) { item in
+                            Button {
+                                Task { await workbench.openLocalSession(item, from: worktree, inLeaf: leafId) }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    ProviderMark(name: item.provider.name, size: 16)
+                                        .foregroundStyle(PelorusTheme.subtle)
+                                    Text(verbatim: item.title).lineLimit(1)
+                                    Spacer(minLength: 8)
+                                    if workbench.importingLocal == item.id {
+                                        ProgressView().controlSize(.mini)
+                                    } else {
+                                        Text(verbatim: item.provider.name).font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                                    }
+                                }
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(workbench.importingLocal != nil)
+                        }
+                    }
+                    .frame(maxWidth: 460)
+                    .padding(10)
+                    .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(PelorusTheme.border))
                 }
-                .buttonStyle(.bordered)
-
-                Button { workbench.openBrowserTab(inLeaf: leafId) } label: {
-                    Label("浏览器", systemImage: "globe")
-                }
-                .buttonStyle(.bordered)
+                Text(verbatim: worktree.path)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.tertiary)
             }
-            Menu {
-                AgentMenuItems(workbench: workbench, leafId: leafId)
-            } label: {
-                Label("编程会话", systemImage: "chevron.left.forwardslash.chevron.right")
-            }
-            .fixedSize()
-            Text(verbatim: worktree.path)
-                .font(.caption.monospaced())
-                .foregroundStyle(.tertiary)
-            Spacer()
+            .padding(.vertical, 48).padding(.horizontal, 24).frame(maxWidth: 540)
+            .frame(maxWidth: .infinity)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -498,10 +528,11 @@ struct TabChip: View {
                         .font(.caption2)
                         .foregroundStyle(selected ? .primary : .secondary)
                     Text(verbatim: tab.title)
-                        .font(.caption.weight(selected ? .medium : .regular))
+                        .font(.callout.weight(selected ? .medium : .regular))
                         .foregroundStyle(selected ? .primary : .secondary)
                         .lineLimit(1)
-                        .frame(maxWidth: 150, alignment: .leading)
+                        .frame(maxWidth: 218, alignment: .leading)
+                        .help(Text(verbatim: tab.title))
                 }
                 .contentShape(Rectangle())
             }
@@ -600,7 +631,7 @@ private struct TabStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
                     ForEach(tabs) { tab in
-                        TabChip(tab: tab, selected: tab.id == active,
+                        TabChip(tab: displayTab(tab), selected: tab.id == active,
                                 onSelect: { workbench.selectTab(tab.id, inLeaf: leafId) },
                                 onClose: { workbench.closeTab(tab.id, inLeaf: leafId) })
                             .id(tab.id)
@@ -619,12 +650,19 @@ private struct TabStrip: View {
             Menu {
                 ForEach(tabs) { tab in
                     Button { workbench.selectTab(tab.id, inLeaf: leafId) } label: {
-                        Label(tab.title, systemImage: tab.id == active ? "checkmark" : "rectangle")
+                        Label(displayTab(tab).title, systemImage: tab.id == active ? "checkmark" : "rectangle")
                     }
                 }
             } label: { Image(systemName: "chevron.down") }
             .menuStyle(.borderlessButton).tint(PelorusTheme.ink).menuIndicator(.hidden).fixedSize()
             .accessibilityLabel(Text("所有标签页")).help(Text("所有标签页"))
         }
+    }
+
+    private func displayTab(_ tab: WorkspaceTab) -> WorkspaceTab {
+        guard case .agent(let id) = tab.kind, let title = workbench.agentTitles[id] else { return tab }
+        var result = tab
+        result.title = title
+        return result
     }
 }

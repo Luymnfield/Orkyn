@@ -8,7 +8,7 @@ Orkyn was previously named Pelorus and Toolula Core. The CLI remains `toolula`. 
 
 Orkyn is a native SwiftUI app for **macOS 14 or later on Apple Silicon** (M1 and newer). Its interface is available in English, Simplified and Traditional Chinese, Japanese, Korean, German, French, Spanish, Portuguese and Russian.
 
-![Orkyn home](docs/screenshots/home.png)
+![Orkyn 1.7 coding workspace with an example conversation](docs/screenshots/workspace.png)
 
 | Photo editing | Video |
 |---|---|
@@ -31,7 +31,7 @@ Orkyn is a native SwiftUI app for **macOS 14 or later on Apple Silicon** (M1 and
   - Optional components you can add on the Models page: a semantic segmentation model (Apple's DETR, 85 MB) for water, mountain and building areas, and the AI eraser model (LaMa, 216 MB). Neither is bundled with the app or stored in this repository.
   - Before/after comparison.
   - Batch editing by scene.
-- **Lightroom Classic integration**: send edits to Lightroom as RAW plus XMP, with editable AI masks. The preview is calibrated to match Lightroom's rendering. A companion Lightroom plugin is bundled.
+- **Lightroom Classic integration**: send edits to Lightroom as RAW plus XMP, with editable AI masks. The preview is calibrated to match Lightroom's rendering. Source builds can bundle the companion Lightroom plugin when `LR_PLUGIN_DIR` points to it.
 - **Image generation**: through a local ComfyUI.
 - **Video**: create short videos from images.
 - **Automation**: scheduled and repeatable tasks.
@@ -112,14 +112,15 @@ Open the Bots board in Orkyn to review the queued request and select **Run now**
 
 [Orkyn roadmap and acceptance criteria for Phases 6–11](docs/ROADMAP.md)
 
-Open a worktree in the code workspace. Choose **+** and select **Claude Code**, **Codex** or **Gemini CLI**. Install and sign in to the corresponding CLI first. Orkyn looks on PATH and in standard installation folders, including the bundled Codex executable in Codex.app or ChatGPT.app. It uses the CLI’s configured account, model and permissions. Prompts and project context can go to the configured provider.
+Open a project in **Code**. Choose **New coding session** and select **Claude Code**, **Codex** or **Gemini CLI**. Install and sign in to the corresponding CLI first. Orkyn looks on PATH and in standard installation folders, including the bundled Codex executable in Codex.app or ChatGPT.app. It uses the CLI’s configured account, model and permissions. Prompts and project context can go to the configured provider.
 
 - **Chat** displays the response and expandable command, file and tool activity. Stop interrupts the current turn. Check the worktree for partial changes before retrying.
 - **Terminal** becomes available between turns when the CLI supplies a session ID. Review any trust prompts in the terminal. Use `/exit` to return to Chat. Both modes resume the same ID. The Codex terminal requires a CLI with `resume --no-daemon` support so it can release the session when you exit. The local transcript marks the handoff and leaves terminal-only messages in the CLI’s history.
 - **Hand off** (the arrow in the session header) opens a new Codex, Claude Code or Gemini CLI session with a brief in the composer: the original request, the latest instruction, files the session edited, `git status` and the most recent progress, capped at 12,000 characters. Orkyn builds it locally without calling a model. Review or edit it before sending. The other CLI gets only this brief, not the original transcript.
-- **Model** (the chip in the session header) picks a model for this conversation from the next turn: the CLI default, an economy tier (Claude `haiku`, Gemini `flash`), a strong tier (`opus`, `pro`), the models in the local Codex cache, or any name the CLI accepts. The same session continues, so switching to a cheaper model for routine work keeps the context.
-- **+ → Coding session history** also lists **CLI sessions on this Mac**: Claude Code conversations from `~/.claude/projects` and Codex threads from the system login and every registered Codex identity, started in exactly this worktree folder. Selecting one imports prompts, replies and tool calls (not reasoning or tool output) and continues the same session with `--resume`, so the CLI keeps its full context. Codex threads continue in the identity whose home holds them. Long transcripts show the original request and the latest 400 entries. Orkyn never modifies Claude’s files. Selecting an imported session again picks up turns added in a terminal. Avoid running the same session in a terminal and Orkyn at the same time.
-- **+ → Coding session history** reopens a conversation in the current worktree. Orkyn saves prompts, replies, tool excerpts and the session ID in `~/Toolula/Data/toolula-core.sqlite`. Closing a tab or quitting Orkyn leaves submitted Chat turns running in the bundled helper. Reopen the session from history or select a running task in the sidebar. Interactive terminals close on quit. Resuming requires the original CLI session to remain available. See the [Gemini CLI session guide](https://geminicli.com/docs/cli/session-management/) for its session controls.
+- Use the **model menu in the composer** to change models for the next turn. Choose the CLI default, a faster model (Claude `haiku`, Gemini `flash`), a larger model (`opus`, `pro`), a model from the local Codex cache or any name the CLI accepts. The conversation keeps its context.
+- **Local sessions** appear automatically in the Code sidebar. Orkyn groups Claude Code and Codex sessions under the closest matching project, including subfolders and nested worktrees. Before you add a project, you can select a session to add its folder and continue working. Use **Search** to find sessions by title or folder.
+- Orkyn reads Claude Code conversations from `~/.claude/projects` and Codex threads from the system login and registered Codex identities. Selecting one imports prompts, replies and tool calls (not reasoning or tool output) and continues the same session with `--resume`, so the CLI keeps its full context. Codex threads continue in the identity whose home holds them. Long transcripts show the original request and the latest 400 entries. Orkyn never modifies Claude’s files. Selecting an imported session again picks up turns added in a terminal. Avoid running the same session in a terminal and Orkyn at the same time.
+- **Coding session history** reopens a conversation in the current worktree. Orkyn saves prompts, replies, tool excerpts and the session ID in `~/Toolula/Data/toolula-core.sqlite`. Closing a tab or quitting Orkyn leaves submitted Chat turns running in the bundled helper. Reopen the session from history or select a running task in the sidebar. Interactive terminals close on quit. Resuming requires the original CLI session to remain available. See the [Gemini CLI session guide](https://geminicli.com/docs/cli/session-management/) for its session controls.
 
 ### File previews
 
@@ -186,7 +187,7 @@ GitHub Enterprise hosts and cross-repository draft creation are outside this wor
 
 ### Claude accounts and credit fallback
 
-Open **Settings → Accounts → Claude** or the accounts button in a Claude Code conversation.
+Open **Settings → Provider accounts → Claude** or the accounts button in a Claude Code conversation.
 
 1. Choose **Add account** and enter an Anthropic API key you are authorized to use. For subscription sign-in use the official CLI and keep managed routing off. Existing login tokens are never used by the managed router. An enabled legacy token blocks managed Claude Code requests until you explicitly disable or remove that entry. Disabling retains its Keychain entry.
 2. Enable the accounts you want to use. The **…** menu can move any account to the front or remove its Keychain entry. Turn on **Use these accounts for Claude Code** for managed native Claude turns, Fleet workers, Claude CLI Bots and new interactive Claude handoffs. With this off, existing CLI authentication continues unchanged.
@@ -205,7 +206,7 @@ Orkyn does not replay a turn on a login error, on a rate limit, or on an ambiguo
 
 ### Codex identities and quota switching
 
-**Settings → Accounts → Codex** registers extra Codex logins. Each identity has its own `CODEX_HOME`; the Codex CLI owns authentication. Choose which identity runs Codex Bots.
+**Settings → Provider accounts → Codex** registers extra Codex logins. Each identity has its own `CODEX_HOME`; the Codex CLI owns authentication. Choose which identity runs Codex Bots.
 
 Turn on **Switch automatically and continue the task** to let Orkyn move work between identities. It applies to Codex Bots and native Codex sessions:
 
@@ -217,11 +218,11 @@ If the next identity cannot resume the moved thread, Orkyn retries once from a b
 
 ### Gemini accounts
 
-**Settings → Accounts → Gemini** adds named Gemini CLI logins, each with its own `GEMINI_CLI_HOME` (Gemini CLI 0.68 or later). **Add and sign in in Terminal** opens Terminal with that home; choose Google sign-in there. Native Gemini sessions, terminals and Gemini Bots use the selected login. A quota error marks the login for an hour and continues the turn on the next login from a local brief, because Gemini sessions stay in the home that created them.
+**Settings → Provider accounts → Gemini** adds named Gemini CLI logins, each with its own `GEMINI_CLI_HOME` (Gemini CLI 0.68 or later). **Add and sign in in Terminal** opens Terminal with that home; choose Google sign-in there. Native Gemini sessions, terminals and Gemini Bots use the selected login. A quota error marks the login for an hour and continues the turn on the next login from a local brief, because Gemini sessions stay in the home that created them.
 
 ### Handoff between assistants
 
-**Settings → Accounts → Handoff** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Fleet workers never hand off.
+**Settings → Cross-assistant relay** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Fleet workers never hand off.
 
 ### Supervisor plans and isolated workers
 
@@ -489,7 +490,7 @@ See [Plugin SDK 1](docs/PLUGIN_SDK.md) for a theme example and a trusted local w
 
 ## Bot profiles and quota sources
 
-**Settings → Accounts → Codex** runs [Codex CLI sign-in](https://developers.openai.com/codex/auth/) locally. Register a profile and explicitly select it for future Codex Bot launches, including queued jobs. The CLI owns its authentication state inside the profile home. Native chats, Fleet and interactive terminals keep their original authentication. The usage scanner shows the selected Bot profile's Codex logs. If a selected profile goes missing its Bot jobs fail rather than using another account.
+**Settings → Provider accounts → Codex** runs [Codex CLI sign-in](https://developers.openai.com/codex/auth/) locally. Register a profile and explicitly select it for future Codex Bot launches, including queued jobs. The CLI owns its authentication state inside the profile home. Native chats, Fleet and interactive terminals keep their original authentication. The usage scanner shows the selected Bot profile's Codex logs. If a selected profile goes missing its Bot jobs fail rather than using another account.
 
 ```sh
 toolula account login studio

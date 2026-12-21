@@ -74,8 +74,8 @@ struct WorkbenchInspector: View {
             }
         }
         .ignoresSafeArea(.container, edges: .top)
-        .frame(minWidth: 216, idealWidth: 240, maxWidth: 320)
-        .background(PelorusTheme.canvas)
+        .frame(minWidth: 244, idealWidth: 278, maxWidth: 380)
+        .background(PelorusTheme.surfaceMuted.opacity(0.52))
     }
 
     // MARK: - Aligned 44pt Header
@@ -139,10 +139,10 @@ struct WorkbenchInspector: View {
                 .help(Text("隐藏右侧检查器"))
             }
             .padding(.horizontal, 12)
-            .frame(height: 32)
+            .frame(height: 44)
         }
-        .frame(height: 32)
-        .padding(.bottom, 6)
+        .frame(height: 44)
+        .padding(.bottom, 2)
     }
 
     // MARK: - Glanceable Workspace Cockpit & Utility Launcher

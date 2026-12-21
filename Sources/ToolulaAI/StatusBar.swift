@@ -27,7 +27,9 @@ struct StatusBar: View {
     ]
 
     /// Connected tools in a fixed order. A tool with neither local logs nor a quota reading stays hidden.
-    private var tools: [Tool] {
+    private var tools: [Tool] { Self.tools(for: usage) }
+
+    static func tools(for usage: ModelUsageBridge) -> [Tool] {
         guard let snapshot = usage.snapshot else { return [] }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         return UsageAgentKind.allCases.compactMap { kind in
@@ -55,7 +57,8 @@ struct StatusBar: View {
     var body: some View {
         HStack(spacing: Space.m) {
             if !tools.isEmpty {
-                Text("已用").foregroundStyle(PelorusTheme.tertiary)
+                Button { app.openSettings(.codex) } label: { Image(systemName: "person.crop.circle").font(.body) }
+                    .buttonStyle(.plain).help(Text("AI 账号")).accessibilityLabel(Text("AI 账号"))
                 ForEach(tools) { UsageChip(tool: $0) { openUsage() } }
             }
             localModel
@@ -109,6 +112,7 @@ struct StatusBar: View {
     }
 
     private func openUsage() {
+        app.closeSettings()
         app.section = .workspace
         workbench.openInspector(.usage)
     }
@@ -135,8 +139,8 @@ private struct UsageChip: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 4) {
-                Text(verbatim: tool.name).foregroundStyle(PelorusTheme.subtle)
-                Text(verbatim: tool.session.map { "\(Int($0.usedPercent.rounded()))%" } ?? "--")
+                ProviderMark(name: tool.name, size: 14)
+                Text(verbatim: tool.session.map { "\(Int($0.usedPercent.rounded()))%" } ?? tool.name)
                     .monospacedDigit()
                     .foregroundStyle(Self.color(tool.session?.usedPercent))
             }

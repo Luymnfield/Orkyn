@@ -17,7 +17,7 @@ struct ModelsView: View {
                 case 0: ScrollView { localPage(wide: wide).padding(24) }
                 case 1: ScrollView { downloadPage(wide: wide).padding(24) }
                 case 3: ScrollView { AllModelsPage().padding(24) }
-                default: Form { cloudSection }.formStyle(.grouped)
+                default: CloudProviderSettings()
                 }
             }
         }
@@ -187,26 +187,66 @@ struct ModelsView: View {
             }
         }
     }
+}
 
-    // MARK: 云端
+/// 云端 API 服务商。模型页和设置共用。
+struct CloudProviderSettings: View {
+    @ObservedObject var models = ModelManager.shared
 
-    @ViewBuilder var cloudSection: some View {
-        Section {
-            Label("使用云端模型时，对话内容（包括图片和文件内容）会发送给对应的服务商；本地模型则完全不出这台电脑。",
-                  systemImage: "exclamationmark.shield")
-                .font(.callout).foregroundStyle(PelorusTheme.amber)
-            Menu {
-                ForEach(Provider.presets) { p in Button(p.name) { _ = models.addProvider(p) } }
-                Divider()
-                Button("自定义（OpenAI 兼容接口）") {
-                    _ = models.addProvider(Provider.Preset(name: String(localized: "自定义"), baseURL: "https://", needsKey: true,
-                                                           kind: "openai", defaults: [], keyURL: ""))
-                }
-            } label: { Label("添加服务商", systemImage: "plus") }
-            .fixedSize()
-        } header: { Text("云端 API") }
+    @State private var expanded: UUID?
 
-        ForEach(models.providers) { p in ProviderCard(providerId: p.id) }
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 18) {
+                        Label(
+                            "使用云端模型时，对话内容（包括图片和文件内容）会发送给对应的服务商；本地模型则完全不出这台电脑。",
+                            systemImage: "lock.shield"
+                        )
+                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Menu {
+                            ForEach(Provider.presets) { p in Button(p.name) { expanded = models.addProvider(p) } }
+                            Divider()
+                            Button("自定义（OpenAI 兼容接口）") {
+                                expanded = models.addProvider(
+                                    Provider.Preset(
+                                        name: String(localized: "自定义"), baseURL: "https://", needsKey: true,
+                                        kind: "openai", defaults: [], keyURL: ""))
+                            }
+                        } label: {
+                            Label("添加服务商", systemImage: "plus")
+                        }
+                        .menuStyle(.borderlessButton).fixedSize()
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 9))
+                    }.padding(.bottom, 8)
+                    if models.providers.isEmpty {
+                        SettingsPanel {
+                            ForEach(Provider.presets) { preset in
+                                Button {
+                                    expanded = models.addProvider(preset)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        ProviderMark(name: preset.name, size: 20)
+                                        Text(verbatim: preset.name).fontWeight(.medium)
+                                        Spacer()
+                                        Label("添加", systemImage: "plus").foregroundStyle(PelorusTheme.accentText)
+                                    }.frame(height: 32).contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    ForEach(models.providers) { p in
+                        ProviderCard(providerId: p.id, expanded: $expanded).id(p.id)
+                    }
+                }.padding(24)
+            }.onChange(of: models.providers.count) { old, new in
+                if new > old, let expanded { proxy.scrollTo(expanded, anchor: .top) }
+            }
+        }
     }
 }
 
@@ -374,6 +414,8 @@ struct DownloadRow: View {
 struct ProviderCard: View {
     @ObservedObject var models = ModelManager.shared
     let providerId: UUID
+    @Binding var expanded: UUID?
+    @State private var removing = false
     @State private var key = ""
     @State private var keySaved = false
     @State private var status: String?
@@ -385,67 +427,112 @@ struct ProviderCard: View {
 
     var body: some View {
         if let p = provider {
-            Section {
-                TextField("名称", text: Binding(get: { p.name }, set: { v in models.updateProvider(providerId) { $0.name = v } }))
-                TextField("API 地址", text: Binding(get: { p.baseURL }, set: { v in models.updateProvider(providerId) { $0.baseURL = v } }))
-                    .font(.system(.body, design: .monospaced))
-                if p.needsKey {
-                    HStack {
-                        SecureField(keySaved ? String(localized: "已保存在钥匙串（输入新的可替换）") : "API Key", text: $key)
-                        Button("保存") {
-                            Keychain.set(key.trimmingCharacters(in: .whitespacesAndNewlines), for: providerId)
-                            key = ""
-                            keySaved = Keychain.get(providerId) != nil
-                            Task { await refreshModels() }
-                        }
-                        .disabled(key.isEmpty)
-                        if let url = preset?.keyURL, !url.isEmpty, let u = URL(string: url) {
-                            Link("获取 Key", destination: u).font(.caption)
-                        }
+            SettingsPanel {
+                Button {
+                    expanded = expanded == p.id ? nil : p.id
+                } label: {
+                    HStack(spacing: 14) {
+                        ProviderMark(name: p.name, size: 23)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: p.name).font(TypeScale.section)
+                            Text(verbatim: URL(string: p.baseURL)?.host ?? "—")
+                                .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        }.lineLimit(1)
+                        Spacer()
+                        Label("\(p.enabledModels.count) 个模型", systemImage: "square.stack")
+                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        Image(systemName: expanded == p.id ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if expanded == p.id {
+                    PelorusTheme.border.frame(height: 1)
+                    LabeledContent("名称") {
+                        TextField("名称", text: Binding(get: { p.name }, set: { v in models.updateProvider(providerId) { $0.name = v } }))
+                            .labelsHidden()
                     }
-                }
-                HStack {
-                    Button("获取模型列表") { Task { await refreshModels() } }.disabled(loading)
-                    if loading { ProgressView().controlSize(.small) }
-                    if let status { Text(status).font(.caption).foregroundStyle(status.hasPrefix("✓") ? PelorusTheme.live : PelorusTheme.amber).lineLimit(2) }
-                    Spacer()
-                    Button("删除服务商", role: .destructive) { models.removeProvider(providerId) }
-                }
-                if !p.models.isEmpty {
-                    Text("勾选要在 Orkyn 里使用的模型：").font(.caption).foregroundStyle(.secondary)
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 4) {
-                            ForEach(p.models, id: \.self) { m in
-                                Toggle(m, isOn: Binding(
-                                    get: { p.enabledModels.contains(m) },
-                                    set: { on in models.updateProvider(providerId) { pr in
-                                        if on { if !pr.enabledModels.contains(m) { pr.enabledModels.append(m) } }
-                                        else { pr.enabledModels.removeAll { $0 == m } }
-                                    } }))
-                                .toggleStyle(.checkbox)
-                                .font(.system(.callout, design: .monospaced))
+                    LabeledContent("API 地址") {
+                        TextField(
+                            "API 地址", text: Binding(get: { p.baseURL }, set: { v in models.updateProvider(providerId) { $0.baseURL = v } })
+                        )
+                        .font(.system(.body, design: .monospaced))
+                        .labelsHidden()
+                    }
+                    if p.needsKey {
+                        HStack {
+                            SecureField(keySaved ? String(localized: "已保存在钥匙串（输入新的可替换）") : "API Key", text: $key)
+                            Button("保存") {
+                                Keychain.set(key.trimmingCharacters(in: .whitespacesAndNewlines), for: providerId)
+                                key = ""
+                                keySaved = Keychain.get(providerId) != nil
+                                Task { await refreshModels() }
+                            }
+                            .disabled(key.isEmpty)
+                            if let url = preset?.keyURL, !url.isEmpty, let u = URL(string: url) {
+                                Link("获取 Key", destination: u).font(.caption)
                             }
                         }
                     }
-                    .frame(maxHeight: 180)
-                }
-                HStack {
-                    TextField("手动添加模型名，例如 gpt-5", text: $manualModel)
-                    Button("添加") {
-                        let m = manualModel.trimmingCharacters(in: .whitespaces)
-                        guard !m.isEmpty else { return }
-                        models.updateProvider(providerId) { pr in
-                            if !pr.models.contains(m) { pr.models.append(m) }
-                            if !pr.enabledModels.contains(m) { pr.enabledModels.append(m) }
+                    HStack {
+                        Button("获取模型列表") { Task { await refreshModels() } }.disabled(loading)
+                        if loading { ProgressView().controlSize(.small) }
+                        if let status {
+                            Text(status).font(.caption).foregroundStyle(status.hasPrefix("✓") ? PelorusTheme.live : PelorusTheme.amber)
+                                .lineLimit(2)
                         }
-                        manualModel = ""
+                        Spacer()
+                        Button("删除服务商", role: .destructive) { removing = true }
+                            .confirmationDialog(Text("删除服务商"), isPresented: $removing) {
+                                Button("删除服务商", role: .destructive) { models.removeProvider(providerId) }
+                            } message: {
+                                Text(verbatim: p.name)
+                            }
                     }
+                    if !p.models.isEmpty {
+                        Text("勾选要在 Orkyn 里使用的模型：").font(.caption).foregroundStyle(.secondary)
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 4) {
+                                ForEach(p.models, id: \.self) { m in
+                                    Toggle(
+                                        m,
+                                        isOn: Binding(
+                                            get: { p.enabledModels.contains(m) },
+                                            set: { on in
+                                                models.updateProvider(providerId) { pr in
+                                                    if on {
+                                                        if !pr.enabledModels.contains(m) { pr.enabledModels.append(m) }
+                                                    } else {
+                                                        pr.enabledModels.removeAll { $0 == m }
+                                                    }
+                                                }
+                                            })
+                                    )
+                                    .toggleStyle(.checkbox)
+                                    .font(.system(.callout, design: .monospaced))
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 180)
+                    }
+                    HStack {
+                        TextField("手动添加模型名，例如 gpt-5", text: $manualModel)
+                        Button("添加") {
+                            let m = manualModel.trimmingCharacters(in: .whitespaces)
+                            guard !m.isEmpty else { return }
+                            models.updateProvider(providerId) { pr in
+                                if !pr.models.contains(m) { pr.models.append(m) }
+                                if !pr.enabledModels.contains(m) { pr.enabledModels.append(m) }
+                            }
+                            manualModel = ""
+                        }
+                    }
+                    ForEach(models.cloudModels.filter { $0.id.hasPrefix("cloud:\(providerId.uuidString)/") }) { ModelRow(model: $0) }
                 }
-                ForEach(models.cloudModels.filter { $0.id.hasPrefix("cloud:\(providerId.uuidString)/") }) { ModelRow(model: $0) }
-            } header: {
-                Label(p.name, systemImage: "cloud")
             }
-            .onAppear { keySaved = Keychain.get(providerId) != nil }
+            .onChange(of: expanded == p.id, initial: true) { _, open in
+                if open && p.needsKey { keySaved = Keychain.get(providerId) != nil }
+                if !open { key = "" }
+            }
         }
     }
 

@@ -123,6 +123,7 @@ struct ConversationView: View {
     @State private var docs: [DocAttachment] = []
     @State private var reading: [String] = []       // 正在取文字的文件名
     @State private var docError: String?
+    @State private var picking = false
 
     var conv: Conversation? { chat.conversations.first { $0.id == conversationId } }
     var isRunning: Bool { chat.running.contains(conversationId) }
@@ -488,9 +489,9 @@ struct ConversationView: View {
                             .padding(.vertical, 6)
                     }
                     TextEditor(text: $input)
-                        .font(.body)
+                        .font(.system(size: 14))
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 38, maxHeight: 140)
+                        .frame(minHeight: 50, maxHeight: 140)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -563,9 +564,7 @@ struct ConversationView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(PelorusTheme.border))
-            .shadow(color: .black.opacity(0.045), radius: 10, y: 2)
+            .orkComposer()
         }
     }
 
@@ -577,7 +576,7 @@ struct ConversationView: View {
     @ViewBuilder
     private var composerFooterControls: some View {
         if let conv {
-            let currentModelName = models.model(conv.model)?.displayName ?? (conv.model.split(separator: "/").last.map(String.init) ?? conv.model)
+            let currentModelName = CLIChatModel.name(conv.model) ?? models.model(conv.model)?.displayName ?? (conv.model.split(separator: "/").last.map(String.init) ?? conv.model)
             let reasonTitle: String = switch conv.reasoning {
             case "low": String(localized: "低")
             case "medium": String(localized: "中")
@@ -623,34 +622,28 @@ struct ConversationView: View {
                 ContextBar(conv: conv, running: isRunning, compact: true)
             }
 
-            Menu {
-                ForEach(models.chatModels) { m in
-                    Button {
-                        chat.update(conversationId) { $0.model = m.id }
-                        chat.save()
-                    } label: {
-                        let mark = conv.model == m.id ? "✓ " : ""
-                        Text(verbatim: mark + m.displayName + (m.vision ? " 👁" : "") + (m.isCloud ? " ☁︎" : ""))
-                    }
-                }
-            } label: {
-                ComposerChip(icon: "cpu", text: currentModelName, maxWidth: compact ? 96 : 200)
+            Button { picking.toggle() } label: {
+                let shown = CLIChatModel.parse(conv.model) == nil ? currentModelName + " · " + reasonTitle : currentModelName
+                ComposerChip(icon: CLIChatModel.parse(conv.model).map { CLIChatModel.icon($0.provider) } ?? "cpu",
+                             text: shown, maxWidth: compact ? 110 : 220)
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .buttonStyle(.plain).fixedSize()
             .help(Text("选择对话模型"))
             .accessibilityLabel(Text("模型"))
-
-            Menu {
-                Button("快") { chat.update(conversationId) { $0.reasoning = "none" } }
-                Button("低") { chat.update(conversationId) { $0.reasoning = "low" } }
-                Button("中") { chat.update(conversationId) { $0.reasoning = "medium" } }
-                Button("高") { chat.update(conversationId) { $0.reasoning = "high" } }
-            } label: {
-                ComposerChip(icon: "gauge.with.dots.needle.33percent", text: reasonTitle)
+            .popover(isPresented: $picking, arrowEdge: .bottom) {
+                ModelPickerPanel(selection: conv.model, reasoning: Binding(
+                    get: { conv.reasoning },
+                    set: { value in chat.update(conversationId) { $0.reasoning = value }; chat.save() }
+                ), pick: { id in
+                    chat.update(conversationId) { $0.model = id }
+                    chat.save()
+                    UserDefaults.standard.set(id, forKey: "chatPick")
+                    picking = false
+                }, manage: {
+                    picking = false
+                    (NSApp.delegate as? AppDelegate)?.app?.openSettings(.cloud)
+                })
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            .help(Text("推理强度"))
-            .accessibilityLabel(Text("思考"))
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -660,6 +653,20 @@ struct ConversationView: View {
     func sendNow() {
         let t = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (!t.isEmpty || !images.isEmpty || !docs.isEmpty), reading.isEmpty else { return }
+        if let conv, CLIChatModel.parse(conv.model) != nil {
+            guard images.isEmpty, docs.isEmpty else {
+                docError = String(localized: "命令行助手暂时不能接收附件。请移除附件，或在提示里写上文件路径。")
+                return
+            }
+            if let error = CLIChatModel.handOff(conv.model, prompt: t, directory: conv.workDir) {
+                docError = error
+                return
+            }
+            input = ""
+            docError = nil
+            (NSApp.delegate as? AppDelegate)?.app?.section = .workspace
+            return
+        }
         chat.selected = conversationId
         chat.send(t, images: images, docs: docs)
         input = ""
@@ -997,9 +1004,9 @@ struct StuckBar: View {
         HStack(spacing: 8) {
             Image(systemName: "lightbulb").foregroundStyle(PelorusTheme.amber)
             if cloud.isEmpty {
-                Text("这个任务对本地模型有点难。在「模型」页添加云端模型后，可以交给更强的模型来做。")
+                Text("这个任务对本地模型有点难。在「设置 › 云端 API」添加服务商后，可以交给更强的模型来做。")
                     .font(.callout).foregroundStyle(.secondary)
-                Button("去添加") { app.section = .models }
+                Button("去添加") { app.openSettings(.cloud) }
             } else {
                 Text("这个任务对本地模型有点难，要换更强的云端模型重试吗？").font(.callout).foregroundStyle(.secondary)
                 if cloud.count == 1, let m = cloud.first {
