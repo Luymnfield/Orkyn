@@ -86,6 +86,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
     public let workspaces: WorkspaceManager
     public let layout: CorePathLayout
     public let plugins: OrcaPluginManager
+    private let remote: RemoteWorkspace?
 
     public let host: String
     public private(set) var boundPort: UInt16 = 0
@@ -112,7 +113,8 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         db: ToolulaDatabase,
         layout: CorePathLayout = .default,
         host: String = "127.0.0.1",
-        port: UInt16 = defaultPort
+        port: UInt16 = defaultPort,
+        remote: RemoteWorkspace? = nil
     ) {
         self.db = db
         self.layout = layout
@@ -120,6 +122,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         self.plugins = OrcaPluginManager(layout: layout)
         self.host = host.lowercased() == "localhost" ? "127.0.0.1" : host
         self.requestedPort = port
+        self.remote = remote
     }
 
     public static func descriptorURL(layout: CorePathLayout = .default) -> URL {
@@ -217,6 +220,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
             startedAt: startedAt ?? Date(),
             rootPath: layout.root.path
         )
+        if remote != nil { return desc }
         do {
             try writeDescriptor(desc)
         } catch {
@@ -231,7 +235,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
     }
 
     public func stop() {
-        chat.stop()
+        if let remote { remote.stop() } else { chat.stop() }
         listener?.cancel()
         listener = nil
 
@@ -240,7 +244,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         connections.removeAll()
         sseConnections.removeAll()
         isRunning = false
-        removeOwnDescriptor()
+        if remote == nil { removeOwnDescriptor() }
         boundPort = 0
         startedAt = nil
         lock.unlock()
@@ -398,7 +402,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
             if let colon = line.firstIndex(of: ":") {
                 let k = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
                 let v = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-                if ["content-length", "host", "origin"].contains(k), headers[k] != nil {
+                if ["content-length", "host", "origin", "authorization"].contains(k), headers[k] != nil {
                     throw URLError(.badURL)
                 }
                 headers[k] = v
@@ -429,6 +433,25 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         let allowed = ["127.0.0.1", "localhost", "[::1]"].map { "\($0):\(boundPort)" }
         guard allowed.contains(authority), req.headers["origin"].map({ $0 == "http://\(authority)" }) ?? true else {
             sendError(conn: conn, status: "403 Forbidden", message: "Local clients only")
+            return
+        }
+        // A remote listener never exposes local daemon routes or the SSE stream.
+        if let remote {
+            if req.method == "GET", req.path == "/" {
+                sendResponse(conn: conn, status: "200 OK", contentType: "text/html; charset=utf-8",
+                             body: Data(RemoteWorkspace.page.utf8))
+            } else if req.method == "POST", req.path == "/remote", req.headers["content-type"] == "application/json" {
+                do {
+                    let result = try remote.request(req.body, authorization: req.headers["authorization"])
+                    sendResponse(conn: conn, status: "200 OK", contentType: "application/json", body: result)
+                } catch URLError.userAuthenticationRequired {
+                    sendError(conn: conn, status: "401 Unauthorized", message: "Pairing required")
+                } catch {
+                    sendError(conn: conn, status: "409 Conflict", message: "Refresh and check permissions")
+                }
+            } else {
+                sendError(conn: conn, status: "404 Not Found", message: "Not found")
+            }
             return
         }
         if req.method == "OPTIONS" {
@@ -904,6 +927,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
             "HTTP/1.1 \(status)\r\n" +
             "Content-Type: \(contentType)\r\n" +
             "Content-Length: \(body.count)\r\n" +
+            "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff\r\n" +
             "Connection: close\r\n\r\n"
         var payload = Data(headers.utf8)
         payload.append(body)

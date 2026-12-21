@@ -14,7 +14,10 @@ struct PaletteCommand: Identifiable {
 
     /// 搜索打分: 0 = 不匹配。标题开头 > 标题包含 > 关键词/副标题包含 > 字母按顺序出现
     func score(_ query: String) -> Int {
-        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        rank(query.lowercased().trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    fileprivate func rank(_ q: String) -> Int {
         if q.isEmpty { return 1 }
         let t = title.lowercased()
         if t.hasPrefix(q) { return 100 }
@@ -37,11 +40,19 @@ struct PaletteCommand: Identifiable {
 
 enum PaletteSearch {
     static func filter(_ cmds: [PaletteCommand], _ query: String, limit: Int = 60) -> [PaletteCommand] {
-        let scored = cmds.enumerated().compactMap { i, c -> (Int, Int, PaletteCommand)? in
-            let s = c.score(query)
-            return s > 0 ? (s, i, c) : nil
+        guard limit > 0 else { return [] }
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if query.isEmpty { return Array(cmds.prefix(limit)) }
+        // Keep only visible candidates within each rank, preserving the original order of ties.
+        var buckets: [Int: [PaletteCommand]] = [:]
+        for cmd in cmds {
+            let score = cmd.rank(query)
+            if score > 0, (buckets[score]?.count ?? 0) < limit {
+                buckets[score, default: []].append(cmd)
+            }
+            if buckets[100]?.count == limit { break }
         }
-        return scored.sorted { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 < $1.1 }.prefix(limit).map(\.2)
+        return Array(buckets.keys.sorted(by: >).flatMap { buckets[$0] ?? [] }.prefix(limit))
     }
 }
 
@@ -90,8 +101,10 @@ struct CommandPalette: View {
                        title: String(localized: "搜索文件内容"), subtitle: "⌥⌘F", keywords: "find in files search") {
             WorkbenchState.shared.requestFileSearch(.content)
         })
-        c.append(.init(id: "requests", kind: .page, icon: "tray.full", title: String(localized: "待处理"),
-                       keywords: "needs you approval credit 审批 余额") { app.showRequests = true })
+        for command in WorkspaceCommand.allCases {
+            c.append(.init(id: command.id, kind: .page, icon: command.icon, title: command.title,
+                           subtitle: command.shortcut, keywords: command.keywords) { command.perform(app) })
+        }
         if let tree = workbench.selectedWorktree, workbench.projects.contains(where: { $0.id == tree.projectId && $0.kind == .git }) {
             c.append(.init(id: "github", kind: .page, icon: "point.3.connected.trianglepath.dotted",
                            title: "GitHub", subtitle: tree.name, keywords: "PR Issues Actions CI") {
@@ -141,6 +154,7 @@ struct CommandPalette: View {
             })
         }
         for conv in chat.conversations where !conv.messages.isEmpty {
+            if query.isEmpty && c.count >= 60 { break }
             let title = conv.title.isEmpty ? String(localized: "新对话") : conv.title
             c.append(.init(id: "conv-\(conv.id)", kind: .conversation, icon: "bubble.left", title: title,
                            subtitle: conv.updated.formatted(date: .abbreviated, time: .shortened),

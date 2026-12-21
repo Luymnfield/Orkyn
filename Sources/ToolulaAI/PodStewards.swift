@@ -119,7 +119,7 @@ struct QuotaKeeperSheet: View {
                     Text("当前额度").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
                     Button { usage.refresh(force: true) } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(.plain).foregroundStyle(PelorusTheme.tertiary).help(Text("刷新用量"))
+                        .buttonStyle(.plain).foregroundStyle(PelorusTheme.tertiary).accessibilityLabel(Text("刷新用量")).help(Text("刷新用量"))
                 }
                 if readings.isEmpty {
                     Text("暂无额度数据。Claude 和 Antigravity 需要 Orca 记录的用量文件，Codex 读取本机会话日志。")

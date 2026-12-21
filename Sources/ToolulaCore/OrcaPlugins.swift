@@ -89,6 +89,8 @@ public struct OrcaPluginSettingContribution: Codable, Sendable, Equatable, Ident
 }
 
 public struct OrcaPluginContributes: Codable, Sendable, Equatable {
+    public var themes: [OrcaThemeContribution]?
+    public var terminalThemes: [OrcaThemeContribution]?
     public var panels: [OrcaPluginPanelContribution]?
     public var settings: [OrcaPluginSettingContribution]?
 }
@@ -98,6 +100,7 @@ public struct OrcaPluginCapability: Codable, Sendable, Equatable {
 }
 
 public struct OrcaPluginManifest: Codable, Sendable, Equatable, Identifiable {
+    public var publisher: String?
     public var manifestVersion: Int
     public var id: String
     public var name: String
@@ -128,6 +131,8 @@ public struct OrcaInstalledPlugin: Codable, Sendable, Equatable, Identifiable {
     public var source: String
     public var enabled: Bool
     public var installedAt: Date
+    public var contentHash: String?
+    public var palettes: [PluginPalette]?
 
     public init(
         manifest: OrcaPluginManifest,
@@ -348,7 +353,7 @@ public final class OrcaPluginManager: @unchecked Sendable {
             return []
         }
         var found: [OrcaInstalledPlugin] = []
-        for dir in entries where dir.hasDirectoryPath {
+        for dir in entries where dir.hasDirectoryPath && !dir.lastPathComponent.hasPrefix(".") {
             if let manifest = try? OrcaPluginManifest.load(from: dir) {
                 found.append(OrcaInstalledPlugin(
                     manifest: manifest,
@@ -388,7 +393,7 @@ public final class OrcaPluginManager: @unchecked Sendable {
             let gitURL = normalizeGitURL(trimmed)
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            proc.arguments = ["clone", "--depth", "1", gitURL, staging.path]
+            proc.arguments = ["clone", "--depth", "1", "--", gitURL, staging.path]
             let errPipe = Pipe()
             proc.standardError = errPipe
             proc.standardOutput = Pipe()
@@ -406,33 +411,67 @@ public final class OrcaPluginManager: @unchecked Sendable {
         } catch {
             throw OrcaPluginError.invalidManifest(error.localizedDescription)
         }
-        guard !manifest.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw OrcaPluginError.invalidManifest("Missing plugin id")
+        return try publish(staging: staging, manifest: manifest, source: trimmed)
+    }
+
+    private func destination(_ id: String) throws -> URL {
+        guard id.wholeMatch(of: #/[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}/#) != nil,
+              id.lowercased() != "registry.json" else {
+            throw OrcaPluginError.invalidManifest("Invalid plugin ID")
         }
+        return pluginsDir.appendingPathComponent(id, isDirectory: true)
+    }
 
-        let dest = pluginsDir.appendingPathComponent(manifest.id, isDirectory: true)
-        if fm.fileExists(atPath: dest.path) {
-            try fm.removeItem(at: dest)
+    // Serialize registry changes across the app and CLI. Downloads happen outside this lock.
+    private func lockRegistry() throws -> FileHandle {
+        try ensureDirectories()
+        let fd = open(pluginsDir.appendingPathComponent(".lock").path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { throw OrcaPluginError.installFailed("Cannot open registry lock") }
+        let lock = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        guard flock(fd, LOCK_EX) == 0 else { throw OrcaPluginError.installFailed("Cannot lock registry") }
+        return lock
+    }
+
+    func publish(staging: URL, manifest: OrcaPluginManifest, source: String,
+                 hash: String? = nil, palettes: [PluginPalette]? = nil) throws -> OrcaInstalledPlugin {
+        let dest = try destination(manifest.id)
+        let lock = try lockRegistry()
+        defer { try? lock.close() }
+        var current = list()
+        let existing = current.first { $0.id == manifest.id }
+        let backup = pluginsDir.appendingPathComponent(".backup-" + UUID().uuidString)
+        let replacing = fm.fileExists(atPath: dest.path)
+        if replacing {
+            guard let existing, existing.installPath == dest.path,
+                  hash == nil || existing.contentHash != nil else {
+                throw OrcaPluginError.installFailed("该位置已有其他来源的插件")
+            }
+            try fm.moveItem(at: dest, to: backup)
         }
-        try fm.moveItem(at: staging, to: dest)
-
-        // Seed default settings if absent
-        seedDefaultSettings(for: manifest)
-
-        let record = OrcaInstalledPlugin(
-            manifest: manifest,
-            installPath: dest.path,
-            source: trimmed,
-            enabled: true,
-            installedAt: Date()
-        )
-        var current = list().filter { $0.id != record.id }
+        var record = OrcaInstalledPlugin(manifest: manifest, installPath: dest.path, source: source,
+                                         enabled: existing?.enabled ?? true)
+        record.contentHash = hash
+        record.palettes = palettes
+        current.removeAll { $0.id == record.id }
         current.append(record)
-        try saveRegistry(current)
+        do {
+            try fm.moveItem(at: staging, to: dest)
+            do { try saveRegistry(current) } catch {
+                try fm.removeItem(at: dest)
+                throw error
+            }
+        } catch {
+            if replacing { try fm.moveItem(at: backup, to: dest) }
+            throw error
+        }
+        if replacing { try? fm.removeItem(at: backup) }
+        seedDefaultSettings(for: manifest)
         return record
     }
 
     public func setEnabled(id: String, enabled: Bool) throws {
+        let lock = try lockRegistry()
+        defer { try? lock.close() }
         var current = list()
         guard let idx = current.firstIndex(where: { $0.id == id }) else {
             throw OrcaPluginError.pluginNotFound(id)
@@ -442,12 +481,20 @@ public final class OrcaPluginManager: @unchecked Sendable {
     }
 
     public func remove(id: String) throws {
-        let dest = pluginsDir.appendingPathComponent(id, isDirectory: true)
-        if fm.fileExists(atPath: dest.path) {
-            try fm.removeItem(at: dest)
+        let dest = try destination(id)
+        let lock = try lockRegistry()
+        defer { try? lock.close() }
+        let current = list()
+        guard current.contains(where: { $0.id == id && $0.installPath == dest.path }) else {
+            throw OrcaPluginError.pluginNotFound(id)
         }
-        let current = list().filter { $0.id != id }
-        try saveRegistry(current)
+        let trash = pluginsDir.appendingPathComponent(".removed-" + UUID().uuidString)
+        try fm.moveItem(at: dest, to: trash)
+        do { try saveRegistry(current.filter { $0.id != id }) } catch {
+            try fm.moveItem(at: trash, to: dest)
+            throw error
+        }
+        try fm.removeItem(at: trash)
     }
 
     private func normalizeGitURL(_ source: String) -> String {
@@ -552,6 +599,7 @@ public enum OrcaWorkerHost {
         input: Data? = nil,
         manager: OrcaPluginManager = .shared
     ) throws -> Data {
+        guard plugin.enabled else { throw OrcaPluginError.workerUnavailable("Plugin disabled") }
         guard plugin.manifest.execution == "trusted-worker" else {
             throw OrcaPluginError.workerUnavailable("Unsupported execution mode: \(plugin.manifest.execution ?? "none")")
         }

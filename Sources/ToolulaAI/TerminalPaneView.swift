@@ -139,9 +139,11 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .weakMemory)
     private weak var session: TerminalSession?
     private var appearance: ColorScheme?
+    private var palette: PluginPalette?
 
-    func updateColors(_ scheme: ColorScheme) {
-        guard appearance != scheme else { return }
+    func updateColors(_ scheme: ColorScheme, palette: PluginPalette? = nil) {
+        guard appearance != scheme || self.palette != palette else { return }
+        self.palette = palette
         appearance = scheme
         let colors: [UInt32] = scheme == .light
             ? [0x202B2E, 0xAD3C46, 0x227354, 0x885508, 0x305F9A, 0x884379, 0x146B76, 0x738386,
@@ -152,7 +154,12 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
             view.nativeBackgroundColor = NSColor(PelorusTheme.canvas).usingColorSpace(.sRGB) ?? .textBackgroundColor
             view.nativeForegroundColor = NSColor(PelorusTheme.ink).usingColorSpace(.sRGB) ?? .textColor
             view.caretColor = NSColor(PelorusTheme.accentText)
-            view.installColors(colors.map { value in
+            let custom = palette?.colors ?? [:]
+            if let bg = custom["background"] { view.nativeBackgroundColor = PluginThemes.color(bg) }
+            if let fg = custom["foreground"] { view.nativeForegroundColor = PluginThemes.color(fg) }
+            if let cursor = custom["cursor"] { view.caretColor = PluginThemes.color(cursor) }
+            let ansi = PluginPalette.ansi.compactMap { custom[$0] }
+            view.installColors((ansi.count == 16 ? ansi : colors).map { value in
                 SwiftTerm.Color(red8: UInt16(value >> 16), green8: UInt16((value >> 8) & 255), blue8: UInt16(value & 255))
             })
         }
@@ -211,6 +218,6 @@ private struct TerminalCanvas: NSViewRepresentable {
     }
 
     func updateNSView(_ view: TerminalView, context: Context) {
-        surface.updateColors(scheme)
+        surface.updateColors(scheme, palette: PluginThemes.shared.active["terminal"])
     }
 }

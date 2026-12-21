@@ -10,6 +10,7 @@ struct BotsBoardView: View {
     @ObservedObject var daemon = DaemonBridge.shared
     @EnvironmentObject var chat: ChatStore
 
+    @Environment(\.openWindow) private var openWindow
     @State private var showCreateSheet = false
     @State private var showPod = false
     @State private var podStart: PodSpecies?
@@ -202,6 +203,9 @@ struct BotsBoardView: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(PelorusTheme.subtle)
                         .font(.callout)
+                }
+                Button { openWindow(id: "market") } label: {
+                    Label("插件市场", systemImage: "puzzlepiece.extension")
                 }
                 Button { podStart = nil; showPod = true } label: {
                     Label("新建 Bot", systemImage: "plus")

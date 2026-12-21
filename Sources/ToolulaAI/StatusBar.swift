@@ -66,7 +66,7 @@ struct StatusBar: View {
                                value: usage.isScanning)
             }
             .buttonStyle(.plain).focusEffectDisabled().foregroundStyle(PelorusTheme.tertiary)
-            .help(Text("刷新用量"))
+            .accessibilityLabel(Text("刷新用量")).help(Text("刷新用量"))
 
             Spacer(minLength: Space.s)
 

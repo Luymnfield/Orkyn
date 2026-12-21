@@ -4,6 +4,8 @@
 #   ./build_app.sh --selftest  自测版 (带 --snapshot 等自测开关) -> build/selftest/Orkyn.app
 set -e
 cd "$(dirname "$0")"
+APP_VERSION=1.5
+BUILD_NUMBER=6
 SELFTEST=0
 [[ "$1" == "--selftest" ]] && SELFTEST=1
 if (( SELFTEST )); then
@@ -22,9 +24,10 @@ cp "$(dirname "$BIN")/toolula" "$APP/Contents/MacOS/toolula"
 cp NOTICE LICENSE "$APP/Contents/Resources/"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/pelorus_icon.png "$APP/Contents/Resources/pelorus_icon.png"
-if [[ -d ../AIPhotoEdit.lrplugin ]]; then
-  cp ../AIPhotoEdit.lrplugin/ai_edit.py "$APP/Contents/Resources/ai_edit.py"
-  mkdir -p "$APP/Contents/Resources/AIPhotoEdit.lrplugin" && cp ../AIPhotoEdit.lrplugin/*.lua ../AIPhotoEdit.lrplugin/ai_edit.py ../AIPhotoEdit.lrplugin/desktop_process.py "$APP/Contents/Resources/AIPhotoEdit.lrplugin/"
+LR_PLUGIN_DIR="${LR_PLUGIN_DIR:-../AIPhotoEdit.lrplugin}"
+if [[ -d "$LR_PLUGIN_DIR" ]]; then
+  cp "$LR_PLUGIN_DIR"/ai_edit.py "$APP/Contents/Resources/ai_edit.py"
+  mkdir -p "$APP/Contents/Resources/AIPhotoEdit.lrplugin" && cp "$LR_PLUGIN_DIR"/*.lua "$LR_PLUGIN_DIR"/ai_edit.py "$LR_PLUGIN_DIR"/desktop_process.py "$APP/Contents/Resources/AIPhotoEdit.lrplugin/"
 fi
 cp Resources/toolula_comfy_launch.py "$APP/Contents/Resources/toolula_comfy_launch.py"
 # 翻译检查: 有没翻译的界面文字时给警告 (不中断编译)
@@ -48,8 +51,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Orkyn</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.4</string>
-  <key>CFBundleVersion</key><string>5</string>
+  <key>CFBundleShortVersionString</key><string>$APP_VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -195,8 +198,8 @@ cat > "$WX/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>com.toolula.ai-photo-edit.widget</string>
   <key>CFBundleExecutable</key><string>ToolulaWidget</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
-  <key>CFBundleShortVersionString</key><string>1.4</string>
-  <key>CFBundleVersion</key><string>5</string>
+  <key>CFBundleShortVersionString</key><string>$APP_VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSExtension</key><dict>
     <key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string>

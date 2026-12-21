@@ -63,6 +63,7 @@ final class AppState: ObservableObject {
         }
     }
 
+    @Published var showGuide = false
     @Published var showRequests = false
     @Published var taskSearch = false
     @Published var showPalette = false
@@ -118,6 +119,10 @@ struct RootView: View {
         .onChange(of: workbench.focusedLeaf.activeTabId) { _, _ in workbench.revealInspector = false }
         .onChange(of: workbench.showFleetBoard) { _, _ in workbench.revealInspector = false }
         .onChange(of: workbench.showBotsBoard) { _, _ in workbench.revealInspector = false }
+        .sheet(isPresented: $app.showGuide) {
+            StartGuide().environmentObject(app)
+                .onAppear { UserDefaults.standard.set(true, forKey: "guideShown") }
+        }
         .sheet(isPresented: $wizard.show) { SetupWizard().environmentObject(app) }
         .sheet(item: $workbench.fileSearch, onDismiss: openPendingFile) { mode in
             if let wt = workbench.selectedWorktree {

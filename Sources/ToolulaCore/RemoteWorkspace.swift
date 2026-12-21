@@ -1,0 +1,184 @@
+import Foundation
+import CryptoKit
+
+/// One explicitly shared workspace. The server and all grants live only for this sharing session.
+public final class RemoteWorkspace: @unchecked Sendable {
+    public struct Device: Identifiable, Sendable {
+        public let id: UUID
+        public let name: String
+        fileprivate var sequence = 0
+    }
+
+    private let lock = NSLock()
+    private let db: ToolulaDatabase
+    private let worktree: String
+    private let session: UUID?
+    private let terminal: TerminalSession?
+    private let writable: Bool
+    private var grants = [Data: Device]()
+    private var invitation: (code: String, expires: Date, attempts: Int)?
+
+    public init(db: ToolulaDatabase, worktree: String, session: UUID?, terminal: TerminalSession?, writable: Bool) throws {
+        guard session != nil || terminal != nil,
+              terminal == nil || terminal?.worktreeId == worktree,
+              try session.map({ try db.agentSession(id: $0, worktreeId: worktree) != nil }) ?? true
+        else { throw AgentRunError.wrongSession }
+        self.db = db
+        self.worktree = worktree
+        self.session = session
+        self.terminal = terminal
+        self.writable = writable
+    }
+
+    public var devices: [Device] {
+        lock.withLock { grants.values.sorted { $0.id.uuidString < $1.id.uuidString } }
+    }
+
+    public func invite() -> String {
+        lock.withLock {
+            let code = String(Int.random(in: 1_000_000_000...9_999_999_999))
+            invitation = (code, Date().addingTimeInterval(120), 5)
+            return code
+        }
+    }
+
+    public var currentCode: String? {
+        lock.withLock {
+            guard let invitation, invitation.expires > Date() else { return nil }
+            return invitation.code
+        }
+    }
+
+    public func revoke(_ id: UUID) {
+        lock.withLock { grants = grants.filter { $0.value.id != id } }
+    }
+
+    func stop() {
+        lock.withLock { grants.removeAll(); invitation = nil }
+    }
+
+    struct Request: Decodable {
+        let action: String
+        let code, name, text: String?
+        let sequence: Int?
+        let review: UUID?
+        let allow: Bool?
+    }
+
+    struct Snapshot: Encodable {
+        let sequence: Int
+        let writable: Bool
+        let title: String?
+        let busy: Bool
+        let entries: [AgentEntry]
+        let reviews: [AgentRuntime.Review]
+        let terminal: String?
+        let running: Bool
+    }
+
+    private func digest(_ token: String) -> Data { Data(SHA256.hash(data: Data(token.utf8))) }
+
+    func request(_ body: Data, authorization: String?) throws -> Data {
+        guard body.count <= 64 * 1024 else { throw URLError(.badURL) }
+        let input = try JSONDecoder().decode(Request.self, from: body)
+        let encoder = JSONEncoder()
+        return try lock.withLock {
+            if input.action == "pair" {
+                guard let pending = invitation, pending.expires > Date(), grants.count < 8,
+                      let name = input.name, !name.isEmpty, name.count <= 40 else {
+                    throw URLError(.userAuthenticationRequired)
+                }
+                if input.code != pending.code {
+                    invitation = pending.attempts > 1 ? (pending.code, pending.expires, pending.attempts - 1) : nil
+                    throw URLError(.userAuthenticationRequired)
+                }
+                invitation = nil
+                let token = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0).base64EncodedString() }
+                grants[digest("Bearer " + token)] = Device(id: UUID(), name: name)
+                return try encoder.encode(["token": token])
+            }
+
+            let key = digest(authorization ?? "")
+            guard var device = grants[key] else { throw URLError(.userAuthenticationRequired) }
+            let runtime = AgentRuntime(store: db)
+            func conversation() throws -> AgentSession? {
+                guard let session else { return nil }
+                guard let found = try db.agentSession(id: session, worktreeId: worktree) else {
+                    throw AgentRunError.wrongSession
+                }
+                return found
+            }
+            func reviews() throws -> [AgentRuntime.Review] {
+                guard let session else { return [] }
+                return try runtime.reviews().filter { $0.sessionId == session }
+            }
+
+            if input.action != "sync" {
+                guard writable, let seq = input.sequence, seq > 0 else { throw URLError(.noPermissionsToReadFile) }
+                // A lost response can be retried, but can never inject a second command or approval.
+                if seq <= device.sequence { return try encoder.encode(["sequence": device.sequence]) }
+                guard seq == device.sequence + 1 else { throw AgentRunError.wrongSession }
+                switch input.action {
+                case "decide":
+                    guard let id = input.review, let allow = input.allow,
+                          try conversation() != nil, try reviews().contains(where: { $0.id == id })
+                    else { throw AgentRunError.wrongSession }
+                    try runtime.decide(id, allow: allow)
+                case "send":
+                    guard let current = try conversation(), let prompt = input.text else { throw AgentRunError.wrongSession }
+                    _ = try runtime.submit(current, prompt: prompt)
+                case "write":
+                    guard let terminal, terminal.info.running, let line = input.text,
+                          !line.isEmpty, line.utf8.count <= 4096,
+                          line.rangeOfCharacter(from: .controlCharacters) == nil else { throw AgentRunError.wrongSession }
+                    terminal.write(line, enter: true)
+                case "interrupt":
+                    guard let terminal, terminal.info.running else { throw AgentRunError.wrongSession }
+                    terminal.interrupt()
+                default: throw URLError(.badURL)
+                }
+                device.sequence = seq
+                grants[key] = device
+                return try encoder.encode(["sequence": seq])
+            }
+            let current = try conversation()
+            let entries = (current?.entries ?? []).suffix(60).map { entry in
+                var copy = entry
+                copy.text = String(entry.text.suffix(6000))
+                copy.detail = ""
+                return copy
+            }
+            return try encoder.encode(Snapshot(sequence: device.sequence, writable: writable, title: current?.title,
+                                               busy: current?.busy ?? false, entries: entries, reviews: reviews(),
+                                               terminal: terminal.map { String(($0.screenText ?? $0.fullText()).suffix(16000)) },
+                                               running: terminal?.info.running ?? false))
+        }
+    }
+}
+
+public struct SSHWorkspace: Sendable, Codable, Equatable {
+    public let destination: String
+    public let port: Int?
+    public let directory: String
+
+    public init(destination: String, port: Int?, directory: String) throws {
+        guard destination.wholeMatch(of: #/([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*/#) != nil,
+              (1...65535).contains(port ?? 22),
+              directory.isEmpty || (directory.hasPrefix("/") && directory.rangeOfCharacter(from: .controlCharacters) == nil)
+        else { throw URLError(.badURL) }
+        self.destination = destination
+        self.port = port
+        self.directory = directory
+    }
+
+    public var arguments: [String] {
+        var result = ["-t", "-o", "ServerAliveInterval=30", "-o", "ForwardAgent=no"]
+        if let port { result += ["-p", String(port)] }
+        result += ["--", destination]
+        if !directory.isEmpty {
+            let quoted = directory.replacingOccurrences(of: "'", with: "'\\''")
+            result.append("cd '\(quoted)' && exec \"$SHELL\" -l")
+        }
+        return result
+    }
+}

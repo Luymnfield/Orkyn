@@ -9426,5 +9426,245 @@
  "可换号": [
   "may switch accounts",
   "darf Konto wechseln"
+ ],
+ "Agent 会话": [
+  "Agent session",
+  "Agent-Sitzung"
+ ],
+ "Orca 官方目录 · %lld 项": [
+  "Official Orca catalog · %lld items",
+  "Orca-Katalog · %lld Einträge"
+ ],
+ "不共享": [
+  "Do not share",
+  "Nicht teilen"
+ ],
+ "为浅色、深色界面和终端分别选择配色。": [
+  "Set separate colors for light mode, dark mode and the terminal.",
+  "Wähle Farben für hellen Modus, dunklen Modus und Terminal."
+ ],
+ "主机或 SSH 别名": [
+  "Host or SSH alias",
+  "Host oder SSH-Alias"
+ ],
+ "从“前往”菜单可随时重新打开。": [
+  "Reopen this guide from the Go menu.",
+  "Über das Menü „Gehe zu“ erneut öffnen."
+ ],
+ "从本机文件夹或 Git 仓库开始。": [
+  "Open a local folder or Git repository.",
+  "Lokalen Ordner oder Git-Repository öffnen."
+ ],
+ "停止共享并撤销所有配对": [
+  "Stop sharing and revoke all devices",
+  "Freigabe beenden und alle Kopplungen aufheben"
+ ],
+ "允许发送消息、审批和操作所选终端": [
+  "Messaging, approvals and terminal control enabled",
+  "Nachrichten, Freigaben und Terminalsteuerung erlaubt"
+ ],
+ "允许手机操作和审批": [
+  "Allow actions and approvals from the phone",
+  "Aktionen und Freigaben vom Telefon erlauben"
+ ],
+ "关机": [
+  "Shut down",
+  "Ausschalten"
+ ],
+ "关闭模拟器？": [
+  "Shut down the simulator?",
+  "Simulator ausschalten?"
+ ],
+ "刷新目录": [
+  "Refresh catalog",
+  "Katalog aktualisieren"
+ ],
+ "卸载": [
+  "Uninstall",
+  "Deinstallieren"
+ ],
+ "卸载插件？": [
+  "Uninstall plugin?",
+  "Plug-in deinstallieren?"
+ ],
+ "只读共享": [
+  "Read-only sharing",
+  "Schreibgeschützte Freigabe"
+ ],
+ "可安装": [
+  "Available",
+  "Verfügbar"
+ ],
+ "在 Xcode 中安装 iOS 运行时，或在 Android Studio 创建设备并安装 platform-tools。": [
+  "Install an iOS runtime in Xcode or create a device in Android Studio and install platform-tools.",
+  "Installiere eine iOS-Laufzeit in Xcode oder erstelle ein Gerät in Android Studio und installiere platform-tools."
+ ],
+ "在手机 SSH 客户端将本地端口转发到 Mac 的同一回环端口，保持隧道连接，再用手机浏览器打开以下地址。": [
+  "In your phone’s SSH client, forward the local port to the same loopback port on the Mac. Keep the tunnel connected and open this address on the phone.",
+  "Leite im SSH-Client deines Telefons den lokalen Port auf denselben Loopback-Port des Mac weiter. Lass den Tunnel offen und öffne diese Adresse auf dem Telefon."
+ ],
+ "已安装 %@": [
+  "Installed %@",
+  "Installiert %@"
+ ],
+ "已安装 · 已停用": [
+  "Installed · Disabled",
+  "Installiert · Deaktiviert"
+ ],
+ "已安装 · 已启用": [
+  "Installed · Enabled",
+  "Installiert · Aktiviert"
+ ],
+ "市场仅安装数据主题，不执行插件代码": [
+  "Only data themes are installed. No plugin code runs.",
+  "Nur Datendesigns werden installiert. Es wird kein Plug-in-Code ausgeführt."
+ ],
+ "应用": [
+  "Apply",
+  "Anwenden"
+ ],
+ "开始共享": [
+  "Start sharing",
+  "Freigabe starten"
+ ],
+ "快速开始": [
+  "Get started",
+  "Erste Schritte"
+ ],
+ "截屏": [
+  "Screenshot",
+  "Bildschirmfoto"
+ ],
+ "手动安装的插件请通过 CLI 或原入口管理。": [
+  "Manage manual installs from the CLI or their original settings.",
+  "Verwalte manuelle Installationen über die CLI oder ihre ursprünglichen Einstellungen."
+ ],
+ "手机配对": [
+  "Pair phone",
+  "Telefon koppeln"
+ ],
+ "打开 SSH 终端": [
+  "Open SSH terminal",
+  "SSH-Terminal öffnen"
+ ],
+ "插件市场": [
+  "Plugin marketplace",
+  "Plug-in-Markt"
+ ],
+ "搜索名称、类别或 ID": [
+  "Search by name, category or ID",
+  "Name, Kategorie oder ID"
+ ],
+ "撤销": [
+  "Revoke",
+  "Widerrufen"
+ ],
+ "操作失败，请检查模拟器状态和开发工具。": [
+  "Action failed. Check the simulator and developer tools.",
+  "Aktion fehlgeschlagen. Prüfe Simulator und Entwicklerwerkzeuge."
+ ],
+ "数据主题": [
+  "Data theme",
+  "Datendesign"
+ ],
+ "暂不支持": [
+  "Unsupported",
+  "Nicht unterstützt"
+ ],
+ "暂不支持此类插件 · %@": [
+  "Unsupported contribution · %@",
+  "Nicht unterstützt · %@"
+ ],
+ "更新到 %@": [
+  "Update to %@",
+  "Auf %@ aktualisieren"
+ ],
+ "有更新": [
+  "Update available",
+  "Update verfügbar"
+ ],
+ "模拟器": [
+  "Simulators",
+  "Simulatoren"
+ ],
+ "欢迎使用 Orkyn": [
+  "Welcome to Orkyn",
+  "Willkommen bei Orkyn"
+ ],
+ "正在读取目录…": [
+  "Loading catalog…",
+  "Katalog wird geladen…"
+ ],
+ "没有匹配的插件": [
+  "No matching plugins",
+  "Keine passenden Plug-ins"
+ ],
+ "没有可用模拟器": [
+  "No simulators available",
+  "Keine Simulatoren verfügbar"
+ ],
+ "生成配对码": [
+  "Generate pairing code",
+  "Kopplungscode erstellen"
+ ],
+ "用 ⌘K 搜索命令、项目和对话。": [
+  "Press ⌘K to find commands, projects and conversations.",
+  "Mit ⌘K findest du Befehle, Projekte und Unterhaltungen."
+ ],
+ "界面配色随深浅模式生效。终端配色独立设置。": [
+  "App themes follow light and dark mode. Terminal colors are independent.",
+  "App-Designs folgen dem hellen und dunklen Modus. Terminalfarben sind unabhängig."
+ ],
+ "登录和主机验证由系统 SSH 处理。目录留空时使用默认目录。文件树与 Git 仍指向本地工作区。": [
+  "System SSH handles login and host verification. Leave the directory blank to use the default. Files and Git stay local.",
+  "System-SSH übernimmt Anmeldung und Hostprüfung. Lass das Verzeichnis für den Standard leer. Dateien und Git bleiben lokal."
+ ],
+ "移除 %@ 和配色，保留插件设置。": [
+  "Remove %@ and its themes? Settings will be kept.",
+  "%@ und zugehörige Designs entfernen? Einstellungen bleiben erhalten."
+ ],
+ "端口": [
+  "Port",
+  "Port"
+ ],
+ "类型": [
+  "Type",
+  "Typ"
+ ],
+ "请选择工作区": [
+  "Select a workspace",
+  "Arbeitsbereich auswählen"
+ ],
+ "远程与设备": [
+  "Remote & Devices",
+  "Remote und Geräte"
+ ],
+ "远程目录": [
+  "Remote directory",
+  "Remote-Verzeichnis"
+ ],
+ "连接方式": [
+  "Connection",
+  "Verbindung"
+ ],
+ "选择本地模型、对话引擎和创作工具。": [
+  "Choose local models, chat engines and creative tools.",
+  "Wähle lokale Modelle, Chat-Engines und Kreativwerkzeuge."
+ ],
+ "配对码两分钟内有效，仅可使用一次。": [
+  "Use this code once within two minutes.",
+  "Dieser Code ist einmalig zwei Minuten lang gültig."
+ ],
+ "配对设备能读取所选会话和终端的近期内容。允许操作后，设备可以发送请求、批准工具调用，并在所选终端运行命令。关闭此窗口即停止共享。": [
+  "Paired devices can read recent messages and terminal output. With control enabled, they can send requests, approve tools and run commands in the selected terminal. Closing this window stops sharing.",
+  "Gekoppelte Geräte sehen aktuelle Nachrichten und Terminalausgaben. Mit Steuerung können sie Anfragen senden, Werkzeuge genehmigen und Befehle im gewählten Terminal ausführen. Schließen beendet die Freigabe."
+ ],
+ "安装": [
+  "Install",
+  "Installieren"
+ ],
+ "停用": [
+  "Disable",
+  "Deaktivieren"
  ]
 }

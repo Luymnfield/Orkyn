@@ -98,7 +98,7 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 **验收**　用户可从任务跳到代码、终端或浏览器，选中元素或代码行交给 Agent，检查 Diff、提交并追踪 CI。
 
-## Phase 9 · Bots 和插件生态
+## Phase 9 · Bots 和插件生态（本地验收通过）
 
 ### 9.1 Bot 持久化记忆（本地验收）
 
@@ -112,17 +112,19 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 [使用说明](../README.md#bot-delegation) · [核心测试](../Tests/ToolulaCoreTests/BotRuntimeTests.swift) · [后台与界面联调](../scripts/check_bot_delegation.py)
 
-### 9.3 外部消息与插件
+### 9.3 外部消息与插件（本地验收）
 
 **GitHub 评论触发（本地验收）**　在 Bots 页面的“GitHub 触发”中为仓库设置允许的账号。GitHub 评论以 `/orkyn` 开头时，会向绑定该仓库的 CLI Bot 提出请求。配置后，该仓库的所有事件都必须带有效签名。重复投递、名单外账号和缺少命令的评论都不会创建请求。每项请求需在“待处理”中确认。批准、重试和执行前都会重新检查名单与连接器。结果先生成回复草稿，由用户发布到原 Issue 或 PR。发布结果不确定时需先到 GitHub 核对。自动发布需按仓库开启。通过 `gh webhook forward` 接收事件，网关无需公开地址。
 
 [使用说明](../README.md#github-comment-triggers) · [核心测试](../Tests/ToolulaCoreTests/GitHubTriggerTests.swift) · [网关与界面联调](../scripts/check_github_trigger.py)
 
-**Slack 与 Discord 触发（本地验收）**　在 Bots 页面的“Slack / Discord”中保存令牌，并为频道设置允许的成员。Orkyn 通过 Slack Socket Mode 和 Discord Gateway 主动连接，不需要公网地址；令牌保存在钥匙串。成员发送以 `!orkyn` 开头的消息时，会向绑定该频道的 CLI Bot 提出请求。机器人消息、编辑、名单外成员和缺少命令的消息都不会创建请求，每个频道最多积压 20 条待确认请求。已配置的频道拒绝本地 Webhook 注入。每项请求需在“待处理”中确认，批准、重试和执行前都会重新检查名单与连接器。结果先生成回复草稿，由用户回复到原讨论串；发布结果不确定时需先到频道核对。自动回复需按频道开启。[回归测试](../Tests/ToolulaCoreTests/ChatTriggerTests.swift) 覆盖名单、撤销、重试、回复状态和两种协议的消息解析；[联调脚本](../scripts/check_chat_trigger.py) 在隔离目录中走通完整流程并截图，不连接真实服务。真实工作区与服务器的连接需另行验证。
+**Slack 与 Discord 触发（本地验收）**　在 Bots 页面的“消息触发”中保存令牌，并为频道设置允许的成员。Orkyn 通过 Slack Socket Mode 和 Discord Gateway 主动连接，不需要公网地址；令牌保存在钥匙串。成员发送以 `!orkyn` 开头的消息时，会向绑定该频道的 CLI Bot 提出请求。机器人消息、编辑、名单外成员和缺少命令的消息都不会创建请求，每个频道最多积压 20 条待确认请求。已配置的频道拒绝本地 Webhook 注入。每项请求需在“待处理”中确认，批准、重试和执行前都会重新检查名单与连接器。结果先生成回复草稿，由用户回复到原讨论串；发布结果不确定时需先到频道核对。自动回复需按频道开启。[回归测试](../Tests/ToolulaCoreTests/ChatTriggerTests.swift) 覆盖名单、撤销、重试、回复状态和两种协议的消息解析；[联调脚本](../scripts/check_chat_trigger.py) 在隔离目录中走通完整流程并截图，不连接真实服务。真实工作区与服务器的连接需另行验证。
 
 **Linear 评论触发（本地验收）**　在“消息触发”的 Linear 页保存个人 API 密钥（与 Linear 收件箱共用钥匙串条目），按团队 key 设置允许的成员邮箱。Orkyn 每 30 秒拉取这些团队的新评论，不需要公网地址。以 `!orkyn` 开头的评论会向绑定该团队的 CLI Bot 提出请求，issue 编号和标题作为不可信上下文附上。名单、审批、重试复查和回复状态与 Slack、Discord 相同。回复草稿发布到原评论串。查询字段已对照 Linear 公开 schema 核对；[回归测试](../Tests/ToolulaCoreTests/ChatTriggerTests.swift) 与 [联调脚本](../scripts/check_chat_trigger.py) 覆盖解析、名单和发布路径，真实工作区需另行验证。
 
-**下一步**　扩展 Orca 插件 SDK 兼容性、插件市场，并将多账号和额度切换扩展到更多提供商。
+**插件市场**　从 Bots 或窗口菜单打开。兼容 Orca v2 的 themes、terminalThemes 数据贡献。官方目录实测 46 项，其中 17 个主题包、68 套配色通过逐包校验、安装和卸载。其他类型只展示，保留原有手动 Worker 入口。支持更新、启停、卸载和重启恢复。[使用与验证](../README.md#plugin-marketplace) · [安装测试](../Tests/ToolulaCoreTests/PluginMarketplaceTests.swift) · [界面配色测试](../Tests/ToolulaAITests/PluginThemesTests.swift)
+
+多账号与额度切换已在 [9.4](#94-鲸群本地验收) 扩展到 Codex 和 Claude。
 
 **验收**　受信事件按授权触发指定 Bot，结果回到原线程。无效签名或越权事件不会启动任务。重启后保留记忆和来源记录。
 
@@ -141,19 +143,25 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 **Claude 按额度换号（本地验收）**　同一开关也作用于 Claude：未开启账号管理时，默认 Claude 登录超过上限的任务改用“设置 → Claude”中的账号。按用户排序，跳过停用和余额不足的账号，余额不足时继续换下一个。开启账号管理时，后台任务本来就使用这些账号，不再按默认登录的额度等待。Orkyn 不知道每个备用账号各自的 5 小时与每周额度，换号只依据默认登录的读数。
 
-**下一步**　读取各 Claude 登录自身的额度后再选号，以及退回本地模型。相册管家可监视新照片，并按用户风格批量修图。
+**可选增强**　读取各 Claude 登录自身的额度后再选号，以及退回本地模型。相册管家可监视新照片，并按用户风格批量修图。
 
-## Phase 10 · 远程与移动端
+## Phase 10 · 远程与移动端（本地验收通过）
 
-建立 SSH 工作区和 Orkyn Remote Server，支持设备配对、加密通信、远程终端和 Agent 同步、手机操作与审批，以及 iOS / Android 模拟器控制。
+从工作台的“＋”或“前往 → 远程与设备”进入。SSH 终端按工作区记住主机、端口和远程目录，使用系统 SSH 的认证和主机验证。文件树、Git 和本地 Agent 仍使用本机目录。
 
-**验收**　已配对设备能接续同一会话和审批，断线重连不重复操作，撤销配对后失去访问权。
+Orkyn Remote Server 只监听回环地址，手机通过 SSH 隧道加密传输。手动选择一个原生 Agent 会话、一个终端或两者，默认只读。一次性配对码两分钟有效。打开操作权限后可续聊、审批、拒绝、输入单行命令和中断终端。每台设备的操作序号独立，重连先同步状态。可单独撤销，在关闭窗口、切换工作区或结束共享时撤销所有配对。
 
-## Phase 11 · UI 与产品体验统一
+模拟器面板通过 Xcode simctl 和 Android SDK 管理 iOS 模拟器和 Android 虚拟设备的启动、截屏与关机。本机没有可用的 iOS 运行时和 Android SDK，设备筛选使用模拟数据验证。
 
-以 Orkyn 自有风格统一工作台交互、深浅色和自定义主题、快捷键、命令面板与首次启动引导。完成性能、内存、稳定性与功能回归。
+**验收**　[本地 HTTP 与 PTY 测试](../Tests/ToolulaCoreTests/RemoteWorkspaceTests.swift)覆盖会话隔离、只读限制、重复投递和撤销。[手机端测试](../Tests/ToolulaAITests/RemotePageTests.swift)在 375 点宽的 WebKit 页面完成配对、续聊和拒绝审批。在同一台 Mac 上通过[真实 OpenSSH 转发](../scripts/check_remote.py)复测通过。跨设备网络及真机体验仍需实测。[使用与验证](../README.md#remote-workspaces-and-phone-pairing)
 
-**验收**　覆盖不同窗口尺寸、语言与主题，检查长时间多任务运行和版本升级后的数据完整性。
+## Phase 11 · UI 与产品体验统一（本地验收通过）
+
+首次引导可直接添加项目、选择模型工具或进入插件市场。从“前往”菜单或命令面板可再次打开。设置中可分别恢复浅色、深色、终端默认主题。快捷键、菜单和命令面板共用远程、插件、引导和待处理操作。搜索按匹配等级保留可见候选，同分保持原顺序。空查询只准备首屏所需的对话。
+
+**验收**　[界面测试](../Tests/ToolulaAITests/WorkbenchExperienceTests.swift)覆盖深浅色引导、命令排序和一万项候选集。[布局测试](../Tests/ToolulaAITests/WorkspaceLayoutTests.swift)覆盖紧凑窗口、检查器与分屏。[数据库升级](../Tests/ToolulaCoreTests/DaemonServerTests.swift)覆盖版本 4 到 23 的 Bot 保留。主翻译表已补英、德语，其他语言缺译时使用英文。中文、英文和德文界面已截图检查。市场窗口覆盖 720 × 480 和 900 × 630，远程窗口覆盖 570 × 535 和 660 × 610。
+
+[持续运行测试](../scripts/check_remote_soak.swift)在两个独立终端并行运行 120 秒，共发出 2,014 条命令，每条重复投递一次，未重复执行。测试进程峰值常驻内存约 33 MiB，重开数据库后保留两段会话。这个数字只反映该测试进程。全量回归共 144 项 Core 测试、146 项 App 测试，其中 1 项联网测试单独通过。真实外部账号和长时间生产负载需另行验证。[复现步骤](../README.md#workbench-appearance-and-navigation)
 
 ## 各阶段保留的 Toolula 能力
 

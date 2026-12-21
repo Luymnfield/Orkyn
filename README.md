@@ -429,6 +429,41 @@ toolula chat disconnect --platform discord
 
 Run `swift test --filter ChatTriggerTests` for member lists, commands, revocation, retries, reply states, the Slack and Discord frame parsers and the Linear comment parser and query. After building both app variants, run `python3 scripts/check_chat_trigger.py`. It uses a temporary home where tokens go to a local file, the gateway stays offline and replies are written to `chat-outbox.jsonl`. It feeds messages through the same checks with `toolula chat simulate`, runs the Bot with a stand-in Codex and captures light and dark views in `build/chat-trigger-check/`. It never contacts Slack, Discord or Linear.
 
+## Remote workspaces and phone pairing
+
+Open **Go → Remote & Devices** (⌥⌘R) or choose it in a worktree’s **+** menu.
+
+* **SSH** opens an interactive terminal in the current worktree. Enter a host or SSH configuration alias, optionally a port and an absolute remote path. Orkyn remembers the last target per worktree. OpenSSH handles authentication and host verification. This tab runs commands remotely. The file tree, editor, Git and local Agent working directory remain local.
+* **Pair phone** shares one saved native Agent session, one live terminal, or both. Default access is read-only. Enabling control lets the phone submit turns, approve or decline requests, enter commands and interrupt the selected terminal. A terminal can run arbitrary commands as its user. Only grant control to a trusted device.
+* **Simulators** lists available iOS runtimes and Android virtual devices, with start, screenshot and shutdown controls. Use Xcode and the Android SDK in `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `~/Library/Android/sdk`. After starting an Android virtual device, refresh when it appears in adb. Physical Android devices are excluded.
+
+The Mac must be reachable over SSH. Start sharing and keep the window open. On the phone, connect to that Mac using a trusted SSH client and verify its host key. Forward **127.0.0.1:PORT** on the phone to **127.0.0.1:PORT** on the Mac using the displayed port on both ends. Open the displayed loopback URL in the phone's browser. Enter the one-time pairing code within two minutes. The SSH tunnel encrypts traffic between devices. The HTTP listener is loopback-only, separate from the local Bot gateway. Do not publish it over a network.
+
+The mobile view shows the latest 60 entries (up to 6,000 characters each), the current approval details and recent terminal text. Actions carry a per-device sequence number. After disconnection the page reads the last accepted number before accepting another action. Revoke a device from the Mac to prevent further access. Stopping sharing, changing worktrees or closing the window invalidates all grants. Browser access lasts for the tab session. The phone page is in Simplified Chinese.
+
+Run `swift test --filter 'RemoteWorkspaceTests|RemotePageTests|SimulatorTests'`. For a real OpenSSH tunnel on loopback, run `uv run --no-project --with asyncssh python scripts/check_remote.py` after the test build. This creates a temporary SSH listener with fresh test keys and leaves system Remote Login settings unchanged.
+
+## Workbench appearance and navigation
+
+First launch offers a choice of adding a project, setting up local models or choosing themes. Reopen the guide with **⌥⌘/**. Open the command palette with **⌘K**, search tasks with **⇧⌘K**, review pending requests with **⌥⌘J**, and find shortcuts in Settings. General settings lists active light, dark and terminal themes and offers a reset for each.
+
+Run `swift test --filter 'WorkbenchExperienceTests|WorkspaceLayoutTests|StorageLayoutTests'`, `python3 scripts/check_translations.py` and `python3 scripts/check_a11y.py`. For visual checks, set `ORKYN_PREVIEW_DIR` to an existing directory. Set `TOOLULA_TEST_HOME` to a separate empty directory and `ORKYN_TEST_MARKET=all` to include live catalog and remote window previews. The following macOS test runs two independent PTYs with repeated mobile requests, then reopens the database. Change the final argument to choose a duration in seconds.
+
+```sh
+swift build
+mkdir -p build
+swiftc -parse-as-library -I .build/debug scripts/check_remote_soak.swift .build/debug/ToolulaCore.o .build/debug/SwiftTerm.o -lsqlite3 -o build/remote-soak
+/usr/bin/time -l build/remote-soak 120
+```
+
+## Plugin marketplace
+
+Open **Bots → Plugin marketplace** or press **⌥⌘P**. Browse the [official Orca v2 catalog](https://github.com/stablyai/orca-plugins), filter by category or name, and choose Install. Apply a light and a dark palette independently. Each takes effect in the matching appearance. Terminals have their own palette. Restore defaults, disable, update or uninstall in the Installed tab.
+
+Orkyn supports the UI color tokens and terminal colors in data-only theme packs. Other contributions are listed for discovery. The installer uses the pinned official repository commit and checks the v1 tree SHA-256, publisher, ID, version, capabilities and theme files before replacing the installed version. It trusts the official catalog over HTTPS. Manual CLI installs and the existing model-usage Worker are separate. Only use those paths for code you trust.
+
+Run `swift test --filter 'PluginMarketplaceTests|PluginThemesTests'`. Set `ORKYN_TEST_MARKET=all` for live GitHub checks in a temporary directory.
+
 ## The pod
 
 **New Bot** opens the pod: six ready-made members, each an ordinary Bot with a tuned role, schedule and workspace. You can still edit them after hiring.
@@ -493,7 +528,7 @@ Regression results go to `regress-results/<timestamp>/summary.md`, which is not 
 - `Sources/ToolulaAI/`: the app.
 - `Widget/`: the WidgetKit extension.
 - `Tests/`: the unit tests.
-- The Lightroom plugin lives next to this repository in `../AIPhotoEdit.lrplugin`, which is a separate git repository. `build_app.sh` copies its `ai_edit.py`, `*.lua` and `desktop_process.py` into the app.
+- The Lightroom plugin lives at `$LR_PLUGIN_DIR` (defaults to `../AIPhotoEdit.lrplugin`), which is a separate git repository. `build_app.sh` copies its `ai_edit.py`, `*.lua` and `desktop_process.py` into the app.
 - User data is stored in `~/Toolula/` (the folder keeps its name from before the rename), outside the repository: chats, data, models, engines, exports and logs, each in its own subfolder.
 - Translations live in `Localization/translations.json`. Each key is the original Chinese UI string. `Localization/make_strings.py` generates the `.lproj` folders from it.
 

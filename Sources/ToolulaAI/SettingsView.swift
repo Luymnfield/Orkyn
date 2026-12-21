@@ -59,7 +59,7 @@ struct SettingsView: View {
 
 struct GeneralSettings: View {
     @EnvironmentObject var automations: AutomationStore
-    @State private var appearance = AppAppearance.current
+    @AppStorage("appearance") private var appearance = AppAppearance.system
 
     var body: some View {
         Form {
@@ -67,6 +67,18 @@ struct GeneralSettings: View {
                 ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
             }
             .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
+            Section("插件市场") {
+                ForEach(["light", "dark", "terminal"], id: \.self) { slot in
+                    if let palette = PluginThemes.shared.active[slot] {
+                        HStack {
+                            Label(palette.title, systemImage: palette.terminal ? "terminal" : palette.mode == "dark" ? "moon" : "sun.max")
+                            Spacer()
+                            Button("恢复默认") { PluginThemes.shared.toggle(palette) }
+                        }
+                    }
+                }
+                Button("插件市场") { WindowOpener.open?(id: "market") }
+            }
             Section("语言") {
                 LanguagePicker()
                 Text("支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Français、Español、Português、Русский。AI 默认也用这种语言回答。")
@@ -108,6 +120,12 @@ struct ShortcutSettings: View {
             }
             Section("程序内") {
                 row("命令面板", "⌘K")
+                row("搜索任务…", "⇧⌘K")
+                row("快速打开文件", "⌘P")
+                row("搜索文件内容", "⌥⌘F")
+                ForEach(WorkspaceCommand.allCases) { command in
+                    LabeledContent(command.title) { Text(command.shortcut).monospaced().foregroundStyle(.secondary) }
+                }
                 row("新对话", "⌘N")
                 row("发送消息", "⌘↩")
                 row("切换页面", "⌘1 … ⌘9")

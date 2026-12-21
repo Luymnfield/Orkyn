@@ -1,4 +1,5 @@
 import AppKit
+import ToolulaCore
 import SwiftUI
 import UserNotifications
 
@@ -56,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        PluginThemes.shared.reload(OrcaPluginManager(layout: CoreBridge.shared.layout).list())
         AppAppearance.apply(AppAppearance.current)
         #if TOOLULA_SELFTEST
         applySelfTestFlags()
@@ -151,6 +153,16 @@ struct ToolulaAIApp: App {
         .defaultSize(width: 1440, height: 820)
         .windowStyle(.hiddenTitleBar)
 
+        Window("远程与设备", id: "remote") {
+            RemoteView().environmentObject(app)
+        }
+        .defaultSize(width: 640, height: 610)
+
+        Window("插件市场", id: "market") {
+            PluginMarketView()
+        }
+        .defaultSize(width: 825, height: 600)
+
         // 统一设置 (⌘,)
         SwiftUI.Settings {
             SettingsView()
@@ -214,7 +226,10 @@ struct ToolulaAIApp: App {
                 Button("搜索文件内容") { WorkbenchState.shared.requestFileSearch(.content) }
                     .keyboardShortcut("f", modifiers: [.command, .option])
                 Divider()
-                Button("待处理") { app.showRequests = true }
+                ForEach(WorkspaceCommand.allCases) { command in
+                    Button(command.title) { command.perform(app) }
+                        .keyboardShortcut(KeyEquivalent(command.key), modifiers: [.option, .command])
+                }
                 Button("多 Agent 分配台") { app.section = .workspace; WorkbenchState.shared.showFleetBoard = true }
                     .keyboardShortcut("g", modifiers: [.command, .shift])
                 Button("数字员工 (Bots)") { app.section = .workspace; WorkbenchState.shared.showBotsBoard = true }
@@ -267,7 +282,15 @@ struct ToolulaAIApp: App {
         if BuiltinEngine.installed { BuiltinEngine.writeInfo() }
         Task {
             try? await Task.sleep(for: .seconds(1.5))   // 等模型列表刷新
-            if !SelfTest.isActive { SetupWizardState.shared.showOnLaunchIfNeeded() }
+            guard !SelfTest.isActive else { return }
+            if !UserDefaults.standard.bool(forKey: "guideShown"),
+               !UserDefaults.standard.bool(forKey: "setupShown"),
+               !SetupWizardState.shared.show, !app.showPalette, !app.showRequests,
+               WorkbenchState.shared.projects.isEmpty, chat.conversations.allSatisfy({ $0.messages.isEmpty }) {
+                app.showGuide = true
+            } else if !UserDefaults.standard.bool(forKey: "guideShown") {
+                SetupWizardState.shared.showOnLaunchIfNeeded()
+            }
         }
         automations.start()
         store.refreshTaste()

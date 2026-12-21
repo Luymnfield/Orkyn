@@ -553,6 +553,17 @@ final class WorkbenchState: ObservableObject {
         openTab(WorkspaceTab(title: title, kind: .chat(conversationId: conv.id)), inLeaf: preferredLeaf)
     }
 
+    func openSSH(_ profile: SSHWorkspace) throws {
+        guard let wt = selectedWorktree else { throw AgentRunError.wrongSession }
+        let title = "SSH · " + profile.destination
+        let session = try TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path,
+            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments)
+        terminals = TerminalManager.shared.list(worktreeId: wt.id)
+        showFleetBoard = false
+        showBotsBoard = false
+        openTab(WorkspaceTab(title: title, kind: .terminal(handle: session.handle)))
+    }
+
     func openNewTerminal(command: String? = nil, title: String = "zsh", inLeaf preferredLeaf: UUID? = nil) {
         guard let wt = selectedWorktree else { return }
         do {

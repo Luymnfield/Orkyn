@@ -14,26 +14,26 @@ enum PelorusTheme {
     }
 
     // Dark surfaces step up in lightness so cards separate from the canvas without heavy borders.
-    static let canvas = adaptive(0xF7F5F0, 0x171614)
-    static let sidebar = adaptive(0xEEEAE2, 0x11100E)
-    static let surface = adaptive(0xFFFDF9, 0x22201D)
-    static let surfaceMuted = adaptive(0xF0ECE4, 0x1C1A18)
-    static let surfaceRaised = adaptive(0xFFFDF9, 0x2A2723)
-    static let navSelected = adaptive(0xE2E5EE, 0x262C3A)
-    static let userBubble = adaptive(0xECE8DF, 0x2A2723)
+    static var canvas: Color { PluginThemes.shared.adaptive("--background", 0xF7F5F0, 0x171614) }
+    static var sidebar: Color { PluginThemes.shared.adaptive("--sidebar", 0xEEEAE2, 0x11100E) }
+    static var surface: Color { PluginThemes.shared.adaptive("--card", 0xFFFDF9, 0x22201D) }
+    static var surfaceMuted: Color { PluginThemes.shared.adaptive("--muted", 0xF0ECE4, 0x1C1A18) }
+    static var surfaceRaised: Color { PluginThemes.shared.adaptive("--popover", 0xFFFDF9, 0x2A2723) }
+    static var navSelected: Color { PluginThemes.shared.adaptive("--accent", 0xE2E5EE, 0x262C3A) }
+    static var userBubble: Color { PluginThemes.shared.adaptive("--secondary", 0xECE8DF, 0x2A2723) }
 
-    static let ink = adaptive(0x1F1D19, 0xEDE8DE)
-    static let subtle = adaptive(0x6A6459, 0xA49D90)
+    static var ink: Color { PluginThemes.shared.adaptive("--foreground", 0x1F1D19, 0xEDE8DE) }
+    static var subtle: Color { PluginThemes.shared.adaptive("--muted-foreground", 0x6A6459, 0xA49D90) }
     /// Hints, timestamps and examples. Still readable, clearly below body text.
-    static let tertiary = adaptive(0x756E62, 0x8A8377)
-    static let graphite = ink
-    static let border = ink.opacity(0.11)
-    static let borderStrong = ink.opacity(0.21)
+    static var tertiary: Color { PluginThemes.shared.adaptive("--muted-foreground", 0x756E62, 0x8A8377) }
+    static var graphite: Color { ink }
+    static var border: Color { ink.opacity(0.11) }
+    static var borderStrong: Color { ink.opacity(0.21) }
 
     /// Reserved for primary actions, the current selection and keyboard focus. Information uses ink or subtle.
-    static let accent = adaptive(0x2D4A80, 0x9FB5E6)
-    static let accentText = adaptive(0x2D4A80, 0x9FB5E6)
-    static let onAccent = adaptive(0xFFFDF9, 0x141312)
+    static var accent: Color { PluginThemes.shared.adaptive("--primary", 0x2D4A80, 0x9FB5E6) }
+    static var accentText: Color { PluginThemes.shared.adaptive("--primary", 0x2D4A80, 0x9FB5E6) }
+    static var onAccent: Color { PluginThemes.shared.adaptive("--primary-foreground", 0xFFFDF9, 0x141312) }
     static let disabledFill = adaptive(0xE8E4DB, 0x2C2925)
     static let disabledText = adaptive(0xA39C90, 0x6A645B)
 
@@ -42,8 +42,8 @@ enum PelorusTheme {
     static let amber = adaptive(0x8C5A10, 0xE0B46C)
     static let danger = adaptive(0xB23A32, 0xEE8A80)
     static let removedLine = danger
-    static let sendFill = ink
-    static let sendForeground = canvas
+    static var sendFill: Color { ink }
+    static var sendForeground: Color { canvas }
 
     /// Headings snap to the type scale. Page titles use the serif display face; smaller headings stay sans.
     static func editorialFont(size: CGFloat, weight: Font.Weight = .medium) -> Font {
@@ -67,7 +67,7 @@ enum PelorusTheme {
 }
 
 extension Color {
-    static let toolula = PelorusTheme.accent
+    static var toolula: Color { PelorusTheme.accent }
 }
 
 /// One spacing scale. Values outside it should be rare and deliberate.

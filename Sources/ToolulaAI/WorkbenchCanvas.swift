@@ -558,6 +558,9 @@ private struct AddTabMenu: View {
             Button { workbench.openNewTerminal(inLeaf: leafId) } label: {
                 Label("终端", systemImage: "terminal")
             }
+            Button { WindowOpener.open?(id: "remote") } label: {
+                Label("远程与设备", systemImage: "network")
+            }
             Button { workbench.openBrowserTab(inLeaf: leafId) } label: {
                 Label("浏览器", systemImage: "globe")
             }
