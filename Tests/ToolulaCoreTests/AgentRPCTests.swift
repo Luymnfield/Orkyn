@@ -100,7 +100,7 @@ final class AgentRPCTests: XCTestCase {
         try receive(["method": "item/fileChange/requestApproval", "id": 9,
                      "params": ["threadId": remote, "turnId": "turn", "itemId": "file1"]])
         let review = try XCTUnwrap(runtime.reviews().first)
-        XCTAssertEqual(review.detail, "update one -> new\ndelete two\n\none\n+line\n\ntwo\n-line")
+        XCTAssertEqual(review.detail, "#1  UPDATE  \"one\" → \"new\"\n#2  DELETE  \"two\"\n\n── #1 ──\n+line\n\nMoved to: new\n\n── #2 ──\n-line")
         try runtime.decide(review.id, allow: false)
         try channel.sendDecisions()
         XCTAssertEqual(try reply()["result"] as? [String: String], ["decision": "decline"])

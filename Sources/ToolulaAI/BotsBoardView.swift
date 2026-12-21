@@ -155,14 +155,6 @@ struct BotsBoardView: View {
                     _ = bots.saveBot(bot)
                 }
             }
-            if SelfTest.isActive, CommandLine.arguments.contains("--pod-quota"),
-               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"] {
-                // A stand-in login with the id of the sample account readings; it holds no credentials.
-                let login = URL(fileURLWithPath: home)
-                    .appendingPathComponent("orca-support/codex-accounts/76d2f27b-08f4-477c-af84-8c633d3db85a/home")
-                try? FileManager.default.createDirectory(at: login, withIntermediateDirectories: true)
-                try? "{}".write(to: login.appendingPathComponent("auth.json"), atomically: true, encoding: .utf8)
-            }
             if SelfTest.isActive, CommandLine.arguments.contains("--pod-quota") {
                 quotaBot = bots.bots.first { $0.species == .octopus }
             }
@@ -383,7 +375,7 @@ struct BotsBoardView: View {
             if held > 0 { return String(localized: "\(held) 个定时任务在等额度") }
             let policy = bots.podSettings(QuotaPolicy.self, for: bot) ?? .standard
             let limits = String(localized: "上限 5 小时 \(Int(policy.sessionLimit))% · 每周 \(Int(policy.weeklyLimit))%")
-            return policy.switchAccounts ? limits + " · " + String(localized: "可换号") : limits
+            return limits
         case .manta:
             let folder = bots.podSettings(AlbumSettings.self, for: bot)?.folder ?? ""
             return folder.isEmpty ? String(localized: "还没有选择文件夹") : (folder as NSString).abbreviatingWithTildeInPath

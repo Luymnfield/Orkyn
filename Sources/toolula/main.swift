@@ -102,6 +102,35 @@ private enum ToolulaCLI {
         }
 
         let layout = CorePathLayout.default
+        if cmd == "account" {
+            let profiles = BotProfiles(layout: layout)
+            let parts = args.positionals
+            switch parts.dropFirst().first ?? "list" {
+            case "list":
+                let names = ["default"] + profiles.names()
+                let active = try profiles.active()
+                if args.isJSON {
+                    struct Profile: Encodable { let profile: String; let active: Bool }
+                    printJSON(CLIEnvelope(ok: true, result: names.map { Profile(profile: $0, active: $0 == active) }))
+                }
+                else { for name in names { print(name == active ? "* \(name)" : "  \(name)") } }
+            case "login", "use", "logout":
+                guard parts.count == 3 else { throw CLIError("Usage: toolula account login|use|logout NAME") }
+                if parts[1] == "login" { try profiles.signIn(parts[2]) }
+                else if parts[1] == "logout" { try profiles.signOut(parts[2]) }
+                else { try profiles.select(parts[2]) }
+                print("Codex Bots: \(try profiles.active())")
+            case "claude-status":
+                var data = Data()
+                while data.count <= 262144, let block = try FileHandle.standardInput.read(upToCount: 8192), !block.isEmpty {
+                    data.append(block)
+                }
+                let readings = try ClaudeStatus.record(data, at: layout.cache.appendingPathComponent("claude-status.json"))
+                print(readings.map { "\($0.label) \(Int($0.usedPercent))%" }.joined(separator: " · "))
+            default: throw CLIError("Unknown account command")
+            }
+            return
+        }
         let db = try ToolulaDatabase(layout: layout)
         let manager = WorkspaceManager(store: db, layout: layout)
 
@@ -979,7 +1008,7 @@ private enum ToolulaCLI {
     }
 
     private static func handlePlugin(_ args: ParsedArgs, layout: CorePathLayout, db: ToolulaDatabase) throws {
-        let pm = OrcaPluginManager(layout: layout)
+        let pm = OrkynPluginManager(layout: layout)
         let sub = args.positionals.dropFirst().first ?? "list"
         switch sub {
         case "list":
@@ -1056,7 +1085,7 @@ private enum ToolulaCLI {
                 throw CLIError("Plugin not found: \(id)")
             }
             let inputData = args.options["input"].flatMap { $0.data(using: .utf8) }
-            let out = try OrcaWorkerHost.call(plugin: plugin, method: method, input: inputData, manager: pm)
+            let out = try OrkynWorkerHost.call(plugin: plugin, method: method, input: inputData, manager: pm)
             if let text = String(data: out, encoding: .utf8) {
                 if args.isJSON {
                     print("{\"ok\":true,\"result\":\(text)}")
@@ -1070,13 +1099,13 @@ private enum ToolulaCLI {
             let snapshot: UsageSnapshot
             let source: String
             if let plugin = pm.plugin(id: "model-usage"), plugin.enabled,
-               let live = try? OrcaWorkerHost.fetchUsageSnapshot(plugin: plugin, forceRefresh: refresh, manager: pm) {
+               let live = try? OrkynWorkerHost.fetchUsageSnapshot(plugin: plugin, forceRefresh: refresh, manager: pm) {
                 snapshot = live
                 source = "plugin:\(plugin.id)@\(plugin.manifest.version)"
             } else {
                 let runs = (try? db.listBotRuns(limit: 200)) ?? []
-                let fallbackStats = runs.isEmpty ? nil : OrcaAggregateStats(totalAgentsSpawned: runs.count, totalAgentTimeMs: 0)
-                snapshot = LocalUsageScanner.scan(options: LocalUsageScanOptions(fallbackOrcaStats: fallbackStats))
+                let fallbackStats = runs.isEmpty ? nil : OrkynAggregateStats(totalAgentsSpawned: runs.count, totalAgentTimeMs: 0)
+                snapshot = LocalUsageScanner.scan(options: LocalUsageScanOptions(runtimeStats: fallbackStats))
                 source = "native-scanner"
             }
             if args.isJSON {
@@ -1127,7 +1156,7 @@ private enum ToolulaCLI {
             }
             let tree = try WorkspaceManager(store: db, layout: layout).resolveWorktree(args.requireOption("worktree"))
             let prompt = args.options["prompt"] ?? String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
-            let conversation: AgentSession
+            var conversation: AgentSession
             if let key = args.options["session"] {
                 guard let id = UUID(uuidString: key), let existing = try db.agentSession(id: id, worktreeId: tree.id),
                       existing.provider == provider else { throw AgentRunError.wrongSession }
@@ -1135,6 +1164,12 @@ private enum ToolulaCLI {
             } else {
                 guard !args.flags.contains("session") else { throw CLIError("Missing session UUID.") }
                 conversation = AgentSession(worktreeId: tree.id, provider: provider)
+            }
+            if let model = args.options["model"] {
+                if try db.agentSession(id: conversation.id, worktreeId: tree.id) == nil {
+                    try db.saveAgentSession(conversation)
+                }
+                conversation = try AgentRuntime(store: db).setModel(model, for: conversation)
             }
             let session = try AgentRuntime(store: db).submit(conversation, prompt: prompt,
                 requireApproval: args.flags.contains("require-approval") ? true : nil)
@@ -1449,9 +1484,10 @@ private enum ToolulaCLI {
           chat replies [--all] | reply --run <id> [--post [--checked] | --dismiss]
                                                Slack/Discord channel messages request Bots; review replies in the thread
                                                Manage persistent scheduled & heartbeat Bots
+          account list|login NAME|use NAME|logout NAME|claude-status    Codex Bot profiles and Claude status line
           plugin list|install|inspect|enable|disable|rm|call|usage
-                                               Install & run Orca v2 plugins (e.g. Luymnfield/orca-model-usage)
-          runtime agent-submit --provider claude|codex|gemini --worktree <selector> [--session <uuid>] [--prompt <text>] [--require-approval]
+                                               Install and run trusted Orkyn plugins
+          runtime agent-submit --provider claude|codex|gemini --worktree <selector> [--session <uuid>] [--prompt <text>] [--model <name>] [--require-approval]
           runtime agent-requests
           runtime agent-approve|agent-reject --request <uuid>
           runtime agent-status [--session <uuid>]
@@ -1525,7 +1561,7 @@ private struct AgentContextSchema: Encodable {
             .init(name: "chat replies", summary: "List unpublished replies to Slack and Discord threads"),
             .init(name: "chat reply", summary: "Show, --post (after review) or --dismiss the chat reply for --run"),
             .init(name: "bots connector-add", summary: "Bind a Slack, GitHub, Linear, Discord, or Webhook connector to a Bot"),
-            .init(name: "plugin install", summary: "Install an Orca v2 plugin from GitHub or a local folder"),
+            .init(name: "plugin install", summary: "Install an Orkyn plugin from GitHub or a local folder"),
             .init(name: "plugin usage", summary: "Collect local model/agent token usage across Claude, Antigravity, Gemini & Codex"),
             .init(name: "runtime agent-submit", summary: "Submit a native coding turn with --provider, --worktree and a prompt on stdin"),
             .init(name: "runtime agent-requests", summary: "Show pending native turn and tool approvals"),

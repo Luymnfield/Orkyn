@@ -116,6 +116,9 @@ Open a worktree in the code workspace. Choose **+** and select **Claude Code**, 
 
 - **Chat** displays the response and expandable command, file and tool activity. Stop interrupts the current turn. Check the worktree for partial changes before retrying.
 - **Terminal** becomes available between turns when the CLI supplies a session ID. Review any trust prompts in the terminal. Use `/exit` to return to Chat. Both modes resume the same ID. The Codex terminal requires a CLI with `resume --no-daemon` support so it can release the session when you exit. The local transcript marks the handoff and leaves terminal-only messages in the CLI’s history.
+- **Hand off** (the arrow in the session header) opens a new Codex, Claude Code or Gemini CLI session with a brief in the composer: the original request, the latest instruction, files the session edited, `git status` and the most recent progress, capped at 12,000 characters. Orkyn builds it locally without calling a model. Review or edit it before sending. The other CLI gets only this brief, not the original transcript.
+- **Model** (the chip in the session header) picks a model for this conversation from the next turn: the CLI default, an economy tier (Claude `haiku`, Gemini `flash`), a strong tier (`opus`, `pro`), the models in the local Codex cache, or any name the CLI accepts. The same session continues, so switching to a cheaper model for routine work keeps the context.
+- **+ → Coding session history** also lists **CLI sessions on this Mac**: Claude Code conversations from `~/.claude/projects` and Codex threads from the system login and every registered Codex identity, started in exactly this worktree folder. Selecting one imports prompts, replies and tool calls (not reasoning or tool output) and continues the same session with `--resume`, so the CLI keeps its full context. Codex threads continue in the identity whose home holds them. Long transcripts show the original request and the latest 400 entries. Orkyn never modifies Claude’s files. Selecting an imported session again picks up turns added in a terminal. Avoid running the same session in a terminal and Orkyn at the same time.
 - **+ → Coding session history** reopens a conversation in the current worktree. Orkyn saves prompts, replies, tool excerpts and the session ID in `~/Toolula/Data/toolula-core.sqlite`. Closing a tab or quitting Orkyn leaves submitted Chat turns running in the bundled helper. Reopen the session from history or select a running task in the sidebar. Interactive terminals close on quit. Resuming requires the original CLI session to remain available. See the [Gemini CLI session guide](https://geminicli.com/docs/cli/session-management/) for its session controls.
 
 ### File previews
@@ -183,20 +186,42 @@ GitHub Enterprise hosts and cross-repository draft creation are outside this wor
 
 ### Claude accounts and credit fallback
 
-Open **Settings → Claude** or the accounts button in a Claude Code conversation.
+Open **Settings → Accounts → Claude** or the accounts button in a Claude Code conversation.
 
-1. Choose **Add account**. Give each credential a distinct name. Enter an Anthropic API key, or choose **Claude Code login token** and use a token obtained with [`claude setup-token`](https://code.claude.com/docs/en/authentication) for an account you control. Each key gets its own entry. Use only accounts authorized for the project.
+1. Choose **Add account** and enter an Anthropic API key you are authorized to use. For subscription sign-in use the official CLI and keep managed routing off. Existing login tokens are never used by the managed router. An enabled legacy token blocks managed Claude Code requests until you explicitly disable or remove that entry. Disabling retains its Keychain entry.
 2. Enable the accounts you want to use. The **…** menu can move any account to the front or remove its Keychain entry. Turn on **Use these accounts for Claude Code** for managed native Claude turns, Fleet workers, Claude CLI Bots and new interactive Claude handoffs. With this off, existing CLI authentication continues unchanged.
 3. Optionally enable the separate cloud chat switch. Only API keys participate and only for an existing Anthropic provider using `https://api.anthropic.com/v1`. Claude Code login tokens never participate in cloud chat. Custom gateways and other providers keep their existing credentials.
-4. Enable **Switch accounts automatically when credits run out** only if you consent to sending the request and its context to each eligible account and charging it for work. The three switches start off. macOS may ask you to allow Keychain access for the app or the bundled helper.
+4. Enable **Use the next API key when credit runs out** only if you consent to sending the request and its context to each eligible account and charging it for work. The three switches start off. macOS may ask you to allow Keychain access for the app or the bundled helper.
 
-A confirmed insufficient-credit rejection before generation marks the entry as depleted. With automatic switching enabled, Orkyn tries each eligible account once per attempt in priority order. API keys from one organization may share a balance.
+A confirmed insufficient-credit rejection marks the entry as depleted. With automatic switching enabled, Orkyn tries each eligible account once per attempt in priority order. API keys from one organization may share a balance.
+
+When a key runs out after the turn already did work, Orkyn keeps that progress and continues the same Claude session on the next key with `--resume` and a short instruction to pick up where it stopped. It never restarts the request from scratch. If every key is out, the conversation shows a follow-up turn waiting for credit; background Bots remember the session and resume it the same way. Without a session ID, or with automatic switching off, the turn stops with its progress kept. Send “continue” after adding credit.
 
 If all accounts run out of credit, managed Claude Code turns, Fleet workers and background Claude Bots keep their original job in SQLite and release the worker slot. Each rejected account becomes eligible for that job again after 15 minutes. The original request tests availability and can incur charges when accepted. Orkyn makes no separate balance request. Add a funded account or select **Reactivate** after refilling to resume on the next queue check. You can stop a waiting job. Disabling managed routing or automatic switching suspends automatic resumption.
 
 Keep Orkyn open or run the background scheduler (`toolula runtime watch` or `toolula serve --execute-schedules`). With both closed, the next scheduler start picks up waiting jobs. Regular cloud chat requires a new request after exhausting the list.
 
-Orkyn does not replay a turn after output or tool activity, on a login error, on a rate limit, or on an ambiguous failure. Interactive Claude terminals pick an account at launch and keep it until exit. Shell commands typed manually retain their shell environment. Changes to the switches affect future launches. Orkyn stores the credentials in the local Keychain and passes the selected credential to Claude Code via its environment. Trust the CLI, project and hooks before use. Account names, priority and availability are saved in SQLite. Avoid putting private information in account names.
+Orkyn does not replay a turn on a login error, on a rate limit, or on an ambiguous failure. Interactive Claude terminals pick an account at launch and keep it until exit. Shell commands typed manually retain their shell environment. Changes to the switches affect future launches. Orkyn stores the credentials in the local Keychain and passes the selected credential to Claude Code via its environment. Trust the CLI, project and hooks before use. Account names, priority and availability are saved in SQLite. Avoid putting private information in account names.
+
+### Codex identities and quota switching
+
+**Settings → Accounts → Codex** registers extra Codex logins. Each identity has its own `CODEX_HOME`; the Codex CLI owns authentication. Choose which identity runs Codex Bots.
+
+Turn on **Switch automatically and continue the task** to let Orkyn move work between identities. It applies to Codex Bots and native Codex sessions:
+
+- Before each turn, Orkyn reads each identity's own Codex usage. If the current one has reached the 5-hour limit (90% by default) or weekly limit (98%), the turn runs on the next identity with quota left. Identities without readings are used after those known to have quota.
+- If Codex reports `usage_limit_exceeded` mid-turn, Orkyn marks the identity until its window resets, clones the thread into the next identity's home and finishes the same turn there with `resume`. The clone is copy-on-write on APFS and leaves the original untouched.
+- A thread whose context is above the resume limit (50K tokens by default) continues from a locally built handoff brief in a new thread instead. Replaying the whole thread on an account without its prompt cache costs far more input tokens. The brief calls no model.
+
+If the next identity cannot resume the moved thread, Orkyn retries once from a brief. If every identity is out, the turn stops with its progress kept. The pod's quota steward judges scheduled runs by the selected identity and does not hold a run that already switched. [Integration check](scripts/check_codex_switching.py) uses the real Codex CLI with two local model fixtures.
+
+### Gemini accounts
+
+**Settings → Accounts → Gemini** adds named Gemini CLI logins, each with its own `GEMINI_CLI_HOME` (Gemini CLI 0.68 or later). **Add and sign in in Terminal** opens Terminal with that home; choose Google sign-in there. Native Gemini sessions, terminals and Gemini Bots use the selected login. A quota error marks the login for an hour and continues the turn on the next login from a local brief, because Gemini sessions stay in the home that created them.
+
+### Handoff between assistants
+
+**Settings → Accounts → Handoff** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Fleet workers never hand off.
 
 ### Supervisor plans and isolated workers
 
@@ -307,7 +332,7 @@ Orkyn sends no approval for an unsupported form. Continue interactively in Termi
 
 The local database contains prompts and pending tool inputs, which can include sensitive content. The approval commands are intended for the local user who owns the database. They are separate from the webhook API.
 
-Orkyn adapts Claude permission presentation, control-character handling, Gemini ACP routing and Codex patch presentation from [Orca at 7bdb4c9](https://github.com/stablyai/orca/tree/7bdb4c9cd6a7d04bd64c5d421a24a43a3079dbc2). The [third-party notice](NOTICE) includes the original MIT license and is bundled in the app.
+Orkyn implements tool approval with [Codex App Server](https://developers.openai.com/codex/app-server/), [Claude permissions](https://code.claude.com/docs/en/agent-sdk/permissions) and [ACP tool calls](https://agentclientprotocol.com/protocol/tool-calls). Display filtering follows [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/). Original input is retained for the provider. A Codex grant lasts one turn. ACP requires an unambiguous single-use choice.
 
 Run the lifecycle checks with a scripted CLI in a temporary directory. The second check restarts an isolated copy of the self-test app and captures its windows in `build/runtime-check`.
 
@@ -447,7 +472,7 @@ Run `swift test --filter 'RemoteWorkspaceTests|RemotePageTests|SimulatorTests'`.
 
 First launch offers a choice of adding a project, setting up local models or choosing themes. Reopen the guide with **⌥⌘/**. Open the command palette with **⌘K**, search tasks with **⇧⌘K**, review pending requests with **⌥⌘J**, and find shortcuts in Settings. General settings lists active light, dark and terminal themes and offers a reset for each.
 
-Run `swift test --filter 'WorkbenchExperienceTests|WorkspaceLayoutTests|StorageLayoutTests'`, `python3 scripts/check_translations.py` and `python3 scripts/check_a11y.py`. For visual checks, set `ORKYN_PREVIEW_DIR` to an existing directory. Set `TOOLULA_TEST_HOME` to a separate empty directory and `ORKYN_TEST_MARKET=all` to include live catalog and remote window previews. The following macOS test runs two independent PTYs with repeated mobile requests, then reopens the database. Change the final argument to choose a duration in seconds.
+Run `swift test --filter 'WorkbenchExperienceTests|WorkspaceLayoutTests|StorageLayoutTests'`, `python3 scripts/check_translations.py` and `python3 scripts/check_a11y.py`. For visual checks, set `ORKYN_PREVIEW_DIR` to an existing directory. Set `TOOLULA_TEST_HOME` to a separate empty directory and `ORKYN_TEST_MARKET=offline` to include offline market, account and remote window previews. The following macOS test runs two independent PTYs with repeated mobile requests, then reopens the database. Change the final argument to choose a duration in seconds.
 
 ```sh
 swift build
@@ -458,11 +483,31 @@ swiftc -parse-as-library -I .build/debug scripts/check_remote_soak.swift .build/
 
 ## Plugin marketplace
 
-Open **Bots → Plugin marketplace** or press **⌥⌘P**. Browse the [official Orca v2 catalog](https://github.com/stablyai/orca-plugins), filter by category or name, and choose Install. Apply a light and a dark palette independently. Each takes effect in the matching appearance. Terminals have their own palette. Restore defaults, disable, update or uninstall in the Installed tab.
+Open **Bots → Plugin marketplace** or press **⌥⌘P**. The offline catalog includes 17 original packs with separate light and dark palettes for the UI and terminal. Import a local JSON theme, review both modes and choose Install. Manage installed themes in the Installed tab. Upgrades keep previous selections. The external catalog and its updates are no longer fetched.
 
-Orkyn supports the UI color tokens and terminal colors in data-only theme packs. Other contributions are listed for discovery. The installer uses the pinned official repository commit and checks the v1 tree SHA-256, publisher, ID, version, capabilities and theme files before replacing the installed version. It trusts the official catalog over HTTPS. Manual CLI installs and the existing model-usage Worker are separate. Only use those paths for code you trust.
+See [Plugin SDK 1](docs/PLUGIN_SDK.md) for a theme example and a trusted local worker. After a debug build, run `python3 scripts/check_independent_runtime.py` with Node installed to check login selection using a fixture, status input and the worker example in an isolated home. Add `--app build/selftest/Orkyn.app` to verify the local bundle and its license files. Run `swift test --filter 'PluginMarketplaceTests|PluginThemesTests'` for local tests.
 
-Run `swift test --filter 'PluginMarketplaceTests|PluginThemesTests'`. Set `ORKYN_TEST_MARKET=all` for live GitHub checks in a temporary directory.
+## Bot profiles and quota sources
+
+**Settings → Accounts → Codex** runs [Codex CLI sign-in](https://developers.openai.com/codex/auth/) locally. Register a profile and explicitly select it for future Codex Bot launches, including queued jobs. The CLI owns its authentication state inside the profile home. Native chats, Fleet and interactive terminals keep their original authentication. The usage scanner shows the selected Bot profile's Codex logs. If a selected profile goes missing its Bot jobs fail rather than using another account.
+
+```sh
+toolula account login studio
+toolula account list
+toolula account use studio
+toolula account use default
+toolula account logout studio
+```
+
+Sign-out runs Codex logout for an inactive profile and unregisters it. It keeps local session history. Reusing the name reuses the same directory under `~/Toolula/BotProfiles`.
+
+For default Claude Code subscription usage, optionally configure the official [status line](https://code.claude.com/docs/en/statusline) to run the bundled command. Preserve any existing status line by forwarding a copy of its JSON input from your own script. Orkyn never edits your CLI settings.
+
+```json
+{"statusLine":{"type":"command","command":"/Applications/Orkyn.app/Contents/MacOS/toolula account claude-status"}}
+```
+
+Orkyn keeps only window percentages and timing metadata in `~/Toolula/Cache/claude-status.json`. Use this feed for one default login only. Without current readings the scheduler does not assume a limit has been reached. Antigravity transcript statistics remain local, with no external quota feed.
 
 ## The pod
 
@@ -479,8 +524,7 @@ Run `swift test --filter 'PluginMarketplaceTests|PluginThemesTests'`. Set `ORKYN
 
 The two local members never call a model in the cloud. Each keeps a logbook of what it decided.
 
-- **Quota Keeper.** Runs started by `cron`, `interval` or `heartbeat` wait while the default account of their tool (Claude, Codex or Antigravity) is at or above its limit: 85% of the 5-hour window and 95% of the weekly window by default. They start once the window resets or drops. Runs you start, retries, and runs from GitHub comments, chat or delegation never wait. Readings come from Orca's usage file and Codex session logs, and a reading older than its window is ignored. Turning the octopus off releases everything.
-  **Switch accounts** is off by default. When it is on and the default Codex login is over its limit, Codex runs use another Codex login that Orca keeps in `codex-accounts/<id>/home`. Orkyn picks the login with the most room, sets `CODEX_HOME` for that run only, and logs the switch. This applies to runs you start too. Orkyn never reads the credentials, and a login without quota readings is never chosen. When no login has room, scheduled runs wait as before. For Claude, when account management is off and the default Claude login is over its limit, runs use the accounts from Settings → Claude, in your order, skipping disabled and depleted ones and moving on when one runs out of credit. When account management is on, background Claude runs already use those accounts, so the default login's quota doesn't hold them.
+- **Quota Keeper.** Scheduled runs (cron, interval, heartbeat) wait when the selected Codex Bot profile or default Claude login reaches a configured threshold. Defaults are 85% of the five-hour window and 95% of the weekly window. Manual runs, message triggers and retries are unaffected. The previous subscription rotation flag is ignored. Managed Claude API billing is independent of the default CLI login. [Configure quota sources](#bot-profiles-and-quota-sources).
 - **Photo Steward.** Reads one folder you choose. It groups photos taken within 10 minutes whose Apple Vision feature prints are close, along with byte-identical files from any date, and suggests keeping the sharpest. **Move out** moves the rest into `Orkyn 待整理/<date>/` inside that folder, with a `moves.json` record. Nothing is deleted, and the last tidy can be undone.
 
 ## Background CLI Bots

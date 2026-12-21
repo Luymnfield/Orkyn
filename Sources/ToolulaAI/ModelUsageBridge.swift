@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import ToolulaCore
 
-/// Drives the Orca `model-usage` (`Luymnfield/orca-model-usage`) plugin host and native UsageSnapshot fallback.
 @MainActor
 final class ModelUsageBridge: ObservableObject {
     static let shared = ModelUsageBridge()
@@ -23,10 +22,9 @@ final class ModelUsageBridge: ObservableObject {
     }
 
     @Published var snapshot: UsageSnapshot?
-    @Published var installedPlugin: OrcaInstalledPlugin?
+    @Published var installedPlugin: OrkynInstalledPlugin?
     @Published var usingPluginWorker = false
     @Published var isScanning = false
-    @Published var isInstallingPlugin = false
     @Published var errorMessage: String?
 
     @Published var activeSubTab: UsageSubTab = .models
@@ -39,10 +37,10 @@ final class ModelUsageBridge: ObservableObject {
     @Published var hasNodeRuntime: Bool = false
 
     private var timer: Timer?
-    private let manager = OrcaPluginManager(layout: CoreBridge.shared.layout)
+    private let manager = OrkynPluginManager(layout: CoreBridge.shared.layout)
 
     private init() {
-        hasNodeRuntime = OrcaWorkerHost.findNodeExecutable() != nil
+        hasNodeRuntime = OrkynWorkerHost.findNodeExecutable() != nil
         reloadPluginMetadata()
     }
 
@@ -68,7 +66,7 @@ final class ModelUsageBridge: ObservableObject {
         let botCount = (try? db?.listBotRuns(limit: 500).count) ?? 0
         let fleetCount = (try? db?.listFleetRuns(limit: 500).count) ?? 0
         let fallbackStats = (botCount + fleetCount) > 0
-            ? OrcaAggregateStats(totalAgentsSpawned: botCount + fleetCount, totalAgentTimeMs: 0)
+            ? OrkynAggregateStats(totalAgentsSpawned: botCount + fleetCount, totalAgentTimeMs: 0)
             : nil
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -78,7 +76,7 @@ final class ModelUsageBridge: ObservableObject {
 
             if let plugin, plugin.enabled, nodeAvailable {
                 do {
-                    nextSnapshot = try OrcaWorkerHost.fetchUsageSnapshot(
+                    nextSnapshot = try OrkynWorkerHost.fetchUsageSnapshot(
                         plugin: plugin,
                         forceRefresh: force,
                         manager: mgr
@@ -91,7 +89,7 @@ final class ModelUsageBridge: ObservableObject {
 
             if nextSnapshot == nil {
                 nextSnapshot = LocalUsageScanner.scan(
-                    options: LocalUsageScanOptions(fallbackOrcaStats: fallbackStats)
+                    options: LocalUsageScanOptions(runtimeStats: fallbackStats)
                 )
             }
 
@@ -101,34 +99,6 @@ final class ModelUsageBridge: ObservableObject {
                 self.usingPluginWorker = usedWorker
                 self.errorMessage = workerErr
                 self.isScanning = false
-            }
-        }
-    }
-
-    func installOfficialPlugin() {
-        guard !isInstallingPlugin else { return }
-        isInstallingPlugin = true
-        errorMessage = nil
-        let mgr = self.manager
-
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            do {
-                let installed = try mgr.install(
-                    source: OrcaPluginManager.defaultModelUsageRepo
-                )
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    self.installedPlugin = installed
-                    self.reloadPluginMetadata()
-                    self.isInstallingPlugin = false
-                    self.refresh(force: true)
-                }
-            } catch {
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    self.errorMessage = error.localizedDescription
-                    self.isInstallingPlugin = false
-                }
             }
         }
     }
@@ -157,7 +127,7 @@ final class ModelUsageBridge: ObservableObject {
         persistSetting(key: "includeCacheInTotal", value: .bool(include))
     }
 
-    private func persistSetting(key: String, value: OrcaJSONValue) {
+    private func persistSetting(key: String, value: OrkynJSONValue) {
         var current = manager.loadSettings(pluginId: Self.pluginId)
         current[key] = value
         try? manager.saveSettings(pluginId: Self.pluginId, values: current)

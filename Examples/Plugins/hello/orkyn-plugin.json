@@ -1,0 +1,14 @@
+{
+  "manifestVersion": 1,
+  "id": "studio.hello",
+  "name": "Hello Orkyn",
+  "version": "1.0",
+  "execution": "trusted-worker",
+  "main": "worker.mjs",
+  "pluginApi": 1,
+  "contributes": {
+    "settings": [
+      {"key":"greeting", "title":"Greeting", "type":"string", "default":"Hello"}
+    ]
+  }
+}

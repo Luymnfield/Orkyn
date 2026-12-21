@@ -168,7 +168,7 @@ private struct UsageChip: View {
             }
             .font(.callout)
             if tool.session == nil && tool.weekly == nil {
-                Text("暂无额度数据。Claude 和 Antigravity 需要 Orca 记录的用量文件。")
+                Text("暂无额度数据。Codex 读取本机会话日志，Claude 需要配置状态栏。")
                     .font(TypeScale.caption).foregroundStyle(PelorusTheme.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }

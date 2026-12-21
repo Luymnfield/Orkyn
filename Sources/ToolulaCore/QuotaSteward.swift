@@ -5,16 +5,17 @@ public protocol QuotaSource: Sendable {
     func readings() -> [QuotaReading]
 }
 
-/// Reads Orca's usage file and Codex session logs, at most once a minute.
+/// Reads Orkyn's status cache and Codex session logs, at most once a minute.
 final class LiveQuotaSource: QuotaSource, @unchecked Sendable {
     private let lock = NSLock()
-    private var cached: (at: Date, value: [QuotaReading])?
+    private var cached: (home: URL, at: Date, value: [QuotaReading])?
 
     func readings() -> [QuotaReading] {
         lock.lock(); defer { lock.unlock() }
-        if let cached, Date().timeIntervalSince(cached.at) < 60 { return cached.value }
-        let value = LocalUsageScanner.quotaReadings()
-        cached = (Date(), value)
+        let options = LocalUsageScanOptions()
+        if let cached, cached.home == options.codexHomeDirectory, Date().timeIntervalSince(cached.at) < 60 { return cached.value }
+        let value = LocalUsageScanner.quotaReadings(options: options)
+        cached = (options.codexHomeDirectory, Date(), value)
         return value
     }
 }
@@ -37,59 +38,16 @@ public enum QuotaSources {
     }
 }
 
-/// A Codex login that Orca keeps in its own `CODEX_HOME`. Orkyn only points Codex at the folder.
-public struct CodexAccount: Sendable, Equatable, Identifiable {
-    public let id: String
-    public let home: String
-    public var short: String { String(id.prefix(8)) }
-}
-
-public enum CodexAccounts {
-    /// `<orca>/codex-accounts/<uuid>/home` folders that hold a login. Credentials are never read.
-    public static func discover(orcaSupport: URL) -> [CodexAccount] {
-        let root = orcaSupport.appendingPathComponent("codex-accounts", isDirectory: true)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        return names.sorted().compactMap { name in
-            guard UUID(uuidString: name) != nil else { return nil }
-            let home = root.appendingPathComponent(name, isDirectory: true).appendingPathComponent("home", isDirectory: true)
-            guard FileManager.default.fileExists(atPath: home.appendingPathComponent("auth.json").path) else { return nil }
-            return CodexAccount(id: name.lowercased(), home: home.path)
-        }
-    }
-
-    /// Same rule as the quota source: the real home reads Orca's folder, a test home its own copy, anything else nothing.
-    public static func automatic(layout: CorePathLayout = .default) -> @Sendable () -> [CodexAccount] {
-        if let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
-            let support = URL(fileURLWithPath: home).appendingPathComponent("orca-support", isDirectory: true)
-            return { discover(orcaSupport: support) }
-        }
-        guard layout.root == CorePathLayout.default.root else { return { [] } }
-        let support = LocalUsageScanOptions().orcaSupportDirectory
-        return { discover(orcaSupport: support) }
-    }
-}
-
 /// The octopus's limits. Scheduled runs wait while a window is above its limit; people never wait.
-/// With `switchAccounts`, Codex runs move to another Orca Codex login that has room instead.
 public struct QuotaPolicy: Codable, Sendable, Equatable {
     public var sessionLimit: Double
     public var weeklyLimit: Double
-    public var switchAccounts: Bool
 
     public static let standard = QuotaPolicy(sessionLimit: 85, weeklyLimit: 95)
 
-    public init(sessionLimit: Double, weeklyLimit: Double, switchAccounts: Bool = false) {
+    public init(sessionLimit: Double, weeklyLimit: Double) {
         self.sessionLimit = sessionLimit
         self.weeklyLimit = weeklyLimit
-        self.switchAccounts = switchAccounts
-    }
-
-    /// Settings saved before account switching existed decode with it off.
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        sessionLimit = try c.decode(Double.self, forKey: .sessionLimit)
-        weeklyLimit = try c.decode(Double.self, forKey: .weeklyLimit)
-        switchAccounts = try c.decodeIfPresent(Bool.self, forKey: .switchAccounts) ?? false
     }
 
     /// Only runs that a clock started can wait. Anything a person or a message asked for runs now.
@@ -118,15 +76,6 @@ public struct QuotaPolicy: Codable, Sendable, Equatable {
     }
 
     public func limit(for reading: QuotaReading) -> Double { Self.isWeekly(reading) ? weeklyLimit : sessionLimit }
-
-    /// The Codex login with the most room, when switching is on. An account without readings is unknown, so never chosen.
-    public func alternate(in readings: [QuotaReading], accounts: [CodexAccount], now: Date) -> CodexAccount? {
-        guard switchAccounts else { return nil }
-        return accounts
-            .map { ($0, Self.current(readings, now: now, account: $0.id)) }
-            .filter { _, windows in !windows.isEmpty && windows.allSatisfy { $0.usedPercent < limit(for: $0) } }
-            .min { $0.1.map(\.usedPercent).max()! < $1.1.map(\.usedPercent).max()! }?.0
-    }
 
     public func blocking(_ runner: AgentRunnerKind, in readings: [QuotaReading], now: Date) -> QuotaReading? {
         guard let tool = Self.tool(runner) else { return nil }
@@ -226,10 +175,6 @@ extension ToolulaDatabase {
         guard inserted > 0 else { return }
         let when = resets.map { " · " + Self.clock(Date(timeIntervalSince1970: $0)) + " 重置" } ?? ""
         try appendPodLog(bot: steward.id, "暂缓 \(bot.name)：\(reading.label) 已用 \(Int(reading.usedPercent.rounded()))%\(when)", at: now)
-    }
-
-    func logAccountSwitch(_ bot: BotRecord, steward: BotRecord, from reading: QuotaReading, to account: String, now: Date) throws {
-        try appendPodLog(bot: steward.id, "换号 \(bot.name)：\(reading.label) 已用 \(Int(reading.usedPercent.rounded()))%，改用 \(account)", at: now)
     }
 
     func releaseQuotaHold(_ run: BotRunRecord, bot: BotRecord, steward: BotRecord?, now: Date) throws {

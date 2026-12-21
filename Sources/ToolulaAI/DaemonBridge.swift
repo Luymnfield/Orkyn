@@ -114,7 +114,7 @@ final class DaemonBridge: ObservableObject {
         recentEvents = (try? db.listConnectorEvents(limit: 20)) ?? []
     }
 
-    func broadcastSSE(event: String, data: [String: OrcaJSONValue] = [:]) {
+    func broadcastSSE(event: String, data: [String: OrkynJSONValue] = [:]) {
         server?.broadcastSSE(event: event, data: data)
     }
 

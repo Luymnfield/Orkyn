@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 import ToolulaCore
 
-/// Drives the Orkyn (Claude x Orca) Workspace/Worktree workbench state.
+/// Drives the Orkyn Workspace/Worktree workbench state.
 @MainActor
 final class WorkbenchState: ObservableObject {
     static let shared = WorkbenchState()
@@ -154,7 +154,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     @Published var inspectorTab: InspectorTab = .changes
-    /// Defaults to `.changes` for Orca-style immediate Git diff/file/terminal visibility; `nil` shows overview launcher.
+    /// Defaults to `.changes` for immediate Git diff/file/terminal visibility; `nil` shows overview launcher.
     @Published var inspectorPanel: InspectorTab? = .changes
     @Published var fileSearch: FileSearchMode?
     @Published var showIgnoredFiles = false
@@ -733,6 +733,10 @@ final class WorkbenchState: ObservableObject {
         try? db.upsertBrowserProfile(profile)
         browserProfiles = (try? db.listBrowserProfiles()) ?? browserProfiles
     }
+}
+
+extension WorkbenchState {
+    func hasAgentTab(_ id: UUID) -> Bool { activeLayout.agentTab(id) != nil }
 }
 
 private extension WorkspacePaneNode {

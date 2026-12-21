@@ -3,74 +3,73 @@ import XCTest
 
 final class PluginMarketplaceTests: XCTestCase {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    var manager: OrcaPluginManager { OrcaPluginManager(layout: CorePathLayout(root: root)) }
+    var manager: OrkynPluginManager { OrkynPluginManager(layout: CorePathLayout(root: root)) }
     override func tearDown() { try? FileManager.default.removeItem(at: root) }
 
-    func testLiveCatalog() async throws {
-        guard let ids = ProcessInfo.processInfo.environment["ORKYN_TEST_MARKET"] else {
-            throw XCTSkip("Set ORKYN_TEST_MARKET to comma-separated official plugin IDs or all")
-        }
+    func testOfflineCatalogAndRoundtrip() async throws {
         let market = PluginMarketplace()
         let catalog = try await market.catalog()
-        let selected = catalog.filter { ids == "all" ? $0.compatible : ids.split(separator: ",").contains(Substring($0.id)) }
-        XCTAssertFalse(selected.isEmpty)
-        for plugin in selected {
-            do {
-                let item = try await market.install(plugin, manager: manager)
-                XCTAssertEqual(manager.plugin(id: item.id)?.palettes, item.palettes)
-                print("Verified", item.id, item.palettes?.count ?? 0)
-                try manager.remove(id: item.id)
-            } catch { XCTFail("\(plugin.id): \(error)") }
-        }
-    }
-}
-
-extension PluginMarketplaceTests {
-    private func fixture(version: String = "1", execution: String = "data", mode: String = "100644",
-                         path: String = "theme.json", mismatched: Bool = false,
-                         capabilities: String = "[]") throws -> PluginMarketplace {
-        let manifest = Data("""
-        {"manifestVersion":2,"id":"orca-test","publisher":"stablyai","version":"\(version)","name":"Test",
-         "execution":"\(execution)","capabilities":\(capabilities),
-         "contributes":{"themes":[{"id":"sky","path":"theme.json","title":"Sky"}]}}
-        """.utf8)
-        let theme = Data(##"{"base":"dark","tokens":{"--background":"#010203","--foreground":"#ffffff"}}"##.utf8)
-        let hash = PluginMarketplace.contentHash(["orca-plugin.json": manifest, "theme.json": theme])
-        let catalog = Data("""
-        {"catalogVersion":2,"owner":"stablyai","plugins":[{"id":"stablyai.orca-test","description":"Example","categories":["themes"],
-         "source":{"kind":"git","url":"https://github.com/stablyai/orca-plugins.git","path":"plugins/test"},
-         "releases":[{"version":"\(version)","name":"Test","execution":"\(execution)","contributes":[{"kind":"themes"}],
-         "commit":"\(String(repeating:"a", count:40))","contentHash":"\(mismatched ? String(repeating:"b", count:64) : hash)"}]}]}
-        """.utf8)
-        let tree = Data("""
-        {"truncated":false,"tree":[{"path":"plugins/test/orca-plugin.json","type":"blob","mode":"100644","size":\(manifest.count)},
-          {"path":"plugins/test/\(path)","type":"blob","mode":"\(mode)","size":\(theme.count)}]}
-        """.utf8)
-        return PluginMarketplace { url, _ in
-            if url.host == "api.github.com" { return tree }
-            switch url.lastPathComponent {
-            case "orca-catalog.json": return catalog
-            case "orca-plugin.json": return manifest
-            case "theme.json": return theme
-            default: throw URLError(.badURL)
-            }
+        XCTAssertEqual(Set(catalog.map(\.id)).count, 17)
+        for theme in catalog {
+            let item = try await market.install(theme, manager: manager)
+            XCTAssertEqual(item.palettes?.count, 4)
+            XCTAssertEqual(manager.plugin(id: item.id)?.palettes, item.palettes)
+            XCTAssertEqual(try OrkynPluginManifest.load(from: URL(fileURLWithPath: item.installPath)), item.manifest)
+            XCTAssertThrowsError(try MarketPlugin(theme.bytes))
         }
     }
 
-    private func install(_ market: PluginMarketplace) async throws -> OrcaInstalledPlugin {
-        let plugins = try await market.catalog()
-        return try await market.install(XCTUnwrap(plugins.first), manager: manager)
+    func testImportSDKExampleAndPreservePreviouslyInstalledPalette() async throws {
+        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Examples/Plugins/harbor.json")
+        let older = manager.pluginsDir.appendingPathComponent("legacy.night")
+        try FileManager.default.createDirectory(at: older, withIntermediateDirectories: true)
+        let previous = """
+        [{"manifest":{"manifestVersion":2,"id":"legacy.night","name":"Night","version":"2"},
+          "installPath":"\(older.path)","enabled":true,"source":"previous","installedAt":"2026-10-10T00:00:00Z",
+          "contentHash":"legacy","palettes":[{"id":"legacy.night/app/blue","title":"Blue",
+          "mode":"dark","terminal":false,"colors":{"--background":255}}]}]
+        """
+        try Data(previous.utf8).write(to: manager.registryURL)
+        let market = PluginMarketplace()
+        let imported = try market.readTheme(path)
+        let item = try await market.install(imported, manager: manager)
+        XCTAssertEqual(item.id, "studio.harbor")
+        XCTAssertEqual(item.palettes?.count, 4)
+        XCTAssertEqual(manager.plugin(id: "legacy.night")?.palettes?.first?.colors["--background"], 255)
+        try manager.remove(id: item.id)
+        XCTAssertEqual(manager.list().first?.contentHash, "legacy")
     }
 
-    func testTreeFramingAndDirectoryOrder() {
-        let files = ["a.json": Data("123".utf8), "a/b": Data("abc".utf8)]
-        XCTAssertEqual(PluginMarketplace.contentHash(files), "b122d819108fcb63c632a167e3fd26e57a58c4daa67a44f15fb013b2330e481c")
+    func testImportedDataCannotDeclareExecutableBehavior() async throws {
+        let body = String(decoding: try fixture().bytes, as: UTF8.self)
+        let text = #"{"main":"worker.js","execution":"trusted-worker","# + body.dropFirst()
+        let plugin = try MarketPlugin(Data(text.utf8))
+        let item = try await install(plugin)
+        XCTAssertEqual(item.manifest.execution, "data")
+        XCTAssertNil(item.manifest.main)
+        XCTAssertEqual(item.contentHash, try fixture().contentHash)
+        XCTAssertThrowsError(try OrkynWorkerHost.call(plugin: item, method: "test", manager: manager))
+    }
+
+    private func fixture(version: String = "1") throws -> MarketPlugin {
+        let json = """
+        {"format":1,"id":"local.test","name":"Rain","license":"MIT","version":"\(version)",
+        "light":{"background":"#010203","foreground":"#101010","surface":"#dddddd","accent":"#ff7777"},
+        "dark":{"background":"#111111","foreground":"#efefef","surface":"#212121","accent":"#335599"}}
+        """
+        return try MarketPlugin(Data(json.utf8))
+    }
+
+    private func install(_ plugin: MarketPlugin) async throws -> OrkynInstalledPlugin {
+        try await PluginMarketplace().install(plugin, manager: manager)
     }
 
     func testInstallUpgradeAndUninstall() async throws {
         let first = try await install(fixture())
         XCTAssertEqual(first.palettes?.first?.colors["--background"], 0x010203)
-        XCTAssertEqual(first.id, "stablyai.orca-test")
+        XCTAssertEqual(first.id, "local.test")
         try manager.setEnabled(id: first.id, enabled: false)
         let next = try await install(fixture(version: "2"))
         XCTAssertFalse(next.enabled)
@@ -84,13 +83,12 @@ extension PluginMarketplaceTests {
 
     func testRejectUnsupportedOrInvalidUpdatesAndKeepInstallation() async throws {
         let first = try await install(fixture())
-        for invalid in try [fixture(execution: "trusted-worker"), fixture(mode: "120000"),
-                            fixture(path: "../theme.json"), fixture(mismatched: true),
-                            fixture(capabilities: #"[{"kind":"network"}]"#)] {
-            do {
-                _ = try await install(invalid)
-                XCTFail("Accepted invalid plugin")
-            } catch is OrcaPluginError {}
+        let json = String(decoding: try fixture().bytes, as: UTF8.self)
+        for invalid in [json.replacingOccurrences(of: "local.test", with: "../bad"),
+                        json.replacingOccurrences(of: "#010203", with: "invalid"),
+                        json.replacingOccurrences(of: "local.test", with: "orkyn.test"),
+                        json + String(repeating: " ", count: 65537)] {
+            XCTAssertThrowsError(try MarketPlugin(Data(invalid.utf8)))
             XCTAssertEqual(manager.list().first?.contentHash, first.contentHash)
             XCTAssertTrue(FileManager.default.fileExists(atPath: first.installPath + "/theme.json"))
         }
@@ -104,12 +102,20 @@ extension PluginMarketplaceTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let json = #"{"manifestVersion":2,"id":"model-usage","name":"Usage","version":"1","execution":"trusted-worker","main":"worker.js"}"#
         try Data(json.utf8).write(to: dir.appendingPathComponent("orca-plugin.json"))
+        XCTAssertThrowsError(try manager.install(source: dir.path))
+        try Data(json.utf8).write(to: dir.appendingPathComponent("orkyn-plugin.json"))
         let old = try manager.install(source: dir.path)
+        let native = URL(fileURLWithPath: old.installPath).appendingPathComponent("orkyn-plugin.json")
+        try FileManager.default.removeItem(at: native)
+        XCTAssertThrowsError(try OrkynWorkerHost.call(plugin: old, method: "test", manager: manager)) {
+            XCTAssertTrue($0.localizedDescription.contains("orkyn-plugin.json"))
+        }
+        XCTAssertThrowsError(try OrkynWorkerHost.fetchUsageSnapshot(plugin: old, forceRefresh: false, manager: manager))
         try manager.setEnabled(id: old.id, enabled: false)
         _ = try await install(fixture())
         let restored = try XCTUnwrap(manager.plugin(id: old.id))
         XCTAssertFalse(restored.enabled)
-        XCTAssertThrowsError(try OrcaWorkerHost.call(plugin: restored, method: "test", manager: manager)) {
+        XCTAssertThrowsError(try OrkynWorkerHost.call(plugin: restored, method: "test", manager: manager)) {
             XCTAssertTrue($0.localizedDescription.contains("disabled"))
         }
         XCTAssertEqual(manager.list().count, 2)

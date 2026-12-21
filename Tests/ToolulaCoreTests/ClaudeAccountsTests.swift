@@ -21,26 +21,30 @@ final class ClaudeAccountsTests: XCTestCase {
         tree = try XCTUnwrap(db.listWorktrees(projectId: project.id).first)
         pool = ClaudeAccounts(db, vault: vault)
         try pool.add(label: "One", kind: .api, secret: "first-fixture")
-        try pool.add(label: "Two", kind: .login, secret: "second-fixture")
+        try pool.add(label: "Two", kind: .api, secret: "second-fixture")
         try pool.add(label: "Three", kind: .api, secret: "third-fixture")
     }
 
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: layout.root) }
 
     func testOptInKeyIsolationAndPersistentRecovery() throws {
+        XCTAssertThrowsError(try pool.add(label: "unsupported", kind: .login, secret: "test"))
+        try db.db.run("UPDATE claude_accounts SET kind='login' WHERE label='Two'")
         XCTAssertTrue(try pool.candidates().isEmpty)
         var policy = try pool.routing()
         policy.managed = true
         policy.cloud = true
         try pool.save(policy)
         let items = try pool.list()
+        XCTAssertThrowsError(try pool.candidates(), "An upgrade must never silently bill an alternate key")
+        try pool.enable(items[1].id, false)
         XCTAssertEqual(try pool.candidates(), [items[0]])
         try pool.setDepleted(items[0].id, true)
         XCTAssertThrowsError(try pool.candidates())
         policy.automatic = true
         try pool.save(policy)
         let other = ClaudeAccounts(try ToolulaDatabase(layout: layout), vault: vault)
-        XCTAssertEqual(try other.candidates().map(\.label), ["Two", "Three"])
+        XCTAssertEqual(try other.candidates().map(\.label), ["Three"])
         XCTAssertEqual(try other.candidates(cloud: true).map(\.label), ["Three"])
         XCTAssertThrowsError(try pool.credential(for: items[1], cloud: true))
         try other.setDepleted(items[0].id, false)
@@ -50,13 +54,14 @@ final class ClaudeAccountsTests: XCTestCase {
         try pool.enable(items[2].id, false)
         try pool.remove(items[0].id)
         XCTAssertThrowsError(try pool.candidates(cloud: true))
-        XCTAssertEqual(try pool.candidates().map(\.label), ["Two"])
+        XCTAssertThrowsError(try pool.candidates())
+        try pool.enable(items[2].id, true)
         XCTAssertThrowsError(try pool.add(label: "TWO", kind: .api, secret: "test"))
         var env = ["ANTHROPIC_AUTH_TOKEN": "unrelated", "ANTHROPIC_API_KEY": "unrelated", "ANTHROPIC_BASE_URL": "http://example.org"]
         ClaudeAccounts.merge(try pool.terminalEnvironment(), into: &env)
         XCTAssertNil(env["ANTHROPIC_AUTH_TOKEN"])
-        XCTAssertNil(env["ANTHROPIC_API_KEY"])
-        XCTAssertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "second-fixture")
+        XCTAssertEqual(env["ANTHROPIC_API_KEY"], "third-fixture")
+        XCTAssertNil(env["CLAUDE_CODE_OAUTH_TOKEN"])
         XCTAssertEqual(env["ANTHROPIC_BASE_URL"], "https://api.anthropic.com")
     }
 
@@ -72,7 +77,7 @@ final class ClaudeAccountsTests: XCTestCase {
         set -eu
         read -r line
         if [ "${ANTHROPIC_API_KEY:-}" = first-fixture ]; then echo A >> launches
-        elif [ "${CLAUDE_CODE_OAUTH_TOKEN:-}" = second-fixture ]; then echo B >> launches
+        elif [ "${ANTHROPIC_API_KEY:-}" = second-fixture ]; then echo B >> launches
         elif [ "${ANTHROPIC_API_KEY:-}" = third-fixture ]; then echo C >> launches
         else exit 2; fi
         \(script)
@@ -133,6 +138,31 @@ final class ClaudeAccountsTests: XCTestCase {
         XCTAssertEqual(try pool.candidates().map(\.label), ["Two"])
     }
 
+    /// Every key is out. With relay on, the work continues in the next CLI instead of waiting for credit.
+    func testExhaustionRelaysToNextAssistantWhenEnabled() async throws {
+        var relay = AgentRelay()
+        relay.enabled = true
+        relay.order = [.claude, .codex, .gemini]
+        try relay.save(layout)
+        let session = try await run("""
+        echo '{"type":"system","subtype":"init","session_id":"\(UUID())"}'
+        echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t","name":"Edit","input":{"file_path":"a.swift"}}]}}'
+        echo '{"type":"result","is_error":true,"result":"Credit balance is too low","usage":{"input_tokens":5,"output_tokens":5}}'
+        exit 1
+        """)
+        XCTAssertEqual(launches, "A\nB\nC\n")
+        let marker = try XCTUnwrap(session.entries.last)
+        let (agent, id) = try XCTUnwrap(AgentRelay.relayed(marker))
+        XCTAssertEqual(agent, .codex)
+        XCTAssertFalse(session.entries.contains { $0.kind == .failure })
+        XCTAssertFalse(session.busy)
+        let next = try XCTUnwrap(db.agentSession(id: id, worktreeId: tree.id))
+        XCTAssertEqual(next.provider, .codex)
+        let brief = try XCTUnwrap(next.entries.first { $0.kind == .user }).text
+        XCTAssertTrue(brief.contains("demo"), "The brief carries the original request")
+        XCTAssertTrue(brief.contains("a.swift"), "and the files already edited")
+    }
+
     func testCancellationAndOptOutWhileWaiting() async throws {
         let session = try await run("echo '\(rejected)'\nexit 1", waiting: true)
         let runtime = AgentRuntime(store: db, vault: vault)
@@ -158,8 +188,104 @@ final class ClaudeAccountsTests: XCTestCase {
         """)
         XCTAssertEqual(result.entries.map(\.kind), [.user, .tool, .failure])
         XCTAssertEqual(launches, "A\n")
+        // Without a session ID there is nothing to resume. The key is still known to be empty.
+        XCTAssertEqual(try pool.list().first?.depleted, true)
+        try pool.setDepleted(pool.list()[0].id, false)
         _ = try await run("echo '\(rejected)'\nexit 1", automatic: false)
         XCTAssertEqual(launches, "A\nA\n")
+    }
+
+    private func drained(_ remote: UUID) -> String {
+        """
+        echo '{"type":"system","subtype":"init","session_id":"\(remote)"}'
+        echo '{"type":"assistant","session_id":"\(remote)","message":{"content":[{"type":"tool_use","id":"t1","name":"Edit"}]}}'
+        echo '{"type":"result","session_id":"\(remote)","is_error":true,"result":"Credit balance is too low","usage":{"input_tokens":9,"output_tokens":4}}'
+        exit 1
+        """
+    }
+
+    /// A key runs out after a tool call. The next key resumes the same session instead of starting over.
+    func testMidTurnExhaustionContinuesSameSessionWithNextAccount() async throws {
+        let remote = UUID()
+        let result = try await run("""
+        if [ "${ANTHROPIC_API_KEY:-}" = first-fixture ]; then
+        \(drained(remote))
+        fi
+        echo "$*" > args
+        echo "$line" > prompt
+        echo '{"type":"system","subtype":"init","session_id":"\(remote)"}'
+        echo '{"type":"result","is_error":false,"result":"finished"}'
+        """)
+        XCTAssertEqual(launches, "A\nB\n")
+        XCTAssertEqual(result.entries.map(\.kind), [.user, .tool, .assistant])
+        XCTAssertEqual(result.entries.last?.text, "finished")
+        XCTAssertEqual(result.remoteID, remote)
+        XCTAssertEqual(result.claudeAccount, "Two")
+        let args = try String(contentsOf: layout.root.appendingPathComponent("args"), encoding: .utf8)
+        XCTAssertTrue(args.contains("--resume \(remote.uuidString.lowercased())"))
+        let prompt = try String(contentsOf: layout.root.appendingPathComponent("prompt"), encoding: .utf8)
+        XCTAssertTrue(prompt.contains("切换账号"))
+        XCTAssertEqual(try pool.list().first?.depleted, true)
+    }
+
+    /// Every key runs out mid-turn. Progress stays, and a follow-up turn resumes the session once credit returns.
+    func testMidTurnExhaustionOfAllAccountsParksContinuation() async throws {
+        let remote = UUID()
+        let session = try await run("""
+        if [ ! -f funded ]; then
+        \(drained(remote))
+        fi
+        echo "$*" > args
+        echo '{"type":"system","subtype":"init","session_id":"\(remote)"}'
+        echo '{"type":"result","is_error":false,"result":"finished"}'
+        """, waiting: true)
+        XCTAssertEqual(launches, "A\nB\nC\n")
+        // Each key did one tool call before running out. All of that progress is kept.
+        XCTAssertEqual(session.entries.map(\.kind), [.user, .tool, .tool, .tool, .user])
+        XCTAssertEqual(session.entries.last?.text, ClaudeAccounts.continuation)
+        try Data().write(to: layout.root.appendingPathComponent("funded"))
+        try pool.setDepleted(pool.list()[1].id, false)
+        let runtime = AgentRuntime(store: try ToolulaDatabase(layout: layout), vault: vault)
+        try await runtime.drain(executable: layout.root.appendingPathComponent("fixture").path)
+        XCTAssertTrue(try runtime.active().isEmpty)
+        XCTAssertEqual(launches, "A\nB\nC\nB\n")
+        let done = try XCTUnwrap(db.agentSession(id: session.id, worktreeId: tree.id))
+        XCTAssertEqual(done.entries.map(\.kind), [.user, .tool, .tool, .tool, .user, .assistant])
+        XCTAssertFalse(done.busy)
+        let args = try String(contentsOf: layout.root.appendingPathComponent("args"), encoding: .utf8)
+        XCTAssertTrue(args.contains("--resume \(remote.uuidString.lowercased())"))
+    }
+
+    func testClaudeBotContinuesSessionAfterMidRunExhaustion() throws {
+        let remote = UUID()
+        let path = layout.root.appendingPathComponent("claude")
+        let fixture = """
+        #!/bin/sh
+        set -eu
+        if [ "${ANTHROPIC_API_KEY:-}" = first-fixture ]; then
+          echo A >> launches
+        \(drained(remote))
+        fi
+        echo B >> launches
+        echo "$*" > args
+        echo '{"type":"result","is_error":false,"result":"completed"}'
+        """
+        try fixture.write(to: path, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
+        var policy = try pool.routing()
+        policy.managed = true
+        policy.automatic = true
+        try pool.save(policy)
+        let bot = BotRecord(name: "Check", role: "Test", preamble: "Verify", projectId: tree.projectId,
+                            runner: .claudeCode, workspaceMode: .mainCheckout)
+        try db.upsertBot(bot)
+        let runtime = BotRuntime(store: db, layout: layout, paths: [layout.root.path], vault: vault)
+        _ = try runtime.enqueue(bot: bot.id, prompt: "demo")
+        XCTAssertEqual(try runtime.runNext()?.status, .completed)
+        XCTAssertEqual(launches, "A\nB\n")
+        let args = try String(contentsOf: layout.root.appendingPathComponent("args"), encoding: .utf8)
+        XCTAssertTrue(args.hasPrefix("--resume \(remote.uuidString.lowercased()) -p "))
+        XCTAssertTrue(args.contains("切换账号"))
     }
 
     func testClaudeBotRetriesOnlyInitialRejectionAndKeepsOneResult() throws {
@@ -242,7 +368,7 @@ final class ClaudeAccountsTests: XCTestCase {
     }
 
     /// The default login is over its 5-hour limit. With switching on, the octopus moves runs to Settings accounts.
-    func testOctopusMovesRunsOffAFullDefaultLogin() throws {
+    func testOctopusWaitsForDefaultLoginWithoutUsingManagedAccounts() throws {
         let script = layout.root.appendingPathComponent("claude")
         try """
         #!/bin/sh
@@ -269,19 +395,11 @@ final class ClaudeAccountsTests: XCTestCase {
         let waiting = try runtime.enqueue(bot: bot.id, reason: "cron")
         XCTAssertNil(try runtime.runNext())
 
-        // Switching on: it runs on the first usable account, even though routing is unmanaged.
-        try db.savePodSettings(QuotaPolicy(sessionLimit: 85, weeklyLimit: 95, switchAccounts: true), bot: octopus.id)
         XCTAssertFalse(try pool.routing().managed)
-        XCTAssertEqual(try runtime.runNext()?.id, waiting.id)
-        XCTAssertEqual(try db.botRun(id: waiting.id)?.status, .completed)
-        XCTAssertEqual(used(), "second-fixture\n", "Depleted accounts are skipped")
-        XCTAssertTrue(try db.podLog(bot: octopus.id)[0].text.contains("Claude · Two"))
-
-        // Below the limit the default login is used, as before.
+        XCTAssertEqual(used(), "")
         quota.value[0].usedPercent = 20
-        _ = try runtime.enqueue(bot: bot.id, reason: "cron")
-        XCTAssertEqual(try runtime.runNext()?.status, .completed)
-        XCTAssertEqual(used(), "second-fixture\n\n")
+        XCTAssertEqual(try runtime.runNext()?.id, waiting.id)
+        XCTAssertEqual(used(), "\n")
 
         // Managed routing already uses Settings accounts, so the default login's quota holds nothing.
         quota.value[0].usedPercent = 99

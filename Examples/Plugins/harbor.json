@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "studio.harbor",
+  "name": "Harbor",
+  "version": "1.0",
+  "license": "Apache-2.0",
+  "light": {
+    "background": "#FCFAF4",
+    "foreground": "#1D3239",
+    "accent": "#006674",
+    "surface": "#E7EFEF"
+  },
+  "dark": {
+    "background": "#17272F",
+    "foreground": "#F0EBE0",
+    "accent": "#7BD4DC",
+    "surface": "#253940"
+  }
+}

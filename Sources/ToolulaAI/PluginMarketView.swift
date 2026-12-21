@@ -5,23 +5,23 @@ struct PluginMarketView: View {
     private enum Filter: String, CaseIterable {
         case available = "可安装", installed = "已安装", all = "全部"
     }
-    private let manager = OrcaPluginManager(layout: CoreBridge.shared.layout)
+    private let manager = OrkynPluginManager(layout: CoreBridge.shared.layout)
     private let market = PluginMarketplace()
     private let themes = PluginThemes.shared
     @State private var catalog = [MarketPlugin]()
-    @State private var installed = [OrcaInstalledPlugin]()
+    @State private var installed = [OrkynInstalledPlugin]()
     @State private var filter = Filter.available
     @State private var query = ""
     @State private var selection: String?
     @State private var busy = false
     @State private var error: String?
-    @State private var removing: OrcaInstalledPlugin?
+    @State private var removing: OrkynInstalledPlugin?
 
     private var ids: [String] {
         let list: [String]
         switch filter {
-        case .available: list = catalog.filter(\.compatible).map(\.id)
-        case .all: list = catalog.map(\.id)
+        case .available: list = catalog.map(\.id)
+        case .all: list = catalog.map(\.id) + installed.map(\.id).filter { entry($0) == nil }
         case .installed: list = installed.map(\.id)
         }
         return list.filter { id in
@@ -31,8 +31,8 @@ struct PluginMarketView: View {
     }
 
     private func entry(_ id: String) -> MarketPlugin? { catalog.first { $0.id == id } }
-    private func local(_ id: String) -> OrcaInstalledPlugin? { installed.first { $0.id == id } }
-    private func name(_ id: String) -> String { entry(id)?.latest?.name ?? local(id)?.manifest.name ?? id }
+    private func local(_ id: String) -> OrkynInstalledPlugin? { installed.first { $0.id == id } }
+    private func name(_ id: String) -> String { entry(id)?.name ?? local(id)?.manifest.name ?? id }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,6 +42,20 @@ struct PluginMarketView: View {
                 Picker("类型", selection: $filter) {
                     ForEach(Filter.allCases, id: \.self) { Text($0.rawValue.locKey).tag($0) }
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 245)
+                Button("导入主题…") {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.json]
+                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    do {
+                        let theme = try market.readTheme(url)
+                        catalog.removeAll { $0.id == theme.id }
+                        catalog.insert(theme, at: 0)
+                        filter = .available
+                        query = ""
+                        selection = theme.id
+                        error = nil
+                    } catch { self.error = error.localizedDescription }
+                }.disabled(busy)
                 Button { Task { await refresh() } } label: {
                     Image(systemName: "arrow.clockwise")
                 }.accessibilityLabel(Text("刷新目录")).help("刷新目录").disabled(busy)
@@ -78,7 +92,7 @@ struct PluginMarketView: View {
                 if let error {
                     Text(error).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).lineLimit(3)
                 } else {
-                    Text("Orca 官方目录 · \(ids.count) 项")
+                    Text("Orkyn 离线目录 · \(ids.count) 项")
                     Spacer()
                     Text("市场仅安装数据主题，不执行插件代码")
                 }
@@ -101,18 +115,17 @@ struct PluginMarketView: View {
 
     private func marketRow(_ id: String) -> some View {
         let selected = selection == id
-        let preview = entry(id)?.latest?.themePreview?.first
+        let colors = entry(id)?.palettes.first?.colors
         return Button { selection = id } label: {
             HStack(spacing: 10) {
-                if let preview, let bg = PluginPalette.rgb(preview.background),
-                   let accent = PluginPalette.rgb(preview.accent) {
+                if let bg = colors?["--background"], let accent = colors?["--primary"] {
                     Image(systemName: "textformat")
                         .foregroundStyle(Color(nsColor: PluginThemes.color(accent)))
                         .frame(width: 30, height: 30)
                         .background(Color(nsColor: PluginThemes.color(bg)), in: RoundedRectangle(cornerRadius: 7))
                         .overlay(RoundedRectangle(cornerRadius: 7).stroke(PelorusTheme.border))
                 } else {
-                    Image(systemName: entry(id)?.compatible == true ? "terminal" : "puzzlepiece.extension")
+                    Image(systemName: entry(id) != nil ? "terminal" : "puzzlepiece.extension")
                         .frame(width: 30, height: 30)
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -131,43 +144,39 @@ struct PluginMarketView: View {
 
     private func status(_ id: String) -> LocalizedStringKey {
         if let item = local(id) {
-            if let hash = item.contentHash, let next = entry(id)?.latest, next.contentHash != hash { return "有更新" }
+            if let hash = item.contentHash, let next = entry(id), next.contentHash != hash { return "有更新" }
             return item.enabled ? "已安装 · 已启用" : "已安装 · 已停用"
         }
-        return entry(id)?.compatible == true ? "数据主题" : "暂不支持"
+        return "数据主题"
     }
 
     @ViewBuilder private func detail(_ id: String) -> some View {
-        let plugin = entry(id)
-        let release = plugin?.latest
         let item = local(id)
         VStack(alignment: .leading, spacing: 16) {
             Text(name(id)).font(TypeScale.display)
             Text(id).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-            Text(plugin?.description ?? item?.manifest.description ?? "").fixedSize(horizontal: false, vertical: true)
-            if let release {
-                Text([release.version, release.license, release.execution, String(release.commit.prefix(10))]
-                    .compactMap { $0 }.joined(separator: "   ·   ")).font(.caption).foregroundStyle(.secondary)
-            }
-            if let plugin, plugin.compatible, let release {
-                if let preview = release.themePreview?.first,
-                   let bg = PluginPalette.rgb(preview.background), let fg = PluginPalette.rgb(preview.foreground),
-                   let accent = PluginPalette.rgb(preview.accent) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label(preview.label, systemImage: "paintpalette").font(.headline)
-                        Text("let ocean = \"Orkyn\"").font(.system(.body, design: .monospaced))
-                            .foregroundStyle(Color(nsColor: PluginThemes.color(accent)))
-                    }.foregroundStyle(Color(nsColor: PluginThemes.color(fg)))
-                        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(nsColor: PluginThemes.color(bg)), in: RoundedRectangle(cornerRadius: 12))
+            if let release = entry(id) {
+                Text([release.version, release.license, String(release.contentHash.prefix(10))]
+                    .joined(separator: "   ·   ")).font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    ForEach(release.palettes.filter { !$0.terminal }) { palette in
+                        if let bg = palette.colors["--background"], let fg = palette.colors["--foreground"],
+                           let accent = palette.colors["--primary"] {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text(palette.title).font(.headline)
+                                Text("let sea = \"Orkyn\"").font(.system(.caption, design: .monospaced))
+                                    .foregroundStyle(Color(nsColor: PluginThemes.color(accent)))
+                            }.foregroundStyle(Color(nsColor: PluginThemes.color(fg)))
+                                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color(nsColor: PluginThemes.color(bg)), in: RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
                 }
                 if item == nil || (item?.contentHash != nil && item?.contentHash != release.contentHash) {
                     Button(item == nil ? "安装" : "更新到 \(release.version)") {
-                        Task { await install(plugin) }
+                        Task { await install(release) }
                     }.buttonStyle(.pelorusPrimary).disabled(busy)
                 }
-            } else if let plugin {
-                Text("暂不支持此类插件 · \(plugin.categories.joined(separator: " / "))").foregroundStyle(.secondary)
             }
             if let item {
                 Divider()

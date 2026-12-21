@@ -268,7 +268,9 @@ public enum CLIAgentDiscovery {
             "\(home)/.npm-global/bin",
             "\(home)/.volta/bin",
             "\(home)/.bun/bin",
-            "/usr/bin"
+            "/usr/bin",
+            "/Applications/Codex.app/Contents/Resources",
+            "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin"
         ]
         var seen = Set<String>()
         return (envPaths + extra).filter { !$0.isEmpty && seen.insert($0).inserted }

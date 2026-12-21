@@ -27,9 +27,9 @@ public struct PelorusDaemonDescriptor: Codable, Sendable, Equatable {
 public struct DaemonEventPayload: Codable, Sendable {
     public var event: String
     public var timestamp: Date
-    public var data: [String: OrcaJSONValue]
+    public var data: [String: OrkynJSONValue]
 
-    public init(event: String, timestamp: Date = Date(), data: [String: OrcaJSONValue] = [:]) {
+    public init(event: String, timestamp: Date = Date(), data: [String: OrkynJSONValue] = [:]) {
         self.event = event
         self.timestamp = timestamp
         self.data = data
@@ -85,7 +85,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
     public let db: ToolulaDatabase
     public let workspaces: WorkspaceManager
     public let layout: CorePathLayout
-    public let plugins: OrcaPluginManager
+    public let plugins: OrkynPluginManager
     private let remote: RemoteWorkspace?
 
     public let host: String
@@ -119,7 +119,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         self.db = db
         self.layout = layout
         self.workspaces = WorkspaceManager(store: db, layout: layout)
-        self.plugins = OrcaPluginManager(layout: layout)
+        self.plugins = OrkynPluginManager(layout: layout)
         self.host = host.lowercased() == "localhost" ? "127.0.0.1" : host
         self.requestedPort = port
         self.remote = remote
@@ -259,7 +259,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         return sseConnections.count
     }
 
-    public func broadcastSSE(event: String, data: [String: OrcaJSONValue] = [:]) {
+    public func broadcastSSE(event: String, data: [String: OrkynJSONValue] = [:]) {
         guard let frame = eventFrame(event: event, data: data) else { return }
         lock.lock()
         let conns = Array(sseConnections.values)
@@ -271,7 +271,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
         }
     }
 
-    private func eventFrame(event: String, data: [String: OrcaJSONValue]) -> Data? {
+    private func eventFrame(event: String, data: [String: OrkynJSONValue]) -> Data? {
         let payload = DaemonEventPayload(event: event, data: data)
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
@@ -537,7 +537,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
                 let refresh = req.query["refresh"] == "1"
                 let snap: UsageSnapshot
                 if let p = plugins.plugin(id: "model-usage"), p.enabled,
-                   let live = try? OrcaWorkerHost.fetchUsageSnapshot(plugin: p, forceRefresh: refresh, manager: plugins) {
+                   let live = try? OrkynWorkerHost.fetchUsageSnapshot(plugin: p, forceRefresh: refresh, manager: plugins) {
                     snap = live
                 } else {
                     snap = LocalUsageScanner.scan()

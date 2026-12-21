@@ -420,8 +420,8 @@ extension AppDelegate {
                 }
                 if let wt = wb.selectedWorktree {
                     wb.setWorktreeStatus(wt, status: .working)
-                    wb.setWorktreeComment(wt, comment: "Claude × Orca 三栏工作台联调中")
-                    try? Data("# Orkyn\n\nClaude × Orca Agent Workbench.\n".utf8).write(to: URL(fileURLWithPath: wt.path).appendingPathComponent("README.md"))
+                    wb.setWorktreeComment(wt, comment: "Orkyn 三栏工作台联调中")
+                    try? Data("# Orkyn\n\nOrkyn Agent Workbench.\n".utf8).write(to: URL(fileURLWithPath: wt.path).appendingPathComponent("README.md"))
                     try? Data("新修图预设：胶片高光柔和，保留肤质纹理。\n".utf8).write(to: URL(fileURLWithPath: wt.path).appendingPathComponent("ORKYN.md"))
                     let heroOnly = args.contains("--demo-hero")
                     var conv = Conversation(model: ModelManager.shared.chatModel)
@@ -480,7 +480,7 @@ extension AppDelegate {
                             AgentEntry(.user, "检查当前分支的改动，告诉我提交前还要做什么。"),
                             AgentEntry(.assistant, "我会先核对工作区状态，再检查文档差异。"),
                             AgentEntry(.tool, "git status --short", detail: " M README.md\n?? ORKYN.md", succeeded: true),
-                            AgentEntry(.tool, "git diff -- README.md", detail: "+ Claude × Orca Agent Workbench.", succeeded: true),
+                            AgentEntry(.tool, "git diff -- README.md", detail: "+ Orkyn Agent Workbench.", succeeded: true),
                             AgentEntry(.assistant, "README.md 新增了工作台介绍，ORKYN.md 还没有加入版本控制。\n\n提交前请确认 ORKYN.md 里的本地预设是否应该与团队共享。")
                         ]
                         try? CoreBridge.shared.database?.saveAgentSession(session)

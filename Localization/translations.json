@@ -383,10 +383,6 @@
   "Use these accounts for Claude Code",
   "Diese Konten für Claude Code verwenden"
  ],
- "Claude Code 登录令牌": [
-  "Claude Code login token",
-  "Claude-Code-Anmeldetoken"
- ],
  "Claude 余额不足，请充值后恢复账号或选择其他账号。": [
   "Out of Claude credits. Reactivate after adding credits or select another account.",
   "Claude-Guthaben aufgebraucht. Nach dem Aufladen reaktivieren oder ein anderes Konto auswählen."
@@ -1382,10 +1378,6 @@
  "余额不足": [
   "Out of credits",
   "Guthaben aufgebraucht"
- ],
- "余额不足时自动切换": [
-  "Switch accounts automatically when credits run out",
-  "Bei fehlendem Guthaben automatisch wechseln"
  ],
  "作为视频的第一帧": [
   "Use as Video First Frame",
@@ -2419,10 +2411,6 @@
   "Can take actions",
   "Darf handeln"
  ],
- "可添加多个 Claude Code 登录令牌和 API Key。": [
-  "Add multiple Claude Code login tokens and API keys.",
-  "Mehrere Claude-Code-Anmeldetoken und API-Schlüssel hinzufügen."
- ],
  "可用 %@": [
   "%@ free",
   "%@ frei"
@@ -2759,10 +2747,6 @@
   "Search GitHub in browser",
   "GitHub im Browser durchsuchen"
  ],
- "在终端运行 claude setup-token，用相应账号登录。此令牌只用于 Claude Code。": [
-  "Run claude setup-token in Terminal and sign in to the account. This token is only used for Claude Code.",
-  "Im Terminal claude setup-token ausführen und beim gewünschten Konto anmelden. Dieses Token wird nur für Claude Code verwendet."
- ],
  "在网页上点击 %@": [
   "Click %@ on the web page",
   "Auf der Webseite %@ anklicken"
@@ -3011,10 +2995,6 @@
   "Safety Approval",
   "Sicherheitsfreigabe"
  ],
- "安装 Luymnfield/orca-model-usage": [
-  "Install Luymnfield/orca-model-usage",
-  "Luymnfield/orca-model-usage installieren"
- ],
  "安装 MLX 引擎（约 800 MB）…": [
   "Installing MLX engine (about 800 MB)…",
   "MLX-Engine wird installiert (ca. 800 MB)…"
@@ -3030,10 +3010,6 @@
  "安装 Python…": [
   "Installing Python…",
   "Python wird installiert …"
- ],
- "安装 orca-model-usage": [
-  "Install orca-model-usage",
-  "orca-model-usage installieren"
  ],
  "安装命令失败（%@，退出码 %@）：%@": [
   "Install command failed (%@, exit code %@): %@",
@@ -3847,10 +3823,6 @@
   "The selected video model “%@” needs this file; you'll have to download it again to make videos.",
   "Das ausgewählte Videomodell „%@“ braucht diese Datei; zum Erstellen von Videos muss sie erneut geladen werden."
  ],
- "当前通过内置兼容扫描器提供一致统计，也可直接从 GitHub 安装官方 Worker 插件。": [
-  "Using compatible built-in scanner; you can also install the official GitHub worker plugin.",
-  "Integrierter Scanner aktiv; optionales offizielles GitHub-Worker-Plugin installierbar."
- ],
  "当前项目": [
   "Current project",
   "Aktuelles Projekt"
@@ -4578,10 +4550,6 @@
  "操作电脑": [
   "Control Mac",
   "Mac steuern"
- ],
- "支持 Claude Code、Orca / Antigravity、Gemini CLI 与 Codex 本地日志统计。": [
-  "Supports Claude Code, Orca / Antigravity, Gemini CLI, and Codex local logs.",
-  "Unterstützt lokale Logs von Claude Code, Orca / Antigravity, Gemini CLI und Codex."
  ],
  "支持 RAW、JPEG、HEIC，也可以拖入整个文件夹": [
   "RAW, JPEG and HEIC are supported — you can also drop a whole folder",
@@ -5442,10 +5410,6 @@
  "正在回答…": [
   "Answering…",
   "Antwortet…"
- ],
- "正在安装 Luymnfield/orca-model-usage...": [
-  "Installing Luymnfield/orca-model-usage...",
-  "Luymnfield/orca-model-usage wird installiert..."
  ],
  "正在安装...": [
   "Installing...",
@@ -8807,10 +8771,6 @@
   "Tokens today",
   "Tokens heute"
  ],
- "暂无额度数据。Claude 和 Antigravity 需要 Orca 记录的用量文件。": [
-  "No quota data yet. Claude and Antigravity need the usage file recorded by Orca.",
-  "Noch keine Kontingentdaten. Claude und Antigravity benötigen die von Orca erfasste Nutzungsdatei."
- ],
  "重置于 %@": [
   "Resets at %@",
   "Zurückgesetzt um %@"
@@ -9183,10 +9143,6 @@
   "By default, scheduled runs wait once the 5-hour window reaches 85% or the weekly window 95%. You can change this on the card.",
   "Standardmäßig warten geplante Läufe, sobald das 5‑Stunden-Fenster 85 % oder das Wochenfenster 95 % erreicht. Auf der Karte änderbar."
  ],
- "暂无额度数据。Claude 和 Antigravity 需要 Orca 记录的用量文件，Codex 读取本机会话日志。": [
-  "No quota data yet. Claude and Antigravity need Orca's usage file; Codex is read from local session logs.",
-  "Noch keine Kontingentdaten. Claude und Antigravity brauchen Orcas Nutzungsdatei; Codex wird aus lokalen Sitzungsprotokollen gelesen."
- ],
  "正在等待": [
   "Waiting",
   "Wartet"
@@ -9395,45 +9351,13 @@
   "Won't be chosen",
   "Wird nicht gewählt"
  ],
- "额度用完时改用其他账号，不再等待": [
-  "When quota runs out, switch accounts instead of waiting",
-  "Bei erschöpftem Kontingent das Konto wechseln statt zu warten"
- ],
- "Codex：没有找到 Orca 里登录的其他账号。": [
-  "Codex: no other logins found in Orca.",
-  "Codex: keine weiteren Konten in Orca gefunden."
- ],
- "Codex：改用 Orca 里 %lld 个其他登录中最有余量的一个。只切换账号目录，不读取凭据；没有额度数据的账号不会被选用。": [
-  "Codex: uses whichever of the %lld other Orca logins has the most room. Only the account folder is switched and credentials are never read; logins without quota data are never chosen.",
-  "Codex: nutzt von %lld weiteren Orca-Konten das mit dem meisten Spielraum. Nur der Kontoordner wird gewechselt, Zugangsdaten werden nie gelesen; Konten ohne Kontingentdaten werden nie gewählt."
- ],
  "Claude：已开启账号管理，后台任务本来就使用设置里的账号，默认登录的额度不再拦它们。": [
   "Claude: account management is on, so background runs already use the accounts from Settings and the default login's quota no longer holds them.",
   "Claude: Kontoverwaltung ist an, Hintergrundläufe nutzen bereits die Konten aus den Einstellungen; das Kontingent des Standard-Logins hält sie nicht mehr an."
  ],
- "Claude：在“设置 → Claude”添加备用账号后可用。": [
-  "Claude: available once you add accounts under Settings → Claude.",
-  "Claude: verfügbar, sobald du unter Einstellungen → Claude Konten hinzufügst."
- ],
- "Claude：改用“设置 → Claude”里的 %lld 个账号，按你排的顺序；余额不足时换下一个。": [
-  "Claude: uses the %lld account(s) from Settings → Claude in your order, moving on when one runs out of credit.",
-  "Claude: nutzt die %lld Konto/Konten aus Einstellungen → Claude in deiner Reihenfolge und wechselt bei fehlendem Guthaben."
- ],
- "换号对你手动发起的任务同样生效，每次都会记入航海日志。": [
-  "Switching applies to runs you start too, and each switch is written to the logbook.",
-  "Der Wechsel gilt auch für von dir gestartete Läufe; jeder Wechsel steht im Logbuch."
- ],
- "可换号": [
-  "may switch accounts",
-  "darf Konto wechseln"
- ],
  "Agent 会话": [
   "Agent session",
   "Agent-Sitzung"
- ],
- "Orca 官方目录 · %lld 项": [
-  "Official Orca catalog · %lld items",
-  "Orca-Katalog · %lld Einträge"
  ],
  "不共享": [
   "Do not share",
@@ -9666,5 +9590,417 @@
  "停用": [
   "Disable",
   "Deaktivieren"
+ ],
+ "Codex Bot 身份": [
+  "Codex Bot identity",
+  "Codex-Bot-Konto"
+ ],
+ "执行账号": [
+  "Run as",
+  "Ausführen als"
+ ],
+ "系统默认": [
+  "System default",
+  "Systemstandard"
+ ],
+ "仅影响接下来启动的 Codex Bot 任务，包括排队中的任务。原生对话和终端继续使用各自的登录。": [
+  "Applies to Codex Bot runs that start after this change, including queued jobs. Native chats and terminals keep their own logins.",
+  "Gilt für neue und wartende Codex-Bot-Aufgaben. Native Chats und Terminals behalten ihre eigenen Anmeldungen."
+ ],
+ "添加独立登录": [
+  "Add a separate login",
+  "Separates Konto hinzufügen"
+ ],
+ "名称，例如 studio": [
+  "Name, e.g. studio",
+  "Name, z. B. studio"
+ ],
+ "通过 Codex 登录": [
+  "Sign in with Codex",
+  "Mit Codex anmelden"
+ ],
+ "用小写字母开头，可包含数字和短横线。登录由本机 Codex CLI 完成，完成后请手动选择执行账号。": [
+  "Start with a lowercase letter. Digits and hyphens are allowed. Sign in with the local Codex CLI, then select the account above.",
+  "Mit einem Kleinbuchstaben beginnen. Ziffern und Bindestriche sind erlaubt. Nach der Anmeldung über die lokale Codex CLI das Konto oben auswählen."
+ ],
+ "账号中心": [
+  "Accounts",
+  "Konten"
+ ],
+ "API 余额不足时切换到下一个密钥": [
+  "Use the next API key when credit runs out",
+  "Bei fehlendem Guthaben den nächsten API-Schlüssel verwenden"
+ ],
+ "可添加多个 Anthropic API Key。订阅账号请在官方 CLI 登录。": [
+  "Add Anthropic API keys here. Sign in to your subscription in the official CLI.",
+  "Hier Anthropic-API-Schlüssel hinzufügen. Für Abos die offizielle CLI verwenden."
+ ],
+ "旧令牌无法使用。关闭此项以恢复 API 调度。": [
+  "Legacy token inactive. Disable this entry to resume API routing.",
+  "Altes Token inaktiv. Eintrag deaktivieren, um API-Aufträge fortzusetzen."
+ ],
+ "导入主题…": [
+  "Import theme…",
+  "Thema importieren…"
+ ],
+ "Orkyn 离线目录 · %lld 项": [
+  "Orkyn offline catalog · %lld items",
+  "Orkyn-Offlinekatalog · %lld Einträge"
+ ],
+ "暂无额度数据。Codex 读取本机会话日志，Claude 需要配置状态栏。": [
+  "No quota data yet. Codex uses local session logs. Set up the Claude status line to see its limits.",
+  "Noch keine Kontingentdaten. Codex liest lokale Protokolle. Für Claude die Statuszeile einrichten."
+ ],
+ "Codex 使用账号中心指定的身份，达到上限后等待恢复。": [
+  "Scheduled Codex runs wait for the account selected in Accounts to reset.",
+  "Geplante Codex-Aufgaben warten, bis das gewählte Konto wieder Kontingent hat."
+ ],
+ "使用内置扫描器统计本机日志。": [
+  "The built-in scanner reads local logs.",
+  "Der integrierte Scanner liest lokale Protokolle."
+ ],
+ "支持 Claude Code、Antigravity、Gemini CLI 与 Codex 本地日志统计。": [
+  "Reads local logs from Claude Code, Antigravity, Gemini CLI and Codex.",
+  "Liest lokale Protokolle von Claude Code, Antigravity, Gemini CLI und Codex."
+ ],
+ "GitHub 资源中心": [
+  "GitHub Resources",
+  "GitHub-Ressourcen"
+ ],
+ "核对原文 ↗": [
+  "View original ↗",
+  "Original prüfen ↗"
+ ],
+ "查看首份许可文件": [
+  "Read first license file",
+  "Erste Lizenzdatei anzeigen"
+ ],
+ "仅初查根目录，未审查依赖、素材或子目录。使用或分发前请核对完整条款。": [
+  "This preliminary check covers only the root directory. Review the full terms, including dependencies, assets and subdirectories, before use or distribution.",
+  "Nur das Stammverzeichnis wurde geprüft. Prüfe vor Nutzung oder Weitergabe alle Bedingungen, auch für Abhängigkeiten, Medien und Unterverzeichnisse."
+ ],
+ "README 摘录": [
+  "README excerpt",
+  "README-Auszug"
+ ],
+ "校验并在访达中显示": [
+  "Verify and show in Finder",
+  "Prüfen und im Finder zeigen"
+ ],
+ "我了解许可仍需核对，仅保存此版本供审阅": [
+  "I understand the license needs review. Save this revision for review only.",
+  "Ich speichere diese Version nur zur Prüfung der Lizenz."
+ ],
+ "保存源码 ZIP": [
+  "Save source ZIP",
+  "Quellcode als ZIP sichern"
+ ],
+ "仓库地址或 owner/repo": [
+  "Repository URL or owner/repo",
+  "Repository-URL oder owner/repo"
+ ],
+ "分支、标签或提交号": [
+  "Branch, tag or commit",
+  "Branch, Tag oder Commit"
+ ],
+ "检查版本": [
+  "Check revision",
+  "Version prüfen"
+ ],
+ "探索项目": [
+  "Explore projects",
+  "Projekte entdecken"
+ ],
+ "本地资源": [
+  "Saved locally",
+  "Lokal gesichert"
+ ],
+ "尚未保存版本": [
+  "No saved revisions",
+  "Keine Versionen gesichert"
+ ],
+ "正在处理…": [
+  "Working…",
+  "In Bearbeitung…"
+ ],
+ "先查看许可，再保存源码": [
+  "Review the license before saving",
+  "Vor dem Sichern die Lizenz prüfen"
+ ],
+ "选择左侧项目或输入公开仓库地址。版本留空时检查默认分支。": [
+  "Choose a project or enter a public repository URL. Leave the revision blank for the default branch.",
+  "Wähle ein Projekt oder gib eine öffentliche Repository-URL ein. Ohne Versionsangabe wird der Standardbranch geprüft."
+ ],
+ "仅保存 ZIP，不解压、不安装、不运行。上限 512 MiB。": [
+  "ZIP only, up to 512 MiB. Nothing is extracted, installed or run.",
+  "Nur ZIP bis 512 MiB. Es wird nichts entpackt, installiert oder ausgeführt."
+ ],
+ "移除此版本及其许可记录？": [
+  "Remove this revision and its license record?",
+  "Diese Version und ihren Lizenzeintrag entfernen?"
+ ],
+ "未找到许可证": [
+  "No license found",
+  "Keine Lizenz gefunden"
+ ],
+ "多份许可文件": [
+  "Multiple license files",
+  "Mehrere Lizenzdateien"
+ ],
+ "自定义或未识别条款": [
+  "Custom or unidentified terms",
+  "Eigene oder unbekannte Bedingungen"
+ ],
+ "未确认使用授权。请先联系作者，再修改、商用或分发。": [
+  "Permission is unclear. Contact the author before modifying, using commercially or distributing.",
+  "Berechtigung unklar. Frage vor Änderung, kommerzieller Nutzung oder Weitergabe die Urheber."
+ ],
+ "仓库包含多份许可文件，请核对各组件适用的条款和可选授权。": [
+  "Check which terms apply to each component and whether alternative licenses are offered.",
+  "Prüfe für jede Komponente die geltenden Bedingungen und mögliche Lizenzalternativen."
+ ],
+ "无法自动确认商业和再分发权利，请阅读原文并核对所需授权。": [
+  "Commercial and redistribution rights are unclear. Read the original terms and confirm the permissions you need.",
+  "Die Rechte zur kommerziellen Nutzung und Weitergabe sind unklar. Prüfe die erforderlichen Rechte im Original."
+ ],
+ "个人和符合条件的小团队可免费创作视频。营利组织达到 4 人通常需商业许可。请核对团队人数、产品集成和衍生销售限制。": [
+  "Individuals and eligible small teams can make videos for free. For-profit organizations with 4 or more people generally need a commercial license. Check headcount, integration and resale terms.",
+  "Einzelpersonen und berechtigte kleine Teams können kostenlos Videos erstellen. Gewinnorientierte Organisationen ab 4 Personen benötigen meist eine kommerzielle Lizenz. Prüfe Teamgröße, Integration und Weiterverkauf."
+ ],
+ "分发或提供网络服务时可能涉及源码提供和相同许可义务。请按版本和集成方式核对。": [
+  "Distribution or network use may require offering source code or using the same license. Check the version and integration.",
+  "Bei Weitergabe oder Netzwerkdiensten kann die Bereitstellung des Quellcodes oder dieselbe Lizenz erforderlich sein. Prüfe Version und Integration."
+ ],
+ "通常允许商用。分发时附许可，标记修改，保留适用的署名和 NOTICE。": [
+  "Commercial use is generally allowed. Include the license, mark changes and retain applicable credits and NOTICE when distributing.",
+  "Kommerzielle Nutzung ist in der Regel erlaubt. Lizenz beilegen, Änderungen kennzeichnen und zutreffende Namensnennungen und NOTICE beibehalten."
+ ],
+ "通常允许商用。分发时保留版权、许可及免责声明，并核对署名条件。": [
+  "Commercial use is generally allowed. Preserve copyright, license and disclaimer notices and check attribution requirements.",
+  "Kommerzielle Nutzung ist meist erlaubt. Urheberrechts-, Lizenz- und Haftungshinweise beibehalten und Namensnennung prüfen."
+ ],
+ "请输入公开的 GitHub 仓库地址或 owner/repo。": [
+  "Enter a public GitHub URL or owner/repo.",
+  "Gib eine öffentliche GitHub-URL oder owner/repo ein."
+ ],
+ "无法解析版本，请检查分支、标签或提交号。": [
+  "Revision unavailable. Check the branch, tag or commit.",
+  "Version nicht gefunden. Prüfe Branch, Tag oder Commit."
+ ],
+ "压缩包不完整或提交号不匹配，未保存。": [
+  "Incomplete ZIP or mismatched commit. Nothing was saved.",
+  "ZIP unvollständig oder falscher Commit. Nichts gesichert."
+ ],
+ "资源超过大小上限，请前往 GitHub 查看。": [
+  "Resource too large. View it on GitHub.",
+  "Ressource zu groß. Öffne sie auf GitHub."
+ ],
+ "文件已更改或缺失，请重新下载并核对。": [
+  "File changed or missing. Download again and verify.",
+  "Datei geändert oder fehlt. Erneut laden und prüfen."
+ ],
+ "已保存此版本，可在本地资源中查看。": [
+  "This revision is already saved locally.",
+  "Diese Version ist bereits lokal gesichert."
+ ],
+ "交接给 %@": [
+  "Hand off to %@",
+  "An %@ übergeben"
+ ],
+ "交接给其他助手": [
+  "Hand off to another assistant",
+  "An einen anderen Assistenten übergeben"
+ ],
+ "在本地整理交接说明并开新会话，不调用模型。发送前可以修改。": [
+  "Builds a handoff brief locally and opens a new session without calling a model. You can edit it before sending.",
+  "Erstellt lokal eine Übergabenotiz und öffnet eine neue Sitzung, ohne ein Modell aufzurufen. Vor dem Senden bearbeitbar."
+ ],
+ "Orkyn 会话": [
+  "Orkyn sessions",
+  "Orkyn-Sitzungen"
+ ],
+ "已导入": [
+  "Imported",
+  "Importiert"
+ ],
+ "导入后用 claude --resume 在窗口中继续。原记录文件不会被修改。": [
+  "Imports the conversation and continues it here with claude --resume. The original transcript file is not modified.",
+  "Importiert die Unterhaltung und setzt sie hier mit claude --resume fort. Die ursprüngliche Verlaufsdatei bleibt unverändert."
+ ],
+ "本机 Claude Code 会话": [
+  "Claude Code sessions on this Mac",
+  "Claude Code-Sitzungen auf diesem Mac"
+ ],
+ "Claude 余额在任务中途耗尽，已完成的进度已保留。充值或添加账号后发送“继续”即可接着做。": [
+  "Claude credit ran out mid-task. Completed progress is kept. Add credit or another account, then send “continue” to pick up where it stopped.",
+  "Das Claude-Guthaben ist mitten in der Aufgabe aufgebraucht. Der bisherige Fortschritt bleibt erhalten. Guthaben oder ein weiteres Konto hinzufügen und dann „weiter“ senden."
+ ],
+ "已省略较早的记录": [
+  "Earlier entries omitted",
+  "Frühere Einträge ausgelassen"
+ ],
+ "影响接下来启动的 Codex Bot 任务，包括排队中的任务。未开启自动换号时，原生对话和终端继续使用系统登录。": [
+  "Applies to Codex Bot runs started from now on, including queued ones. Without automatic switching, native sessions and terminals keep using the system login.",
+  "Gilt für ab jetzt gestartete Codex-Bot-Läufe, auch für wartende. Ohne automatischen Wechsel nutzen native Sitzungen und Terminals weiter die Systemanmeldung."
+ ],
+ "额度用完时自动换号": [
+  "Switch accounts when quota runs out",
+  "Konto wechseln, wenn das Kontingent erschöpft ist"
+ ],
+ "自动换号并继续任务": [
+  "Switch automatically and continue the task",
+  "Automatisch wechseln und Aufgabe fortsetzen"
+ ],
+ "5 小时用量达到 %lld%% 时，下一轮换号": [
+  "Switch at the next turn once 5-hour usage reaches %lld%%",
+  "Beim nächsten Durchgang wechseln, sobald die 5-Stunden-Nutzung %lld%% erreicht"
+ ],
+ "上下文不超过 %lldK 时完整续接，更大时改用交接说明": [
+  "Resume the full thread up to %lldK context; use a handoff brief above that",
+  "Thread bis %lldK Kontext vollständig fortsetzen, darüber eine Übergabenotiz verwenden"
+ ],
+ "用量快到上限时，下一轮改用还有余量的账号；任务中途用完时，把同一个线程复制到下一个账号接着做。复制使用写时复制，不额外占空间。很大的线程改为在本地生成交接说明，不调用模型，可以少用很多 token。": [
+  "Near the limit, the next turn uses an account with quota left. If quota runs out mid-task, the same thread is copied to the next account and continues there. The copy is copy-on-write and takes no extra space. Very large threads continue from a locally built handoff brief instead, which calls no model and saves many tokens.",
+  "Kurz vor dem Limit nutzt der nächste Durchgang ein Konto mit freiem Kontingent. Ist es mitten in der Aufgabe erschöpft, wird derselbe Thread zum nächsten Konto kopiert und dort fortgesetzt. Die Kopie nutzt Copy-on-Write und belegt keinen zusätzlichen Platz. Sehr große Threads werden mit einer lokal erstellten Übergabenotiz fortgesetzt; das ruft kein Modell auf und spart viele Token."
+ ],
+ "所有 Codex 账号额度都已用完，额度恢复后可重试。": [
+  "All Codex accounts are out of quota. Retry once quota resets.",
+  "Alle Codex-Konten haben ihr Kontingent erschöpft. Nach dem Zurücksetzen erneut versuchen."
+ ],
+ "导入后在窗口中继续同一个会话。原记录文件不会被修改。": [
+  "Imports the conversation and continues the same session here. The original transcript file is not modified.",
+  "Importiert die Unterhaltung und setzt dieselbe Sitzung hier fort. Die ursprüngliche Verlaufsdatei bleibt unverändert."
+ ],
+ "本机 CLI 会话": [
+  "CLI sessions on this Mac",
+  "CLI-Sitzungen auf diesem Mac"
+ ],
+ "这个会话已在 Orkyn 中打开过，请从编程会话历史继续。": [
+  "This session was already opened in Orkyn. Continue it from Coding session history.",
+  "Diese Sitzung wurde bereits in Orkyn geöffnet. Setze sie über den Verlauf der Coding-Sitzungen fort."
+ ],
+ "跨助手自动接力": [
+  "Automatic handoff between assistants",
+  "Automatische Übergabe zwischen Assistenten"
+ ],
+ "所有账号额度用完时交给下一个助手": [
+  "Hand off to the next assistant when every account is out of quota",
+  "An den nächsten Assistenten übergeben, wenn alle Konten ihr Kontingent erschöpft haben"
+ ],
+ "接力顺序": [
+  "Handoff order",
+  "Übergabereihenfolge"
+ ],
+ "上移": [
+  "Move up",
+  "Nach oben"
+ ],
+ "下移": [
+  "Move down",
+  "Nach unten"
+ ],
+ "接力": [
+  "Handoff",
+  "Übergabe"
+ ],
+ "Gemini 账号": [
+  "Gemini accounts",
+  "Gemini-Konten"
+ ],
+ "使用账号": [
+  "Account in use",
+  "Verwendetes Konto"
+ ],
+ "登录": [
+  "Sign in",
+  "Anmelden"
+ ],
+ "名称，例如 work": [
+  "Name, e.g. work",
+  "Name, z. B. work"
+ ],
+ "添加并在终端登录": [
+  "Add and sign in in Terminal",
+  "Hinzufügen und im Terminal anmelden"
+ ],
+ "请先安装 Gemini CLI。": [
+  "Install Gemini CLI first.",
+  "Installiere zuerst Gemini CLI."
+ ],
+ "CLI 默认模型": [
+  "CLI default model",
+  "Standardmodell der CLI"
+ ],
+ "省钱：%@": [
+  "Economy: %@",
+  "Sparsam: %@"
+ ],
+ "强力：%@": [
+  "Strong: %@",
+  "Leistungsstark: %@"
+ ],
+ "其他模型…": [
+  "Other model…",
+  "Anderes Modell …"
+ ],
+ "默认模型": [
+  "Default model",
+  "Standardmodell"
+ ],
+ "为这个会话选择模型，从下一轮开始生效，继续同一个会话。": [
+  "Choose a model for this session. It applies from the next turn and continues the same session.",
+  "Modell für diese Sitzung wählen. Es gilt ab dem nächsten Durchgang und setzt dieselbe Sitzung fort."
+ ],
+ "其他模型": [
+  "Other model",
+  "Anderes Modell"
+ ],
+ "模型名称": [
+  "Model name",
+  "Modellname"
+ ],
+ "使用": [
+  "Use",
+  "Verwenden"
+ ],
+ "输入 CLI 支持的模型名称。留空则使用 CLI 默认模型。": [
+  "Enter a model name the CLI supports. Leave it empty to use the CLI default.",
+  "Gib einen Modellnamen ein, den die CLI unterstützt. Leer lassen für den CLI-Standard."
+ ],
+ "额度已用完，已接力到 %@": [
+  "Out of quota. Continued in %@",
+  "Kontingent erschöpft. Fortgesetzt in %@"
+ ],
+ "打开接力会话": [
+  "Open handoff session",
+  "Übergabesitzung öffnen"
+ ],
+ "用小写字母开头，可包含数字和短横线。": [
+  "Start with a lowercase letter. Digits and hyphens are allowed.",
+  "Mit einem Kleinbuchstaben beginnen. Ziffern und Bindestriche sind erlaubt."
+ ],
+ "这个名称已存在。": [
+  "This name already exists.",
+  "Dieser Name existiert bereits."
+ ],
+ "请先选择其他账号。": [
+  "Select another account first.",
+  "Wähle zuerst ein anderes Konto."
+ ],
+ "原生会话、终端和 Gemini Bot 都使用这里选定的账号。额度用完时，下一轮或当前这一轮会换到下一个账号，用本地生成的交接说明继续。": [
+  "Native sessions, terminals and Gemini Bots use the account selected here. When it runs out of quota, the current or next turn moves to the next account and continues from a locally built handoff brief.",
+  "Native Sitzungen, Terminals und Gemini-Bots nutzen das hier gewählte Konto. Ist dessen Kontingent erschöpft, wechselt der aktuelle oder nächste Durchgang zum nächsten Konto und setzt mit einer lokal erstellten Übergabenotiz fort."
+ ],
+ "每个账号使用独立的 GEMINI_CLI_HOME，登录信息和会话记录互不影响。需要 Gemini CLI 0.68 或更高版本。在打开的终端里选择 Google 登录，完成后关闭终端即可。": [
+  "Each account uses its own GEMINI_CLI_HOME, so sign-ins and session history stay separate. Requires Gemini CLI 0.68 or later. Choose Google sign-in in the Terminal window that opens, then close it.",
+  "Jedes Konto nutzt ein eigenes GEMINI_CLI_HOME, Anmeldungen und Verläufe bleiben getrennt. Erfordert Gemini CLI 0.68 oder neuer. Im geöffneten Terminal die Google-Anmeldung wählen und das Terminal danach schließen."
+ ],
+ "某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务不参与接力。": [
+  "When every account of an assistant is out of quota, Orkyn builds a handoff brief locally (no model call) and continues in a new session with the next installed assistant in the order below. The original session links to it. Fleet tasks do not hand off.",
+  "Haben alle Konten eines Assistenten ihr Kontingent erschöpft, erstellt Orkyn lokal eine Übergabenotiz (ohne Modellaufruf) und setzt in einer neuen Sitzung mit dem nächsten installierten Assistenten in der Reihenfolge unten fort. Die ursprüngliche Sitzung verlinkt darauf. Fleet-Aufgaben werden nicht übergeben."
+ ],
+ "接力的助手使用它自己的登录。交接说明只包含需求、改过的文件、工作区状态和最近进展，不包含原会话的完整记录。": [
+  "The receiving assistant uses its own sign-in. The brief contains only the request, edited files, workspace state and recent progress, not the full original transcript.",
+  "Der übernehmende Assistent nutzt seine eigene Anmeldung. Die Notiz enthält nur Anfrage, geänderte Dateien, Arbeitsbereichsstatus und letzten Fortschritt, nicht den vollständigen Verlauf."
  ]
 }

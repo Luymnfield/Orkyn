@@ -25,7 +25,7 @@ public enum WorkspaceError: LocalizedError, Sendable {
 }
 
 /// Manages Projects (Git repositories and native folder workspaces) and Worktree lifecycles,
-/// backing Orca-style isolated workspaces on top of Orkyn's SQLite store.
+/// backing isolated workspaces on top of Orkyn's SQLite store.
 public final class WorkspaceManager: @unchecked Sendable {
     public let store: ToolulaDatabase
     public let layout: CorePathLayout

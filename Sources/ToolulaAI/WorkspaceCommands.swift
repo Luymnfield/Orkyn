@@ -2,12 +2,13 @@ import SwiftUI
 
 /// The Go menu, keyboard reference and palette share the same actions.
 enum WorkspaceCommand: String, CaseIterable, Identifiable {
-    case remote, market, guide, approvals
+    case remote, market, resources, guide, approvals
     var id: String { rawValue }
     var title: String {
         switch self {
         case .remote: return String(localized: "远程与设备")
         case .market: return String(localized: "插件市场")
+        case .resources: return String(localized: "GitHub 资源中心")
         case .guide: return String(localized: "快速开始")
         case .approvals: return String(localized: "待处理")
         }
@@ -16,6 +17,7 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         switch self {
         case .remote: return "network"
         case .market: return "puzzlepiece.extension"
+        case .resources: return "shippingbox"
         case .guide: return "book"
         case .approvals: return "tray.full"
         }
@@ -24,6 +26,7 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         switch self {
         case .remote: return "r"
         case .market: return "p"
+        case .resources: return "g"
         case .guide: return "/"
         case .approvals: return "j"
         }
@@ -33,6 +36,7 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         switch self {
         case .remote: return "ssh mobile simulator remote android ios 远程 手机 配对 模拟器"
         case .market: return "theme marketplace extensions plugins 主题 配色 插件"
+        case .resources: return "github resources download license remotion 资源 下载 许可"
         case .guide: return "guide onboarding setup shortcuts 向导 快捷键"
         case .approvals: return "needs you approval credit 审批 余额"
         }
@@ -40,7 +44,7 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
 
     @MainActor func perform(_ app: AppState) {
         switch self {
-        case .remote, .market: WindowOpener.open?(id: id)
+        case .remote, .market, .resources: WindowOpener.open?(id: id)
         case .guide:
             WindowOpener.showMain()
             app.showGuide = true

@@ -13,6 +13,11 @@ public final class ToolulaDatabase: @unchecked Sendable {
         try migrate()
     }
 
+    /// Databases live at `<root>/Data/toolula-core.sqlite`.
+    var layout: CorePathLayout {
+        CorePathLayout(root: URL(fileURLWithPath: db.path).deletingLastPathComponent().deletingLastPathComponent())
+    }
+
     public convenience init(layout: CorePathLayout = .default) throws {
         try layout.ensureDirectories()
         try self.init(path: layout.database.path)
@@ -611,6 +616,14 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 );
                 """)
                 try db.setUserVersion(23)
+            }
+        }
+        if version < 24 {
+            try db.transaction {
+                if try !db.query("PRAGMA table_info(runtime_jobs)").contains(where: { $0.string("name") == "credit_session" }) {
+                    try db.exec("ALTER TABLE runtime_jobs ADD COLUMN credit_session TEXT")
+                }
+                try db.setUserVersion(24)
             }
         }
     }

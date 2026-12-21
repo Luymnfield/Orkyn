@@ -2,12 +2,12 @@ import Foundation
 
 // MARK: - JSON Value Helper
 
-public enum OrcaJSONValue: Codable, Sendable, Equatable {
+public enum OrkynJSONValue: Codable, Sendable, Equatable {
     case string(String)
     case number(Double)
     case bool(Bool)
-    case object([String: OrcaJSONValue])
-    case array([OrcaJSONValue])
+    case object([String: OrkynJSONValue])
+    case array([OrkynJSONValue])
     case null
 
     public init(from decoder: Decoder) throws {
@@ -20,9 +20,9 @@ public enum OrcaJSONValue: Codable, Sendable, Equatable {
             self = .number(n)
         } else if let s = try? container.decode(String.self) {
             self = .string(s)
-        } else if let arr = try? container.decode([OrcaJSONValue].self) {
+        } else if let arr = try? container.decode([OrkynJSONValue].self) {
             self = .array(arr)
-        } else if let obj = try? container.decode([String: OrcaJSONValue].self) {
+        } else if let obj = try? container.decode([String: OrkynJSONValue].self) {
             self = .object(obj)
         } else {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unsupported JSON value")
@@ -62,14 +62,14 @@ public enum OrcaJSONValue: Codable, Sendable, Equatable {
     }
 }
 
-// MARK: - Orca Plugin Manifest v2
+// MARK: - Plugin manifest
 
-public struct OrcaPluginAuthor: Codable, Sendable, Equatable {
+public struct OrkynPluginAuthor: Codable, Sendable, Equatable {
     public var name: String
     public var url: String?
 }
 
-public struct OrcaPluginPanelContribution: Codable, Sendable, Equatable, Identifiable {
+public struct OrkynPluginPanelContribution: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var title: String
     public var icon: String?
@@ -77,36 +77,36 @@ public struct OrcaPluginPanelContribution: Codable, Sendable, Equatable, Identif
     public var ui: String?
 }
 
-public struct OrcaPluginSettingContribution: Codable, Sendable, Equatable, Identifiable {
+public struct OrkynPluginSettingContribution: Codable, Sendable, Equatable, Identifiable {
     public var id: String { key }
     public var key: String
     public var title: String
     public var description: String?
     public var type: String
-    public var `default`: OrcaJSONValue?
-    public var `enum`: [OrcaJSONValue]?
+    public var `default`: OrkynJSONValue?
+    public var `enum`: [OrkynJSONValue]?
     public var enumLabels: [String]?
 }
 
-public struct OrcaPluginContributes: Codable, Sendable, Equatable {
-    public var themes: [OrcaThemeContribution]?
-    public var terminalThemes: [OrcaThemeContribution]?
-    public var panels: [OrcaPluginPanelContribution]?
-    public var settings: [OrcaPluginSettingContribution]?
+public struct OrkynPluginContributes: Codable, Sendable, Equatable {
+    public var themes: [OrkynThemeContribution]?
+    public var terminalThemes: [OrkynThemeContribution]?
+    public var panels: [OrkynPluginPanelContribution]?
+    public var settings: [OrkynPluginSettingContribution]?
 }
 
-public struct OrcaPluginCapability: Codable, Sendable, Equatable {
+public struct OrkynPluginCapability: Codable, Sendable, Equatable {
     public var kind: String
 }
 
-public struct OrcaPluginManifest: Codable, Sendable, Equatable, Identifiable {
+public struct OrkynPluginManifest: Codable, Sendable, Equatable, Identifiable {
     public var publisher: String?
     public var manifestVersion: Int
     public var id: String
     public var name: String
     public var version: String
     public var description: String?
-    public var author: OrcaPluginAuthor?
+    public var author: OrkynPluginAuthor?
     public var repository: String?
     public var homepage: String?
     public var license: String?
@@ -114,19 +114,19 @@ public struct OrcaPluginManifest: Codable, Sendable, Equatable, Identifiable {
     public var execution: String?
     public var pluginApi: Int?
     public var main: String?
-    public var contributes: OrcaPluginContributes?
-    public var capabilities: [OrcaPluginCapability]?
+    public var contributes: OrkynPluginContributes?
+    public var capabilities: [OrkynPluginCapability]?
 
-    public static func load(from directory: URL) throws -> OrcaPluginManifest {
-        let url = directory.appendingPathComponent("orca-plugin.json")
-        let data = try Data(contentsOf: url)
-        return try JSONDecoder().decode(OrcaPluginManifest.self, from: data)
+    public static func load(from directory: URL) throws -> OrkynPluginManifest {
+        let native = directory.appendingPathComponent("orkyn-plugin.json")
+        let data = try Data(contentsOf: native)
+        return try JSONDecoder().decode(OrkynPluginManifest.self, from: data)
     }
 }
 
-public struct OrcaInstalledPlugin: Codable, Sendable, Equatable, Identifiable {
+public struct OrkynInstalledPlugin: Codable, Sendable, Equatable, Identifiable {
     public var id: String { manifest.id }
-    public var manifest: OrcaPluginManifest
+    public var manifest: OrkynPluginManifest
     public var installPath: String
     public var source: String
     public var enabled: Bool
@@ -135,7 +135,7 @@ public struct OrcaInstalledPlugin: Codable, Sendable, Equatable, Identifiable {
     public var palettes: [PluginPalette]?
 
     public init(
-        manifest: OrcaPluginManifest,
+        manifest: OrkynPluginManifest,
         installPath: String,
         source: String,
         enabled: Bool = true,
@@ -149,7 +149,7 @@ public struct OrcaInstalledPlugin: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-// MARK: - UsageSnapshot Protocol (Luymnfield/orca-model-usage compatible)
+// MARK: - UsageSnapshot protocol
 
 public enum UsageAgentKind: String, Codable, Sendable, CaseIterable {
     case claude
@@ -160,7 +160,7 @@ public enum UsageAgentKind: String, Codable, Sendable, CaseIterable {
     public var displayName: String {
         switch self {
         case .claude: return "Claude Code"
-        case .antigravity: return "Orca / Antigravity"
+        case .antigravity: return "Antigravity"
         case .gemini: return "Gemini CLI"
         case .codex: return "Codex"
         }
@@ -249,7 +249,7 @@ public struct QuotaReading: Codable, Sendable, Equatable, Identifiable {
     public var resetsAt: Int64?
 }
 
-public struct OrcaAggregateStats: Codable, Sendable, Equatable {
+public struct OrkynAggregateStats: Codable, Sendable, Equatable {
     public var totalAgentsSpawned: Int
     public var totalAgentTimeMs: Int64
 
@@ -281,12 +281,12 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
     public var models: [ModelUsageEntry]
     public var rateLimits: [RateLimitWarning]
     public var quotaReadings: [QuotaReading]
-    public var orcaStats: OrcaAggregateStats?
+    public var runtimeStats: OrkynAggregateStats?
 }
 
 // MARK: - Plugin Manager
 
-public enum OrcaPluginError: LocalizedError {
+public enum OrkynPluginError: LocalizedError {
     case invalidManifest(String)
     case installFailed(String)
     case pluginNotFound(String)
@@ -295,7 +295,7 @@ public enum OrcaPluginError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidManifest(let msg): return "Invalid orca-plugin.json: \(msg)"
+        case .invalidManifest(let msg): return "Invalid plugin manifest: \(msg)"
         case .installFailed(let msg): return "Plugin installation failed: \(msg)"
         case .pluginNotFound(let id): return "Plugin not found: \(id)"
         case .workerUnavailable(let msg): return "Plugin worker runtime unavailable: \(msg)"
@@ -304,9 +304,8 @@ public enum OrcaPluginError: LocalizedError {
     }
 }
 
-public final class OrcaPluginManager: @unchecked Sendable {
-    public static let shared = OrcaPluginManager()
-    public static let defaultModelUsageRepo = "Luymnfield/orca-model-usage"
+public final class OrkynPluginManager: @unchecked Sendable {
+    public static let shared = OrkynPluginManager()
 
     public let layout: CorePathLayout
     private let fm = FileManager.default
@@ -335,27 +334,27 @@ public final class OrcaPluginManager: @unchecked Sendable {
         try fm.createDirectory(at: pluginDataDir, withIntermediateDirectories: true)
     }
 
-    public func list() -> [OrcaInstalledPlugin] {
+    public func list() -> [OrkynInstalledPlugin] {
         guard let data = try? Data(contentsOf: registryURL),
-              let items = try? decoder.decode([OrcaInstalledPlugin].self, from: data) else {
+              let items = try? decoder.decode([OrkynInstalledPlugin].self, from: data) else {
             return discoverDirectFolders()
         }
         // Filter out directories that were manually removed
         return items.filter { fm.fileExists(atPath: $0.installPath) }
     }
 
-    public func plugin(id: String) -> OrcaInstalledPlugin? {
+    public func plugin(id: String) -> OrkynInstalledPlugin? {
         list().first(where: { $0.id == id })
     }
 
-    private func discoverDirectFolders() -> [OrcaInstalledPlugin] {
+    private func discoverDirectFolders() -> [OrkynInstalledPlugin] {
         guard let entries = try? fm.contentsOfDirectory(at: pluginsDir, includingPropertiesForKeys: nil) else {
             return []
         }
-        var found: [OrcaInstalledPlugin] = []
+        var found: [OrkynInstalledPlugin] = []
         for dir in entries where dir.hasDirectoryPath && !dir.lastPathComponent.hasPrefix(".") {
-            if let manifest = try? OrcaPluginManifest.load(from: dir) {
-                found.append(OrcaInstalledPlugin(
+            if let manifest = try? OrkynPluginManifest.load(from: dir) {
+                found.append(OrkynInstalledPlugin(
                     manifest: manifest,
                     installPath: dir.path,
                     source: manifest.repository ?? dir.path,
@@ -366,19 +365,19 @@ public final class OrcaPluginManager: @unchecked Sendable {
         return found
     }
 
-    private func saveRegistry(_ items: [OrcaInstalledPlugin]) throws {
+    private func saveRegistry(_ items: [OrkynInstalledPlugin]) throws {
         try ensureDirectories()
         let data = try encoder.encode(items)
         try data.write(to: registryURL, options: .atomic)
     }
 
-    /// Installs an Orca v2 plugin from `owner/repo`, `https://github.com/...`, or a local folder.
+    /// Installs a trusted plugin from `owner/repo`, `https://github.com/...`, or a local folder.
     @discardableResult
-    public func install(source: String) throws -> OrcaInstalledPlugin {
+    public func install(source: String) throws -> OrkynInstalledPlugin {
         try ensureDirectories()
         let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            throw OrcaPluginError.installFailed("Empty plugin source")
+            throw OrkynPluginError.installFailed("Empty plugin source")
         }
 
         let staging = pluginsDir.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
@@ -401,15 +400,15 @@ public final class OrcaPluginManager: @unchecked Sendable {
             proc.waitUntilExit()
             guard proc.terminationStatus == 0 else {
                 let errText = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-                throw OrcaPluginError.installFailed(errText.isEmpty ? "git clone exited with \(proc.terminationStatus)" : errText.trimmingCharacters(in: .whitespacesAndNewlines))
+                throw OrkynPluginError.installFailed(errText.isEmpty ? "git clone exited with \(proc.terminationStatus)" : errText.trimmingCharacters(in: .whitespacesAndNewlines))
             }
         }
 
-        let manifest: OrcaPluginManifest
+        let manifest: OrkynPluginManifest
         do {
-            manifest = try OrcaPluginManifest.load(from: staging)
+            manifest = try OrkynPluginManifest.load(from: staging)
         } catch {
-            throw OrcaPluginError.invalidManifest(error.localizedDescription)
+            throw OrkynPluginError.invalidManifest(error.localizedDescription)
         }
         return try publish(staging: staging, manifest: manifest, source: trimmed)
     }
@@ -417,7 +416,7 @@ public final class OrcaPluginManager: @unchecked Sendable {
     private func destination(_ id: String) throws -> URL {
         guard id.wholeMatch(of: #/[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}/#) != nil,
               id.lowercased() != "registry.json" else {
-            throw OrcaPluginError.invalidManifest("Invalid plugin ID")
+            throw OrkynPluginError.invalidManifest("Invalid plugin ID")
         }
         return pluginsDir.appendingPathComponent(id, isDirectory: true)
     }
@@ -426,14 +425,14 @@ public final class OrcaPluginManager: @unchecked Sendable {
     private func lockRegistry() throws -> FileHandle {
         try ensureDirectories()
         let fd = open(pluginsDir.appendingPathComponent(".lock").path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
-        guard fd >= 0 else { throw OrcaPluginError.installFailed("Cannot open registry lock") }
+        guard fd >= 0 else { throw OrkynPluginError.installFailed("Cannot open registry lock") }
         let lock = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        guard flock(fd, LOCK_EX) == 0 else { throw OrcaPluginError.installFailed("Cannot lock registry") }
+        guard flock(fd, LOCK_EX) == 0 else { throw OrkynPluginError.installFailed("Cannot lock registry") }
         return lock
     }
 
-    func publish(staging: URL, manifest: OrcaPluginManifest, source: String,
-                 hash: String? = nil, palettes: [PluginPalette]? = nil) throws -> OrcaInstalledPlugin {
+    func publish(staging: URL, manifest: OrkynPluginManifest, source: String,
+                 hash: String? = nil, palettes: [PluginPalette]? = nil) throws -> OrkynInstalledPlugin {
         let dest = try destination(manifest.id)
         let lock = try lockRegistry()
         defer { try? lock.close() }
@@ -444,11 +443,11 @@ public final class OrcaPluginManager: @unchecked Sendable {
         if replacing {
             guard let existing, existing.installPath == dest.path,
                   hash == nil || existing.contentHash != nil else {
-                throw OrcaPluginError.installFailed("该位置已有其他来源的插件")
+                throw OrkynPluginError.installFailed("该位置已有其他来源的插件")
             }
             try fm.moveItem(at: dest, to: backup)
         }
-        var record = OrcaInstalledPlugin(manifest: manifest, installPath: dest.path, source: source,
+        var record = OrkynInstalledPlugin(manifest: manifest, installPath: dest.path, source: source,
                                          enabled: existing?.enabled ?? true)
         record.contentHash = hash
         record.palettes = palettes
@@ -474,7 +473,7 @@ public final class OrcaPluginManager: @unchecked Sendable {
         defer { try? lock.close() }
         var current = list()
         guard let idx = current.firstIndex(where: { $0.id == id }) else {
-            throw OrcaPluginError.pluginNotFound(id)
+            throw OrkynPluginError.pluginNotFound(id)
         }
         current[idx].enabled = enabled
         try saveRegistry(current)
@@ -486,7 +485,7 @@ public final class OrcaPluginManager: @unchecked Sendable {
         defer { try? lock.close() }
         let current = list()
         guard current.contains(where: { $0.id == id && $0.installPath == dest.path }) else {
-            throw OrcaPluginError.pluginNotFound(id)
+            throw OrkynPluginError.pluginNotFound(id)
         }
         let trash = pluginsDir.appendingPathComponent(".removed-" + UUID().uuidString)
         try fm.moveItem(at: dest, to: trash)
@@ -519,10 +518,10 @@ public final class OrcaPluginManager: @unchecked Sendable {
         dataDir(for: pluginId).appendingPathComponent("storage.json")
     }
 
-    private func seedDefaultSettings(for manifest: OrcaPluginManifest) {
+    private func seedDefaultSettings(for manifest: OrkynPluginManifest) {
         let url = settingsURL(for: manifest.id)
         guard !fm.fileExists(atPath: url.path) else { return }
-        var defaults: [String: OrcaJSONValue] = [:]
+        var defaults: [String: OrkynJSONValue] = [:]
         for item in manifest.contributes?.settings ?? [] {
             if let def = item.default {
                 defaults[item.key] = def
@@ -533,29 +532,29 @@ public final class OrcaPluginManager: @unchecked Sendable {
         }
     }
 
-    public func loadSettings(pluginId: String) -> [String: OrcaJSONValue] {
+    public func loadSettings(pluginId: String) -> [String: OrkynJSONValue] {
         guard let data = try? Data(contentsOf: settingsURL(for: pluginId)),
-              let dict = try? decoder.decode([String: OrcaJSONValue].self, from: data) else {
+              let dict = try? decoder.decode([String: OrkynJSONValue].self, from: data) else {
             return [:]
         }
         return dict
     }
 
-    public func saveSettings(pluginId: String, values: [String: OrcaJSONValue]) throws {
+    public func saveSettings(pluginId: String, values: [String: OrkynJSONValue]) throws {
         try fm.createDirectory(at: dataDir(for: pluginId), withIntermediateDirectories: true)
         let data = try encoder.encode(values)
         try data.write(to: settingsURL(for: pluginId), options: .atomic)
     }
 
-    public func loadStorage(pluginId: String) -> [String: OrcaJSONValue] {
+    public func loadStorage(pluginId: String) -> [String: OrkynJSONValue] {
         guard let data = try? Data(contentsOf: storageURL(for: pluginId)),
-              let dict = try? decoder.decode([String: OrcaJSONValue].self, from: data) else {
+              let dict = try? decoder.decode([String: OrkynJSONValue].self, from: data) else {
             return [:]
         }
         return dict
     }
 
-    public func saveStorage(pluginId: String, values: [String: OrcaJSONValue]) throws {
+    public func saveStorage(pluginId: String, values: [String: OrkynJSONValue]) throws {
         try fm.createDirectory(at: dataDir(for: pluginId), withIntermediateDirectories: true)
         let data = try encoder.encode(values)
         try data.write(to: storageURL(for: pluginId), options: .atomic)
@@ -564,7 +563,7 @@ public final class OrcaPluginManager: @unchecked Sendable {
 
 // MARK: - Trusted-Worker Host (Node ESM + registerHooks TS Loader)
 
-public enum OrcaWorkerHost {
+public enum OrkynWorkerHost {
     /// Locates a suitable Node.js (>= 22.15) executable that supports `module.registerHooks` and TS stripping.
     public static func findNodeExecutable() -> String? {
         let candidates = [
@@ -594,26 +593,30 @@ public enum OrcaWorkerHost {
 
     /// Invokes a request on an installed `trusted-worker` plugin (one-shot JSON-RPC call over stdio).
     public static func call(
-        plugin: OrcaInstalledPlugin,
+        plugin: OrkynInstalledPlugin,
         method: String,
         input: Data? = nil,
-        manager: OrcaPluginManager = .shared
+        manager: OrkynPluginManager = .shared
     ) throws -> Data {
-        guard plugin.enabled else { throw OrcaPluginError.workerUnavailable("Plugin disabled") }
+        guard plugin.enabled else { throw OrkynPluginError.workerUnavailable("Plugin disabled") }
+        let directory = URL(fileURLWithPath: plugin.installPath, isDirectory: true)
+        guard let manifest = try? OrkynPluginManifest.load(from: directory), manifest == plugin.manifest else {
+            throw OrkynPluginError.invalidManifest("Missing or changed orkyn-plugin.json. Reinstall a trusted Orkyn worker.")
+        }
         guard plugin.manifest.execution == "trusted-worker" else {
-            throw OrcaPluginError.workerUnavailable("Unsupported execution mode: \(plugin.manifest.execution ?? "none")")
+            throw OrkynPluginError.workerUnavailable("Unsupported execution mode: \(plugin.manifest.execution ?? "none")")
         }
         guard let mainRel = plugin.manifest.main, !mainRel.isEmpty else {
-            throw OrcaPluginError.invalidManifest("Missing 'main' worker entrypoint")
+            throw OrkynPluginError.invalidManifest("Missing 'main' worker entrypoint")
         }
         guard let node = findNodeExecutable() else {
-            throw OrcaPluginError.workerUnavailable("Node.js runtime not found")
+            throw OrkynPluginError.workerUnavailable("Node.js runtime not found")
         }
 
         let mainURL = URL(fileURLWithPath: plugin.installPath, isDirectory: true)
             .appendingPathComponent(mainRel)
         guard FileManager.default.fileExists(atPath: mainURL.path) else {
-            throw OrcaPluginError.workerUnavailable("Worker entry not found: \(mainURL.path)")
+            throw OrkynPluginError.workerUnavailable("Worker entry not found: \(mainURL.path)")
         }
 
         try? FileManager.default.createDirectory(at: manager.dataDir(for: plugin.id), withIntermediateDirectories: true)
@@ -648,8 +651,8 @@ public enum OrcaWorkerHost {
 
         registerHooks({
           resolve(specifier, context, nextResolve) {
-            if (specifier === 'orca/worker') {
-              return { url: 'orca-virtual:///worker', shortCircuit: true };
+            if (specifier === 'orkyn/worker') {
+              return { url: 'orkyn-virtual:///worker', shortCircuit: true };
             }
             if ((specifier.startsWith('./') || specifier.startsWith('../')) && !path.extname(specifier)) {
               const parentDir = context.parentURL && context.parentURL.startsWith('file://')
@@ -665,7 +668,7 @@ public enum OrcaWorkerHost {
             return nextResolve(specifier, context);
           },
           load(url, context, nextLoad) {
-            if (url === 'orca-virtual:///worker') {
+            if (url === 'orkyn-virtual:///worker') {
               return { format: 'module', source: 'export default {};', shortCircuit: true };
             }
             if (url.startsWith('file://') && (/\\.tsx?$/i.test(url) || /\\.mts$/i.test(url))) {
@@ -682,7 +685,7 @@ public enum OrcaWorkerHost {
         let currentStorage = readJsonFile(storageFile, {});
         const currentSettings = readJsonFile(settingsFile, {});
 
-        const orcaApi = {
+        const host = {
           log: (...args) => console.error('[plugin]', ...args),
           storage: {
             async get(key) { return currentStorage[key] ?? null; },
@@ -711,7 +714,7 @@ public enum OrcaWorkerHost {
         if (typeof activate !== 'function') {
           throw new Error('Plugin entrypoint does not export activate function');
         }
-        await activate(orcaApi);
+        await activate(host);
 
         const handler = handlers.get(pluginMethod);
         if (typeof handler !== 'function') {
@@ -746,22 +749,22 @@ public enum OrcaWorkerHost {
         let errText = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
         guard proc.terminationStatus == 0 else {
-            throw OrcaPluginError.workerFailed(errText.isEmpty ? "Worker exited with status \(proc.terminationStatus)" : errText)
+            throw OrkynPluginError.workerFailed(errText.isEmpty ? "Worker exited with status \(proc.terminationStatus)" : errText)
         }
 
         guard let obj = try? JSONSerialization.jsonObject(with: outData) as? [String: Any],
               (obj["ok"] as? Bool) == true,
               let resultObj = obj["result"],
               JSONSerialization.isValidJSONObject(resultObj) else {
-            throw OrcaPluginError.workerFailed("Malformed worker JSON output")
+            throw OrkynPluginError.workerFailed("Malformed worker JSON output")
         }
         return try JSONSerialization.data(withJSONObject: resultObj)
     }
 
     public static func fetchUsageSnapshot(
-        plugin: OrcaInstalledPlugin,
+        plugin: OrkynInstalledPlugin,
         forceRefresh: Bool,
-        manager: OrcaPluginManager = .shared
+        manager: OrkynPluginManager = .shared
     ) throws -> UsageSnapshot {
         let method = forceRefresh ? "usage.refresh" : "usage.get"
         let input = forceRefresh ? nil : Data(#"{"maxAgeMs":10000}"#.utf8)
@@ -774,30 +777,33 @@ public enum OrcaWorkerHost {
 
 public struct LocalUsageScanOptions: Sendable {
     public var homeDirectory: URL
-    public var orcaSupportDirectory: URL
+    public var claudeStatusFile: URL
     public var codexHomeDirectory: URL
     public var nowMs: Int64
-    public var fallbackOrcaStats: OrcaAggregateStats?
+    public var runtimeStats: OrkynAggregateStats?
 
     public init(
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
-        orcaSupportDirectory: URL? = nil,
+        homeDirectory: URL = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser,
+        claudeStatusFile: URL? = nil,
         codexHomeDirectory: URL? = nil,
         nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000),
-        fallbackOrcaStats: OrcaAggregateStats? = nil
+        runtimeStats: OrkynAggregateStats? = nil
     ) {
         self.homeDirectory = homeDirectory
-        self.orcaSupportDirectory = orcaSupportDirectory ?? homeDirectory
-            .appendingPathComponent("Library/Application Support/orca", isDirectory: true)
+        let local = CorePathLayout.default.root.deletingLastPathComponent().path == homeDirectory.path
+        self.claudeStatusFile = claudeStatusFile ?? (local ? CorePathLayout.default.cache : homeDirectory)
+            .appendingPathComponent("claude-status.json")
         if let codexHomeDirectory {
             self.codexHomeDirectory = codexHomeDirectory
-        } else if let envCodex = ProcessInfo.processInfo.environment["CODEX_HOME"], !envCodex.isEmpty {
+        } else if local, let selected = try? BotProfiles().home() {
+            self.codexHomeDirectory = selected
+        } else if local, ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"] == nil, let envCodex = ProcessInfo.processInfo.environment["CODEX_HOME"], !envCodex.isEmpty {
             self.codexHomeDirectory = URL(fileURLWithPath: envCodex, isDirectory: true)
         } else {
             self.codexHomeDirectory = homeDirectory.appendingPathComponent(".codex", isDirectory: true)
         }
         self.nowMs = nowMs
-        self.fallbackOrcaStats = fallbackOrcaStats
+        self.runtimeStats = runtimeStats
     }
 }
 
@@ -886,14 +892,10 @@ public enum LocalUsageScanner {
             }
         }
 
-        // 2. Orca / Antigravity
-        let agyOrcaDir = options.orcaSupportDirectory.appendingPathComponent("agy-sessions", isDirectory: true)
+        // 2. Antigravity
         let agyGeminiDir = options.homeDirectory.appendingPathComponent(".gemini/antigravity/brain", isDirectory: true)
-        let agyAvailable = isDirectory(agyOrcaDir) || isDirectory(agyGeminiDir)
+        let agyAvailable = isDirectory(agyGeminiDir)
         var agyFiles: [(URL, Int64)] = []
-        if isDirectory(agyOrcaDir) {
-            agyFiles.append(contentsOf: collectFiles(under: agyOrcaDir, where: { $0.lastPathComponent == "transcript.jsonl" }))
-        }
         if isDirectory(agyGeminiDir) {
             agyFiles.append(contentsOf: collectFiles(under: agyGeminiDir, where: { $0.lastPathComponent == "transcript.jsonl" }))
         }
@@ -974,7 +976,7 @@ public enum LocalUsageScanner {
         }
 
         let quotaReadings = mergedQuota(options, codexFiles: codexFiles)
-        let orcaStats = readOrcaStats(in: options.orcaSupportDirectory) ?? options.fallbackOrcaStats
+        let runtimeStats = options.runtimeStats
 
         let sortedLimits = allRateLimits.sorted { $0.occurredAt > $1.occurredAt }
         let fileCounts: [UsageAgentKind: Int] = [
@@ -991,9 +993,9 @@ public enum LocalUsageScanner {
         ]
         let hintMap: [UsageAgentKind: String] = [
             .claude: "~/.claude/projects",
-            .antigravity: "~/Library/Application Support/orca/agy-sessions",
+            .antigravity: "~/.gemini/antigravity/brain",
             .gemini: "~/.gemini/tmp",
-            .codex: "~/.codex/sessions"
+            .codex: options.codexHomeDirectory.appendingPathComponent("sessions").path
         ]
 
         let agents: [AgentSourceSummary] = UsageAgentKind.allCases.map { kind in
@@ -1055,7 +1057,7 @@ public enum LocalUsageScanner {
             models: models,
             rateLimits: sortedLimits,
             quotaReadings: quotaReadings,
-            orcaStats: orcaStats
+            runtimeStats: runtimeStats
         )
     }
 
@@ -1117,7 +1119,7 @@ public enum LocalUsageScanner {
     private static func forEachLine(in url: URL, _ body: (Data, Int) -> Void) {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return }
         var lineIdx = 0
-        var start = data.startIndex
+        let start = data.startIndex
         let end = data.endIndex
         data.withUnsafeBytes { raw in
             guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return }
@@ -1394,7 +1396,6 @@ public enum LocalUsageScanner {
     private static func codexSessionFiles(_ options: LocalUsageScanOptions) -> ([URL], [(URL, Int64)]) {
         let dirs = [
             options.codexHomeDirectory.appendingPathComponent("sessions", isDirectory: true),
-            options.orcaSupportDirectory.appendingPathComponent("codex-runtime-home/home/sessions", isDirectory: true)
         ].filter { isDirectory($0) }
         var seen = Set<String>()
         var files: [(URL, Int64)] = []
@@ -1405,42 +1406,16 @@ public enum LocalUsageScanner {
     }
 
     private static func mergedQuota(_ options: LocalUsageScanOptions, codexFiles: [(URL, Int64)]) -> [QuotaReading] {
-        var readings = readOrcaQuotaReadings(in: options.orcaSupportDirectory)
-        // Codex records its own windows in session logs. Prefer them over a copied Orca reading.
-        let codex = latestCodexQuota(codexFiles, nowMs: options.nowMs)
-        if !codex.isEmpty {
-            readings.removeAll { $0.key.contains("|codex|") }
-            readings.append(contentsOf: codex)
-        }
-        return readings
+        let cached = (try? Data(contentsOf: options.claudeStatusFile))
+            .flatMap { try? JSONDecoder().decode([QuotaReading].self, from: $0) } ?? []
+        let claude = cached.filter { $0.key.hasPrefix("local|claude|default|") && (0...100).contains($0.usedPercent)
+            && ($0.resetsAt ?? 0) > options.nowMs }
+        return claude + latestCodexQuota(codexFiles, nowMs: options.nowMs)
     }
 
     /// Quota windows only, without walking token logs. Cheap enough for every scheduler tick.
     public static func quotaReadings(options: LocalUsageScanOptions = LocalUsageScanOptions()) -> [QuotaReading] {
         mergedQuota(options, codexFiles: codexSessionFiles(options).1)
-    }
-
-    private static func readOrcaQuotaReadings(in dir: URL) -> [QuotaReading] {
-        let url = dir.appendingPathComponent("orca-usage-readings.json")
-        guard let data = try? Data(contentsOf: url),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let series = root["series"] as? [String: [String: Any]] else { return [] }
-        var readings: [QuotaReading] = []
-        for (key, entry) in series {
-            guard let points = entry["points"] as? [[Any]], let last = points.last, last.count >= 2,
-                  let recordedAt = toEpochMs(last[0]),
-                  let usedPct = toDouble(last[1]) else { continue }
-            let resetsAt = last.count >= 3 ? toEpochMs(last[2]) : nil
-            readings.append(QuotaReading(
-                key: key,
-                label: formatQuotaLabel(key, windowMinutes: toInt(entry["windowMinutes"]) ?? 0),
-                usedPercent: usedPct,
-                windowMinutes: toInt(entry["windowMinutes"]) ?? 0,
-                recordedAt: recordedAt,
-                resetsAt: resetsAt
-            ))
-        }
-        return readings.sorted { $0.recordedAt > $1.recordedAt }
     }
 
     /// Latest Codex `rate_limits` with percentages from the newest sessions. Windows already reset are dropped.
@@ -1478,35 +1453,6 @@ public enum LocalUsageScanner {
         default: return nil
         }
     }
-
-    private static func formatQuotaLabel(_ key: String, windowMinutes: Int = 0) -> String {
-        let parts = key.split(separator: "|").map(String.init)
-        if parts.count == 4, parts[1] == "codex", let name = windowName(windowMinutes) {
-            return parts[2] == "default" ? "Codex \(name)" : "Codex \(parts[2].prefix(8)) \(name)"
-        }
-        switch key {
-        case "local|claude|default|session": return "Claude 5h Session"
-        case "local|claude|default|weekly": return "Claude Weekly"
-        case "local|antigravity|default|gemini-5h": return "Antigravity Gemini 5h"
-        case "local|antigravity|default|gemini-weekly": return "Antigravity Gemini Weekly"
-        default:
-            let parts = key.split(separator: "|").map(String.init).filter { !$0.isEmpty && $0 != "local" && $0 != "default" }
-            return parts.isEmpty ? key : parts.joined(separator: " · ")
-        }
-    }
-
-    private static func readOrcaStats(in dir: URL) -> OrcaAggregateStats? {
-        let url = dir.appendingPathComponent("orca-stats.json")
-        guard let data = try? Data(contentsOf: url),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let agg = root["aggregates"] as? [String: Any] else { return nil }
-        return OrcaAggregateStats(
-            totalAgentsSpawned: toInt(agg["totalAgentsSpawned"]) ?? 0,
-            totalAgentTimeMs: toInt64(agg["totalAgentTimeMs"]) ?? 0
-        )
-    }
-
-    // MARK: - Primitive Converters
 
     private static func extractText(_ value: Any?) -> String {
         if let s = value as? String { return s }

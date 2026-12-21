@@ -57,6 +57,8 @@ private struct SystemVault: ClaudeVault {
 public struct ClaudeAccounts: Sendable {
     public enum Failure: LocalizedError {
         case keychain, invalid, unavailable, balance, duplicate
+        /// The key ran out after the turn did some work. Continue the same Claude session with another key.
+        case drained(session: UUID?)
         public var errorDescription: String? {
             switch self {
             case .keychain: return String(localized: "无法访问 Claude 钥匙串条目，请检查授权。")
@@ -64,6 +66,7 @@ public struct ClaudeAccounts: Sendable {
             case .duplicate: return String(localized: "账号名称已存在。")
             case .unavailable: return String(localized: "没有可用的 Claude 账号，请在设置中检查。")
             case .balance: return String(localized: "Claude 余额不足，请充值后恢复账号或选择其他账号。")
+            case .drained: return String(localized: "Claude 余额在任务中途耗尽，已完成的进度已保留。充值或添加账号后发送“继续”即可接着做。")
             }
         }
     }
@@ -101,7 +104,7 @@ public struct ClaudeAccounts: Sendable {
         let value = secret.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 60, !name.contains("sk-"), !value.isEmpty, !name.contains(value),
               value.utf8.allSatisfy({ (33...126).contains($0) }), value.utf8.count <= 4096,
-              !value.hasPrefix("sk-ant-oat") || kind == .login else { throw Failure.invalid }
+              kind == .api, !value.hasPrefix("sk-ant-oat") else { throw Failure.invalid }
         guard try !list().contains(where: { $0.label.caseInsensitiveCompare(name) == .orderedSame }) else { throw Failure.duplicate }
         let id = UUID()
         try vault.add(value, id: id)
@@ -136,7 +139,8 @@ public struct ClaudeAccounts: Sendable {
     // Only the original job may test a previously rejected account. No paid probe.
     static let readySQL = """
         EXISTS (SELECT 1 FROM claude_accounts a JOIN claude_routing r ON r.id=1
-                WHERE r.managed=1 AND r.automatic=1 AND a.enabled=1
+                WHERE r.managed=1 AND r.automatic=1 AND a.enabled=1 AND a.kind='api'
+                AND NOT EXISTS (SELECT 1 FROM claude_accounts WHERE kind='login' AND enabled=1)
                 AND (a.depleted=0 OR a.retry_at IS NULL OR a.retry_at<=CAST(strftime('%s','now') AS REAL)))
         """
 
@@ -150,7 +154,11 @@ public struct ClaudeAccounts: Sendable {
         let policy = try routing()
         if retrying && (!policy.managed || !policy.automatic) { throw Failure.unavailable }
         guard cloud ? policy.cloud : policy.managed else { return [] }
-        let enabled = try list().filter { $0.enabled && (!cloud || $0.kind == .api) }
+        let configured = try list().filter(\.enabled)
+        // Do not silently charge another key after an upgrade. Require an explicit
+        // removal or disabling of any legacy subscription entries first.
+        if !cloud && configured.contains(where: { $0.kind == .login }) { throw Failure.unavailable }
+        let enabled = configured.filter { $0.kind == .api }
         guard let primary = enabled.first else { throw Failure.unavailable }
         if !policy.automatic {
             guard !primary.depleted else { throw Failure.balance }
@@ -166,17 +174,6 @@ public struct ClaudeAccounts: Sendable {
         return available
     }
 
-    /// Where the octopus may move a run when the default Claude login is over its quota limit.
-    /// Follows the user's order and skips disabled or depleted accounts, whatever the routing settings say.
-    public func quotaFallback() throws -> [ClaudeAccount] {
-        try list().filter { $0.enabled && !$0.depleted }
-    }
-
-    func fallbackCredential(for account: ClaudeAccount) throws -> String {
-        guard try quotaFallback().contains(account) else { throw Failure.unavailable }
-        return try vault.read(account.id)
-    }
-
     public func credential(for account: ClaudeAccount, cloud: Bool = false, retrying: Bool = false) throws -> String {
         guard try candidates(cloud: cloud, retrying: retrying).contains(account) else { throw Failure.unavailable }
         return try vault.read(account.id)
@@ -188,7 +185,7 @@ public struct ClaudeAccounts: Sendable {
     }
 
     static func environment(_ account: ClaudeAccount, value: String) -> [String: String] {
-        [account.kind == .api ? "ANTHROPIC_API_KEY" : "CLAUDE_CODE_OAUTH_TOKEN": value,
+        ["ANTHROPIC_API_KEY": value,
          "ANTHROPIC_BASE_URL": "https://api.anthropic.com"]
     }
 
@@ -201,6 +198,9 @@ public struct ClaudeAccounts: Sendable {
         }
         env.merge(overrides) { _, value in value }
     }
+
+    /// Sent with `--resume` after a key runs out mid-turn.
+    public static let continuation = "上一轮因 API 账号余额耗尽被中断，现已切换账号。请检查当前进度，从中断处继续完成原任务，不要重复已完成的步骤。"
 
     static func insufficient(_ message: String) -> Bool {
         let value = message.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -226,10 +226,19 @@ struct ClaudeBilling {
     private var untouched = true
     private var rejected = false
     private(set) var synthetic = false
+    /// A structured billing rejection after the turn already did some work.
+    private(set) var exhausted = false
+    private(set) var session: UUID?
     var retryable: Bool { untouched && rejected }
+    var drained: Bool { exhausted && !retryable }
 
     mutating func inspect(_ line: Data) {
         synthetic = false
+        if let json = try? JSONSerialization.jsonObject(with: line) as? AgentJSON {
+            if let id = (json["session_id"] as? String).flatMap(UUID.init(uuidString:)) { session = id }
+            if json["type"] as? String == "result", json["is_error"] as? Bool == true,
+               let text = json["result"] as? String, ClaudeAccounts.insufficient(text) { exhausted = true }
+        }
         guard let json = try? JSONSerialization.jsonObject(with: line) as? AgentJSON,
               let type = json["type"] as? String, !rejected else { untouched = false; return }
         switch type {

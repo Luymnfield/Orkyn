@@ -69,6 +69,21 @@ public struct AgentRuntime: Sendable {
         }
     }
 
+    /// Takes effect from the next turn. The CLI resumes the same session with the new model.
+    public func setModel(_ model: String?, for session: AgentSession) throws -> AgentSession {
+        let value = model?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.map({ !$0.hasPrefix("-") && $0.count <= 120 && !$0.contains(where: \.isNewline) }) ?? true else {
+            throw BotRuntime.Failure("Invalid model name.")
+        }
+        return try sql.transaction {
+            try validateIdle(session)
+            var next = session
+            next.model = value?.isEmpty == false ? value : nil
+            try store.saveAgentSession(next)
+            return next
+        }
+    }
+
     public func reserveTerminal(_ session: AgentSession) throws -> AgentSession {
         try sql.transaction {
             try validateIdle(session)
@@ -221,6 +236,23 @@ public struct AgentRuntime: Sendable {
         return row?.bool("cancel_requested") ?? true
     }
 
+    /// Moves a Codex thread to another identity's home with a copy-on-write clone.
+    /// A large or missing thread starts over from a local brief instead, which costs far fewer tokens than replaying it.
+    /// Returns the prompt to send, or `nil` to keep the caller's.
+    private func moveCodexThread(_ session: inout AgentSession, from: String, to: String, profiles: BotProfiles,
+                                 directory: String, prompt: String, resume: Bool) throws -> String? {
+        let source = try profiles.home(for: from), target = try profiles.home(for: to)
+        if let id = session.remoteID, let rollout = CodexRollouts.find(id, in: source),
+           (CodexRollouts.inspect(rollout).context ?? 0) <= profiles.switching().resumeLimit {
+            try CodexRollouts.transfer(rollout, from: source, to: target)
+            return resume ? AgentHandoff.continuation : nil
+        }
+        let brief = AgentHandoff.brief(session, directory: directory, to: .codex)
+        session.remoteID = nil
+        session.codexThreadTokens = nil
+        return resume ? brief : brief + "\n\n## 新的指示\n" + prompt
+    }
+
     /// Concurrent drainers claim different worktrees. A silent CLI must also respond to Stop.
     public func drain(executable: String? = nil) async throws {
         while let job = try claim() {
@@ -241,8 +273,43 @@ public struct AgentRuntime: Sendable {
                 }
                 session.claudeAccount = nil
                 let pool = session.provider == .claude ? try accounts.candidates(retrying: job.retrying) : []
-                let attempts: [ClaudeAccount?] = pool.isEmpty ? [nil] : pool.map { $0 }
-                for (index, account) in attempts.enumerated() {
+                var attempts: [ClaudeAccount?] = pool.isEmpty ? [nil] : pool.map { $0 }
+                var prompt = job.prompt
+                var baseline = job.session
+                // Codex: pick the identity for this turn, moving the thread first if it changes.
+                let profiles = BotProfiles(layout: store.layout)
+                var codexHome: String?
+                var codexTried: Set<String> = []
+                var resumedMove = false
+                if session.provider == .codex, session.codexProfile != nil || profiles.switching().enabled {
+                    let current = session.codexProfile ?? "default"
+                    let chosen = try profiles.choose(current: current)
+                    if chosen != current, session.remoteID != nil {
+                        prompt = try moveCodexThread(&session, from: current, to: chosen, profiles: profiles, directory: job.directory,
+                                                     prompt: prompt, resume: false) ?? prompt
+                    }
+                    session.codexProfile = chosen
+                    codexHome = chosen == "default" ? nil : try profiles.home(for: chosen).path
+                }
+                // Gemini: a session lives in one login's home. Moving it starts over from a brief.
+                let geminis = GeminiProfiles(layout: store.layout)
+                var geminiHome: String?
+                var geminiTried: Set<String> = []
+                if session.provider == .gemini, session.geminiProfile != nil || !geminis.names().isEmpty {
+                    let current = session.geminiProfile ?? "default"
+                    let chosen = geminis.choose()
+                    if chosen != current, session.remoteID != nil {
+                        prompt = AgentHandoff.brief(session, directory: job.directory, to: .gemini) + "\n\n## 新的指示\n" + prompt
+                        session.remoteID = nil
+                    }
+                    session.geminiProfile = chosen
+                    geminiHome = try geminis.home(for: chosen)?.path
+                }
+                var index = -1
+                while index + 1 < attempts.count {
+                    index += 1
+                    let account = attempts[index]
+                    let started = Date()
                     let process = AgentProcess()
                     var environment: [String: String] = [:]
                     if let account {
@@ -251,8 +318,9 @@ public struct AgentRuntime: Sendable {
                     }
                     do {
                         if try cancelled(job.key) { throw CancellationError() }
-                        let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: job.prompt,
-                                                     database: sql, turn: job.key, claudeEnvironment: environment)
+                        let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: prompt,
+                                                     database: sql, turn: job.key, claudeEnvironment: environment, codexHome: codexHome,
+                                                     geminiHome: geminiHome)
                         let watcher = Task {
                             while !Task.isCancelled {
                                 if (try? cancelled(job.key)) == true { process.cancel(); return }
@@ -263,7 +331,7 @@ public struct AgentRuntime: Sendable {
                         var lastSave = Date.distantPast
                         for try await event in events {
                             try turn.apply(event, to: &session)
-                            if account != nil && session.entries.count == job.session.entries.count { continue }
+                            if account != nil && session.entries.count == baseline.entries.count { continue }
                             if case .delta = event, Date().timeIntervalSince(lastSave) < 0.3 { continue }
                             lastSave = Date()
                             try sql.transaction {
@@ -279,25 +347,121 @@ public struct AgentRuntime: Sendable {
                         await process.cancelAndWait()
                         guard let account else { throw ClaudeAccounts.Failure.balance }
                         try accounts.setDepleted(account.id, true)
-                        session = job.session
+                        session = baseline
                         turn = AgentTurn()
                         guard index + 1 < attempts.count, try !cancelled(job.key) else {
-                            throw ClaudeAccounts.Failure.balance
+                            throw prompt == job.prompt ? ClaudeAccounts.Failure.balance : ClaudeAccounts.Failure.drained(session: session.remoteID)
+                        }
+                    } catch ClaudeAccounts.Failure.drained(let remote) {
+                        // Keep what this key already did. The next key resumes the same Claude session.
+                        await process.cancelAndWait()
+                        guard let account else { throw ClaudeAccounts.Failure.drained(session: remote) }
+                        try accounts.setDepleted(account.id, true)
+                        if session.remoteID == nil { session.remoteID = remote }
+                        guard session.remoteID != nil else { throw ClaudeAccounts.Failure.drained(session: nil) }
+                        try sql.transaction {
+                            if try cancelled(job.key) { throw CancellationError() }
+                            try store.writeAgentSession(session, turn: job.key)
+                            try saveUsage()
+                        }
+                        baseline = session
+                        prompt = ClaudeAccounts.continuation
+                        turn = AgentTurn()
+                        guard index + 1 < attempts.count, try !cancelled(job.key) else {
+                            throw ClaudeAccounts.Failure.drained(session: session.remoteID)
                         }
                     } catch {
                         await process.cancelAndWait()
-                        throw error
+                        // Gemini ran out of quota: continue on the next login from a brief.
+                        if session.provider == .gemini, let current = session.geminiProfile,
+                           AgentRelay.geminiExhausted(turn.failure ?? error.localizedDescription), try !cancelled(job.key) {
+                            try geminis.markExhausted(current)
+                            geminiTried.insert(current)
+                            guard let next = geminis.next(excluding: geminiTried) else { throw error }
+                            prompt = AgentHandoff.brief(session, directory: job.directory, to: .gemini)
+                            session.remoteID = nil
+                            session.geminiProfile = next
+                            geminiHome = try geminis.home(for: next)?.path
+                            turn = AgentTurn()
+                            baseline = session
+                            attempts.append(nil)
+                            continue
+                        }
+                        // Codex ran out of quota: continue the same thread under the next identity.
+                        guard session.provider == .codex, try !cancelled(job.key) else { throw error }
+                        let current = session.codexProfile ?? "default"
+                        guard let home = try? profiles.home(for: current) else { throw error }
+                        let rollout = (session.remoteID.flatMap({ CodexRollouts.find($0, in: home) })
+                            ?? CodexRollouts.newest(in: home, since: started)).flatMap { CodexRollouts.written($0, since: started) ? $0 : nil }
+                        let state = rollout.map { CodexRollouts.inspect($0) } ?? CodexRolloutState()
+                        guard state.limited else {
+                            // The next identity could not resume the moved thread. Start over from a brief, once.
+                            guard resumedMove else { throw error }
+                            resumedMove = false
+                            prompt = AgentHandoff.brief(session, directory: job.directory, to: .codex)
+                            session.remoteID = nil
+                            session.codexThreadTokens = nil
+                            turn = AgentTurn()
+                            baseline = session
+                            attempts.append(nil)
+                            continue
+                        }
+                        guard profiles.switching().enabled else { throw CodexQuotaError.exhausted }
+                        try profiles.markExhausted(current, until: state.resetsAt ?? Date().addingTimeInterval(3600))
+                        codexTried.insert(current)
+                        guard let next = profiles.next(excluding: codexTried) else { throw CodexQuotaError.exhausted }
+                        if session.remoteID == nil { session.remoteID = state.thread }
+                        prompt = try moveCodexThread(&session, from: current, to: next, profiles: profiles, directory: job.directory,
+                                                     prompt: job.prompt, resume: true) ?? AgentHandoff.continuation
+                        resumedMove = prompt == AgentHandoff.continuation
+                        session.codexProfile = next
+                        codexHome = next == "default" ? nil : try profiles.home(for: next).path
+                        turn = AgentTurn()
+                        try sql.transaction {
+                            if try cancelled(job.key) { throw CancellationError() }
+                            try store.writeAgentSession(session, turn: job.key)
+                        }
+                        baseline = session
+                        attempts.append(nil)
                     }
                 }
             } catch {
-                if case ClaudeAccounts.Failure.balance = error, session.provider == .claude,
+                // Every account of this CLI is out. Continue in the next CLI from a local brief, if the user opted in.
+                var relayed = false
+                let quota = AgentRelay.exhausted(error)
+                    || (session.provider == .gemini && AgentRelay.geminiExhausted(turn.failure ?? error.localizedDescription))
+                if quota, job.worker == nil, try !cancelled(job.key),
+                   let target = AgentRelay.load(store.layout).next(after: session.provider, installed: { executable != nil || $0.executable != nil }) {
+                    var relay = AgentSession(worktreeId: session.worktreeId, provider: target)
+                    relay.requireApproval = session.requireApproval
+                    let brief = AgentHandoff.brief(session, directory: job.directory, to: target)
+                    try sql.transaction {
+                        try store.saveAgentSession(relay)
+                        _ = try enqueue(relay, prompt: brief, requireApproval: session.requireApproval, launch: {})
+                    }
+                    session.entries.append(AgentRelay.marker(target, session: relay.id))
+                    relayed = true
+                } else if case ClaudeAccounts.Failure.balance = error, session.provider == .claude,
                    try sql.transaction({
                        guard try accounts.autoResume(), try !cancelled(job.key) else { return false }
                        try store.writeAgentSession(job.session, turn: job.key)
                        try sql.run("UPDATE agent_turns SET owner_pid=NULL,waiting_credit=1 WHERE turn_id=?", [.text(job.key)])
                        return true
                    }) { continue }
-                failure = turn.failure ?? error.localizedDescription
+                if !relayed, case ClaudeAccounts.Failure.drained = error, session.provider == .claude, session.remoteID != nil,
+                   try sql.transaction({
+                       guard try accounts.autoResume(), try !cancelled(job.key) else { return false }
+                       // Queue a visible follow-up turn that resumes the same Claude session once credit returns.
+                       var paused = session
+                       let next = AgentEntry(.user, ClaudeAccounts.continuation)
+                       paused.entries.append(next)
+                       try sql.run("DELETE FROM agent_reviews WHERE turn_id=?", [.text(job.key)])
+                       try sql.run("UPDATE agent_turns SET turn_id=?,owner_pid=NULL,waiting_credit=1 WHERE turn_id=?",
+                                   [.text(next.id.uuidString), .text(job.key)])
+                       try store.writeAgentSession(paused, turn: next.id.uuidString)
+                       return true
+                   }) { continue }
+                if !relayed { failure = turn.failure ?? error.localizedDescription }
             }
             try sql.transaction {
                 let stopped = try cancelled(job.key)

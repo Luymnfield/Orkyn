@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        PluginThemes.shared.reload(OrcaPluginManager(layout: CoreBridge.shared.layout).list())
+        PluginThemes.shared.reload(OrkynPluginManager(layout: CoreBridge.shared.layout).list())
         AppAppearance.apply(AppAppearance.current)
         #if TOOLULA_SELFTEST
         applySelfTestFlags()
@@ -162,6 +162,11 @@ struct ToolulaAIApp: App {
             PluginMarketView()
         }
         .defaultSize(width: 825, height: 600)
+
+        Window("GitHub 资源中心", id: "resources") {
+            GitHubResourceCenter()
+        }
+        .defaultSize(width: 940, height: 640)
 
         // 统一设置 (⌘,)
         SwiftUI.Settings {

@@ -37,6 +37,12 @@ final class AgentController: ObservableObject {
 
     var installed: Bool { executable != nil }
 
+    func setModel(_ model: String?) {
+        guard !session.busy, terminal == nil else { return }
+        do { session = try AgentRuntime(store: database).setModel(model, for: session) }
+        catch { warning = error.localizedDescription }
+    }
+
     @discardableResult
     private func persist() -> Bool {
         do {
@@ -142,10 +148,19 @@ final class AgentController: ObservableObject {
             if session.provider == .claude {
                 environment.merge(try ClaudeAccounts(database).terminalEnvironment()) { _, value in value }
             }
+            if session.provider == .gemini, let profile = session.geminiProfile,
+               let home = try GeminiProfiles(layout: CoreBridge.shared.layout).home(for: profile) {
+                environment.merge(GeminiProfiles.environment(for: home.path, inheriting: [:])) { _, value in value }
+            }
+            // A thread moved to another Codex identity lives in that identity's home.
+            if session.provider == .codex, let profile = session.codexProfile, profile != "default" {
+                let home = try BotProfiles(layout: CoreBridge.shared.layout).home(for: profile)
+                environment.merge(BotProfiles.environment(for: home.path, inheriting: [:])) { _, value in value }
+            }
             session = try AgentRuntime(store: database).reserveTerminal(session)
             let tty = try TerminalManager.shared.createSession(
                 worktreeId: session.worktreeId, workDir: directory, title: session.provider.name,
-                shell: executable, arguments: session.provider.terminalArguments(resuming: id),
+                shell: executable, arguments: session.provider.terminalArguments(resuming: id, model: session.model),
                 extraEnv: environment
             )
             terminal = tty

@@ -145,7 +145,7 @@ final class AgentControllerTests: XCTestCase {
                 XCTAssertEqual(request["method"] as? String, provider == .gemini ? "session/load" : "thread/resume")
             }
             let expected = provider == .gemini
-                ? ["--acp --approval-mode default", "--resume \(sid)", "--acp --approval-mode default"]
+                ? ["--approval-mode=default --acp", "--resume \(sid)", "--approval-mode=default --acp"]
                 : provider == .codex
                 ? ["app-server --listen stdio://", "resume --no-alt-screen --no-daemon \(sid)", "app-server --listen stdio://"]
                 : ["--print --output-format stream-json --verbose --include-partial-messages --input-format stream-json --permission-prompt-tool stdio", "--resume \(sid)",

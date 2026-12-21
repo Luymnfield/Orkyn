@@ -1,4 +1,4 @@
-# Orkyn 开发路线 · Phase 6–11
+# Orkyn 开发路线 · Phase 6–12
 
 按顺序推进。每个阶段写清用户能做什么、如何验证、还有什么限制。已有的探索性功能保留，阶段完成以用户能走通完整流程为准。
 
@@ -14,7 +14,7 @@
 | 待处理 | 三种原生会话支持执行前确认、运行中工具审批和撤回。Codex 额外权限仅授权本轮，Gemini 只选单次允许。支持从界面或本地 CLI 处理，退出界面后后台请求仍有效。 |
 | 验收边界 | 三种真实 CLI 使用本地模拟模型验证，未消耗云端额度。Chat 与交互终端往返采用脚本化 CLI。供应商账号登录、在线模型响应和特定组织策略需在实际部署环境验证。 |
 
-复现步骤见 [README](../README.md#coding-sessions-in-orkyn)。复用 Orca 权限展示、文件变更摘要、ACP 请求处理和终端控制字符清理逻辑时，保留上游版本、源文件路径与 [MIT 许可](../NOTICE)。验收使用隔离目录和本地模型模拟服务，不需要云端账号。
+复现步骤见 [README](../README.md#coding-sessions-in-orkyn)。工具审批与终端显示规则见 [原生会话](../README.md#coding-sessions-in-orkyn)。验收使用隔离目录和本地模型模拟服务，不需要云端账号。
 
 跨阶段目标是 GitHub Issue 触发任务、修复、测试、创建 PR、通知和恢复现场。当前外部触发仍需本地确认。后续分别接入协作、GitHub 和连接器权限。
 
@@ -54,7 +54,7 @@
 
 ### Claude 多账号（从 Phase 9 提前交付）
 
-在“设置 → Claude”添加多组 API Key 和 Claude Code 登录令牌，按需开启自动切换。原生会话、Fleet 与后台 Claude Bot 在执行前明确收到余额不足时可尝试下一账号。官方 Anthropic 云端对话可单独开启，仅使用 API Key。交互终端在启动时选择账号。限流、鉴权失败、已经产生输出或工具执行时不重发。开启账号管理和自动切换后，全部账号余额不足时，原生会话、Fleet 与后台 Claude Bot 会释放执行名额并保留原任务。Orkyn 或后台调度器运行时，每个被拒账号在 15 分钟后可用原任务重试。添加或恢复账号可提前继续。普通云端对话耗尽后需手动重发。
+在“设置 → 账号中心 → Claude”添加多组 API Key，按需开启自动切换。原生会话、Fleet 与后台 Claude Bot 在执行前明确收到余额不足时可尝试下一账号。官方 Anthropic 云端对话可单独开启，仅使用 API Key。交互终端在启动时选择账号。限流和鉴权失败时不重发。已经产生输出或执行过工具后余额耗尽，保留进度，用下一账号 `--resume` 同一会话接着做，不从头重来。开启账号管理和自动切换后，全部账号余额不足时，原生会话、Fleet 与后台 Claude Bot 会释放执行名额并保留原任务。Orkyn 或后台调度器运行时，每个被拒账号在 15 分钟后可用原任务重试。添加或恢复账号可提前继续。普通云端对话耗尽后需手动重发。
 
 [本地联调](../scripts/check_claude_accounts.py) 使用已安装的 Claude Code、临时凭据和本地模拟服务，验证余额不足、备用账号接手、下一轮续接，以及所有账号耗尽后重启并恢复原任务。真实账号计费、钥匙串授权和组织策略需在实际使用时验证。[配置说明](../README.md#claude-accounts-and-credit-fallback)
 
@@ -122,9 +122,9 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 **Linear 评论触发（本地验收）**　在“消息触发”的 Linear 页保存个人 API 密钥（与 Linear 收件箱共用钥匙串条目），按团队 key 设置允许的成员邮箱。Orkyn 每 30 秒拉取这些团队的新评论，不需要公网地址。以 `!orkyn` 开头的评论会向绑定该团队的 CLI Bot 提出请求，issue 编号和标题作为不可信上下文附上。名单、审批、重试复查和回复状态与 Slack、Discord 相同。回复草稿发布到原评论串。查询字段已对照 Linear 公开 schema 核对；[回归测试](../Tests/ToolulaCoreTests/ChatTriggerTests.swift) 与 [联调脚本](../scripts/check_chat_trigger.py) 覆盖解析、名单和发布路径，真实工作区需另行验证。
 
-**插件市场**　从 Bots 或窗口菜单打开。兼容 Orca v2 的 themes、terminalThemes 数据贡献。官方目录实测 46 项，其中 17 个主题包、68 套配色通过逐包校验、安装和卸载。其他类型只展示，保留原有手动 Worker 入口。支持更新、启停、卸载和重启恢复。[使用与验证](../README.md#plugin-marketplace) · [安装测试](../Tests/ToolulaCoreTests/PluginMarketplaceTests.swift) · [界面配色测试](../Tests/ToolulaAITests/PluginThemesTests.swift)
+**插件市场**　从 Bots 或窗口菜单打开。新版采用独立离线目录和自有主题格式。支持导入、更新、启停、卸载和重启恢复。[使用与验证](../README.md#plugin-marketplace) · [安装测试](../Tests/ToolulaCoreTests/PluginMarketplaceTests.swift) · [界面配色测试](../Tests/ToolulaAITests/PluginThemesTests.swift)
 
-多账号与额度切换已在 [9.4](#94-鲸群本地验收) 扩展到 Codex 和 Claude。
+账号选择和额度等待规则已在 Phase 12 更新。
 
 **验收**　受信事件按授权触发指定 Bot，结果回到原线程。无效签名或越权事件不会启动任务。重启后保留记忆和来源记录。
 
@@ -134,16 +134,12 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 额度管家与相册管家标有“全程本地”，不调用云端模型。
 
-- **额度管家**：默认账号的 Claude、Codex 或 Antigravity 额度达到上限（默认 5 小时窗口 85%、每周窗口 95%）时，定时、间隔和心跳任务先等待，额度重置或回落后放行。用户手动发起的任务、重试，以及评论、聊天和委派触发的任务不受影响。
+- **额度管家**：默认 Claude 或选定 Codex Bot 身份的额度达到上限（默认 5 小时窗口 85%、每周窗口 95%）时，定时、间隔和心跳任务先等待，额度重置或回落后放行。用户手动发起的任务、重试，以及评论、聊天和委派触发的任务不受影响。
 - **相册管家**：用 Apple Vision 特征比对拍摄时间相近的照片，同时找出内容完全相同的文件，并建议保留最清晰的一张。其余照片移入所选文件夹内的“Orkyn 待整理”，不删除任何文件，可撤销上次整理。
 
 [使用说明](../README.md#the-pod) · [额度测试](../Tests/ToolulaCoreTests/QuotaStewardTests.swift) · [相册测试](../Tests/ToolulaAITests/AlbumSweepTests.swift)
 
-**Codex 换号（本地验收）**　在额度管家中开启后，默认 Codex 账号超过上限时，Codex 任务改用 Orca 中仍有余量的其他 Codex 登录。Orkyn 只为该次运行设置 `CODEX_HOME`，不读取凭据。没有额度数据的账号不会被选用；所有账号都没有余量时，定时任务继续等待。额度窗口按实际时长命名，例如 30 天窗口显示为“Codex 30d”。
-
-**Claude 按额度换号（本地验收）**　同一开关也作用于 Claude：未开启账号管理时，默认 Claude 登录超过上限的任务改用“设置 → Claude”中的账号。按用户排序，跳过停用和余额不足的账号，余额不足时继续换下一个。开启账号管理时，后台任务本来就使用这些账号，不再按默认登录的额度等待。Orkyn 不知道每个备用账号各自的 5 小时与每周额度，换号只依据默认登录的读数。
-
-**可选增强**　读取各 Claude 登录自身的额度后再选号，以及退回本地模型。相册管家可监视新照片，并按用户风格批量修图。
+**版本变更**　1.5 中按订阅额度换号的行为已停止。新版使用明确指定的身份，定时任务在额度恢复后运行。
 
 ## Phase 10 · 远程与移动端（本地验收通过）
 
@@ -162,6 +158,39 @@ Orkyn Remote Server 只监听回环地址，手机通过 SSH 隧道加密传输�
 **验收**　[界面测试](../Tests/ToolulaAITests/WorkbenchExperienceTests.swift)覆盖深浅色引导、命令排序和一万项候选集。[布局测试](../Tests/ToolulaAITests/WorkspaceLayoutTests.swift)覆盖紧凑窗口、检查器与分屏。[数据库升级](../Tests/ToolulaCoreTests/DaemonServerTests.swift)覆盖版本 4 到 23 的 Bot 保留。主翻译表已补英、德语，其他语言缺译时使用英文。中文、英文和德文界面已截图检查。市场窗口覆盖 720 × 480 和 900 × 630，远程窗口覆盖 570 × 535 和 660 × 610。
 
 [持续运行测试](../scripts/check_remote_soak.swift)在两个独立终端并行运行 120 秒，共发出 2,014 条命令，每条重复投递一次，未重复执行。测试进程峰值常驻内存约 33 MiB，重开数据库后保留两段会话。这个数字只反映该测试进程。全量回归共 144 项 Core 测试、146 项 App 测试，其中 1 项联网测试单独通过。真实外部账号和长时间生产负载需另行验证。[复现步骤](../README.md#workbench-appearance-and-navigation)
+
+## Phase 12 · 独立运行与账号中心（本地验收）
+
+### 12.1 原生会话
+
+以独立的状态机过滤终端控制字符。审批只接受当前会话和当前轮次的请求。Codex 先列出全部文件，再显示补丁。Gemini ACP 只接受唯一的单次授权选项。协议来源见 [README](../README.md#coding-sessions-in-orkyn)。
+
+### 12.2 账号与用量
+
+设置中的账号中心可注册和指定 Codex Bot 身份。开启“自动换号并继续任务”前，已有原生会话不迁移身份。Claude Code 订阅通过官方 CLI 登录，受管路由只使用 API Key。旧令牌留在原钥匙串，可手动停用或移除。默认 Claude 用量可由状态栏提供，Codex 读取所选身份的会话记录。Antigravity 保留本机日志统计，暂缺独立额度来源。没有读数时不会推测额度。
+
+### 12.3 主题与插件
+
+离线目录提供 17 个原创主题包和 68 套配色。支持本地 JSON 导入和更新，保留已有配色。可执行插件仍需手动安装，具有本机用户权限。详见 [SDK 和示例](PLUGIN_SDK.md)。
+
+### 12.4 验收
+
+[独立运行](../Tests/ToolulaCoreTests/IndependentRuntimeTests.swift)覆盖外部数据隔离、状态栏字段最小化、过期窗口和授权边界。[账号测试](../Tests/ToolulaCoreTests/QuotaStewardTests.swift)使用临时目录与模拟 CLI。真实供应商登录与计费需另行验收。1.5 及更早版本的代码和声明仍随原标签保留。
+
+[独立运行联调脚本](../scripts/check_independent_runtime.py)验证隔离目录下的身份选择、退出登录、订阅用量输入和插件存储。三种真实 CLI 已使用本机模拟模型验证审批和续聊。全量回归通过 149 项 Core 测试和 146 项 App 测试。自测包通过本地签名、许可文件和包内 CLI 检查。
+
+### 12.5 换号续跑与会话接力（本地验收）
+
+- **Claude 中途耗尽**：保留已完成的步骤，用下一个 API Key 续接同一会话；全部耗尽时排队等待并自动续接。[测试](../Tests/ToolulaCoreTests/ClaudeAccountsTests.swift)
+- **Codex 自动换号**：两轮之间按各身份自己的用量选号；中途收到 `usage_limit_exceeded` 时，用写时复制把线程放到下一个身份并续接。上下文超过 50K 改用本地交接说明。[测试](../Tests/ToolulaCoreTests/CodexSwitchingTests.swift) · [真实 CLI 联调](../scripts/check_codex_switching.py)
+- **导入本机 Claude Code 会话**：编程会话历史列出在当前工作区目录启动的会话，导入后用 `claude --resume` 继续，不修改原文件。[测试](../Tests/ToolulaCoreTests/ClaudeSessionImportTests.swift)
+- **交接给其他助手**：本地生成不超过 12,000 字的交接说明，放进新会话的输入框，发送前可修改。
+- **跨助手自动接力**（默认关闭）：一个助手的所有账号都没额度时，按设定顺序交给下一个已安装的助手，原会话留下链接。[测试](../Tests/ToolulaCoreTests/AgentRelayTests.swift)
+- **每个会话选模型**：省钱档与强力档，或任意模型名，从下一轮起在同一会话中生效。Codex 通过协议传递模型，已用真实 CLI 验证。
+- **导入 Codex 会话**：扫描系统登录和每个 Codex 身份的线程，导入后在原身份下继续。[测试](../Tests/ToolulaCoreTests/CodexSessionImportTests.swift)
+- **Gemini 多账号**：每个账号独立的 `GEMINI_CLI_HOME`，额度用完时换下一个账号并用交接说明继续。本机未安装 Gemini CLI，只用模拟 CLI 验证。
+
+真实账号的计费、订阅额度和 Claude 续接需在实际使用中验证。
 
 ## 各阶段保留的 Toolula 能力
 

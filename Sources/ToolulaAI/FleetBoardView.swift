@@ -1,7 +1,7 @@
 import SwiftUI
 import ToolulaCore
 
-/// Orca-style Multi-Agent Fleet Dispatch & Racing Board blending into Orkyn's warm Claude/Obsidian surface.
+/// Multi-Agent Fleet Dispatch & Racing Board blending into Orkyn's warm Claude/Obsidian surface.
 struct FleetBoardView: View {
     @ObservedObject var workbench: WorkbenchState
     @ObservedObject var fleet = FleetOrchestrator.shared

@@ -7,7 +7,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: LocalizedStringKey {
         switch self {
-        case .claude: return "Claude"
+        case .claude: return "账号中心"
         case .general: return "通用"
         case .models: return "模型与加速"
         case .computer: return "操作电脑"
@@ -39,7 +39,7 @@ struct SettingsView: View {
             ForEach(SettingsTab.allCases) { t in
                 Group {
                     switch t {
-                    case .claude: ClaudeAccountsView()
+                    case .claude: AccountCenter()
                     case .general: GeneralSettings()
                     case .models: ScrollView { AccelerationBlock().padding(20) }
                     case .computer: ScrollView { ComputerControlPanel().frame(maxWidth: .infinity) }
@@ -77,7 +77,10 @@ struct GeneralSettings: View {
                         }
                     }
                 }
-                Button("插件市场") { WindowOpener.open?(id: "market") }
+                HStack {
+                    Button("插件市场") { WindowOpener.open?(id: "market") }
+                    Button("GitHub 资源中心") { WindowOpener.open?(id: "resources") }
+                }
             }
             Section("语言") {
                 LanguagePicker()

@@ -1,0 +1,166 @@
+import Foundation
+
+/// Reads Codex rollouts from the system login and every registered identity. Orkyn never writes to them.
+public struct CodexSessionImport: Sendable {
+    /// Only the newest rollouts per home are considered, so a large history stays cheap to list.
+    public static let scanLimit = 400
+    private let profiles: BotProfiles
+
+    public init(profiles: BotProfiles = BotProfiles()) { self.profiles = profiles }
+
+    private var homes: [(String, URL)] {
+        (["default"] + profiles.names()).compactMap { name in (try? profiles.home(for: name)).map { (name, $0) } }
+    }
+
+    /// Threads started in exactly `directory`, newest first.
+    public func sessions(in directory: String, store: ToolulaDatabase? = nil) -> [ExternalAgentSession] {
+        let target = URL(fileURLWithPath: directory).standardizedFileURL.path
+        let imported = (try? store.map { try ClaudeSessionImport.importedIDs($0, provider: .codex) }) ?? []
+        let started = (try? store.map { try ClaudeSessionImport.startedIDs($0, provider: .codex) }) ?? []
+        var found: [UUID: ExternalAgentSession] = [:]
+        for (name, home) in homes {
+            for (file, modified) in CodexRollouts.files(in: home).sorted(by: { $0.1 > $1.1 }).prefix(Self.scanLimit) {
+                guard let head = Self.head(file), head.cwd == target, let id = head.id ?? CodexRollouts.thread(file),
+                      !started.contains(id), let title = head.prompt else { continue }
+                // The same thread can exist in two homes after a switch. Keep the newest copy.
+                if let existing = found[id], existing.updatedAt >= modified { continue }
+                found[id] = ExternalAgentSession(id: id, provider: .codex, codexProfile: name,
+                                                 title: String(title.prefix(80)).replacingOccurrences(of: "\n", with: " "),
+                                                 updatedAt: modified, file: file, imported: imported.contains(id))
+            }
+        }
+        return found.values.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    @discardableResult
+    public func importSession(_ external: ExternalAgentSession, worktree: WorktreeRecord, into store: ToolulaDatabase) throws -> AgentSession {
+        var session = try ClaudeSessionImport.save(external, entries: try Self.entries(from: external.file), worktree: worktree, into: store)
+        // A later import from another identity's home moves the thread there.
+        if session.codexProfile != external.codexProfile, !session.busy {
+            session.codexProfile = external.codexProfile
+            try store.saveAgentSession(session)
+        }
+        return session
+    }
+
+    // MARK: - Parsing
+
+    private struct Head { var id: UUID?; var cwd: String?; var prompt: String? }
+
+    private static func head(_ file: URL, bytes: Int = 512 * 1024) -> Head? {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: bytes) else { return nil }
+        var head = Head()
+        for line in data.split(separator: 10) {
+            guard let json = try? JSONSerialization.jsonObject(with: Data(line)) as? AgentJSON,
+                  let payload = json["payload"] as? AgentJSON else { continue }
+            if json["type"] as? String == "session_meta" {
+                head.id = (payload["id"] as? String).flatMap(UUID.init(uuidString:))
+                head.cwd = (payload["cwd"] as? String).map { URL(fileURLWithPath: $0).standardizedFileURL.path }
+                // Subagent threads are part of their parent conversation.
+                if payload["thread_source"] as? String == "subagent" || payload["parent_thread_id"] is String { return nil }
+            }
+            if head.prompt == nil, let prompt = userPrompt(json) { head.prompt = prompt }
+            if head.cwd != nil && head.prompt != nil { break }
+        }
+        return head
+    }
+
+    private static func text(_ value: Any?) -> String? {
+        guard let value = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        return value
+    }
+
+    private static func joined(_ content: Any?) -> String? {
+        guard let blocks = content as? [AgentJSON] else { return text(content) }
+        return text(blocks.compactMap { $0["text"] as? String }.joined(separator: "\n"))
+    }
+
+    /// Typed prompts only, in both the item and the older event format.
+    static func userPrompt(_ json: AgentJSON) -> String? {
+        guard let payload = json["payload"] as? AgentJSON else { return nil }
+        let value: String?
+        switch payload["type"] as? String {
+        case "item_completed":
+            guard let item = payload["item"] as? AgentJSON, item["type"] as? String == "UserMessage" else { return nil }
+            value = joined(item["content"])
+        case "user_message": value = text(payload["message"])
+        default: return nil
+        }
+        guard let value, !value.hasPrefix("<environment_context>"), !value.hasPrefix("<user_instructions>") else { return nil }
+        return value
+    }
+
+    static func entries(from file: URL) throws -> [AgentEntry] {
+        let reader = try FileHandle(forReadingFrom: file)
+        defer { try? reader.close() }
+        var items: [AgentEntry] = [], events: [AgentEntry] = []
+        var usesItems = false
+        func handle(_ line: Data) {
+            guard let json = try? JSONSerialization.jsonObject(with: line) as? AgentJSON,
+                  let payload = json["payload"] as? AgentJSON else { return }
+            if let prompt = userPrompt(json) {
+                let entry = AgentEntry(.user, String(prompt.prefix(20_000)))
+                if payload["type"] as? String == "item_completed" { items.append(entry) } else { events.append(entry) }
+            }
+            switch payload["type"] as? String {
+            case "item_completed":
+                usesItems = true
+                guard let item = payload["item"] as? AgentJSON else { return }
+                switch item["type"] as? String {
+                case "AgentMessage":
+                    if let value = joined(item["content"]) { items.append(AgentEntry(.assistant, String(value.prefix(20_000)))) }
+                case "CommandExecution":
+                    let command = (item["command"] as? [String])?.last ?? text(item["command"]) ?? ""
+                    let code = item["exit_code"] as? Int ?? item["exitCode"] as? Int
+                    items.append(AgentEntry(.tool, "command", detail: String(command.prefix(4096)),
+                                            succeeded: code.map { $0 == 0 } ?? (item["status"] as? String).map { $0 != "failed" }))
+                case "FileChange":
+                    let paths = ((item["changes"] as? AgentJSON)?.keys).map { Array($0).sorted() } ?? []
+                    for path in paths.prefix(20) { items.append(AgentEntry(.tool, "fileChange", detail: path, succeeded: true)) }
+                case "McpToolCall":
+                    items.append(AgentEntry(.tool, String((text(item["tool"]) ?? "tool").prefix(512)),
+                                            succeeded: (item["status"] as? String).map { $0 != "failed" }))
+                default: return
+                }
+            case "agent_message":
+                if let value = text(payload["message"]) { events.append(AgentEntry(.assistant, String(value.prefix(20_000)))) }
+            case "exec_command_begin":
+                let command = (payload["command"] as? [String])?.last ?? ""
+                events.append(AgentEntry(.tool, "command", detail: String(command.prefix(4096))))
+            default: return
+            }
+        }
+        var pending = Data()
+        while let chunk = try reader.read(upToCount: 1 << 20), !chunk.isEmpty {
+            pending.append(chunk)
+            while let newline = pending.firstIndex(of: 10) {
+                let line = pending[pending.startIndex..<newline]
+                if line.count <= 16 * 1024 * 1024 { handle(Data(line)) }
+                pending.removeSubrange(pending.startIndex...newline)
+            }
+            if pending.count > 16 * 1024 * 1024 { pending.removeAll() }
+        }
+        if !pending.isEmpty { handle(pending) }
+        return ClaudeSessionImport.bounded(usesItems ? items : events)
+    }
+}
+
+/// Conversations started outside Orkyn, for every CLI that keeps local transcripts.
+public enum ExternalSessions {
+    public static func list(in directory: String, store: ToolulaDatabase?, layout: CorePathLayout = .default) -> [ExternalAgentSession] {
+        (ClaudeSessionImport().sessions(in: directory, store: store)
+            + CodexSessionImport(profiles: BotProfiles(layout: layout)).sessions(in: directory, store: store))
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    @discardableResult
+    public static func importSession(_ item: ExternalAgentSession, worktree: WorktreeRecord, into store: ToolulaDatabase,
+                                     layout: CorePathLayout = .default) throws -> AgentSession {
+        switch item.provider {
+        case .codex: return try CodexSessionImport(profiles: BotProfiles(layout: layout)).importSession(item, worktree: worktree, into: store)
+        default: return try ClaudeSessionImport().importSession(item, worktree: worktree, into: store)
+        }
+    }
+}

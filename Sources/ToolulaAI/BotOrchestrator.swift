@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import ToolulaCore
 
-/// Manages persistent Orca-style Bots, Cron / Interval / Heartbeat scheduling,
+/// Manages persistent Bots, Cron / Interval / Heartbeat scheduling,
 /// worktree-isolated autonomous runs (`new-per-run`), persistent memory journals,
 /// and universal Needs-You / Result mailbox reporting.
 @MainActor
@@ -723,7 +723,7 @@ final class BotOrchestrator: ObservableObject {
             _ = try? workspaces.setWorktree(selector: "id:\(wtId)", status: success ? .inReview : .blocked, unread: true)
         }
 
-        // Persist concise note into Bot's Memory Journal (Orca persistent memory across wakes)
+        // Persist concise note into Bot's Memory Journal
         if let bot = try? db.getBot(selector: botId) {
             let stamp = Self.logTimestamp(Date())
             let entry = "[\(stamp) \(run.triggerReason)] \(String(summary.prefix(180)))"

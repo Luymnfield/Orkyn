@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a persistent Orca-style Bot is triggered.
+/// How a persistent Bot is triggered.
 public enum BotScheduleKind: String, Codable, Sendable, CaseIterable, Identifiable {
     case manual
     case interval
@@ -12,7 +12,7 @@ public enum BotScheduleKind: String, Codable, Sendable, CaseIterable, Identifiab
 
 /// Workspace isolation mode when a Bot executes a run.
 public enum BotWorkspaceMode: String, Codable, Sendable, CaseIterable, Identifiable {
-    /// Creates an isolated child Git worktree for every run (Orca `new_per_run`).
+    /// Creates an isolated child Git worktree for every run.
     case isolatedChildWorktree = "new-per-run"
     /// Reuses a single bound worktree persistently.
     case boundWorktree = "bound"

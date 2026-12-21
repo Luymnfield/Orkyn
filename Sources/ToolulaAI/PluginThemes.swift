@@ -9,7 +9,7 @@ final class PluginThemes {
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    func reload(_ plugins: [OrcaInstalledPlugin]) {
+    func reload(_ plugins: [OrkynInstalledPlugin]) {
         let ids = Set(defaults.stringArray(forKey: "marketThemes") ?? [])
         let installed = plugins.filter(\.enabled).flatMap { $0.palettes ?? [] }
         var updated: [String: PluginPalette] = [:]

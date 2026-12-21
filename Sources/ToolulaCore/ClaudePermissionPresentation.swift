@@ -1,60 +1,80 @@
 import Foundation
 
-// Swift port of stablyai/orca 7bdb4c9, claude-permission-presentation.ts,
-// claude-structured-inbound-control.ts and ansi-escape-sequences.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT license, see NOTICE.
-struct ClaudePermissionPresentation: Codable, Equatable, Sendable {
-    struct AskRule: Codable, Equatable, Sendable {
-        let source: String
-        let toolName: String
-        let ruleContent: String?
+/// ECMA-48 display filtering. Keep the tool's actual JSON separate from this lossy view.
+enum PromptText {
+    private enum State {
+        case plain, escape, sequence
+        case payload(bell: Bool, escaped: Bool)
     }
 
-    let title: String?
-    let displayName: String?
-    let description: String?
-    let decisionReason: String?
-    let blockedPath: String?
-    let matchedAskRule: AskRule?
+    static func clean(_ raw: String) -> String {
+        var visible = String.UnicodeScalarView()
+        var state = State.plain
+        for scalar in raw.unicodeScalars {
+            let code = scalar.value
+            if case let .payload(bell, escaped) = state {
+                if code == 0x9c || (bell && code == 7) || (escaped && code == 92) {
+                    state = .plain
+                } else {
+                    state = .payload(bell: bell, escaped: code == 27)
+                }
+                continue
+            }
+            switch code {
+            case 27: state = .escape
+            case 0x9b: state = .sequence
+            case 0x90, 0x98, 0x9d...0x9f: state = .payload(bell: code == 0x9d, escaped: false)
+            default:
+                switch state {
+                case .escape:
+                    switch scalar {
+                    case "[": state = .sequence
+                    case "]", "P", "X", "^", "_": state = .payload(bell: scalar == "]", escaped: false)
+                    default: if code >= 48 { state = .plain }
+                    }
+                case .sequence: if code >= 64 { state = .plain }
+                case .plain:
+                    if [9, 10, 13].contains(code) || (!scalar.properties.isBidiControl && !CharacterSet.controlCharacters.contains(scalar)) {
+                        visible.append(scalar)
+                    }
+                case .payload: break
+                }
+            }
+        }
+        return String(visible)
+    }
+}
+
+/// Read the optional, human-facing fields of a can_use_tool request.
+struct ClaudePermissionPresentation {
     let personOnly: Bool
-
-    init(tool: String, request: AgentJSON) {
-        title = Self.text(request["title"])
-        displayName = Self.text(request["displayName"] ?? request["display_name"])
-        description = Self.text(request["description"])
-        decisionReason = Self.text(request["decisionReason"] ?? request["decision_reason"])
-        blockedPath = Self.text(request["blockedPath"] ?? request["blocked_path"])
-        if let rule = (request["matchedAskRule"] ?? request["matched_ask_rule"]) as? AgentJSON,
-           let source = Self.text(rule["source"]),
-           let name = Self.text(rule["toolName"] ?? rule["tool_name"]) {
-            matchedAskRule = AskRule(source: source, toolName: name,
-                                     ruleContent: Self.text(rule["ruleContent"] ?? rule["rule_content"]))
-        } else { matchedAskRule = nil }
-        personOnly = ["AskUserQuestion", "ExitPlanMode"].contains(tool) ||
-            request["requiresUserInteraction"] as? Bool == true || request["requires_user_interaction"] as? Bool == true
-    }
+    let context: String
 
     static func text(_ value: Any?) -> String? {
-        guard var raw = value as? String else { return nil }
-        // Strip control strings before their introducers. Never apply this to the actual tool input.
-        for pattern in [
-            #"(?:\x1b\]|\x9d)[\s\S]*?(?:\x07|\x9c|\x1b\\|\z)"#,
-            #"(?:\x1b[P_^X]|[\x90\x98\x9e\x9f])[\s\S]*?(?:\x9c|\x1b\\|\z)"#,
-            #"(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"#, #"\x1b[ -/]*[0-~]"#,
-            #"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]"#
-        ] {
-            raw = raw.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
-        }
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? nil : text
+        guard let value = value as? String else { return nil }
+        let plain = PromptText.clean(value).trimmingCharacters(in: .whitespacesAndNewlines)
+        return plain.isEmpty ? nil : plain
     }
 
-    var context: String {
-        var fields = [title ?? displayName, description, decisionReason, blockedPath].compactMap { $0 }
-        if let rule = matchedAskRule {
-            fields.append([rule.source, rule.toolName, rule.ruleContent].compactMap { $0 }.joined(separator: " · "))
+    init(tool: String, request: AgentJSON) {
+        let flags = ["requiresUserInteraction", "requires_user_interaction"]
+        personOnly = tool == "ExitPlanMode" || tool == "AskUserQuestion" ||
+            flags.contains { request[$0].map { ($0 as? Bool) != false } ?? false }
+        let keys = [["title", "display_name", "displayName"], ["description"],
+                    ["decision_reason", "decisionReason"], ["blocked_path", "blockedPath"]]
+        var lines: [String] = []
+        for alternatives in keys {
+            if let value = alternatives.compactMap({ Self.text(request[$0]) }).first, !lines.contains(value) {
+                lines.append(value)
+            }
         }
-        var seen = Set<String>()
-        return fields.filter { seen.insert($0).inserted }.joined(separator: "\n")
+        for field in ["matched_ask_rule", "matchedAskRule"] {
+            guard let rule = request[field] as? AgentJSON else { continue }
+            let parts = ["source", "tool_name", "toolName", "rule_content", "ruleContent"]
+                .compactMap { Self.text(rule[$0]) }
+            if !parts.isEmpty { lines.append(parts.joined(separator: " · ")) }
+            break
+        }
+        context = lines.joined(separator: "\n")
     }
 }

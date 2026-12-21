@@ -15,7 +15,7 @@ final class PluginThemesTests: XCTestCase {
         "palettes":[{"id":"sky","title":"Sky","mode":"dark","terminal":false,"colors":{"--background":255}},
                     {"id":"sea","title":"Sea","mode":"light","terminal":true,"colors":{"background":16711680}}]}
         """
-        var plugin = try JSONDecoder().decode(OrcaInstalledPlugin.self, from: Data(json.utf8))
+        var plugin = try JSONDecoder().decode(OrkynInstalledPlugin.self, from: Data(json.utf8))
         let themes = PluginThemes(defaults: defaults)
         for palette in plugin.palettes ?? [] { themes.toggle(palette) }
         let restored = PluginThemes(defaults: defaults)

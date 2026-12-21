@@ -1,7 +1,7 @@
 import SwiftUI
 import ToolulaCore
 
-/// Claude Desktop × Orca right utility drawer:
+/// Orkyn right utility drawer:
 /// opens either as a serene action launcher (Changes, Browser, Files, Terminal, Runtime) or the active drawer panel.
 struct WorkbenchInspector: View {
     @ObservedObject var workbench: WorkbenchState
@@ -557,7 +557,7 @@ struct WorkbenchInspector: View {
         runtimeSection(wt)
     }
 
-    // MARK: - Orca model usage + Local Memory (⇧⌘M)
+    // MARK: - Orkyn model usage + Local Memory (⇧⌘M)
 
     @ViewBuilder
     private func usageSection(_ wt: WorktreeRecord?) -> some View {
@@ -567,7 +567,7 @@ struct WorkbenchInspector: View {
         // Header: Clean full-width title row + controls row so badges/interval never clip at 240pt
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("Orca model usage")
+                Text("Orkyn model usage")
                     .font(PelorusTheme.editorialFont(size: 15, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 4)
@@ -745,7 +745,7 @@ struct WorkbenchInspector: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(usageBridge.isScanning ? "正在扫描本机会话日志..." : "暂无模型用量记录")
                     .font(.caption.weight(.medium))
-                Text("支持 Claude Code、Orca / Antigravity、Gemini CLI 与 Codex 本地日志统计。")
+                Text("支持 Claude Code、Antigravity、Gemini CLI 与 Codex 本地日志统计。")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -1013,10 +1013,10 @@ struct WorkbenchInspector: View {
             }
         }
 
-        // Orca Session Stats
-        if let stats = data.orcaStats {
+        // Orkyn Session Stats
+        if let stats = data.runtimeStats {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Orca Session Stats")
+                Text("Orkyn Session Stats")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 HStack {
@@ -1056,7 +1056,7 @@ struct WorkbenchInspector: View {
                 Image(systemName: "puzzlepiece.extension")
                     .font(.caption)
                     .foregroundStyle(PelorusTheme.accentText)
-                Text("Orca Plugin · model-usage")
+                Text("Orkyn Plugin · model-usage")
                     .font(.caption.weight(.semibold))
                 Spacer()
                 Text(usageBridge.usingPluginWorker ? "Worker" : (usageBridge.installedPlugin == nil ? "Built-in" : "Paused"))
@@ -1085,21 +1085,7 @@ struct WorkbenchInspector: View {
                     .controlSize(.mini)
                 }
             } else {
-                Text("当前通过内置兼容扫描器提供一致统计，也可直接从 GitHub 安装官方 Worker 插件。")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Button {
-                    usageBridge.installOfficialPlugin()
-                } label: {
-                    if usageBridge.isInstallingPlugin {
-                        Text("正在安装...")
-                    } else {
-                        Text("安装 orca-model-usage")
-                    }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
-                .disabled(usageBridge.isInstallingPlugin)
+                Text("使用内置扫描器统计本机日志。").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(8)

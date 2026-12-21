@@ -124,17 +124,17 @@ final class ToolulaCoreTests: XCTestCase {
         XCTAssertTrue(allMain[0].isMain)
 
         let feature = try manager.createWorktree(
-            name: "feat-orca-ui",
+            name: "feat-orkyn-ui",
             projectSelector: "name:sample-repo",
             parentSelector: "id:\(allMain[0].id)",
             comment: "Redesign split pane UI"
         )
         XCTAssertEqual(feature.parentWorktreeId, allMain[0].id)
-        XCTAssertEqual(feature.branch, "feat-orca-ui")
+        XCTAssertEqual(feature.branch, "feat-orkyn-ui")
         XCTAssertTrue(FileManager.default.fileExists(atPath: feature.path))
 
         let updated = try manager.setWorktree(
-            selector: "branch:feat-orca-ui",
+            selector: "branch:feat-orkyn-ui",
             status: .inReview,
             unread: true
         )
@@ -416,7 +416,7 @@ final class ToolulaCoreTests: XCTestCase {
         XCTAssertNil(CronExpressionMatcher(expression: "invalid cron"))
     }
 
-    func testOrcaPluginInstallSettingsAndWorkerExecution() throws {
+    func testOrkynPluginInstallSettingsAndWorkerExecution() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pelorus-plugin-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -429,14 +429,14 @@ final class ToolulaCoreTests: XCTestCase {
         {
           "manifestVersion": 2,
           "id": "model-usage",
-          "name": "Orca model usage",
+          "name": "Orkyn model usage",
           "version": "0.1.1",
           "execution": "trusted-worker",
           "pluginApi": 1,
           "main": "src/worker.ts",
           "contributes": {
             "panels": [
-              { "id": "model-usage", "title": "Orca model usage", "icon": "bar-chart-3", "entry": "src/panel.tsx", "ui": "components" }
+              { "id": "model-usage", "title": "Orkyn model usage", "icon": "bar-chart-3", "entry": "src/panel.tsx", "ui": "components" }
             ],
             "settings": [
               { "key": "refreshIntervalSec", "title": "Auto-refresh interval", "type": "integer", "default": 30 },
@@ -446,7 +446,7 @@ final class ToolulaCoreTests: XCTestCase {
           "capabilities": [{ "kind": "storage:own" }, { "kind": "settings:own" }]
         }
         """
-        try Data(manifestJSON.utf8).write(to: srcPlugin.appendingPathComponent("orca-plugin.json"))
+        try Data(manifestJSON.utf8).write(to: srcPlugin.appendingPathComponent("orkyn-plugin.json"))
 
         let scannerTS = """
         export interface SampleStats { value: number }
@@ -457,22 +457,22 @@ final class ToolulaCoreTests: XCTestCase {
         try Data(scannerTS.utf8).write(to: srcCode.appendingPathComponent("scanner.ts"))
 
         let workerTS = """
-        import type { OrcaWorkerApi } from 'orca/worker';
+        import type { OrkynWorkerApi } from 'orkyn/worker';
         import { computeSample, type SampleStats } from './scanner';
 
-        export default function activate(orca: OrcaWorkerApi): void {
-          orca.panels.handle('usage.ping', async (input: { mult?: number } | undefined) => {
+        export default function activate(host: OrkynWorkerApi): void {
+          host.panels.handle('usage.ping', async (input: { mult?: number } | undefined) => {
             const mult = typeof input?.mult === 'number' ? input.mult : 2;
             const stats: SampleStats = computeSample(mult);
-            await orca.storage.set('lastValue', stats.value);
-            return { value: stats.value, settingInterval: await orca.settings.get('refreshIntervalSec') };
+            await host.storage.set('lastValue', stats.value);
+            return { value: stats.value, settingInterval: await host.settings.get('refreshIntervalSec') };
           });
         }
         """
         try Data(workerTS.utf8).write(to: srcCode.appendingPathComponent("worker.ts"))
 
         let layout = CorePathLayout(root: root.appendingPathComponent("ToolulaHome", isDirectory: true))
-        let pm = OrcaPluginManager(layout: layout)
+        let pm = OrkynPluginManager(layout: layout)
         let installed = try pm.install(source: srcPlugin.path)
         XCTAssertEqual(installed.id, "model-usage")
         XCTAssertEqual(installed.manifest.version, "0.1.1")
@@ -483,8 +483,8 @@ final class ToolulaCoreTests: XCTestCase {
         XCTAssertEqual(pm.plugin(id: "model-usage")?.enabled, false)
         try pm.setEnabled(id: "model-usage", enabled: true)
 
-        if OrcaWorkerHost.findNodeExecutable() != nil {
-            let out = try OrcaWorkerHost.call(
+        if OrkynWorkerHost.findNodeExecutable() != nil {
+            let out = try OrkynWorkerHost.call(
                 plugin: installed,
                 method: "usage.ping",
                 input: Data(#"{"mult":3}"#.utf8),
@@ -500,13 +500,12 @@ final class ToolulaCoreTests: XCTestCase {
         XCTAssertTrue(pm.list().isEmpty)
     }
 
-    func testLocalUsageScannerParsesClaudeAntigravityGeminiCodexAndOrcaFiles() throws {
+    func testLocalUsageScannerParsesClaudeAntigravityGeminiCodexAndStatusLine() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pelorus-usage-scan-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
         let home = root.appendingPathComponent("home", isDirectory: true)
-        let orcaSupport = root.appendingPathComponent("orca-support", isDirectory: true)
         let codexHome = home.appendingPathComponent(".codex", isDirectory: true)
 
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
@@ -522,7 +521,7 @@ final class ToolulaCoreTests: XCTestCase {
         try Data(claudeLines.utf8).write(to: claudeProj.appendingPathComponent("c-1.jsonl"))
 
         // 2. Antigravity transcript.jsonl
-        let agyLog = orcaSupport.appendingPathComponent("agy-sessions/s1/brain/conv-1/.system_generated/logs", isDirectory: true)
+        let agyLog = home.appendingPathComponent(".gemini/antigravity/brain/conv-1/.system_generated/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: agyLog, withIntermediateDirectories: true)
         let agyLine = #"{"type":"PLANNER_RESPONSE","step_index":0,"created_at":\#(nowMs),"model":"gemini-3.5-pro","input_tokens":400,"output_tokens":120,"cache_read_tokens":80}"#
         try Data(agyLine.utf8).write(to: agyLog.appendingPathComponent("transcript.jsonl"))
@@ -543,17 +542,16 @@ final class ToolulaCoreTests: XCTestCase {
         ].joined(separator: "\n")
         try Data(codexLines.utf8).write(to: codexSess.appendingPathComponent("rollout.jsonl"))
 
-        // 5. Orca quota readings & stats
-        let readingsJSON = #"{"series":{"local|claude|default|session":{"windowMinutes":300,"points":[[\#(nowMs),42,\#(nowMs + 3600_000)]]}}}"#
-        try Data(readingsJSON.utf8).write(to: orcaSupport.appendingPathComponent("orca-usage-readings.json"))
-        let statsJSON = #"{"aggregates":{"totalAgentsSpawned":12,"totalAgentTimeMs":95000}}"#
-        try Data(statsJSON.utf8).write(to: orcaSupport.appendingPathComponent("orca-stats.json"))
+        let status = home.appendingPathComponent("claude-status.json")
+        let payload = #"{"private":"discard-this","rate_limits":{"five_hour":{"used_percentage":42,"resets_at":\#(nowMs/1000+3600)}}}"#
+        _ = try ClaudeStatus.record(Data(payload.utf8), at: status)
+        XCTAssertFalse(try String(contentsOf: status, encoding: .utf8).contains("discard-this"))
 
         let snap = LocalUsageScanner.scan(options: LocalUsageScanOptions(
             homeDirectory: home,
-            orcaSupportDirectory: orcaSupport,
+            claudeStatusFile: status,
             codexHomeDirectory: codexHome,
-            nowMs: nowMs
+            nowMs: nowMs, runtimeStats: OrkynAggregateStats(totalAgentsSpawned: 12, totalAgentTimeMs: 95000)
         ))
 
         XCTAssertEqual(snap.models.count, 4)
@@ -564,8 +562,8 @@ final class ToolulaCoreTests: XCTestCase {
         XCTAssertEqual(snap.totals.last5h.requests, 4)
         XCTAssertEqual(snap.quotaReadings.first?.label, "Claude 5h Session")
         XCTAssertEqual(snap.quotaReadings.first?.usedPercent, 42)
-        XCTAssertEqual(snap.orcaStats?.totalAgentsSpawned, 12)
-        XCTAssertEqual(snap.orcaStats?.totalAgentTimeMs, 95_000)
+        XCTAssertEqual(snap.runtimeStats?.totalAgentsSpawned, 12)
+        XCTAssertEqual(snap.runtimeStats?.totalAgentTimeMs, 95_000)
     }
 
     func testDaemonHTTPServerHealthStatusWebhooksSSEAndMailboxResolve() throws {

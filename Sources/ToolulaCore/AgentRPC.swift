@@ -26,12 +26,14 @@ final class AgentRPC {
     private var changes: [String: String] = [:]
     private var acpRequests: [String: String] = [:]
     private var acpCalls: [String: AgentJSON] = [:]
+    private let model: String?
 
     init(session: AgentSession, prompt: String, channel: AgentPermissionChannel) throws {
         self.provider = session.provider
         self.session = session.remoteID
         self.prompt = prompt
         self.channel = channel
+        model = session.model
         let info = ["name": "orkyn", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"]
         if provider == .codex {
             try send("initialize", ["clientInfo": info])
@@ -65,6 +67,7 @@ final class AgentRPC {
                 try channel.send(["method": "initialized"])
                 params["approvalsReviewer"] = "user"
                 params["threadId"] = session?.uuidString.lowercased()
+                if let model { params["model"] = model }
                 try send(session == nil ? "thread/start" : "thread/resume", params)
             } else {
                 guard result["protocolVersion"] as? Int == 1 else { throw AgentRunError.incomplete }
@@ -87,7 +90,9 @@ final class AgentRPC {
             phase = 3
             let text = [["type": "text", "text": prompt]]
             if provider == .codex {
-                try send("turn/start", ["threadId": id.uuidString.lowercased(), "input": text])
+                var turn: AgentJSON = ["threadId": id.uuidString.lowercased(), "input": text]
+                if let model { turn["model"] = model }
+                try send("turn/start", turn)
             } else {
                 try send("session/prompt", ["sessionId": id.uuidString.lowercased(), "prompt": text])
             }
@@ -119,32 +124,39 @@ final class AgentRPC {
         }
         guard let method = frame["method"] as? String else { return try response(frame) }
         let params = frame["params"] as? AgentJSON ?? [:]
-        let sessionKey = provider == .codex ? "threadId" : "sessionId"
-        let target = (params[sessionKey] as? String).flatMap(UUID.init(uuidString:))
-        let active = phase >= 3 && session != nil && target == session
-        if let id = frame["id"] {
-            guard active else { try decline(id); return [] }
-            if provider == .gemini {
-                guard method == "session/request_permission" else { try decline(id); return [] }
-                try geminiPermission(id, params)
-            } else {
-                guard let turn, params["turnId"] as? String == turn else { try decline(id); return [] }
-                try codexPermission(id, method, params)
+        let scope = params[provider == .codex ? "threadId" : "sessionId"] as? String
+        let matches = scope.flatMap(UUID.init(uuidString:)).map { $0 == session && phase >= 3 } ?? false
+
+        // JSON-RPC requests always need a response, even if a different session owns them.
+        if let requestID = frame["id"] {
+            switch (matches, provider, method) {
+            case (true, .gemini, "session/request_permission"):
+                try geminiPermission(requestID, params)
+            case (true, .codex, _) where turn != nil && (params["turnId"] as? String) == turn:
+                try codexPermission(requestID, method, params)
+            default:
+                try decline(requestID)
             }
             return []
         }
-        if method == "$/cancelRequest", let id = params["id"] {
-            try channel.withdraw(key(id))
+        // Cancellation is also valid without a session in the ACP transport.
+        if method == "$/cancelRequest", scope == nil || matches, let cancelled = params["id"] {
+            try channel.withdraw(key(cancelled))
             return []
         }
-        guard active else { return [] }
-        if provider == .gemini {
-            guard method == "session/update", let update = params["update"] as? AgentJSON else { return [] }
-            return try geminiUpdate(update)
-        }
-        if method == "serverRequest/resolved", let id = params["requestId"] {
-            try channel.withdraw(key(id))
+        guard matches else { return [] }
+        switch provider {
+        case .gemini:
+            if method == "session/update", let delta = params["update"] as? AgentJSON {
+                return try geminiUpdate(delta)
+            }
             return []
+        case .codex:
+            if method == "serverRequest/resolved", let resolved = params["requestId"] {
+                try channel.withdraw(key(resolved))
+                return []
+            }
+        default: return []
         }
         guard let turn else { return [] }
         if method == "turn/completed", let info = params["turn"] as? AgentJSON, info["id"] as? String == turn {
@@ -172,8 +184,8 @@ final class AgentRPC {
             detail = item["aggregatedOutput"] as? String ?? ""
         case "fileChange":
             label = "Diff"
-            detail = Self.fileDetail(item["changes"] as? [AgentJSON] ?? [])
-            if !done && !detail.isEmpty { changes[id] = detail }
+            detail = PatchReview.render(item["changes"])
+            changes[id] = done || detail.isEmpty ? nil : detail
         case "mcpToolCall":
             label = item["tool"] as? String ?? "MCP"
             detail = item["server"] as? String ?? ""
@@ -200,119 +212,61 @@ final class AgentRPC {
     }
 }
 
-// Adapted from stablyai/orca 7bdb4c9, codex-file-change-approval-detail.ts,
-// codex-server-request-disposition.ts and acp-permission-requests.ts.
-// Copyright (c) 2026 Lovecast Inc. MIT license, see NOTICE.
-extension AgentRPC {
-    static func fileDetail(_ changes: [AgentJSON]) -> String {
-        var summary: [String] = [], patches: [String] = []
-        for change in changes {
-            guard let path = change["path"] as? String, !path.isEmpty else { return "" }
-            let kind = change["kind"] as? AgentJSON
-            let type = kind?["type"] as? String
-            let moved = (kind?["move_path"] ?? kind?["movePath"]) as? String
-            summary.append((type.map { $0 + " " } ?? "") + path + (moved.map { " -> " + $0 } ?? ""))
-            if var diff = change["diff"] as? String, !diff.isEmpty {
-                if let moved {
-                    let note = "\n\nMoved to: " + moved
-                    if diff.hasSuffix(note) { diff.removeLast(note.count) }
-                }
-                patches.append(changes.count == 1 ? diff : path + "\n" + diff)
+private extension AgentRPC {
+    func codexPermission(_ id: Any, _ method: String, _ params: AgentJSON) throws {
+        func packet(_ value: AgentJSON) -> AgentJSON { ["id": id, "result": value] }
+        guard let item = params["itemId"] as? String, !item.isEmpty,
+              let review = try CodexReview.prepare(method, params, patch: changes[item]) else {
+            return try decline(id)
+        }
+        guard let body = review.body else { return try channel.send(packet(review.no)) }
+        let notes = ["cwd", "reason", "grantRoot"].compactMap { params[$0] as? String }
+        try channel.request(key(id), tool: review.name, detail: body,
+                            context: PromptText.clean(notes.joined(separator: "\n")),
+                            allow: packet(review.yes), deny: packet(review.no))
+    }
+
+    func geminiUpdate(_ update: AgentJSON) throws -> [AgentEvent] {
+        switch update["sessionUpdate"] as? String {
+        case "agent_message_chunk":
+            guard let block = update["content"] as? AgentJSON, block["type"] as? String == "text",
+                  let delta = block["text"] as? String else { return [] }
+            return [.delta(delta)]
+        case "tool_call_update", "tool_call":
+            guard let ref = update["toolCallId"] as? String else { return [] }
+            acpCalls[ref, default: [:]].merge(update, uniquingKeysWith: { $1 })
+            let state = acpCalls[ref] ?? [:]
+            let result = ["completed": true, "failed": false, "cancelled": false][state["status"] as? String ?? ""]
+            if result != nil {
+                if let pending = acpRequests.removeValue(forKey: ref) { try channel.withdraw(pending) }
+                acpCalls[ref] = nil
             }
+            let blocks = update["content"] as? [AgentJSON] ?? []
+            let output = blocks.compactMap { ($0["content"] as? AgentJSON)?["text"] as? String }
+            let name = state["title"] as? String ?? state["kind"] as? String ?? "Tool"
+            return [.tool(id: ref, label: PromptText.clean(name), detail: output.joined(separator: "\n"), succeeded: result)]
+        default: return []
         }
-        // List every affected path before the first patch.
-        return ([summary.joined(separator: "\n")] + patches).joined(separator: "\n\n")
     }
 
-    private func codexPermission(_ id: Any, _ method: String, _ params: AgentJSON) throws {
-        guard let item = params["itemId"] as? String, !item.isEmpty else { try decline(id); return }
-        let context = ["cwd", "reason", "grantRoot"].compactMap { params[$0] as? String }.joined(separator: "\n")
-        let detail: String
-        let tool: String
-        let allow: AgentJSON
-        let deny: AgentJSON
-        switch method {
-        case "item/commandExecution/requestApproval", "item/fileChange/requestApproval":
-            let options = (params["availableDecisions"] as? [Any])?.compactMap { $0 as? String }
-            deny = ["decision": options?.contains("decline") == false ? "cancel" : "decline"]
-            allow = ["decision": "accept"]
-            if options?.contains("accept") == false { try channel.send(["id": id, "result": deny]); return }
-            if method == "item/commandExecution/requestApproval" {
-                tool = "Shell"
-                var input: AgentJSON = [:]
-                for field in ["command", "networkApprovalContext", "environmentId"] {
-                    if let value = params[field], !(value is NSNull) { input[field] = value }
-                }
-                guard input["command"] != nil || input["networkApprovalContext"] != nil else {
-                    try channel.send(["id": id, "result": deny]); return
-                }
-                detail = try AgentPermissionChannel.pretty(input)
-            } else {
-                tool = "Diff"
-                guard let patch = changes[item] else { try channel.send(["id": id, "result": deny]); return }
-                detail = patch
-            }
-        case "item/permissions/requestApproval":
-            tool = "Permissions"
-            guard let rights = params["permissions"] as? AgentJSON, !rights.isEmpty else { try decline(id); return }
-            detail = try AgentPermissionChannel.pretty(rights)
-            allow = ["permissions": rights, "scope": "turn"]
-            deny = ["permissions": AgentJSON(), "scope": "turn"]
-        default:
-            try decline(id)
-            return
+    func geminiPermission(_ id: Any, _ params: AgentJSON) throws {
+        func packet(_ option: String? = nil) -> AgentJSON {
+            var value = ["outcome": "cancelled"]
+            if let option { value = ["optionId": option, "outcome": "selected"] }
+            return ["id": id, "jsonrpc": "2.0", "result": ["outcome": value]]
         }
-        try channel.request(key(id), tool: tool, detail: detail, context: context,
-                            allow: ["id": id, "result": allow], deny: ["id": id, "result": deny])
-    }
-
-    private func geminiUpdate(_ update: AgentJSON) throws -> [AgentEvent] {
-        let type = update["sessionUpdate"] as? String
-        if type == "agent_message_chunk", let content = update["content"] as? AgentJSON,
-           content["type"] as? String == "text", let text = content["text"] as? String {
-            return [.delta(text)]
-        }
-        guard type == "tool_call" || type == "tool_call_update",
-              let id = update["toolCallId"] as? String else { return [] }
-        let call = (acpCalls[id] ?? [:]).merging(update) { _, rhs in rhs }
-        acpCalls[id] = call
-        let status = call["status"] as? String
-        let done = status == "completed" || status == "failed" || status == "cancelled"
-        if done, let request = acpRequests.removeValue(forKey: id) { try channel.withdraw(request) }
-        let label = call["title"] as? String ?? call["kind"] as? String ?? "Tool"
-        let chunks = update["content"] as? [AgentJSON] ?? []
-        let text = chunks.compactMap { ($0["content"] as? AgentJSON)?["text"] as? String }
-        return [.tool(id: id, label: label, detail: text.joined(separator: "\n"), succeeded: done ? status == "completed" : nil)]
-    }
-
-    private func geminiPermission(_ id: Any, _ params: AgentJSON) throws {
-        func answer(_ selection: String?) -> AgentJSON {
-            let outcome = selection.map { ["outcome": "selected", "optionId": $0] } ?? ["outcome": "cancelled"]
-            return ["jsonrpc": "2.0", "id": id, "result": ["outcome": outcome]]
-        }
-        guard let change = params["toolCall"] as? AgentJSON,
-              let callID = change["toolCallId"] as? String, !callID.isEmpty,
-              let options = params["options"] as? [AgentJSON] else { try channel.send(answer(nil)); return }
-        // Only use unique, explicitly offered one-shot IDs, never a translated button name.
-        func option(_ kind: String) -> String? {
-            let matches = options.filter { $0["kind"] as? String == kind }
-            guard matches.count == 1, let value = matches[0]["optionId"] as? String, !value.isEmpty,
-                  options.filter({ $0["optionId"] as? String == value }).count == 1 else { return nil }
-            return value
-        }
-        let call = (acpCalls[callID] ?? [:]).merging(change) { _, rhs in rhs }
-        guard let once = option("allow_once"), let title = call["title"] as? String, !title.isEmpty else {
-            try channel.send(answer(nil)); return
-        }
-        var detail: AgentJSON = ["title": title]
-        for field in ["rawInput", "content", "locations"] {
-            if let value = call[field], !(value is NSNull), (value as? [Any])?.isEmpty != true { detail[field] = value }
-        }
-        let request = try key(id)
-        if let old = acpRequests[callID] { try channel.withdraw(old) }
-        acpRequests[callID] = request
-        try channel.request(request, tool: call["kind"] as? String ?? "Tool",
-                            detail: AgentPermissionChannel.pretty(detail), context: "",
-                            allow: answer(once), deny: answer(option("reject_once")))
+        guard let delta = params["toolCall"] as? AgentJSON,
+              let ref = delta["toolCallId"] as? String, !ref.isEmpty else { return try channel.send(packet()) }
+        if let prior = acpRequests.removeValue(forKey: ref) { try channel.withdraw(prior) }
+        var snapshot = acpCalls[ref] ?? [:]
+        for (field, value) in delta { snapshot[field] = value }
+        guard let options = ACPChoice(params["options"]), ClaudePermissionPresentation.text(snapshot["title"]) != nil
+        else { return try channel.send(packet()) }
+        let token = try key(id)
+        let fields = snapshot.filter { ["title", "locations", "rawInput", "content"].contains($0.key) }
+        let tool = ClaudePermissionPresentation.text(snapshot["kind"]) ?? "Tool"
+        try channel.request(token, tool: tool, detail: AgentPermissionChannel.pretty(fields), context: "",
+                            allow: packet(options.permit), deny: packet(options.reject))
+        acpRequests[ref] = token
     }
 }

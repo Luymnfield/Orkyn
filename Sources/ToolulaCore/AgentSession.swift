@@ -12,32 +12,52 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
     }
 
     public var executable: String? {
-        var paths = CLIAgentDiscovery.defaultSearchPaths().filter { $0.hasPrefix("/") }
-        if self == .codex {
-            paths += ["/Applications/Codex.app/Contents/Resources",
-                      "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin"]
-        }
+        let paths = CLIAgentDiscovery.defaultSearchPaths().filter { $0.hasPrefix("/") }
         return CLIAgentDiscovery.findExecutable(rawValue, in: paths)
     }
 
-    public func arguments(resuming id: UUID?) -> [String] {
+    /// RPC transports negotiate session restoration on the wire. Codex takes the model in the protocol.
+    func arguments(resuming id: UUID?, interactive: Bool, model: String? = nil) -> [String] {
+        switch (self, interactive) {
+        case (.gemini, true): return ["--approval-mode=default", "--acp"] + Self.flag(model)
+        case (.codex, true): return ["app-server", "--listen", "stdio://"]
+        default: return arguments(resuming: id, model: model)
+        }
+    }
+
+    static func flag(_ model: String?) -> [String] {
+        guard let model = model?.trimmingCharacters(in: .whitespaces), !model.isEmpty, !model.hasPrefix("-") else { return [] }
+        return ["--model", model]
+    }
+
+    public func arguments(resuming id: UUID?, model: String? = nil) -> [String] {
         let session = id?.uuidString.lowercased()
         switch self {
         case .claude:
             return ["--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                     "--input-format", "stream-json", "--permission-prompt-tool", "stdio"]
-                + (session.map { ["--resume", $0] } ?? [])
+                + (session.map { ["--resume", $0] } ?? []) + Self.flag(model)
         case .gemini:
-            return ["--output-format", "stream-json"] + (session.map { ["--resume", $0] } ?? [])
+            return ["--output-format", "stream-json"] + (session.map { ["--resume", $0] } ?? []) + Self.flag(model)
         case .codex:
-            return ["exec"] + (session.map { ["resume", "--json", $0] } ?? ["--json"]) + ["-"]
+            return ["exec"] + Self.flag(model) + (session.map { ["resume", "--json", $0] } ?? ["--json"]) + ["-"]
         }
     }
 
-    public func terminalArguments(resuming id: UUID) -> [String] {
+    public func terminalArguments(resuming id: UUID, model: String? = nil) -> [String] {
         let session = id.uuidString.lowercased()
         // The shared Codex daemon can retain the thread's writer after /exit, blocking the next exec resume.
-        return self == .codex ? ["resume", "--no-alt-screen", "--no-daemon", session] : ["--resume", session]
+        return (self == .codex ? ["resume", "--no-alt-screen", "--no-daemon", session] : ["--resume", session]) + Self.flag(model)
+    }
+
+    /// Two tiers per CLI: an inexpensive model for routine work and a strong one for hard problems.
+    /// Aliases follow each CLI. Any other model name can be typed.
+    public var modelTiers: (economy: String, strong: String)? {
+        switch self {
+        case .claude: return ("haiku", "opus")
+        case .gemini: return ("flash", "pro")
+        case .codex: return nil
+        }
     }
 }
 
@@ -66,6 +86,12 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     public let provider: NativeAgent
     public var remoteID: UUID?
     public var claudeAccount: String?
+    /// Chosen per conversation and applied from the next turn. `nil` uses the CLI's configured model.
+    public var model: String?
+    /// The Gemini login whose home holds this session. `nil` is the system login.
+    public var geminiProfile: String?
+    /// The Codex identity whose home holds this thread. `nil` is the system login without switching.
+    public var codexProfile: String?
     var claudeThreadUSD: Double?
     var codexThreadTokens: Int?
     public var entries: [AgentEntry] = []
@@ -89,7 +115,11 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     }
 
     public init(worktreeId: String, provider: NativeAgent) {
-        id = UUID()
+        self.init(id: UUID(), worktreeId: worktreeId, provider: provider)
+    }
+
+    init(id: UUID, worktreeId: String, provider: NativeAgent) {
+        self.id = id
         self.worktreeId = worktreeId
         self.provider = provider
     }

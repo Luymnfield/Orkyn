@@ -16,7 +16,6 @@ public final class BotRuntime: Sendable {
     private let chatPoster: ChatPoster?
     /// Same rule as chat: live readings only for the real data home.
     private let quota: QuotaSource?
-    private let codexAccounts: @Sendable () -> [CodexAccount]
     private var sql: SQLiteDB { store.db }
     private var manager: WorkspaceManager { WorkspaceManager(store: store, layout: layout) }
     public static let capacity = 2
@@ -29,18 +28,15 @@ public final class BotRuntime: Sendable {
         self.paths = paths
         chatPoster = ChatHTTPPoster.automatic(layout: layout)
         quota = QuotaSources.automatic(layout: layout)
-        codexAccounts = CodexAccounts.automatic(layout: layout)
     }
 
-    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], chatPoster: ChatPoster?, quota: QuotaSource? = nil,
-         codexAccounts: @escaping @Sendable () -> [CodexAccount] = { [] }) {
+    init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], chatPoster: ChatPoster?, quota: QuotaSource? = nil) {
         self.store = store
         accounts = ClaudeAccounts(store)
         self.layout = layout
         self.paths = paths
         self.chatPoster = chatPoster
         self.quota = quota
-        self.codexAccounts = codexAccounts
     }
 
     init(store: ToolulaDatabase, layout: CorePathLayout, paths: [String], vault: any ClaudeVault, quota: QuotaSource? = nil) {
@@ -50,7 +46,6 @@ public final class BotRuntime: Sendable {
         self.paths = paths
         chatPoster = nil
         self.quota = quota
-        codexAccounts = { [] }
     }
 
     public func recentIDs() throws -> Set<String> {
@@ -225,14 +220,19 @@ public final class BotRuntime: Sendable {
 
     private struct Job {
         var run: BotRunRecord
-        let bot: BotRecord
-        let prompt: String
+        var bot: BotRecord
+        var prompt: String
         var checkout: WorktreeRecord?
         var retrying = false
-        /// Another Codex login chosen by the octopus.
+        /// Claude session to continue after a key ran out mid-run.
+        var resume: UUID?
+        /// The selected identity, or the next one with quota when switching is on.
+        var codexProfile = "default"
         var codexHome: String?
-        /// The default Claude login is over its quota; use the accounts added in Settings instead.
-        var claudeFallback = false
+        var geminiProfile = "default"
+        var geminiHome: String?
+        /// Replaces `exec <prompt>` when continuing on another identity.
+        var codexArguments: [String]?
     }
 
     func recoverWorkers() throws -> Int {
@@ -255,7 +255,6 @@ public final class BotRuntime: Sendable {
         // Read files before taking the write lock.
         let stewarding = try store.quotaSteward()
         let readings = stewarding == nil ? [] : quota?.readings() ?? []
-        let logins = stewarding?.policy.switchAccounts == true ? codexAccounts() : []
         return try sql.transaction {
             let steward = try store.quotaSteward()
             let claudeManaged = (try? accounts.routing().managed) ?? false
@@ -285,21 +284,30 @@ public final class BotRuntime: Sendable {
                 }
                 var job = Job(run: run, bot: bot, prompt: prompt)
                 job.retrying = row.bool("waiting_credit")
-                var switched: (QuotaReading, String)?
-                if let steward, !job.retrying, let reading = steward.policy.blocking(bot.runner, in: readings, now: now) {
-                    if bot.runner == .codex, let login = steward.policy.alternate(in: readings, accounts: logins, now: now) {
-                        job.codexHome = login.home
-                        switched = (reading, "Codex " + login.short)
-                    } else if bot.runner == .claudeCode, claudeManaged {
-                        // Managed runs already use the accounts from Settings; the default login's quota says nothing about them.
-                    } else if bot.runner == .claudeCode, steward.policy.switchAccounts,
-                              let backup = try accounts.quotaFallback().first {
-                        job.claudeFallback = true
-                        switched = (reading, "Claude · " + backup.label)
-                    } else if QuotaPolicy.deferrable.contains(run.triggerReason) {
-                        try store.holdForQuota(run, bot: bot, steward: steward.bot, reading: reading, now: now)
+                if job.retrying { job.resume = row.string("credit_session").flatMap(UUID.init(uuidString:)) }
+                if bot.runner == .codex {
+                    do {
+                        let profiles = BotProfiles(layout: layout)
+                        job.codexProfile = try profiles.choose(now: now)
+                        job.codexHome = job.codexProfile == "default" ? nil : try profiles.home(for: job.codexProfile).path
+                    }
+                    catch {
+                        try finish(&run, status: .failed, output: error.localizedDescription, code: nil)
                         continue
                     }
+                }
+                if bot.runner == .gemini {
+                    let geminis = GeminiProfiles(layout: layout)
+                    job.geminiProfile = geminis.choose(now: now)
+                    job.geminiHome = try geminis.home(for: job.geminiProfile)?.path
+                }
+                // The octopus reads the selected identity. A switched Codex run already has quota of its own.
+                let switchedCodex = bot.runner == .codex && job.codexProfile != ((try? BotProfiles(layout: layout).active()) ?? "default")
+                if let steward, !job.retrying, !(bot.runner == .claudeCode && claudeManaged), !switchedCodex,
+                   QuotaPolicy.deferrable.contains(run.triggerReason),
+                   let reading = steward.policy.blocking(bot.runner, in: readings, now: now) {
+                    try store.holdForQuota(run, bot: bot, steward: steward.bot, reading: reading, now: now)
+                    continue
                 }
                 if job.retrying {
                     guard let checkout = row.string("credit_checkout"), let wt = try store.worktree(id: checkout),
@@ -324,9 +332,6 @@ public final class BotRuntime: Sendable {
                 }
                 job.run.status = .running
                 try store.releaseQuotaHold(job.run, bot: bot, steward: steward?.bot, now: now)
-                if let steward, let (reading, login) = switched {
-                    try store.logAccountSwitch(bot, steward: steward.bot, from: reading, to: login, now: now)
-                }
                 try store.upsertBotRun(job.run)
                 try sql.run("UPDATE runtime_jobs SET owner_pid=? WHERE run_id=?", [.int(Int64(getpid())), .text(id)])
                 return job
@@ -375,40 +380,154 @@ public final class BotRuntime: Sendable {
             body: run.summary, resolved: ok || run.status == .cancelled))
     }
 
+    /// Runs the bot's CLI. When every account of it is out of quota and relay is on, the next CLI continues from a brief.
     private func execute(_ job: Job, in dir: String) throws -> (Int32, String) {
+        do {
+            let result = try executeRunner(job, in: dir)
+            guard job.bot.runner == .gemini, result.0 != 0, AgentRelay.geminiExhausted(result.1) else { return result }
+            return try relay(job, in: dir, output: result.1) ?? result
+        } catch where AgentRelay.exhausted(error) {
+            if let relayed = try relay(job, in: dir, output: "") { return relayed }
+            throw error
+        }
+    }
+
+    private func relay(_ job: Job, in dir: String, output: String) throws -> (Int32, String)? {
+        guard let current = NativeAgent(rawValue: job.bot.runner.rawValue), try !cancelled(job.run.id),
+              let target = AgentRelay.load(layout).next(after: current, installed: {
+                  CLIAgentDiscovery.findExecutable($0.rawValue, in: paths) != nil }),
+              let runner = AgentRunnerKind(rawValue: target.rawValue),
+              let binary = CLIAgentDiscovery.findExecutable(target.rawValue, in: paths) else { return nil }
+        var source = AgentSession(worktreeId: job.run.worktreeId ?? "", provider: current)
+        source.entries = [AgentEntry(.user, job.prompt)] + (output.isEmpty ? [] : [AgentEntry(.assistant, String(output.suffix(3000)))])
+        var next = job
+        next.bot.runner = runner
+        next.prompt = AgentHandoff.brief(source, directory: dir, to: target)
+        next.codexArguments = nil
+        if runner == .codex {
+            let profiles = BotProfiles(layout: layout)
+            next.codexProfile = try profiles.choose()
+            next.codexHome = next.codexProfile == "default" ? nil : try profiles.home(for: next.codexProfile).path
+        }
+        let log = layout.logs.appendingPathComponent("\(job.run.id).log")
+        try? FileManager.default.moveItem(at: log, to: layout.logs.appendingPathComponent("\(job.run.id).relay.log"))
+        try store.appendBotJournal(botID: job.bot.id, run: job.run.id, entry: "[\(job.run.id)] \(current.name) → \(target.name)")
+        // The CLI's own login runs the relay. Managed Claude keys are not charged here.
+        return try launch(next, binary: binary, in: dir, environment: [:])
+    }
+
+    private func executeRunner(_ job: Job, in dir: String) throws -> (Int32, String) {
         guard let name = job.bot.runner.executableName, let binary = CLIAgentDiscovery.findExecutable(name, in: paths)
         else { throw Failure("\(job.bot.runner.displayName) is not installed.") }
-        let pool = job.bot.runner != .claudeCode ? []
-            : job.claudeFallback ? try accounts.quotaFallback() : try accounts.candidates(retrying: job.retrying)
-        if pool.isEmpty {
-            if job.claudeFallback { throw ClaudeAccounts.Failure.balance }
-            return try launch(job, binary: binary, in: dir, environment: [:])
-        }
+        if job.bot.runner == .codex { return try executeCodex(job, binary: binary, in: dir) }
+        if job.bot.runner == .gemini { return try executeGemini(job, binary: binary, in: dir) }
+        let pool = job.bot.runner == .claudeCode ? try accounts.candidates(retrying: job.retrying) : []
+        if pool.isEmpty { return try launch(job, binary: binary, in: dir, environment: [:]) }
+        var resume = job.resume
         for account in pool {
-            let secret = job.claudeFallback ? try accounts.fallbackCredential(for: account)
-                : try accounts.credential(for: account, retrying: job.retrying)
+            let secret = try accounts.credential(for: account, retrying: job.retrying)
             let env = ClaudeAccounts.environment(account, value: secret)
             do {
-                let result = try launch(job, binary: binary, in: dir, environment: env)
+                let result = try launch(job, binary: binary, in: dir, environment: env, resume: resume)
                 if account.depleted && result.0 == 0 { try accounts.setDepleted(account.id, false) }
                 return result
             } catch ClaudeAccounts.Failure.balance {
                 try accounts.setDepleted(account.id, true)
                 if try cancelled(job.run.id) { return (-1, "Cancelled") }
+            } catch ClaudeAccounts.Failure.drained(let session) {
+                // Work already happened in this checkout. The next key continues the same session.
+                try accounts.setDepleted(account.id, true)
+                if try cancelled(job.run.id) { return (-1, "Cancelled") }
+                guard let session = session ?? resume else { throw ClaudeAccounts.Failure.drained(session: nil) }
+                resume = session
             }
         }
+        if let resume { throw ClaudeAccounts.Failure.drained(session: resume) }
         throw ClaudeAccounts.Failure.balance
     }
 
-    private func launch(_ job: Job, binary: String, in dir: String, environment: [String: String]) throws -> (Int32, String) {
+    /// Out of quota mid-run: clone the thread into the next identity and resume it, or hand off a local brief when it is large.
+    private func executeCodex(_ job: Job, binary: String, in dir: String) throws -> (Int32, String) {
+        var job = job
+        let profiles = BotProfiles(layout: layout)
+        var tried: Set<String> = []
+        var attempt = 0
+        while true {
+            tried.insert(job.codexProfile)
+            let started = Date()
+            let result = try launch(job, binary: binary, in: dir, environment: [:])
+            guard result.0 != 0, try !cancelled(job.run.id),
+                  let home = try? profiles.home(for: job.codexProfile) else { return result }
+            let rollout = CodexRollouts.newest(in: home, since: started)
+            let state = rollout.map { CodexRollouts.inspect($0) } ?? CodexRolloutState()
+            guard state.limited else {
+                // The next identity could not resume the moved thread. Start over from a brief, once.
+                guard job.codexArguments?.prefix(2) == ["exec", "resume"] else { return result }
+                var session = AgentSession(worktreeId: job.run.worktreeId ?? "", provider: .codex)
+                session.entries = [AgentEntry(.user, job.prompt), AgentEntry(.assistant, String(result.1.suffix(3000)))]
+                job.codexArguments = ["exec", AgentHandoff.brief(session, directory: dir, to: .codex)]
+                attempt += 1
+                let log = layout.logs.appendingPathComponent("\(job.run.id).log")
+                try? FileManager.default.moveItem(at: log, to: layout.logs.appendingPathComponent("\(job.run.id).\(attempt).log"))
+                continue
+            }
+            guard profiles.switching().enabled else { throw CodexQuotaError.exhausted }
+            try profiles.markExhausted(job.codexProfile, until: state.resetsAt ?? Date().addingTimeInterval(3600))
+            guard let next = profiles.next(excluding: tried) else { throw CodexQuotaError.exhausted }
+            // Keep each attempt's log next to the run.
+            attempt += 1
+            let log = layout.logs.appendingPathComponent("\(job.run.id).log")
+            try? FileManager.default.moveItem(at: log, to: layout.logs.appendingPathComponent("\(job.run.id).\(attempt).log"))
+            let target = try profiles.home(for: next)
+            if let rollout, let thread = state.thread, (state.context ?? 0) <= profiles.switching().resumeLimit {
+                try CodexRollouts.transfer(rollout, from: home, to: target)
+                job.codexArguments = ["exec", "resume", thread.uuidString.lowercased(), AgentHandoff.continuation]
+            } else {
+                var session = AgentSession(worktreeId: job.run.worktreeId ?? "", provider: .codex)
+                session.entries = [AgentEntry(.user, job.prompt), AgentEntry(.assistant, String(result.1.suffix(3000)))]
+                job.codexArguments = ["exec", AgentHandoff.brief(session, directory: dir, to: .codex)]
+            }
+            try store.appendBotJournal(botID: job.bot.id, run: job.run.id,
+                                       entry: "[\(job.run.id)] Codex \(job.codexProfile) → \(next)")
+            job.codexProfile = next
+            job.codexHome = next == "default" ? nil : target.path
+        }
+    }
+
+    /// Gemini reports quota as text. Retry on the next login from a brief; the session stays with the old home.
+    private func executeGemini(_ job: Job, binary: String, in dir: String) throws -> (Int32, String) {
+        var job = job
+        let geminis = GeminiProfiles(layout: layout)
+        var tried: Set<String> = []
+        while true {
+            tried.insert(job.geminiProfile)
+            let result = try launch(job, binary: binary, in: dir, environment: [:])
+            guard result.0 != 0, AgentRelay.geminiExhausted(result.1), try !cancelled(job.run.id) else { return result }
+            try geminis.markExhausted(job.geminiProfile)
+            guard let next = geminis.next(excluding: tried) else { return result }
+            var source = AgentSession(worktreeId: job.run.worktreeId ?? "", provider: .gemini)
+            source.entries = [AgentEntry(.user, job.prompt), AgentEntry(.assistant, String(result.1.suffix(3000)))]
+            job.prompt = AgentHandoff.brief(source, directory: dir, to: .gemini)
+            let log = layout.logs.appendingPathComponent("\(job.run.id).log")
+            try? FileManager.default.moveItem(at: log, to: layout.logs.appendingPathComponent("\(job.run.id).\(job.geminiProfile).log"))
+            try store.appendBotJournal(botID: job.bot.id, run: job.run.id, entry: "[\(job.run.id)] Gemini \(job.geminiProfile) → \(next)")
+            job.geminiProfile = next
+            job.geminiHome = try geminis.home(for: next)?.path
+        }
+    }
+
+    private func launch(_ job: Job, binary: String, in dir: String, environment: [String: String],
+                        resume: UUID? = nil) throws -> (Int32, String) {
         let managed = !environment.isEmpty
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
         switch job.bot.runner {
         case .claudeCode where managed:
-            process.arguments = ["-p", job.prompt, "--output-format", "stream-json", "--verbose"]
+            let prompt = resume == nil ? job.prompt : ClaudeAccounts.continuation
+            process.arguments = (resume.map { ["--resume", $0.uuidString.lowercased()] } ?? [])
+                + ["-p", prompt, "--output-format", "stream-json", "--verbose"]
         case .claudeCode, .gemini: process.arguments = ["-p", job.prompt]
-        case .codex: process.arguments = ["exec", job.prompt]
+        case .codex: process.arguments = job.codexArguments ?? ["exec", job.prompt]
         case .aider: process.arguments = ["--message", job.prompt]
         default: throw Failure("Unsupported background runner.")
         }
@@ -418,7 +537,8 @@ public final class BotRuntime: Sendable {
         env["TOOLULA_WORKTREE_PATH"] = dir
         env["TOOLULA_WORKTREE_ID"] = job.run.worktreeId
         ClaudeAccounts.merge(environment, into: &env)
-        if job.bot.runner == .codex, let home = job.codexHome { env["CODEX_HOME"] = home }
+        if job.bot.runner == .codex, let home = job.codexHome { env = BotProfiles.environment(for: home, inheriting: env) }
+        if job.bot.runner == .gemini, let home = job.geminiHome { env = GeminiProfiles.environment(for: home, inheriting: env) }
         process.environment = env
         process.standardInput = FileHandle.nullDevice
         let url = layout.logs.appendingPathComponent("\(job.run.id).log")
@@ -479,6 +599,7 @@ public final class BotRuntime: Sendable {
                 if pending.count > 16 * 1024 * 1024 { throw AgentRunError.oversizedEvent }
             }
             if pending.isEmpty && billing.retryable { throw ClaudeAccounts.Failure.balance }
+            if pending.isEmpty && billing.drained { throw ClaudeAccounts.Failure.drained(session: billing.session ?? resume) }
             return (process.terminationStatus, summary.isEmpty ? "Exit \(process.terminationStatus)" : String(summary.suffix(8192)))
         }
         let output = try tail()
@@ -522,15 +643,23 @@ public final class BotRuntime: Sendable {
             output = result.1
             status = result.0 == 0 ? .completed : .failed
         } catch {
-            if case ClaudeAccounts.Failure.balance = error, job.bot.runner == .claudeCode, let selected,
+            var resume: UUID?
+            if case ClaudeAccounts.Failure.drained(let session) = error { resume = session }
+            let outOfCredit: Bool
+            switch error {
+            case ClaudeAccounts.Failure.balance: outOfCredit = true
+            case ClaudeAccounts.Failure.drained: outOfCredit = resume != nil
+            default: outOfCredit = false
+            }
+            if outOfCredit, job.bot.runner == .claudeCode, let selected,
                try sql.transaction({
                    guard try accounts.autoResume(), try !cancelled(job.run.id) else { return false }
                    job.run.status = .queued
                    job.run.summary = String(localized: "等待 Claude 余额恢复")
                    job.run.worktreeId = job.bot.worktreeId
                    try store.upsertBotRun(job.run)
-                   try sql.run("UPDATE runtime_jobs SET owner_pid=NULL,waiting_credit=1,credit_checkout=? WHERE run_id=?",
-                               [.text(selected.id), .text(job.run.id)])
+                   try sql.run("UPDATE runtime_jobs SET owner_pid=NULL,waiting_credit=1,credit_checkout=?,credit_session=? WHERE run_id=?",
+                               [.text(selected.id), resume.map { .text($0.uuidString) } ?? .null, .text(job.run.id)])
                    return true
                }) {
                 _ = try? manager.setWorktree(selector: "id:\(selected.id)", status: .idle, unread: false)

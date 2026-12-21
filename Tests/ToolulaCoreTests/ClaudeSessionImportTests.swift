@@ -1,0 +1,141 @@
+import Foundation
+import XCTest
+@testable import ToolulaCore
+
+final class ClaudeSessionImportTests: XCTestCase {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private var db: ToolulaDatabase!
+    private var tree: WorktreeRecord!
+    private var home: URL { root.appendingPathComponent("home") }
+    private var project: URL { root.appendingPathComponent("代码 project.v2") }
+
+    override func setUpWithError() throws {
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        let layout = CorePathLayout(root: root.appendingPathComponent("orkyn"))
+        db = try ToolulaDatabase(layout: layout)
+        let added = try WorkspaceManager(store: db, layout: layout).addProject(path: project.path, kind: .folder)
+        tree = try XCTUnwrap(db.listWorktrees(projectId: added.id).first)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: root) }
+
+    private func line(_ json: [String: Any]) -> String {
+        String(decoding: try! JSONSerialization.data(withJSONObject: json), as: UTF8.self)
+    }
+
+    @discardableResult
+    private func write(_ id: UUID, cwd: String? = nil, extra: [String] = []) throws -> URL {
+        let cwd = cwd ?? project.path
+        let folder = home.appendingPathComponent(".claude/projects")
+            .appendingPathComponent(String(cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" }))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let base: [String: Any] = ["cwd": cwd, "sessionId": id.uuidString.lowercased()]
+        let lines = [
+            line(base.merging(["type": "user", "isMeta": true, "message": ["role": "user", "content": "<local-command-caveat>x"]]) { $1 }),
+            line(base.merging(["type": "user", "message": ["role": "user", "content": "修复登录页的崩溃"]]) { $1 }),
+            line(base.merging(["type": "assistant", "message": ["id": "m1", "role": "assistant", "content": [
+                ["type": "thinking", "thinking": "secret"], ["type": "text", "text": "我先看看代码。"]]]]) { $1 }),
+            line(base.merging(["type": "assistant", "message": ["id": "m1", "role": "assistant", "content": [
+                ["type": "tool_use", "id": "t1", "name": "Edit", "input": ["file_path": "Sources/Login.swift", "old_string": "a"]]]]]) { $1 }),
+            line(base.merging(["type": "user", "message": ["role": "user", "content": [
+                ["type": "tool_result", "tool_use_id": "t1", "content": "ok", "is_error": false]]]]) { $1 }),
+            line(base.merging(["type": "assistant", "isSidechain": true, "message": ["id": "s", "role": "assistant", "content": [
+                ["type": "text", "text": "subagent noise"]]]]) { $1 }),
+            line(base.merging(["type": "assistant", "message": ["id": "m2", "role": "assistant", "content": [
+                ["type": "text", "text": "已修复。"]]]]) { $1 }),
+            "not json",
+            line(["type": "ai-title", "aiTitle": "登录页崩溃修复", "sessionId": id.uuidString.lowercased()]),
+        ] + extra
+        let file = folder.appendingPathComponent(id.uuidString.lowercased() + ".jsonl")
+        try (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+        return file
+    }
+
+    func testListsOnlyExactFolderAndImportsTranscript() throws {
+        let id = UUID()
+        let file = try write(id)
+        try write(UUID(), cwd: project.path + "-other")
+        let importer = ClaudeSessionImport(home: home)
+        let found = importer.sessions(in: project.path, store: db)
+        XCTAssertEqual(found.map(\.id), [id])
+        XCTAssertEqual(found.first?.title, "登录页崩溃修复")
+        XCTAssertEqual(found.first?.imported, false)
+
+        let original = try Data(contentsOf: file)
+        let session = try importer.importSession(try XCTUnwrap(found.first), worktree: tree, into: db)
+        XCTAssertEqual(session.id, id)
+        XCTAssertEqual(session.remoteID, id)
+        XCTAssertEqual(session.provider, .claude)
+        XCTAssertEqual(session.entries.map(\.kind), [.user, .assistant, .tool, .assistant])
+        XCTAssertEqual(session.entries.map(\.text), ["修复登录页的崩溃", "我先看看代码。", "Edit", "已修复。"])
+        XCTAssertEqual(session.entries[2].detail, "Sources/Login.swift")
+        XCTAssertEqual(session.entries[2].succeeded, true)
+        XCTAssertEqual(try Data(contentsOf: file), original, "Claude's file is never modified")
+        XCTAssertEqual(try db.agentHistory(worktreeId: tree.id).map(\.id), [id])
+        XCTAssertEqual(importer.sessions(in: project.path, store: db).first?.imported, true)
+        // Resuming continues the same Claude session ID.
+        XCTAssertEqual(NativeAgent.claude.arguments(resuming: session.remoteID).suffix(2), ["--resume", id.uuidString.lowercased()])
+    }
+
+    func testReimportPicksUpTerminalTurnsAndSkipsOrkynSessions() throws {
+        let id = UUID()
+        try write(id)
+        let importer = ClaudeSessionImport(home: home)
+        let item = try XCTUnwrap(importer.sessions(in: project.path, store: db).first)
+        try importer.importSession(item, worktree: tree, into: db)
+        let base: [String: Any] = ["cwd": project.path, "sessionId": id.uuidString.lowercased()]
+        try write(id, extra: [
+            line(base.merging(["type": "user", "message": ["role": "user", "content": "再加个测试"]]) { $1 }),
+        ])
+        let refreshed = try importer.importSession(item, worktree: tree, into: db)
+        XCTAssertEqual(refreshed.entries.last?.text, "再加个测试")
+        XCTAssertEqual(try db.agentHistory(worktreeId: tree.id).count, 1)
+
+        // A conversation started in Orkyn already has its own history entry.
+        let started = UUID()
+        var native = AgentSession(worktreeId: tree.id, provider: .claude)
+        native.remoteID = started
+        try db.saveAgentSession(native)
+        try write(started)
+        XCTAssertFalse(importer.sessions(in: project.path, store: db).contains { $0.id == started })
+    }
+
+    func testHandoffBriefIsBoundedAndLocal() throws {
+        let importer = ClaudeSessionImport(home: home)
+        try write(UUID())
+        var session = try importer.importSession(try XCTUnwrap(importer.sessions(in: project.path, store: db).first),
+                                                 worktree: tree, into: db)
+        for index in 0..<300 { session.entries.append(AgentEntry(.assistant, "step \(index) " + String(repeating: "x", count: 800))) }
+        let brief = AgentHandoff.brief(session, directory: project.path, to: .codex, git: nil)
+        XCTAssertLessThanOrEqual(brief.count, AgentHandoff.characterBudget + 1)
+        XCTAssertTrue(brief.contains("修复登录页的崩溃"))
+        XCTAssertTrue(brief.contains("- Sources/Login.swift"))
+        XCTAssertTrue(brief.contains("step 299"), "Newest progress is kept")
+        XCTAssertFalse(brief.contains("step 0 "), "Oldest progress is dropped first")
+        XCTAssertFalse(brief.contains("secret"))
+        XCTAssertTrue(brief.contains("Codex"))
+    }
+
+    func testFolderNameEncoding() {
+        XCTAssertTrue(ClaudeSessionImport.folderNames(for: "/Users/yy/智能体").contains("-Users-yy----"))
+        XCTAssertTrue(ClaudeSessionImport.folderNames(for: "/Users/yy/.orca/bots").contains("-Users-yy--orca-bots"))
+    }
+
+    /// Optional smoke check against real transcripts: `ORKYN_REAL_CLAUDE_DIR=/path swift test --filter ClaudeSessionImport`.
+    func testRealTranscriptsParse() throws {
+        guard let dir = ProcessInfo.processInfo.environment["ORKYN_REAL_CLAUDE_DIR"] else { throw XCTSkip("Set ORKYN_REAL_CLAUDE_DIR") }
+        let found = ClaudeSessionImport().sessions(in: dir)
+        XCTAssertFalse(found.isEmpty)
+        for item in found.prefix(5) {
+            let entries = try ClaudeSessionImport.entries(from: item.file)
+            XCTAssertEqual(entries.first?.kind, .user)
+            XCTAssertLessThanOrEqual(entries.count, ClaudeSessionImport.entryLimit)
+            print("REAL", item.title, entries.count, entries.filter { $0.kind == .tool }.count)
+            var session = AgentSession(worktreeId: "real", provider: .claude)
+            session.entries = entries
+            let brief = AgentHandoff.brief(session, directory: dir, to: .codex)
+            XCTAssertLessThanOrEqual(brief.count, AgentHandoff.characterBudget + 1)
+            if let path = ProcessInfo.processInfo.environment["ORKYN_REAL_BRIEF"] { try brief.write(toFile: path, atomically: true, encoding: .utf8) }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Split orientation for Orca-style workspace panes.
+/// Split orientation for workspace panes.
 public enum SplitAxis: String, Codable, Sendable {
     case horizontal
     case vertical

@@ -47,7 +47,8 @@ public final class AgentProcess: Sendable {
 
     public func run(executable: String, session: AgentSession, directory: String,
                     prompt: String, database: SQLiteDB? = nil, turn: String? = nil,
-                    claudeEnvironment: [String: String] = [:]) throws -> AsyncThrowingStream<AgentEvent, Error> {
+                    claudeEnvironment: [String: String] = [:], codexHome: String? = nil,
+                    geminiHome: String? = nil) throws -> AsyncThrowingStream<AgentEvent, Error> {
         let input = Pipe(), output = Pipe()
         // An unlinked fd prevents stderr backpressure and never mixes diagnostics into JSON.
         guard let file = tmpfile() else { throw POSIXError(.EIO) }
@@ -65,15 +66,10 @@ public final class AgentProcess: Sendable {
         var env = ProcessInfo.processInfo.environment.merging(Self.environment) { _, rhs in rhs }
         let managed = provider == .claude && !claudeEnvironment.isEmpty
         if managed { ClaudeAccounts.merge(claudeEnvironment, into: &env) }
-        switch provider {
-        case .codex where interactive:
-            process.arguments = ["app-server", "--listen", "stdio://"]
-        case .gemini where interactive:
-            process.arguments = ["--acp", "--approval-mode", "default"]
-            env["NO_BROWSER"] = "true"
-        default:
-            process.arguments = provider.arguments(resuming: session.remoteID)
-        }
+        if provider == .codex, let codexHome { env = BotProfiles.environment(for: codexHome, inheriting: env) }
+        if provider == .gemini, let geminiHome { env = GeminiProfiles.environment(for: geminiHome, inheriting: env) }
+        process.arguments = provider.arguments(resuming: session.remoteID, interactive: interactive, model: session.model)
+        if provider == .gemini && interactive { env["NO_BROWSER"] = "true" }
         process.environment = env
         let writer = input.fileHandleForWriting
         _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
@@ -142,6 +138,7 @@ public final class AgentProcess: Sendable {
                     if !pending.isEmpty { try receive(pending) }
                     exited.wait()
                     if billing.retryable { throw ClaudeAccounts.Failure.balance }
+                    if managed && billing.drained { throw ClaudeAccounts.Failure.drained(session: billing.session) }
                     if process.terminationStatus != 0 {
                         if managed { throw AgentRunError.exited(process.terminationStatus, "Claude Code") }
                         let size = try diagnostics.seekToEnd()

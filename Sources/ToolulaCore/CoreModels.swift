@@ -6,7 +6,7 @@ public enum ProjectKind: String, Codable, Sendable, CaseIterable {
     case folder
 }
 
-/// Lifecycle state of an Orca-style workspace/worktree.
+/// Lifecycle state of an workspace/worktree.
 public enum WorkspaceStatus: String, Codable, Sendable, CaseIterable {
     case idle
     case working
@@ -65,7 +65,7 @@ public struct ProjectRecord: Codable, Sendable, Identifiable, Hashable {
 
 /// Tracked checkout or folder workspace unit within a project.
 public struct WorktreeRecord: Codable, Sendable, Identifiable, Hashable {
-    /// Canonical two-part ID matching Orca semantics: `<projectId>::<path>`.
+    /// Canonical two-part ID: `<projectId>::<path>`.
     public var id: String
     public var projectId: String
     public var name: String

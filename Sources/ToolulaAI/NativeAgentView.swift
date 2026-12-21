@@ -20,8 +20,31 @@ struct AgentMenuItems: View {
 struct AgentHistoryView: View {
     @ObservedObject var workbench: WorkbenchState
     @State private var history: [AgentHistoryItem] = []
+    @State private var external: [ExternalAgentSession] = []
+    @State private var importing: UUID?
     @State private var query = ""
     @State private var error: String?
+
+    private func matches(_ text: String) -> Bool { query.isEmpty || text.localizedCaseInsensitiveContains(query) }
+
+    private func open(_ item: ExternalAgentSession) {
+        guard let wt = workbench.selectedWorktree, let db = CoreBridge.shared.database, importing == nil else { return }
+        importing = item.id
+        let leaf = workbench.agentHistoryLeaf
+        let layout = CoreBridge.shared.layout
+        Task {
+            defer { importing = nil }
+            do {
+                let session = try await Task.detached {
+                    try ExternalSessions.importSession(item, worktree: wt, into: db, layout: layout)
+                }.value
+                // Drop a cached, closed conversation so the refreshed transcript shows. Never touch an open tab.
+                if !workbench.hasAgentTab(session.id) { AgentWorkspace.shared.close(session.id) }
+                workbench.openAgent(item.provider, id: session.id, inLeaf: leaf)
+                workbench.agentHistoryLeaf = nil
+            } catch { self.error = error.localizedDescription }
+        }
+    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -31,7 +54,9 @@ struct AgentHistoryView: View {
                 Button("完成") { workbench.agentHistoryLeaf = nil }.keyboardShortcut(.cancelAction)
             }
             TextField("搜索会话", text: $query).textFieldStyle(.roundedBorder)
-            List(history.filter { query.isEmpty || ($0.provider.name + " " + $0.title).localizedCaseInsensitiveContains(query) }) { item in
+            List {
+              Section("Orkyn 会话") {
+                ForEach(history.filter { matches($0.provider.name + " " + $0.title) }) { item in
                 Button {
                     workbench.openAgent(item.provider, id: item.id, inLeaf: workbench.agentHistoryLeaf)
                     workbench.agentHistoryLeaf = nil
@@ -46,17 +71,49 @@ struct AgentHistoryView: View {
                     .padding(.vertical, 6).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                }
+              }
+              if !external.isEmpty {
+                Section {
+                    ForEach(external.filter { matches($0.provider.name + " " + $0.title) }) { item in
+                        Button { open(item) } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(verbatim: item.provider.name).font(.caption).foregroundStyle(PelorusTheme.accentText)
+                                    Text(verbatim: item.updatedAt.formatted(date: .numeric, time: .shortened))
+                                        .font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                                }.frame(width: 86, alignment: .leading)
+                                Text(verbatim: item.title).lineLimit(1)
+                                Spacer()
+                                if importing == item.id { ProgressView().controlSize(.mini) }
+                                else if item.imported { Text("已导入").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                                Image(systemName: "square.and.arrow.down").foregroundStyle(PelorusTheme.subtle)
+                            }
+                            .padding(.vertical, 6).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).disabled(importing != nil)
+                        .help(Text("导入后在窗口中继续同一个会话。原记录文件不会被修改。"))
+                    }
+                } header: {
+                    Text("本机 CLI 会话")
+                }
+              }
             }
             .overlay {
                 if let error { Text(verbatim: error) }
-                else if history.isEmpty { Text("当前工作区还没有编程会话").foregroundStyle(PelorusTheme.subtle) }
+                else if history.isEmpty && external.isEmpty { Text("当前工作区还没有编程会话").foregroundStyle(PelorusTheme.subtle) }
             }
         }
-        .padding(20).frame(width: 490, height: 360)
+        .padding(20).frame(width: 520, height: 420)
         .onAppear {
             guard let wt = workbench.selectedWorktree else { return }
             do { history = try CoreBridge.shared.database?.agentHistory(worktreeId: wt.id) ?? [] }
             catch { self.error = error.localizedDescription }
+            let db = CoreBridge.shared.database
+            Task {
+                let layout = CoreBridge.shared.layout
+                external = await Task.detached { ExternalSessions.list(in: wt.path, store: db, layout: layout) }.value
+            }
         }
     }
 }
@@ -94,6 +151,8 @@ private struct AgentConversation: View {
     @ObservedObject var workbench: WorkbenchState
     @State private var manageAccounts = false
     @State private var confirmExit = false
+    @State private var customModel: String?
+    @State private var codexModels: [CodexModel] = []
     @FocusState private var focused: Bool
     private var provider: NativeAgent { model.session.provider }
 
@@ -142,6 +201,7 @@ private struct AgentConversation: View {
                 }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
                     .help("Claude 账号").accessibilityLabel(Text("Claude 账号"))
             }
+            modelMenu
             if model.session.busy {
                 if !model.awaitingApproval && !model.waitingCredit { ProgressView().controlSize(.mini) }
                 if model.stopping { Text("正在停止…") }
@@ -173,6 +233,18 @@ private struct AgentConversation: View {
             .labelsHidden().pickerStyle(.segmented).frame(width: 116)
             .disabled(!model.installed || model.session.remoteID == nil || (model.session.busy && model.terminal == nil) || model.stopping)
             .help(Text("收到会话 ID 后，可在两轮对话之间切换到终端"))
+            Menu {
+                ForEach(NativeAgent.allCases.filter { $0 != provider }, id: \.self) { target in
+                    Button(String(format: String(localized: "交接给 %@"), target.name)) { handOff(to: target) }
+                        .disabled(target.executable == nil)
+                }
+            } label: {
+                Image(systemName: "arrowshape.turn.up.right").frame(width: 22, height: 22)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .disabled(model.session.busy || model.terminal != nil || !model.session.entries.contains { $0.kind == .user })
+            .accessibilityLabel(Text("交接给其他助手"))
+            .help(Text("在本地整理交接说明并开新会话，不调用模型。发送前可以修改。"))
             Button { workbench.agentHistoryLeaf = workbench.focusedLeaf.id } label: {
                 Image(systemName: "clock.arrow.circlepath").frame(width: 22, height: 22)
             }
@@ -181,6 +253,53 @@ private struct AgentConversation: View {
         .font(.caption).lineLimit(1)
         .padding(.horizontal, 20).padding(.vertical, 8)
         .overlay(alignment: .bottom) { Divider() }
+    }
+
+    /// Cheap for routine work, strong for hard problems. Applies from the next turn of the same session.
+    private var modelMenu: some View {
+        Menu {
+            Button("CLI 默认模型") { model.setModel(nil) }
+            if let tiers = provider.modelTiers {
+                Button(String(format: String(localized: "省钱：%@"), tiers.economy)) { model.setModel(tiers.economy) }
+                Button(String(format: String(localized: "强力：%@"), tiers.strong)) { model.setModel(tiers.strong) }
+            }
+            ForEach(codexModels) { item in
+                Button(item.summary.isEmpty ? item.name : item.name + " · " + item.summary) { model.setModel(item.slug) }
+            }
+            Divider()
+            Button("其他模型…") { customModel = model.session.model ?? "" }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "cpu")
+                Text(verbatim: model.session.model ?? String(localized: "默认模型")).frame(maxWidth: 110).truncationMode(.tail)
+            }
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .foregroundStyle(PelorusTheme.accentText)
+        .disabled(model.session.busy || model.terminal != nil)
+        .help(Text("为这个会话选择模型，从下一轮开始生效，继续同一个会话。"))
+        .onAppear {
+            guard provider == .codex else { return }
+            let profile = model.session.codexProfile ?? "default"
+            codexModels = BotProfiles(layout: CoreBridge.shared.layout).models(for: profile)
+        }
+        .alert("其他模型", isPresented: Binding(get: { customModel != nil }, set: { if !$0 { customModel = nil } })) {
+            TextField("模型名称", text: Binding(get: { customModel ?? "" }, set: { customModel = $0 }))
+            Button("使用") { model.setModel(customModel); customModel = nil }
+            Button("取消", role: .cancel) { customModel = nil }
+        } message: {
+            Text("输入 CLI 支持的模型名称。留空则使用 CLI 默认模型。")
+        }
+    }
+
+    private func handOff(to target: NativeAgent) {
+        let session = model.session
+        let directory = worktree.path
+        let leaf = workbench.focusedLeaf.id
+        Task {
+            let brief = await Task.detached { AgentHandoff.brief(session, directory: directory, to: target) }.value
+            workbench.openAgent(target, inLeaf: leaf, draft: brief)
+        }
     }
 
     private var transcript: some View {
@@ -199,7 +318,8 @@ private struct AgentConversation: View {
                         .frame(maxWidth: .infinity).padding(.top, 72)
                     }
                     ForEach(model.session.entries) { entry in
-                        AgentEntryView(entry: entry, name: provider.name, busy: model.session.busy)
+                        AgentEntryView(entry: entry, name: provider.name, busy: model.session.busy,
+                                       open: { workbench.openAgent($0, id: $1) })
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
@@ -274,6 +394,7 @@ private struct AgentEntryView: View {
     let entry: AgentEntry
     let name: String
     let busy: Bool
+    var open: (NativeAgent, UUID) -> Void = { _, _ in }
 
     var body: some View {
         switch entry.kind {
@@ -303,8 +424,17 @@ private struct AgentEntryView: View {
         case .failure:
             Label { Text(verbatim: entry.text).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle") }
                 .foregroundStyle(PelorusTheme.amber)
+        case .interrupted where AgentRelay.relayed(entry) != nil:
+            if let (agent, id) = AgentRelay.relayed(entry) {
+                HStack(spacing: 8) {
+                    Label(String(format: String(localized: "额度已用完，已接力到 %@"), agent.name), systemImage: "arrow.triangle.branch")
+                        .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Button("打开接力会话") { open(agent, id) }.controlSize(.small)
+                }
+            }
         case .interrupted:
-            Label(entry.detail == "declined" ? "请求已拒绝，任务未启动。" : "本轮已中断，未自动重发。", systemImage: "pause.circle")
+            Label(entry.detail == "omitted" ? "已省略较早的记录" : entry.detail == "declined" ? "请求已拒绝，任务未启动。" : "本轮已中断，未自动重发。",
+                  systemImage: entry.detail == "omitted" ? "ellipsis.circle" : "pause.circle")
                 .font(.caption).foregroundStyle(PelorusTheme.subtle)
         case .terminal:
             if entry.succeeded == true {

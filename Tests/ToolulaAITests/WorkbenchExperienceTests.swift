@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+import ToolulaCore
 @testable import ToolulaAI
 
 final class WorkbenchExperienceTests: XCTestCase {
@@ -34,23 +35,24 @@ final class WorkbenchExperienceTests: XCTestCase {
 }
 
 extension WorkbenchExperienceTests {
-    /// Opt in with an isolated home. The marketplace reads its live catalog.
+    /// Opt in with an isolated home. No network or real accounts are needed.
     @MainActor func testWindowPreviews() async throws {
         guard let dir = ProcessInfo.processInfo.environment["ORKYN_PREVIEW_DIR"],
               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
               ProcessInfo.processInfo.environment["ORKYN_TEST_MARKET"] != nil else { return }
         _ = NSApplication.shared
         for dark in [false, true] {
-            for panel in ["market", "remote", "pair"] {
+            for panel in ["resources", "market", "accounts", "remote", "pair"] {
                 let market = panel == "market"
-                let size = market ? CGSize(width: dark ? 900 : 720, height: dark ? 630 : 480)
+                let initial = try? JSONDecoder().decode(ResourceRevision.self, from: Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent("example.json")))
+                let size = panel == "resources" ? CGSize(width: 940, height: 640) : panel == "accounts" ? CGSize(width: 640, height: 465) : market ? CGSize(width: dark ? 900 : 720, height: dark ? 630 : 480)
                                   : CGSize(width: dark ? 660 : 570, height: dark ? 610 : 535)
                 let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless],
                                       backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
                 defer { window.close() }
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-                let content = market ? AnyView(PluginMarketView()) : AnyView(RemoteView(initialPage: panel == "pair" ? 1 : 0).environmentObject(AppState()))
+                let content = panel == "resources" ? AnyView(GitHubResourceCenter(initial: initial)) : panel == "accounts" ? AnyView(AccountCenter()) : market ? AnyView(PluginMarketView()) : AnyView(RemoteView(initialPage: panel == "pair" ? 1 : 0).environmentObject(AppState()))
                 let host = NSHostingView(rootView: content.environment(\.colorScheme, dark ? .dark : .light))
                 window.contentView = host
                 window.setContentSize(size)
@@ -60,7 +62,7 @@ extension WorkbenchExperienceTests {
                 host.layoutSubtreeIfNeeded()
                 XCTAssertEqual(host.bounds.width, size.width, accuracy: 1)
                 XCTAssertEqual(host.bounds.height, size.height, accuracy: 1)
-                XCTAssertLessThanOrEqual(host.fittingSize.width, size.width + 1)
+                XCTAssertLessThanOrEqual(host.fittingSize.width, size.width + 1, panel)
                 let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: rep)
                 let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
