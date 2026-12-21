@@ -4,8 +4,8 @@
 #   ./build_app.sh --selftest  自测版 (带 --snapshot 等自测开关) -> build/selftest/Orkyn.app
 set -e
 cd "$(dirname "$0")"
-APP_VERSION=1.7
-BUILD_NUMBER=8
+APP_VERSION=1.7.1
+BUILD_NUMBER=9
 SELFTEST=0
 [[ "$1" == "--selftest" ]] && SELFTEST=1
 if (( SELFTEST )); then

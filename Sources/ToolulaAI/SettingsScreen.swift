@@ -94,7 +94,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .appearance: return "主题 theme 深色 dark 浅色 light 插件 plugin 市场 market 资源"
         case .shortcuts: return "快捷键 hotkey shortcut 小窗 翻译 改写"
         case .privacy: return "存储 storage 备份 backup 缓存 cache 删除 delete 聚焦 spotlight"
-        case .cloud: return "api key 密钥 openai anthropic gemini deepseek openrouter groq mistral ollama 服务商 provider 模型 model"
+        case .cloud: return "api key 密钥 服务商 provider 模型 model " + Provider.presets.map(\.searchTerms).joined(separator: " ")
         case .acceleration: return "加速 推测解码 draft 快模型 fast 压缩 compress 上下文 context 本地 local"
         case .mcp: return "mcp 工具 tools server"
         case .computer: return "辅助功能 accessibility 屏幕录制 screen 权限 permission"

@@ -268,6 +268,7 @@ struct CodexBotSettings: View {
 }
 
 struct AccountCenter: View {
+    @EnvironmentObject private var app: AppState
     @State var expanded: SettingsPage?
     @ObservedObject private var usage = ModelUsageBridge.shared
 
@@ -287,6 +288,17 @@ struct AccountCenter: View {
                 CodexBotSettings(expanded: $expanded)
                 ClaudeAccountsView(expanded: $expanded)
                 GeminiSettings(expanded: $expanded)
+                Button { app.openSettings(.cloud) } label: {
+                    HStack(spacing: 10) {
+                        Label("添加其他模型服务商", systemImage: "plus.circle")
+                            .fontWeight(.medium).foregroundStyle(PelorusTheme.accentText)
+                        Spacer()
+                        Text("云端 API").foregroundStyle(PelorusTheme.subtle)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    }
+                    .padding(14).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain)
                 if let tool = StatusBar.tools(for: usage).first(where: { $0.id == .antigravity }) {
                     SettingsPanel {
                         HStack {

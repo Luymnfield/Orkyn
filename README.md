@@ -38,7 +38,9 @@ Orkyn is a native SwiftUI app for **macOS 14 or later on Apple Silicon** (M1 and
 - **Skills**: reusable skills, including skills imported from GitHub.
 - **Models**: manage local MLX models and connect providers:
   - Local servers: LM Studio and Ollama.
-  - Cloud APIs: OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq and Mistral.
+  - Cloud APIs include OpenAI, Anthropic Claude, Google Gemini, DeepSeek, Qwen, Kimi, Zhipu GLM, Z.ai, MiniMax, SiliconFlow, Together AI, Fireworks AI, OpenRouter, Groq and Mistral.
+  - In **Settings → Cloud APIs**, search by provider name or domain. Choose the region that issued your key. For another OpenAI-compatible service, choose **Custom** and enter its base URL without the final `/chat/completions`. Save your key, then select models or enter an exact model ID if the service does not list them. Manually added IDs are kept on refresh.
+  - Select an enabled model in **Chat**. Cloud API keys are separate from sign-ins for coding assistants.
 - **System integration**: Finder Services menu ("Summarize / Edit / Make a Video with Orkyn", "Ask Orkyn"), Shortcuts actions, a desktop widget and a command palette (⌘K).
 
 ## Download and install

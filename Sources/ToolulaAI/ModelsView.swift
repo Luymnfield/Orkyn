@@ -192,8 +192,9 @@ struct ModelsView: View {
 /// 云端 API 服务商。模型页和设置共用。
 struct CloudProviderSettings: View {
     @ObservedObject var models = ModelManager.shared
-
     @State private var expanded: UUID?
+    @State private var adding = false
+    @State private var query = ""
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -206,39 +207,19 @@ struct CloudProviderSettings: View {
                         )
                         .font(.callout).foregroundStyle(PelorusTheme.subtle)
                         .fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        Menu {
-                            ForEach(Provider.presets) { p in Button(p.name) { expanded = models.addProvider(p) } }
-                            Divider()
-                            Button("自定义（OpenAI 兼容接口）") {
-                                expanded = models.addProvider(
-                                    Provider.Preset(
-                                        name: String(localized: "自定义"), baseURL: "https://", needsKey: true,
-                                        kind: "openai", defaults: [], keyURL: ""))
-                            }
-                        } label: {
-                            Label("添加服务商", systemImage: "plus")
+                        if !models.providers.isEmpty {
+                            Spacer()
+                            Button {
+                                adding.toggle()
+                                query = ""
+                            } label: {
+                                Label(adding ? "收起" : "添加服务商", systemImage: adding ? "chevron.up" : "plus")
+                                    .fixedSize().padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 9))
+                            }.buttonStyle(.plain)
                         }
-                        .menuStyle(.borderlessButton).fixedSize()
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 9))
-                    }.padding(.bottom, 8)
-                    if models.providers.isEmpty {
-                        SettingsPanel {
-                            ForEach(Provider.presets) { preset in
-                                Button {
-                                    expanded = models.addProvider(preset)
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        ProviderMark(name: preset.name, size: 20)
-                                        Text(verbatim: preset.name).fontWeight(.medium)
-                                        Spacer()
-                                        Label("添加", systemImage: "plus").foregroundStyle(PelorusTheme.accentText)
-                                    }.frame(height: 32).contentShape(Rectangle())
-                                }.buttonStyle(.plain)
-                            }
-                        }
-                    }
+                    }.padding(.bottom, 4)
+                    if adding || models.providers.isEmpty { catalog }
                     ForEach(models.providers) { p in
                         ProviderCard(providerId: p.id, expanded: $expanded).id(p.id)
                     }
@@ -247,6 +228,67 @@ struct CloudProviderSettings: View {
                 if new > old, let expanded { proxy.scrollTo(expanded, anchor: .top) }
             }
         }
+    }
+
+    private func add(_ preset: Provider.Preset) {
+        expanded = models.addProvider(preset)
+        adding = false
+        query = ""
+    }
+
+    private var catalog: some View {
+        SettingsPanel {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(PelorusTheme.subtle)
+                TextField("搜索服务商或 API 域名", text: $query).textFieldStyle(.plain)
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).accessibilityLabel(Text("清除"))
+                }
+            }
+            .padding(10).background(PelorusTheme.sidebar, in: RoundedRectangle(cornerRadius: 9))
+            let presets = Provider.presets.filter { $0.matches(query) }
+            if presets.isEmpty {
+                Text("没有匹配的服务商，可以手动填写兼容接口。").foregroundStyle(PelorusTheme.subtle)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 202), spacing: 16)], spacing: 4) {
+                    ForEach(presets) { preset in
+                        ProviderOption(preset: preset) { add(preset) }
+                    }
+                }
+            }
+            PelorusTheme.border.frame(height: 1)
+            Button {
+                add(.compatible(String(localized: "自定义"), "https://", ""))
+            } label: {
+                Label("自定义（OpenAI 兼容接口）", systemImage: "plus.circle")
+                    .foregroundStyle(PelorusTheme.accentText)
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+    }
+}
+
+private struct ProviderOption: View {
+    let preset: Provider.Preset
+    let add: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: add) {
+            HStack(spacing: 10) {
+                ProviderMark(name: preset.name, size: 19)
+                Text(verbatim: preset.name).fontWeight(.medium).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "plus").font(.callout)
+                    .foregroundStyle(hovered ? PelorusTheme.accentText : PelorusTheme.tertiary)
+            }
+            .padding(.horizontal, 9).frame(height: 38)
+            .background(hovered ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).onHover { hovered = $0 }
+        .help(preset.baseURL).accessibilityHint(Text("添加服务商"))
     }
 }
 
@@ -421,9 +463,10 @@ struct ProviderCard: View {
     @State private var status: String?
     @State private var loading = false
     @State private var manualModel = ""
+    @State private var modelQuery = ""
 
     var provider: Provider? { models.providers.first { $0.id == providerId } }
-    var preset: Provider.Preset? { Provider.presets.first { $0.name == provider?.name } }
+    var preset: Provider.Preset? { Provider.presets.first { $0.baseURL == provider?.baseURL } }
 
     var body: some View {
         if let p = provider {
@@ -467,7 +510,7 @@ struct ProviderCard: View {
                                 keySaved = Keychain.get(providerId) != nil
                                 Task { await refreshModels() }
                             }
-                            .disabled(key.isEmpty)
+                            .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loading || URL(string: p.baseURL)?.host == nil)
                             if let url = preset?.keyURL, !url.isEmpty, let u = URL(string: url) {
                                 Link("获取 Key", destination: u).font(.caption)
                             }
@@ -490,9 +533,12 @@ struct ProviderCard: View {
                     }
                     if !p.models.isEmpty {
                         Text("勾选要在 Orkyn 里使用的模型：").font(.caption).foregroundStyle(.secondary)
+                        if p.models.count > 8 || !modelQuery.isEmpty {
+                            TextField("搜索模型", text: $modelQuery)
+                        }
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 4) {
-                                ForEach(p.models, id: \.self) { m in
+                                ForEach(p.models.filter { modelQuery.isEmpty || $0.localizedCaseInsensitiveContains(modelQuery) }, id: \.self) { m in
                                     Toggle(
                                         m,
                                         isOn: Binding(
@@ -514,16 +560,18 @@ struct ProviderCard: View {
                         }
                         .frame(maxHeight: 180)
                     }
+                    if status != nil && status?.hasPrefix("✓") != true {
+                        Text("如果服务商不提供模型列表，请在下方输入模型 ID。")
+                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    }
                     HStack {
                         TextField("手动添加模型名，例如 gpt-5", text: $manualModel)
                         Button("添加") {
                             let m = manualModel.trimmingCharacters(in: .whitespaces)
                             guard !m.isEmpty else { return }
-                            models.updateProvider(providerId) { pr in
-                                if !pr.models.contains(m) { pr.models.append(m) }
-                                if !pr.enabledModels.contains(m) { pr.enabledModels.append(m) }
-                            }
+                            models.updateProvider(providerId) { $0.addManualModel(m) }
                             manualModel = ""
+                            modelQuery = ""
                         }
                     }
                     ForEach(models.cloudModels.filter { $0.id.hasPrefix("cloud:\(providerId.uuidString)/") }) { ModelRow(model: $0) }

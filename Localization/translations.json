@@ -10222,5 +10222,25 @@
  "工具输出": [
   "Tool output",
   "Werkzeugausgabe"
+ ],
+ "如果服务商不提供模型列表，请在下方输入模型 ID。": [
+  "If the provider has no model list, enter a model ID below.",
+  "Wenn der Anbieter keine Modellliste bereitstellt, gib unten eine Modell-ID ein."
+ ],
+ "搜索服务商或 API 域名": [
+  "Search providers or API domains",
+  "Anbieter oder API-Domain suchen"
+ ],
+ "搜索模型": [
+  "Search models",
+  "Modelle suchen"
+ ],
+ "没有匹配的服务商，可以手动填写兼容接口。": [
+  "No matching provider. You can add a compatible API below.",
+  "Kein passender Anbieter. Du kannst unten eine kompatible API hinzufügen."
+ ],
+ "添加其他模型服务商": [
+  "Add another model provider",
+  "Weiteren Modellanbieter hinzufügen"
  ]
 }

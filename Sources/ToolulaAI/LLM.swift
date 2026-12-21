@@ -35,6 +35,7 @@ struct Provider: Codable, Identifiable, Hashable {
     var needsKey = true
     var models: [String] = []          // 获取到 (或手动填写) 的模型
     var enabledModels: [String] = []   // 显示在模型选择里的
+    var manualModels: [String]?        // Older provider files omit this field.
     var kind = "openai"                // openai / anthropic (只影响请求头)
 
     struct Preset: Identifiable {
@@ -45,6 +46,31 @@ struct Provider: Codable, Identifiable, Hashable {
         let defaults: [String]
         let keyURL: String
         var id: String { name }
+
+        private static let aliases = [
+            "Qwen · CN": "通义千问 阿里云 百炼 Alibaba DashScope",
+            "Kimi · CN": "月之暗面 Moonshot 国内",
+            "Kimi · Global": "月之暗面 Moonshot 国际",
+            "Zhipu GLM · CN": "智谱 清言 BigModel",
+            "Z.ai GLM · Global": "智谱 国际",
+            "MiniMax · Global": "海螺 国际",
+            "SiliconFlow · CN": "硅基流动",
+            "DeepSeek": "深度求索"
+        ]
+
+        var searchTerms: String {
+            return [name, Self.aliases[name] ?? "", URL(string: baseURL)?.host ?? ""].joined(separator: " ")
+        }
+
+        func matches(_ query: String) -> Bool {
+            query.split(whereSeparator: { $0.isWhitespace }).allSatisfy {
+                searchTerms.localizedCaseInsensitiveContains(String($0))
+            }
+        }
+
+        static func compatible(_ name: String, _ url: String, _ console: String) -> Preset {
+            Preset(name: name, baseURL: url, needsKey: true, kind: "openai", defaults: [], keyURL: console)
+        }
     }
 
     static let presets: [Preset] = [
@@ -56,6 +82,15 @@ struct Provider: Codable, Identifiable, Hashable {
                defaults: [], keyURL: "https://aistudio.google.com/apikey"),
         Preset(name: "DeepSeek", baseURL: "https://api.deepseek.com/v1", needsKey: true, kind: "openai", defaults: ["deepseek-chat", "deepseek-reasoner"],
                keyURL: "https://platform.deepseek.com/api_keys"),
+        .compatible("Qwen · CN", "https://dashscope.aliyuncs.com/compatible-mode/v1", "https://bailian.console.aliyun.com/"),
+        .compatible("Kimi · CN", "https://api.moonshot.cn/v1", "https://platform.moonshot.cn/console/api-keys"),
+        .compatible("Kimi · Global", "https://api.moonshot.ai/v1", "https://platform.kimi.ai/"),
+        .compatible("Zhipu GLM · CN", "https://open.bigmodel.cn/api/paas/v4", "https://bigmodel.cn/usercenter/proj-mgmt/apikeys"),
+        .compatible("Z.ai GLM · Global", "https://api.z.ai/api/paas/v4", "https://z.ai/manage-apikey/apikey-list"),
+        .compatible("MiniMax · Global", "https://api.minimax.io/v1", "https://platform.minimax.io/user-center/basic-information/interface-key"),
+        .compatible("SiliconFlow · CN", "https://api.siliconflow.cn/v1", "https://cloud.siliconflow.cn/account/ak"),
+        .compatible("Together AI", "https://api.together.ai/v1", "https://api.together.ai/settings/api-keys"),
+        .compatible("Fireworks AI", "https://api.fireworks.ai/inference/v1", "https://app.fireworks.ai/"),
         Preset(name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", needsKey: true, kind: "openai", defaults: [],
                keyURL: "https://openrouter.ai/keys"),
         Preset(name: "Groq", baseURL: "https://api.groq.com/openai/v1", needsKey: true, kind: "openai", defaults: [],
@@ -64,6 +99,37 @@ struct Provider: Codable, Identifiable, Hashable {
                keyURL: "https://console.mistral.ai/api-keys"),
         Preset(name: "Ollama", baseURL: "http://127.0.0.1:11434/v1", needsKey: false, kind: "openai", defaults: [], keyURL: ""),
     ]
+
+    mutating func addManualModel(_ input: String) {
+        let id = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty else { return }
+        if !(manualModels ?? []).contains(id) { manualModels = (manualModels ?? []) + [id] }
+        if !models.contains(id) { models.append(id) }
+        if !enabledModels.contains(id) { enabledModels.append(id) }
+    }
+
+    /// Keep manually entered deployment IDs even if the API only lists public models.
+    mutating func applyCatalog(_ data: Data) throws -> Bool {
+        struct Catalog: Decodable {
+            struct Entry: Decodable { let id: String? }
+            let data: [Entry]?
+        }
+        let rows = try JSONDecoder().decode(Catalog.self, from: data).data ?? []
+        let gemini = URL(string: baseURL)?.host == "generativelanguage.googleapis.com"
+        var ids = Set(rows.compactMap { row -> String? in
+            guard var id = row.id?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+            if gemini, id.hasPrefix("models/") {
+                id.removeFirst("models/".count)
+            }
+            return id.isEmpty ? nil : id
+        })
+        guard !ids.isEmpty else { return false }
+        ids.formUnion(manualModels ?? [])
+        let firstFetch = models.isEmpty && enabledModels.isEmpty
+        models = ids.sorted()
+        enabledModels = firstFetch ? Array(models.prefix(3)) : enabledModels.filter(ids.contains)
+        return true
+    }
 
     /// 粗略判断云端模型能不能看图
     static func guessVision(_ m: String) -> Bool {
@@ -407,15 +473,9 @@ final class ModelManager: ObservableObject {
             guard code == 200 else {
                 return String(localized: "服务商返回错误 \(code)：\(String(String(decoding: data, as: UTF8.self).prefix(200)))")
             }
-            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            let ids = ((json?["data"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
-                .map { $0.replacingOccurrences(of: "models/", with: "") }.sorted()
-            guard !ids.isEmpty else { return String(localized: "没有获取到模型") }
-            updateProvider(id) { pr in
-                pr.models = ids
-                if pr.enabledModels.isEmpty { pr.enabledModels = Array(ids.prefix(3)) }
-                pr.enabledModels = pr.enabledModels.filter { ids.contains($0) }
-            }
+            guard var current = providers.first(where: { $0.id == id }), current.baseURL == p.baseURL,
+                  try current.applyCatalog(data) else { return String(localized: "没有获取到模型") }
+            updateProvider(id) { $0 = current }
             return nil
         } catch {
             return error.localizedDescription

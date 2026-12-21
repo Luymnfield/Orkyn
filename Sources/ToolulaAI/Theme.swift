@@ -247,6 +247,12 @@ struct SkeletonRows: View {
 
 /// Shared identity for session rows, usage, model selection and account settings.
 struct ProviderMark: View {
+    private static let apiMarks: [String: (String, Color)] = [
+        "qwen": ("hexagon.fill", .indigo), "kimi": ("moon.stars.fill", .blue),
+        "zhipu glm": ("square.stack.3d.up.fill", .blue), "z.ai glm": ("square.stack.3d.up.fill", .indigo),
+        "minimax": ("waveform", .pink), "siliconflow": ("point.3.connected.trianglepath.dotted", .purple),
+        "together ai": ("circle.grid.2x2.fill", .teal), "fireworks ai": ("sparkles", .orange)
+    ]
     let name: String
     var size: CGFloat = 18
 
@@ -274,6 +280,8 @@ struct ProviderMark: View {
             } else if key.contains("gemini") || key.contains("google") {
                 Image(systemName: "sparkle").resizable().scaledToFit()
                     .foregroundStyle(LinearGradient(colors: [.pink, .indigo, .cyan], startPoint: .topTrailing, endPoint: .bottomLeading))
+            } else if let mark = Self.apiMarks[key.components(separatedBy: " · ")[0]] {
+                Image(systemName: mark.0).resizable().scaledToFit().foregroundStyle(mark.1)
             } else if let symbol = ["deepseek": "water.waves", "openrouter": "arrow.triangle.branch",
                                     "groq": "bolt.horizontal.circle", "mistral": "square.grid.3x3.fill",
                                     "ollama": "desktopcomputer"][key] {
