@@ -4,56 +4,83 @@ import SwiftUI
 struct GeneralSettings: View {
     @EnvironmentObject var automations: AutomationStore
 
+    @AppStorage("backgroundMode") private var backgroundMode = false
+    @AppStorage("verifyTasks") private var verify = true
+
     var body: some View {
-        Form {
-            Section("语言") {
+        PreferenceList {
+            PreferenceGroup("语言", "globe") {
                 LanguagePicker()
-                Text("支持简体中文、繁體中文、English、日本語、한국어、Deutsch、Français、Español、Português、Русский。AI 默认也用这种语言回答。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Section("助手") {
-                Toggle("做完会改动文件的任务后，自动核查结果", isOn: Binding(get: { AgentVerifier.enabled }, set: { AgentVerifier.enabled = $0 }))
-                Text("另开一个只能查看、不能修改的助手，检查结果是否真的符合要求；发现问题会让助手先修好再汇报。每个任务多花十几秒。")
-                    .font(.caption).foregroundStyle(.secondary)
+            PreferenceGroup("助手", "checkmark.shield") {
+                PreferenceSwitch("做完会改动文件的任务后，自动核查结果",
+                                 detail: "只读助手会先核查结果，发现问题时让执行助手修正。每个任务约多用 10–20 秒。", isOn: $verify)
             }
-            Section("启动") {
-                Toggle("登录 Mac 时自动打开", isOn: Binding(get: { automations.launchAtLogin }, set: { automations.setLaunchAtLogin($0) }))
-                BackgroundToggle()
+            PreferenceGroup("启动", "power") {
+                PreferenceSwitch("登录 Mac 时自动打开", isOn: Binding(get: { automations.launchAtLogin },
+                                                                       set: { automations.setLaunchAtLogin($0) }))
+                FineRule()
+                PreferenceSwitch("在后台运行", detail: "关闭窗口后，Orkyn 会留在菜单栏，自动化任务继续运行。", isOn: $backgroundMode)
             }
-            Section {
-                Button("设置向导…") { SetupWizardState.shared.show = true; WindowOpener.showMain() }
+            Button { SetupWizardState.shared.show = true; WindowOpener.showMain() } label: {
+                Label("设置向导…", systemImage: "wand.and.stars")
             }
         }
-        .formStyle(.grouped)
     }
 }
 
 struct AppearanceSettings: View {
     @AppStorage("appearance") private var appearance = AppAppearance.system
+    private let themes = PluginThemes.shared
 
     var body: some View {
-        Form {
-            Picker("外观", selection: $appearance) {
-                ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+        PreferenceList {
+            HStack(spacing: 14) {
+                ForEach(AppAppearance.allCases) { mode in
+                    Button { appearance = mode } label: {
+                        AppearanceTile(mode: mode, selected: appearance == mode)
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: mode.title))
+                        .accessibilityAddTraits(appearance == mode ? .isSelected : [])
+                }
+            }.onChange(of: appearance) { _, v in AppAppearance.apply(v) }
+            SettingsPanel {
+                HStack(spacing: 12) {
+                    Text("强调色").font(TypeScale.section)
+                    Text(themes.accent.title).foregroundStyle(PelorusTheme.subtle)
+                    Spacer()
+                    ForEach(OrkynAccent.allCases, id: \.self) { color in
+                        let selected = themes.accent == color
+                        Button { themes.accent = color } label: {
+                            Circle().fill(PelorusTheme.adaptive(color.light, color.dark)).frame(width: 24, height: 24)
+                                .overlay { if selected { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(PelorusTheme.canvas) } }
+                                .padding(3).overlay(Circle().strokeBorder(selected ? PelorusTheme.ink.opacity(0.55) : .clear, lineWidth: 1.5))
+                        }.buttonStyle(.plain).help(Text(color.title)).accessibilityLabel(Text(color.title))
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                if themes.active.values.contains(where: { !$0.terminal }) {
+                    Text("插件主题自带的配色优先。恢复默认主题后会使用所选强调色。")
+                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                }
             }
-            .onChange(of: appearance) { _, v in AppAppearance.apply(v) }
-            Section("主题") {
+            PreferenceGroup("主题", "square.on.square") {
                 ForEach(["light", "dark", "terminal"], id: \.self) { slot in
-                    if let palette = PluginThemes.shared.active[slot] {
-                        HStack {
+                    if let palette = themes.active[slot] {
+                        HStack(spacing: 10) {
                             Label(palette.title, systemImage: palette.terminal ? "terminal" : palette.mode == "dark" ? "moon" : "sun.max")
                             Spacer()
-                            Button("恢复默认") { PluginThemes.shared.toggle(palette) }
+                            Button("恢复默认") { themes.toggle(palette) }
                         }
+                        FineRule()
                     }
                 }
                 HStack {
-                    Button("插件市场") { WindowOpener.open?(id: "market") }
-                    Button("GitHub 资源中心") { WindowOpener.open?(id: "resources") }
+                    Button { WindowOpener.open?(id: "market") } label: { Label("插件市场", systemImage: "puzzlepiece.extension") }
+                    Button { WindowOpener.open?(id: "resources") } label: { Label("GitHub 资源中心", systemImage: "shippingbox") }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -61,26 +88,26 @@ struct ShortcutSettings: View {
     @ObservedObject var hk = HotKeyCenter.shared
 
     var body: some View {
-        Form {
-            Section("快速提问小窗（全局）") {
-                Toggle("在任何程序里用快捷键唤出", isOn: $hk.enabled)
-                LabeledContent("快捷键") { HotKeyRecorder() }
+        PreferenceList {
+            PreferenceGroup("快速提问小窗（全局）", "bubble.left") {
+                PreferenceSwitch("在任何程序里用快捷键唤出", isOn: $hk.enabled)
+                HotKeyRecorder()
                 Text("点按钮后按下新的组合（至少带 ⌘、⌥ 或 ⌃）。被其他程序占用时会提示。")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
             }
-            Section("处理选中的文字（全局）") {
-                Toggle("在任何程序里选中文字后用快捷键翻译、解释、改写", isOn: $hk.textEnabled)
-                LabeledContent("快捷键") { HotKeyRecorder(text: true) }
+            PreferenceGroup("处理选中的文字（全局）", "text.cursor") {
+                PreferenceSwitch("在任何程序里选中文字后用快捷键翻译、解释、改写", isOn: $hk.textEnabled)
+                HotKeyRecorder(text: true)
                 Text("需要「辅助功能」权限。改写和翻译的结果可以一键替换原文。")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
             }
-            Section("程序内") {
+            PreferenceGroup("程序内", "keyboard") {
                 row("命令面板", "⌘K")
                 row("搜索任务…", "⇧⌘K")
                 row("快速打开文件", "⌘P")
                 row("搜索文件内容", "⌥⌘F")
                 ForEach(WorkspaceCommand.allCases) { command in
-                    LabeledContent(command.title) { Text(command.shortcut).monospaced().foregroundStyle(.secondary) }
+                    HStack { Text(verbatim: command.title); Spacer(); KeyCaps(value: command.shortcut) }
                 }
                 row("新对话", "⌘N")
                 row("发送消息", "⌘↩")
@@ -90,37 +117,38 @@ struct ShortcutSettings: View {
                 row("关闭小窗 / 面板", "Esc")
             }
         }
-        .formStyle(.grouped)
     }
 
     func row(_ t: LocalizedStringKey, _ k: String) -> some View {
-        LabeledContent(t) { Text(verbatim: k).font(.body.monospaced()).foregroundStyle(.secondary) }
+        HStack { Text(t); Spacer(); KeyCaps(value: k) }
     }
 }
 
 struct PrivacySettings: View {
     @EnvironmentObject var chat: ChatStore
     @State private var backups: [URL] = []
+    @State private var spotlight = SpotlightIndex.enabled
     @State private var confirmDelete = false
     @State private var note: String?
 
     var body: some View {
-        Form {
+        PreferenceList {
             StorageSection()
-            Section("聚焦搜索") {
-                Toggle("在聚焦搜索（⌘Space）里能搜到对话", isOn: Binding(get: { SpotlightIndex.enabled }, set: { v in
+            PreferenceGroup("聚焦搜索", "magnifyingglass") {
+                PreferenceSwitch("在聚焦搜索（⌘Space）里能搜到对话", isOn: Binding(get: { spotlight }, set: { v in
+                    spotlight = v
                     SpotlightIndex.enabled = v
                     if v { SpotlightIndex.rebuild(chat.conversations) }
                 }))
-                Text("每个对话在 Toolula 文件夹的 Chats/Search 里有一份纯文本索引，只存在这台 Mac 上。关掉后会立即删除。").font(.caption).foregroundStyle(.secondary)
+                Text("每个对话在 Toolula 文件夹的 Chats/Search 里有一份纯文本索引，只存在这台 Mac 上。关掉后会立即删除。").font(.callout).foregroundStyle(PelorusTheme.subtle)
             }
-            Section("对话") {
-                Text("对话每个一个文件（Chats 文件夹），写入是原子的，不会写坏。")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                LabeledContent("对话数量") { Text("\(chat.conversations.count)") }
+            PreferenceGroup("对话", "bubble.left") {
+                Text("每个对话保存在 Chats 文件夹中的独立文件里。")
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                HStack { Text("对话数量"); Spacer(); Text("\(chat.conversations.count)").monospacedDigit() }
             }
-            Section("备份") {
-                Text("启动时自动备份对话（间隔至少 6 小时，保留最近 5 份）。").font(.caption).foregroundStyle(.secondary)
+            PreferenceGroup("备份", "clock.arrow.circlepath") {
+                Text("启动时自动备份对话（间隔至少 6 小时，保留最近 5 份）。").font(.callout).foregroundStyle(PelorusTheme.subtle)
                 ForEach(backups.prefix(5), id: \.self) { b in
                     Text(b.lastPathComponent).font(.callout.monospaced())
                 }
@@ -133,15 +161,14 @@ struct PrivacySettings: View {
                         backups = st.backupList
                     }
                     Button("打开备份文件夹") { NSWorkspace.shared.open(chat.storage.backups) }
-                    if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+                    if let note { Text(note).font(.callout).foregroundStyle(PelorusTheme.subtle) }
                 }
             }
-            Section("清除数据") {
+            PreferenceGroup("清除数据", "trash") {
                 Button("删除全部对话…", role: .destructive) { confirmDelete = true }
-                Text("删除前会先自动备份一份，可以从备份文件夹找回。").font(.caption).foregroundStyle(.secondary)
+                Text("删除前会先自动备份一份，可以从备份文件夹找回。").font(.callout).foregroundStyle(PelorusTheme.subtle)
             }
         }
-        .formStyle(.grouped)
         .onAppear { backups = chat.storage.backupList }
         .confirmationDialog("删除全部对话？", isPresented: $confirmDelete) {
             Button("删除全部对话", role: .destructive) {
@@ -158,8 +185,8 @@ struct DiagnosticsSettings: View {
     @State private var result: String?
 
     var body: some View {
-        Form {
-            Section("诊断报告") {
+        PreferenceList {
+            PreferenceGroup("诊断报告", "doc.text.magnifyingglass") {
                 Text("把日志、系统信息、模型和引擎状态、最近错误打成 zip 放到 Toolula 文件夹的 Logs/Diagnostics 里，方便排查问题。不包含 API Key、对话内容和照片。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -176,11 +203,11 @@ struct DiagnosticsSettings: View {
                     }
                     .disabled(exporting)
                     if exporting { ProgressView().controlSize(.small) }
-                    if let result { Text(result).font(.caption).foregroundStyle(.secondary) }
+                    if let result { Text(result).font(.callout).foregroundStyle(PelorusTheme.subtle) }
                 }
                 Button("打开日志所在文件夹") { NSWorkspace.shared.open(AppPaths.logs) }
             }
-            Section("最近") {
+            PreferenceGroup("最近", "clock") {
                 if ProcessJanitor.lastCleanup.isEmpty && SafeJSON.lastErrors.isEmpty {
                     Text("没有记录到问题。").foregroundStyle(.secondary)
                 }
@@ -189,7 +216,6 @@ struct DiagnosticsSettings: View {
                 if let e = HotKeyCenter.shared.error { Text("快捷键：\(e)").font(.caption).foregroundStyle(PelorusTheme.amber) }
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -219,40 +245,96 @@ struct StorageSection: View {
 
     var cacheBytes: Int64 { items.first { $0.id == "Cache" }?.bytes ?? 0 }
 
-    var body: some View {
-        Section {
-            LabeledContent("Toolula 文件夹") {
-                Button(AppPaths.root.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) {
-                    NSWorkspace.shared.open(AppPaths.root)
+    @State private var showAll = false
+    private var sorted: [StorageUsage.Item] {
+        items.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
+    }
+    private var total: Int64 { items.reduce(0) { $0 + $1.bytes } }
+
+    private func marker(_ id: String) -> Color {
+        switch id {
+        case "Data": PelorusTheme.accentText
+        case "Models": .indigo
+        case "Cache": .orange
+        case "Exports": .blue
+        case "Engines": .purple
+        case "Chats": .pink
+        case "Videos": .cyan
+        case "Images": .mint
+        case "Attachments": .brown
+        case "Backups": .green
+        default: .gray
+        }
+    }
+
+    private var usageBar: some View {
+        GeometryReader { geo in
+            HStack(spacing: 0) {
+                ForEach(sorted) { item in
+                    marker(item.id)
+                        .frame(width: geo.size.width * CGFloat(item.bytes) / CGFloat(max(total, 1)))
                 }
-                .buttonStyle(.link)
+            }
+        }
+        .frame(height: 10).background(PelorusTheme.surfaceMuted).clipShape(Capsule())
+        .accessibilityHidden(true)
+    }
+
+    var body: some View {
+        SettingsPanel {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("存储空间").font(.callout.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                    if !items.isEmpty {
+                        Text(verbatim: ByteCountFormatter.string(fromByteCount: total, countStyle: .file))
+                            .font(TypeScale.display).monospacedDigit()
+                    }
+                }
+                Spacer()
+                Button { NSWorkspace.shared.open(AppPaths.root) } label: {
+                    Label { Text(verbatim: AppPaths.root.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                        .lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: "folder") }
+                }.accessibilityLabel(Text("Toolula 文件夹"))
             }
             if items.isEmpty {
                 HStack { ProgressView().controlSize(.small); Text("正在计算占用空间…").foregroundStyle(.secondary) }
-            }
-            ForEach(items) { it in
-                HStack {
-                    Text(Self.title(it.id))
-                    Text(it.id + "/").font(.caption.monospaced()).foregroundStyle(.tertiary)
-                    Spacer()
-                    Text(ByteCountFormatter.string(fromByteCount: it.bytes, countStyle: .file)).monospacedDigit().foregroundStyle(.secondary)
-                    Button { NSWorkspace.shared.open(it.url) } label: { Image(systemName: "folder") }
-                        .buttonStyle(.borderless)
-                        .help(Text("在访达中打开"))
+            } else {
+                usageBar
+                VStack(spacing: 2) {
+                    ForEach(sorted.prefix(showAll ? items.count : 4)) { it in
+                        Button { NSWorkspace.shared.open(it.url) } label: {
+                            HStack(spacing: 10) {
+                                Circle().fill(marker(it.id)).frame(width: 8, height: 8)
+                                Text(Self.title(it.id)).multilineTextAlignment(.leading)
+                                Spacer(minLength: 4)
+                                Text(verbatim: ByteCountFormatter.string(fromByteCount: it.bytes, countStyle: .file))
+                                    .monospacedDigit().foregroundStyle(PelorusTheme.subtle)
+                                Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                            }.frame(minHeight: 28).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(it.url.path)
                         .accessibilityLabel(Text("在访达中打开 \(Self.title(it.id))"))
+                        .accessibilityValue(Text(verbatim: ByteCountFormatter.string(fromByteCount: it.bytes, countStyle: .file)))
+                    }
                 }
+                FineRule()
+                HStack {
+                    if items.count > 4 {
+                        Button { showAll.toggle() } label: {
+                            Label(showAll ? "收起" : "全部文件夹", systemImage: showAll ? "chevron.up" : "chevron.down")
+                                .foregroundStyle(PelorusTheme.accentText)
+                        }.buttonStyle(.plain)
+                    }
+                    Spacer()
+                    if measuring { ProgressView().controlSize(.small) }
+                    Button("重新计算") { Task { await measure() } }.disabled(measuring)
+                    Button("清理缓存…") { confirmClear = true }.disabled(cacheBytes == 0 || measuring)
+                }
+                if let note { Text(note).font(.callout).foregroundStyle(PelorusTheme.accentText) }
             }
-            HStack {
-                Button("清理缓存…") { confirmClear = true }
-                    .disabled(cacheBytes == 0)
-                Button("重新计算") { Task { await measure() } }.disabled(measuring)
-                if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
-            }
-        } header: {
-            Text("存储空间")
-        } footer: {
             Text("所有对话、记忆、作品都只存在这台 Mac 上，按类别放在这个文件夹里。缓存会自动控制大小（提示词缓存最多 4 GB），清理后第一次回答会稍慢。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
         .task { await measure() }
         .confirmationDialog("清理缓存？", isPresented: $confirmClear) {
@@ -286,18 +368,19 @@ struct MCPSettings: View {
     @State private var message: String?
 
     var body: some View {
-        Form {
-            Section {
+        PreferenceList {
+            SettingsPanel {
                 Text("MCP 是一套通用的工具接口。接上别人做好的 MCP 服务器（日历、Notion、GitHub、数据库……），助手就能直接用里面的工具。会改动东西的工具，每次使用前都会先问你。")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Section("已添加") {
+            PreferenceGroup("已添加", "link") {
                 if mcp.names.isEmpty { Text("还没有添加外部工具").foregroundStyle(.secondary) }
                 ForEach(mcp.names, id: \.self) { n in MCPServerRow(name: n) }
             }
-            Section("添加") {
+            PreferenceGroup("添加", "plus.circle") {
                 TextField("名字", text: $name, prompt: Text(verbatim: "memory"))
                 TextEditor(text: $pasted)
+                    .scrollContentBackground(.hidden)
                     .font(.system(.caption, design: .monospaced))
                     .frame(height: 80)
                     .overlay(alignment: .topLeading) {
@@ -306,8 +389,9 @@ struct MCPSettings: View {
                                 .font(.system(.caption, design: .monospaced)).foregroundStyle(.tertiary).padding(4).allowsHitTesting(false)
                         }
                     }
+                    .padding(10).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))
                 Text("粘贴服务器的配置 JSON（和 Claude Desktop 的写法一样，可以是一个服务器，也可以是整段 mcpServers）。网络服务写成 {\"url\": \"https://…\"}。")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
                 HStack {
                     Button("添加") { add() }.disabled(pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Spacer()
@@ -320,10 +404,9 @@ struct MCPSettings: View {
                     Button("编辑配置文件") { mcp.openFile() }
                     Button("重新读取") { mcp.reload() }
                 }
-                if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
+                if let message { Text(message).font(.callout).foregroundStyle(PelorusTheme.subtle) }
             }
         }
-        .formStyle(.grouped)
     }
 
     func add() {
@@ -352,9 +435,9 @@ struct MCPServerRow: View {
                 Circle().fill(color(st)).frame(width: 8, height: 8)
                 Text(verbatim: name).font(.body.weight(.medium))
                 switch st {
-                case .ready: Text("\(tools.count) 个工具").font(.caption).foregroundStyle(.secondary)
-                case .starting: ProgressView().controlSize(.mini); Text("正在连接…").font(.caption).foregroundStyle(.secondary)
-                case .off: Text("已关闭").font(.caption).foregroundStyle(.secondary)
+                case .ready: Text("\(tools.count) 个工具").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                case .starting: ProgressView().controlSize(.mini); Text("正在连接…").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                case .off: Text("已关闭").font(.callout).foregroundStyle(PelorusTheme.subtle)
                 case .failed: Text("连接失败").font(.caption).foregroundStyle(PelorusTheme.danger)
                 }
                 Spacer()
@@ -376,7 +459,7 @@ struct MCPServerRow: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: t.readOnly ? "eye" : "pencil").font(.caption2).foregroundStyle(.secondary)
                         Text(verbatim: t.title).font(.caption.weight(.medium))
-                        Text(verbatim: t.description).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: t.description).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                     }
                 }
             }

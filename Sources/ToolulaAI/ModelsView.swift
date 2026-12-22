@@ -621,90 +621,95 @@ struct AccelerationBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            feature("tray.full", "提示词缓存", "对话里没变的部分不再重新读，长对话每轮开始回答快很多")
-            feature("text.line.first.and.arrowtriangle.forward", "推测解码", "内置引擎从已有文字里预测接下来的内容（改代码、引用文件时快好几倍），结果和不加速完全一样")
-            feature("memorychip", "Flash Attention + 8 位缓存", "内置引擎读长内容更快，上下文占用内存减半（这台 Mac 可放 \(Self.k(BuiltinEngine.contextSize)) token）")
+            SettingsPanel {
+                feature("tray.full", "提示词缓存", "对话里没变的部分不再重新读，长对话每轮开始回答快很多")
+                feature("text.line.first.and.arrowtriangle.forward", "推测解码", "内置引擎从已有文字里预测接下来的内容（改代码、引用文件时快好几倍），结果和不加速完全一样")
+                feature("memorychip", "Flash Attention + 8 位缓存", "内置引擎读长内容更快，上下文占用内存减半（这台 Mac 可放 \(Self.k(BuiltinEngine.contextSize)) token）")
+            }
 
-            Divider()
-            MTPEngineBlock()
-
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                Toggle(isOn: $models.autoRoute) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("快慢模型自动分流")
-                        Text("简单的问题（聊天、翻译、问答）交给快模型，写代码、操作电脑、修图、看图仍用对话默认模型")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            SettingsPanel {
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle(isOn: $models.autoRoute) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("快慢模型自动分流")
+                            Text("简单的问题（聊天、翻译、问答）交给快模型，写代码、操作电脑、修图、看图仍用对话默认模型")
+                                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                }
-                if models.autoRoute {
-                    HStack {
-                        Text("快速模型").font(.callout)
-                        Spacer()
-                        Picker("快速模型", selection: $models.fastModel) {
-                            Text("不使用").tag("")
-                            ForEach(models.localChatModels.filter { $0.id != models.chatModel }) { m in
-                                Text(m.displayName + (models.bench[m.id]?["gen"].map { "  ·  \(Int($0.rounded())) token/秒" } ?? "")).tag(m.id)
+                    if models.autoRoute {
+                        HStack {
+                            Text("快速模型").font(.callout)
+                            Spacer()
+                            Picker("快速模型", selection: $models.fastModel) {
+                                Text("不使用").tag("")
+                                ForEach(models.localChatModels.filter { $0.id != models.chatModel }) { m in
+                                    Text(m.displayName + (models.bench[m.id]?["gen"].map { "  ·  \(Int($0.rounded())) token/秒" } ?? "")).tag(m.id)
+                                }
                             }
+                            .labelsHidden().frame(width: 240)
                         }
-                        .labelsHidden().frame(width: 240)
-                    }
-                    if models.fastModel.isEmpty {
-                        Text(fastHint).font(.caption).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text(fastMemText).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-
-            Divider()
-            Toggle(isOn: $models.autoCompress) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("对话太长时自动压缩")
-                    Text("超过 3.2 万 token（或模型上下文的 75%）时，把较早的对话写成摘要；也可以在对话页随时手动压缩")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-
-            Divider()
-            ComfyWarmupToggle()
-
-            if LocalEngine.installed, let main = models.model(models.chatModel), !main.isBuiltin, !main.isCloud {
-                Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("LM Studio 草稿模型")
-                        Spacer()
-                        Picker("LM Studio 草稿模型", selection: Binding(get: { models.draftModels[main.id] ?? "" },
-                                                      set: { models.draftModels[main.id] = $0.isEmpty ? nil : $0 })) {
-                            Text("不使用").tag("")
-                            ForEach(models.draftCandidates(for: main.id)) { m in Text(m.displayName).tag(m.id) }
+                        if models.fastModel.isEmpty {
+                            Text(fastHint).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text(fastMemText).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                         }
-                        .labelsHidden().frame(width: 200)
                     }
-                    Text("给「\(main.displayName)」配一个同系列的小模型先打草稿，输出通常快 1.5–2.5 倍。要和主模型同一系列（例如 Qwen 配 Qwen 的小模型）；不配套时会自动改回不用。能看图的模型在 LM Studio 里可能不支持。")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-            }
 
-            Divider()
-            Label {
-                Text("想要更快：选「混合专家（MoE）」模型，例如 Gemma 4 26B-A4B、Qwen3 Coder 30B-A3B。它们每个字只动用一小部分参数，比同级别的普通模型快 3–5 倍。")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            } icon: { Image(systemName: "lightbulb").foregroundStyle(PelorusTheme.amber) }
-        }
+                FineRule()
+                Toggle(isOn: $models.autoCompress) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("对话太长时自动压缩")
+                        Text("超过 3.2 万 token（或模型上下文的 75%）时，把较早的对话写成摘要；也可以在对话页随时手动压缩")
+                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                FineRule()
+                ComfyWarmupToggle()
+            }
+            SettingsPanel {
+                MTPEngineBlock()
+
+                if LocalEngine.installed, let main = models.model(models.chatModel), !main.isBuiltin, !main.isCloud {
+                    FineRule()
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("LM Studio 草稿模型")
+                            Spacer()
+                            Picker("LM Studio 草稿模型", selection: Binding(get: { models.draftModels[main.id] ?? "" },
+                                                          set: { models.draftModels[main.id] = $0.isEmpty ? nil : $0 })) {
+                                Text("不使用").tag("")
+                                ForEach(models.draftCandidates(for: main.id)) { m in Text(m.displayName).tag(m.id) }
+                            }
+                            .labelsHidden().frame(width: 200)
+                        }
+                        Text("给「\(main.displayName)」配一个同系列的小模型先打草稿，输出通常快 1.5–2.5 倍。要和主模型同一系列（例如 Qwen 配 Qwen 的小模型）；不配套时会自动改回不用。能看图的模型在 LM Studio 里可能不支持。")
+                            .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                FineRule()
+                Label {
+                    Text("想要更快：选「混合专家（MoE）」模型，例如 Gemma 4 26B-A4B、Qwen3 Coder 30B-A3B。它们每个字只动用一小部分参数，比同级别的普通模型快 3–5 倍。")
+                        .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                } icon: { Image(systemName: "lightbulb").foregroundStyle(PelorusTheme.amber) }
+            }
+        }.toggleStyle(.switch)
     }
 
     func feature(_ icon: String, _ title: LocalizedStringKey, _ note: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Color.toolula).frame(width: 20)
+            Image(systemName: icon).foregroundStyle(Color.toolula).frame(width: 32, height: 32).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 9))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(title)
+                    Text(title).fontWeight(.medium)
+                    Spacer()
                     Text("已开启").font(.caption2.weight(.medium)).foregroundStyle(PelorusTheme.live)
                         .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(PelorusTheme.live.opacity(0.12)))
                 }
-                Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(note).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -733,7 +738,7 @@ struct ComfyWarmupToggle: View {
                 Text("绘图 / 视频页预热")
                 Text("打开绘图或视频页时，在后台先启动 ComfyUI 并加载模型，第一次生成少等 15–50 秒。离开页面 5 分钟后自动释放内存。关掉后，已预加载的模型会立即卸载。")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityLabel(Text("绘图 / 视频页预热"))
     }

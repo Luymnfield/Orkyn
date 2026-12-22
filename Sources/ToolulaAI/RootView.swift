@@ -181,8 +181,8 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, 32)
-            .padding(.vertical, 32)
-            .frame(maxWidth: 860)
+            .padding(.top, 14).padding(.bottom, 32)
+            .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
         }
         .background(PelorusTheme.canvas)
@@ -192,24 +192,20 @@ struct HomeView: View {
         HStack(alignment: .center, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 12) {
-                    PelorusMark(size: 32)
+                    Image(systemName: "square.grid.2x2.fill").font(.title2).foregroundStyle(PelorusTheme.accentText)
+                        .frame(width: 38, height: 38).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 12))
                     Text("工具")
                         .font(TypeScale.display)
                 }
                 HStack(spacing: 8) {
-                    Text("完全在本机运行的 AI 创作与效率工具集")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Text(verbatim: "·")
-                        .foregroundStyle(PelorusTheme.subtle)
                     Circle().fill(models.online ? PelorusTheme.live : .secondary).frame(width: 6, height: 6)
                     (models.online ? Text("本地 AI 在线") : Text("本地 AI 离线"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    if !models.online {
+                    if !models.online && !(LocalEngine.installed && !models.lmOnline && models.cloudModels.isEmpty && !BuiltinEngine.installed) {
                         Button("启动") { models.startServer() }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
+                            .buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
+                            .font(.callout.weight(.medium))
                     }
                 }
             }
@@ -455,35 +451,25 @@ private struct StudioTileCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Image(systemName: icon)
-                        .font(.system(size: 15, weight: .regular))
-                        .foregroundStyle(color).frame(width: 34, height: 34)
-                        .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 10))
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(hover ? .secondary : .tertiary)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+            VStack(alignment: .leading, spacing: 0) {
+                StudioArtwork(icon: icon, tint: color)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(title).font(TypeScale.section)
+                        Spacer()
+                        Image(systemName: "arrow.up.right").font(.callout.weight(.medium))
+                            .foregroundStyle(hover ? PelorusTheme.accentText : PelorusTheme.subtle)
+                    }
+                    Text(subtitle).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                }
+                }.padding(14)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 134, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(hover ? color.opacity(0.07) : PelorusTheme.surface)
-            )
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(hover ? PelorusTheme.borderStrong : PelorusTheme.border))
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(PelorusTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(hover ? color : PelorusTheme.border))
+            .shadow(color: .black.opacity(hover ? 0.08 : 0.025), radius: 7, y: 3)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -505,8 +491,8 @@ private struct CapabilityRow: View {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .font(.system(size: 15, weight: .regular))
-                    .foregroundStyle(hover ? PelorusTheme.accentText : .secondary)
-                    .frame(width: 20)
+                    .foregroundStyle(PelorusTheme.accentText)
+                    .frame(width: 28, height: 28).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 8))
                 Text(title)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(.primary)
@@ -522,7 +508,7 @@ private struct CapabilityRow: View {
                     .opacity(hover ? 1 : 0.45)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, 9)
             .background(hover ? PelorusTheme.surfaceMuted.opacity(0.55) : .clear)
             .contentShape(Rectangle())
         }

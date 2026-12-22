@@ -87,8 +87,8 @@ struct RelaySettings: View {
     private let layout = CoreBridge.shared.layout
 
     var body: some View {
-        Form {
-            Section("跨助手自动接力") {
+        PreferenceList {
+            PreferenceGroup("跨助手自动接力", "arrow.triangle.swap") {
                 Toggle(
                     "所有账号额度用完时交给下一个助手",
                     isOn: Binding(
@@ -98,9 +98,10 @@ struct RelaySettings: View {
                         }))
                 Caption("某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务不参与接力。")
             }
-            Section("接力顺序") {
+            PreferenceGroup("接力顺序", "list.number") {
                 ForEach(Array(relay.order.enumerated()), id: \.element) { index, agent in
                     HStack {
+                        ProviderMark(name: agent.name)
                         Text(verbatim: "\(index + 1). " + agent.name)
                         if agent.executable == nil { Text("未安装").font(.caption).foregroundStyle(.secondary) }
                         Spacer()
@@ -121,7 +122,7 @@ struct RelaySettings: View {
                 Caption("接力的助手使用它自己的登录。交接说明只包含需求、改过的文件、工作区状态和最近进展，不包含原会话的完整记录。")
             }
             if let issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
-        }.formStyle(.grouped).onAppear { relay = AgentRelay.load(layout) }
+        }.onAppear { relay = AgentRelay.load(layout) }
     }
 
     private func move(_ index: Int, by offset: Int) {

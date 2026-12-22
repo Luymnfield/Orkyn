@@ -127,9 +127,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .shortcuts: ShortcutSettings()
         case .privacy: PrivacySettings()
         case .cloud: CloudProviderSettings()
-        case .acceleration: ScrollView { AccelerationBlock().padding(20) }
+        case .acceleration: ScrollView { AccelerationBlock().padding(24) }
         case .mcp: MCPSettings()
-        case .computer: ScrollView { ComputerControlPanel().frame(maxWidth: .infinity).padding(.vertical, 20) }
+        case .computer: PreferenceList { SettingsPanel { ComputerControlPanel(inSettings: true) } }
         case .codex, .claude, .gemini: AccountCenter(expanded: self)
         case .relay: RelaySettings()
         case .diagnostics: DiagnosticsSettings()
@@ -143,6 +143,7 @@ struct SettingsScreen: View {
     let page: SettingsPage
     @State private var query = ""
     @FocusState private var searching: Bool
+    @State private var hovered: SettingsPage?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -171,7 +172,9 @@ struct SettingsScreen: View {
             .padding(.top, 40)
 
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(PelorusTheme.tertiary)
+                Button { searching = true } label: {
+                    Image(systemName: "magnifyingglass").foregroundStyle(PelorusTheme.tertiary)
+                }.buttonStyle(.plain).keyboardShortcut("f").accessibilityLabel(Text("搜索设置"))
                 TextField("搜索设置", text: $query)
                     .textFieldStyle(.plain)
                     .focused($searching)
@@ -182,6 +185,9 @@ struct SettingsScreen: View {
                             app.settingsPage = first
                         }
                     }
+                if !searching && query.isEmpty {
+                    Text(verbatim: "⌘F").font(.caption).foregroundStyle(PelorusTheme.tertiary).accessibilityHidden(true)
+                }
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(PelorusTheme.tertiary) }
                         .buttonStyle(.plain).accessibilityLabel(Text("清除"))
@@ -198,7 +204,7 @@ struct SettingsScreen: View {
                         let items = shown.filter { $0.group == group }
                         if !items.isEmpty {
                             Text(group.title)
-                                .font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.tertiary)
+                                .font(.callout.weight(.medium)).foregroundStyle(PelorusTheme.tertiary)
                                 .padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 2)
                             ForEach(items) { item in row(item) }
                         }
@@ -222,42 +228,41 @@ struct SettingsScreen: View {
             .foregroundStyle(PelorusTheme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10).padding(.vertical, 8)
-            .background(selected ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.ink)
+            .background(selected ? PelorusTheme.navSelected : hovered == item ? PelorusTheme.ink.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { if $0 { hovered = item } else if hovered == item { hovered = nil } }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var detail: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Button("设置") { searching = true }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(PelorusTheme.tertiary)
-                Text(verbatim: page.heading).fontWeight(.medium)
-                Spacer()
-                Button { app.closeSettings() } label: {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 26, height: 26)
+            HStack(spacing: 15) {
+                Image(systemName: page.isProvider ? "person.crop.circle.badge.checkmark" : page.icon)
+                    .font(.system(size: 22, weight: .medium)).foregroundStyle(PelorusTheme.accentText)
+                    .frame(width: 48, height: 48).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 15))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: page.heading).font(TypeScale.display).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: page.isProvider ? String(localized: "管理编程助手的登录和自动切换。用量来自本机记录。") : page.summary)
+                        .font(.body).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 }
-                .buttonStyle(.plain)
-                .help(Text("关闭设置"))
-                .accessibilityLabel(Text("关闭设置"))
+                Spacer(minLength: 0)
             }
-            .font(.callout)
-            .padding(.horizontal, 20).padding(.vertical, 12)
-            PelorusTheme.border.frame(height: 1)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: page.heading).font(TypeScale.display)
-                Text(verbatim: page.isProvider ? String(localized: "管理编程助手的登录和自动切换。用量来自本机记录。") : page.summary).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24).padding(.trailing, 22)
+            .frame(maxWidth: 804, alignment: .leading).frame(maxWidth: .infinity)
+            .padding(.top, 38).padding(.bottom, 6)
+            .overlay(alignment: .topTrailing) {
+                Button { app.closeSettings() } label: {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
+                        .frame(width: 28, height: 28).background(PelorusTheme.surfaceMuted, in: Circle())
+                }.buttonStyle(.plain).padding(16).help(Text("关闭设置")).accessibilityLabel(Text("关闭设置"))
             }
-            .padding(.horizontal, 28)
-            .frame(maxWidth: 780, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 4)
             page.content
                 .scrollContentBackground(.hidden)
-                .frame(maxWidth: 780, maxHeight: .infinity)
+                .frame(maxWidth: 804, maxHeight: .infinity)
                 .frame(maxWidth: .infinity)
                 .id(page)
         }

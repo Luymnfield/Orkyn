@@ -7,7 +7,14 @@ final class PluginThemes {
     private let defaults: UserDefaults
     private(set) var active: [String: PluginPalette] = [:]
 
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    var accent: OrkynAccent {
+        didSet { defaults.set(accent.rawValue, forKey: "orkynAccent") }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        accent = OrkynAccent(rawValue: defaults.string(forKey: "orkynAccent") ?? "") ?? .lagoon
+    }
 
     func reload(_ plugins: [OrkynInstalledPlugin]) {
         let ids = Set(defaults.stringArray(forKey: "marketThemes") ?? [])

@@ -151,7 +151,8 @@ struct WorkbenchSidebar: View {
                 .padding(.horizontal, 4)
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.subtle)
                 .frame(maxWidth: .infinity, minHeight: 30)
-                .background(active ? PelorusTheme.surface : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(active ? PelorusTheme.surface : .clear, in: RoundedRectangle(cornerRadius: 8))
+                .shadow(color: .black.opacity(active ? 0.06 : 0), radius: 2, y: 1)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -209,10 +210,20 @@ struct WorkbenchSidebar: View {
                             }.padding(8).frame(width: 232)
                         }
                 } else {
-                    SidebarNavRow(icon: "square.and.pencil", title: "新对话") {
+                    Button {
                         searchOpen = false
                         app.newChat(chat)
-                    }
+                    } label: {
+                        HStack(spacing: 9) {
+                            Image(systemName: "square.and.pencil")
+                            Text("新对话").fontWeight(.medium)
+                            Spacer()
+                            Text(verbatim: "⌘N").font(.callout).opacity(0.8).accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 12).frame(height: 35)
+                        .foregroundStyle(PelorusTheme.onAccent)
+                        .background(PelorusTheme.accent, in: RoundedRectangle(cornerRadius: 10))
+                    }.buttonStyle(.plain)
                 }
             }
             SidebarNavRow(icon: "magnifyingglass", title: "搜索", active: searchOpen) { searchOpen.toggle() }

@@ -570,6 +570,7 @@ struct ControlBanner: View {
 }
 
 struct ComputerControlPanel: View {
+    var inSettings = false
     @ObservedObject var cc = ComputerControl.shared
 
     var body: some View {
@@ -582,7 +583,7 @@ struct ComputerControlPanel: View {
                 }
             }
             .toggleStyle(.switch)
-            Divider()
+            FineRule()
             permission(String(localized: "辅助功能"), String(localized: "读取窗口里的按钮、点击和输入"), cc.axTrusted) {
                 cc.requestAccessibility(); ComputerControl.openSettings("Privacy_Accessibility")
             }
@@ -590,10 +591,10 @@ struct ComputerControlPanel: View {
                 cc.requestScreen(); ComputerControl.openSettings("Privacy_ScreenCapture")
             }
             Text("授权后如果仍显示未允许，请重新打开 Orkyn。安全规则：不操作密码管理器、钥匙串和系统设置；不往密码框里输入；操作时屏幕顶部会显示提示条，按 Esc 立即停止。")
-                .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
-        .frame(width: 400)
+        .padding(inSettings ? 0 : 16)
+        .frame(width: inSettings ? nil : 400)
         .onAppear { cc.refreshPermissions() }
     }
 

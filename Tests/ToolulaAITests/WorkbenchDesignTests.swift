@@ -53,7 +53,7 @@ final class WorkbenchDesignTests: XCTestCase {
         wb.showInspector = false
         wb.showSidebar = true
         wb.openAgent(.codex, id: session.id)
-        let size = CGSize(width: 1280, height: 800)
+        let size = env["ORKYN_PREVIEW_COMPACT"] == "1" ? CGSize(width: 1080, height: 660) : CGSize(width: 1280, height: 800)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
@@ -66,7 +66,8 @@ final class WorkbenchDesignTests: XCTestCase {
         window.setFrameOrigin(NSPoint(x: -5200, y: -5200))
         window.orderBack(nil)
         try await Task.sleep(for: .seconds(3))
-        let panels = dark ? ["code", "accounts"] : ["code", "chat", "tools", "accounts", "cloud", "providers"]
+        let panels = ["code", "chat", "tools", "accounts", "cloud", "providers"]
+            + ["general", "appearance", "shortcuts", "privacy", "acceleration", "mcp", "relay", "diagnostics"]
         for name in panels {
             switch name {
             case "chat": app.section = .chat
@@ -78,7 +79,7 @@ final class WorkbenchDesignTests: XCTestCase {
                 for preset in Provider.presets.prefix(4) { _ = ModelManager.shared.addProvider(preset) }
                 try await Task.sleep(for: .milliseconds(200))
                 app.settingsPage = .cloud
-            default: break
+            default: app.settingsPage = SettingsPage(rawValue: name)
             }
             wb.unclaimedLocal = []
             try await Task.sleep(for: .milliseconds(500))
@@ -94,6 +95,26 @@ final class WorkbenchDesignTests: XCTestCase {
 }
 
 extension WorkbenchDesignTests {
+    func testAccentSurvivesRelaunchAndFallsBackForUnknownValue() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("unknown", forKey: "orkynAccent")
+        let themes = PluginThemes(defaults: defaults)
+        XCTAssertEqual(themes.accent, .lagoon)
+        for color in OrkynAccent.allCases {
+            themes.accent = color
+            XCTAssertEqual(PluginThemes(defaults: defaults).accent, color)
+        }
+    }
+
+    @MainActor func testShortcutKeyCapsKeepNamedKeysAndRangesIntact() {
+        XCTAssertEqual(KeyCaps(value: "⌥⇧Space").parts, ["⌥", "⇧", "Space"])
+        XCTAssertEqual(KeyCaps(value: "⌘1 … ⌘9").parts, ["⌘1 … ⌘9"])
+        XCTAssertEqual(KeyCaps(value: "Esc").parts, ["Esc"])
+    }
+
+
     func testOneAccountDestinationWithProviderDeepLinks() {
         XCTAssertEqual(SettingsPage.results(for: "").filter(\.isProvider), [.codex])
         for page in [SettingsPage.claude, .codex, .gemini] {

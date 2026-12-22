@@ -10242,5 +10242,61 @@
  "添加其他模型服务商": [
   "Add another model provider",
   "Weiteren Modellanbieter hinzufügen"
+ ],
+ "在后台运行": [
+  "Run in the background",
+  "Im Hintergrund ausführen"
+ ],
+ "关闭窗口后，Orkyn 会留在菜单栏，自动化任务继续运行。": [
+  "Keep Orkyn in the menu bar and run automations when the window is closed.",
+  "Orkyn bleibt nach dem Schließen des Fensters in der Menüleiste und führt Automationen weiter aus."
+ ],
+ "只读助手会先核查结果，发现问题时让执行助手修正。每个任务约多用 10–20 秒。": [
+  "A read-only assistant checks the work and asks for fixes. This adds about 10–20 seconds per task.",
+  "Ein Assistent mit Lesezugriff prüft das Ergebnis und fordert bei Bedarf Korrekturen an. Das dauert etwa 10–20 Sekunden pro Aufgabe."
+ ],
+ "界面和 AI 默认回复语言": [
+  "Interface and default AI language",
+  "Sprache für Oberfläche und KI-Antworten"
+ ],
+ "每个对话保存在 Chats 文件夹中的独立文件里。": [
+  "Orkyn saves each conversation in its own file in the Chats folder.",
+  "Orkyn speichert jedes Gespräch als eigene Datei im Ordner Chats."
+ ],
+ "强调色": [
+  "Accent color",
+  "Akzentfarbe"
+ ],
+ "插件主题自带的配色优先。恢复默认主题后会使用所选强调色。": [
+  "Plugin themes can override these colors. Restore the default theme to use your selection.",
+  "Plugin-Designs können diese Farben überschreiben. Das Standarddesign verwendet deine Auswahl."
+ ],
+ "湖绿": [
+  "Lagoon",
+  "Lagune"
+ ],
+ "海蓝": [
+  "Ocean",
+  "Ozean"
+ ],
+ "鸢尾紫": [
+  "Iris",
+  "Iris"
+ ],
+ "玫瑰红": [
+  "Rose",
+  "Rose"
+ ],
+ "陶土橙": [
+  "Clay",
+  "Terrakotta"
+ ],
+ "石墨灰": [
+  "Graphite",
+  "Graphit"
+ ],
+ "全部文件夹": [
+  "All folders",
+  "Alle Ordner"
  ]
 }

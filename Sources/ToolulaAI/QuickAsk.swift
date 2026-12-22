@@ -201,10 +201,14 @@ struct HotKeyRecorder: View {
 
     var body: some View {
         HStack {
-            Button(recording ? String(localized: "请按下新的快捷键…") : current.display) { recording ? stop() : start() }
-                .frame(minWidth: 160)
+            Button { recording ? stop() : start() } label: {
+                if recording { Text("请按下新的快捷键…").foregroundStyle(PelorusTheme.accentText) }
+                else { KeyCaps(value: current.display) }
+            }
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text(text ? "选中文字快捷键" : "快速提问快捷键"))
                 .accessibilityValue(Text(current.display))
+            Spacer(minLength: 8)
             Button("恢复默认") { text ? center.resetTextDefault() : center.resetDefault() }
             if let e = text ? center.textError : center.error { Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber).font(.caption) }
         }

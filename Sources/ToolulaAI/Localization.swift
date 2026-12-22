@@ -75,9 +75,13 @@ struct LanguagePicker: View {
     @State private var changed = false
 
     var body: some View {
-        Picker("界面语言", selection: $choice) {
-            Text("跟随系统").tag("")
-            ForEach(Lang.options) { o in Text(verbatim: o.name).tag(o.code) }
+        HStack {
+            Text("界面和 AI 默认回复语言").font(.body.weight(.medium))
+            Spacer()
+            Picker("界面语言", selection: $choice) {
+                Text("跟随系统").tag("")
+                ForEach(Lang.options) { o in Text(verbatim: o.name).tag(o.code) }
+            }.labelsHidden().fixedSize()
         }
         .onChange(of: choice) { _, v in
             Lang.override = v.isEmpty ? nil : v

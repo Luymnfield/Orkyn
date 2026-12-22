@@ -1540,5 +1540,19 @@
  "会把 %@ 的文件移到废纸篓。清空废纸篓后才真正释放硬盘空间；需要时可以重新下载。": "Se moverán %@ de archivos a la Papelera. El espacio se libera al vaciar la Papelera; puedes volver a descargarlos.",
  "删除会先把模型从内存卸载（或停掉用它的引擎），再把文件移到废纸篓；清空废纸篓后才真正释放硬盘空间。Ollama 的模型由 Ollama 自己删除，不经过废纸篓。": "Al eliminar, primero se descarga el modelo de la memoria (o se detiene el motor que lo usa) y luego los archivos van a la Papelera; el espacio se libera al vaciarla. Ollama elimina sus propios modelos sin pasar por la Papelera.",
  "包含 %lld 个文件：%@": "%lld archivos: %@",
- "这个文件由 %@ 共用，删除后这些模型都要重新下载它。": "Este archivo lo comparten %@; todos tendrán que volver a descargarlo."
+ "这个文件由 %@ 共用，删除后这些模型都要重新下载它。": "Este archivo lo comparten %@; todos tendrán que volver a descargarlo.",
+ "在后台运行": "Ejecutar en segundo plano",
+ "关闭窗口后，Orkyn 会留在菜单栏，自动化任务继续运行。": "Orkyn seguirá en la barra de menús y ejecutará las automatizaciones al cerrar la ventana.",
+ "只读助手会先核查结果，发现问题时让执行助手修正。每个任务约多用 10–20 秒。": "Un asistente de solo lectura revisa el resultado y solicita correcciones. Cada tarea tarda unos 10–20 segundos más.",
+ "界面和 AI 默认回复语言": "Idioma de la interfaz y de la IA",
+ "每个对话保存在 Chats 文件夹中的独立文件里。": "Cada conversación se guarda en un archivo individual en la carpeta Chats.",
+ "强调色": "Color de acento",
+ "插件主题自带的配色优先。恢复默认主题后会使用所选强调色。": "Los temas de los complementos pueden reemplazar estos colores. Restaura el tema predeterminado para aplicar tu selección.",
+ "湖绿": "Laguna",
+ "海蓝": "Océano",
+ "鸢尾紫": "Iris",
+ "玫瑰红": "Rosa",
+ "陶土橙": "Arcilla",
+ "石墨灰": "Grafito",
+ "全部文件夹": "Todas las carpetas"
 }

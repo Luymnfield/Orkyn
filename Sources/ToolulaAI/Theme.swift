@@ -14,12 +14,12 @@ enum PelorusTheme {
     }
 
     // Dark surfaces step up in lightness so cards separate from the canvas without heavy borders.
-    static var canvas: Color { PluginThemes.shared.adaptive("--background", 0xFCFDFD, 0x1B1D20) }
-    static var sidebar: Color { PluginThemes.shared.adaptive("--sidebar", 0xF5F6F7, 0x141619) }
+    static var canvas: Color { PluginThemes.shared.adaptive("--background", 0xFBFCFD, 0x191C20) }
+    static var sidebar: Color { PluginThemes.shared.adaptive("--sidebar", 0xF3F5F6, 0x14171A) }
     static var surface: Color { PluginThemes.shared.adaptive("--card", 0xFFFFFF, 0x24272B) }
     static var surfaceMuted: Color { PluginThemes.shared.adaptive("--muted", 0xF4F5F6, 0x202327) }
     static var surfaceRaised: Color { PluginThemes.shared.adaptive("--popover", 0xFFFFFF, 0x303439) }
-    static var navSelected: Color { PluginThemes.shared.adaptive("--accent", 0xE0EEEC, 0x233C3C) }
+    static var navSelected: Color { PluginThemes.shared.adaptive("--accent", OrkynAccent.current.selection, OrkynAccent.current.darkSelection) }
     static var userBubble: Color { PluginThemes.shared.adaptive("--secondary", 0xEFF3F5, 0x303439) }
 
     static var ink: Color { PluginThemes.shared.adaptive("--foreground", 0x202327, 0xF3F4F5) }
@@ -31,8 +31,8 @@ enum PelorusTheme {
     static var borderStrong: Color { ink.opacity(0.21) }
 
     /// Reserved for primary actions, the current selection and keyboard focus. Information uses ink or subtle.
-    static var accent: Color { PluginThemes.shared.adaptive("--primary", 0x006F65, 0x72D8C6) }
-    static var accentText: Color { PluginThemes.shared.adaptive("--primary", 0x006F65, 0x72D8C6) }
+    static var accent: Color { PluginThemes.shared.adaptive("--primary", OrkynAccent.current.light, OrkynAccent.current.dark) }
+    static var accentText: Color { accent }
     static var onAccent: Color { PluginThemes.shared.adaptive("--primary-foreground", 0xFFFFFF, 0x141312) }
     static let disabledFill = adaptive(0xE8E4DB, 0x2C2925)
     static let disabledText = adaptive(0xA39C90, 0x6A645B)
@@ -42,8 +42,8 @@ enum PelorusTheme {
     static let amber = adaptive(0x8C5A10, 0xE0B46C)
     static let danger = adaptive(0xB23A32, 0xEE8A80)
     static let removedLine = danger
-    static var sendFill: Color { ink }
-    static var sendForeground: Color { canvas }
+    static var sendFill: Color { accent }
+    static var sendForeground: Color { onAccent }
 
     /// Headings snap to the type scale. Use system type across all languages.
     static func editorialFont(size: CGFloat, weight: Font.Weight = .medium) -> Font {
@@ -313,7 +313,39 @@ extension View {
     func orkComposer() -> some View {
         background(PelorusTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 19))
             .overlay(RoundedRectangle(cornerRadius: 19).stroke(PelorusTheme.ink.opacity(0.15)))
-            .shadow(color: .black.opacity(0.055), radius: 12, y: 4)
+            .shadow(color: .black.opacity(0.045), radius: 10, y: 4)
+            .shadow(color: PelorusTheme.accent.opacity(0.045), radius: 18, y: 5)
             .shadow(color: .black.opacity(0.025), radius: 2, y: 1)
+    }
+}
+
+enum OrkynAccent: String, CaseIterable {
+    case lagoon, ocean, iris, rose, clay, graphite
+    static var current: Self { PluginThemes.shared.accent }
+
+    var palette: (UInt32, UInt32, UInt32, UInt32) {
+        switch self {
+        case .lagoon: return (0x006F65, 0x72D8C6, 0xDCEFEB, 0x203D3A)
+        case .ocean: return (0x205FBC, 0x88BCFF, 0xE0EDFF, 0x213753)
+        case .iris: return (0x6844BF, 0xBFA3FF, 0xEDE6FF, 0x392859)
+        case .rose: return (0xAC376A, 0xFF9DC5, 0xFCE4EF, 0x4D2436)
+        case .clay: return (0xA5461D, 0xFFAE82, 0xFCE9DC, 0x492F22)
+        case .graphite: return (0x434A57, 0xCFD6E4, 0xE3E7ED, 0x323944)
+        }
+    }
+    var light: UInt32 { palette.0 }
+    var dark: UInt32 { palette.1 }
+    var selection: UInt32 { palette.2 }
+    var darkSelection: UInt32 { palette.3 }
+    var preview: Color { Color(nsColor: PluginThemes.color(light)) }
+    var title: LocalizedStringKey {
+        switch self {
+        case .lagoon: "湖绿"
+        case .ocean: "海蓝"
+        case .iris: "鸢尾紫"
+        case .rose: "玫瑰红"
+        case .clay: "陶土橙"
+        case .graphite: "石墨灰"
+        }
     }
 }

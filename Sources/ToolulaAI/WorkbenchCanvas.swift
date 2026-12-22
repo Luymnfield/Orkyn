@@ -218,7 +218,7 @@ struct WorkbenchCanvas: View {
 
     private var emptyWorkbench: some View {
         VStack(spacing: 20) {
-            PelorusMark(size: 72)
+            OrkynWake().frame(height: 92)
             Text(verbatim: "Orkyn").font(TypeScale.greeting)
             Text("添加一个 Git 仓库或本地文件夹，在隔离的工作区里同时使用助手、终端、浏览器和修图工作室。")
                 .foregroundStyle(.secondary)
@@ -413,7 +413,7 @@ private struct ConversationLauncherFallback: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
-                PelorusMark(size: 48)
+                OrkynWake().frame(height: 66)
                 Text(verbatim: worktree.displayName ?? worktree.name)
                     .font(TypeScale.greeting).lineLimit(1).truncationMode(.middle)
                 HStack(spacing: 10) {
@@ -526,10 +526,10 @@ struct TabChip: View {
                 HStack(spacing: 4) {
                     Image(systemName: editors.dirty.contains(tab.id) ? "circle.fill" : icon)
                         .font(.caption2)
-                        .foregroundStyle(selected ? .primary : .secondary)
+                        .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
                     Text(verbatim: tab.title)
                         .font(.callout.weight(selected ? .medium : .regular))
-                        .foregroundStyle(selected ? .primary : .secondary)
+                        .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
                         .lineLimit(1)
                         .frame(maxWidth: 218, alignment: .leading)
                         .help(Text(verbatim: tab.title))
@@ -539,7 +539,7 @@ struct TabChip: View {
             .buttonStyle(.plain)
             .focusEffectDisabled()
 
-            if hover || selected {
+            ZStack {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .semibold))
@@ -549,17 +549,19 @@ struct TabChip: View {
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
                 .accessibilityLabel(Text("关闭标签页"))
+                .opacity(hover || selected ? 1 : 0)
+                .allowsHitTesting(hover || selected)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
         .background(
             RoundedRectangle(cornerRadius: 10)
-                .fill(selected ? PelorusTheme.surfaceMuted : (hover ? PelorusTheme.surfaceMuted.opacity(0.6) : .clear))
+                .fill(selected ? PelorusTheme.navSelected : (hover ? PelorusTheme.surfaceMuted : .clear))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .stroke(selected ? PelorusTheme.border : .clear)
+                .stroke(selected ? PelorusTheme.accent.opacity(0.12) : .clear)
         )
         .onHover { hover = $0 }
     }

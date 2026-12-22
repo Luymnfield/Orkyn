@@ -61,6 +61,7 @@ struct StatusBar: View {
                     .buttonStyle(.plain).help(Text("AI 账号")).accessibilityLabel(Text("AI 账号"))
                 ForEach(tools) { UsageChip(tool: $0) { openUsage() } }
             }
+            if !tools.isEmpty { PelorusTheme.border.frame(width: 1, height: 12) }
             localModel
             Button { usage.refresh(force: true) } label: {
                 Image(systemName: "arrow.clockwise")
@@ -92,7 +93,7 @@ struct StatusBar: View {
         .font(TypeScale.caption.weight(.medium))
         .labelStyle(StatusLabelStyle())
         .padding(.horizontal, Space.m)
-        .frame(height: 26)
+        .frame(height: 28)
         .frame(maxWidth: .infinity)
         .background(PelorusTheme.sidebar)
         .overlay(alignment: .top) { Rectangle().fill(PelorusTheme.border).frame(height: 1) }

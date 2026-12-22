@@ -298,12 +298,12 @@ struct SetupBanner: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.headline)
                 Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                HStack { buttons() }.padding(.top, 2)
+                HStack { buttons() }.buttonStyle(QuietButton()).padding(.top, 2)
             }
             Spacer()
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color.toolula.opacity(0.10)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.toolula.opacity(0.35)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.toolula.opacity(0.14)))
     }
 }

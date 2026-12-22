@@ -213,7 +213,7 @@ struct MTPEngineBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("MTP 加速引擎")
+                Text("MTP 加速引擎").font(TypeScale.section)
                 if engine.ready(pair) {
                     Text(engine.online ? "运行中" : "已安装").font(.caption2.weight(.medium)).foregroundStyle(PelorusTheme.live)
                         .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(PelorusTheme.live.opacity(0.12)))

@@ -156,8 +156,8 @@ struct ConversationView: View {
             Spacer(minLength: 24)
 
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    PelorusMark(size: 30)
+                VStack(spacing: 10) {
+                    OrkynWake().frame(height: 60)
                     Text("Orkyn，接下来做什么？")
                         .font(TypeScale.greeting)
                         .foregroundStyle(PelorusTheme.ink)
@@ -686,9 +686,14 @@ struct SuggestionCard: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: Space.s) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(hovering ? PelorusTheme.accentText : PelorusTheme.subtle)
+                HStack {
+                    let color = icon == "folder" ? Color.blue : icon == "checklist" ? PelorusTheme.accentText : .purple
+                    Image(systemName: icon).foregroundStyle(color)
+                        .frame(width: 27, height: 27).background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                    Spacer()
+                    Image(systemName: "arrow.up.left").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                        .opacity(hovering ? 1 : 0)
+                }
                 Text(verbatim: text)
                     .font(.callout)
                     .foregroundStyle(PelorusTheme.ink)
@@ -698,7 +703,7 @@ struct SuggestionCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Space.m)
-            .background(hovering ? PelorusTheme.surface : PelorusTheme.surfaceMuted.opacity(0.7),
+            .background(hovering ? PelorusTheme.surfaceMuted : PelorusTheme.surface,
                         in: RoundedRectangle(cornerRadius: Radius.card))
             .overlay(RoundedRectangle(cornerRadius: Radius.card)
                 .stroke(hovering ? PelorusTheme.borderStrong : PelorusTheme.border))
