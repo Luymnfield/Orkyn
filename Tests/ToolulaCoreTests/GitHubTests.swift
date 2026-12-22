@@ -172,3 +172,27 @@ final class GitHubTests: XCTestCase {
         XCTAssertTrue(try manager.gitSnapshot(tree).changes.isEmpty)
     }
 }
+
+final class GitHubOwnerTests: XCTestCase {
+    func testAvatarFollowsTheUpstreamOnlyForSameNameForks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let git = GitWorkbench(root: root.path)
+        XCTAssertThrowsError(try git.githubOwner())
+        let setup = Process()
+        setup.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        setup.arguments = ["init", "-q", root.path]
+        try setup.run()
+        setup.waitUntilExit()
+        XCTAssertNil(try git.githubOwner())
+        _ = try git.git(["remote", "add", "origin", "git@github.com:Me/tool.git"])
+        XCTAssertEqual(try git.githubOwner(), "me")
+        _ = try git.git(["remote", "add", "contributor", "https://github.com/other/tool"])
+        XCTAssertEqual(try git.githubOwner(), "me")
+        _ = try git.git(["remote", "add", "upstream", "https://github.com/Team/Tool"])
+        XCTAssertEqual(try git.githubOwner(), "team")
+        _ = try git.git(["remote", "set-url", "upstream", "https://github.com/team/renamed"])
+        XCTAssertEqual(try git.githubOwner(), "me")
+    }
+}

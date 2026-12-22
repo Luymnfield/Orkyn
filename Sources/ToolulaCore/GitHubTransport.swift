@@ -28,6 +28,18 @@ public struct GitHubRepository: Hashable, Identifiable, Sendable {
 }
 
 extension GitWorkbench {
+    /// The account whose avatar represents this project. A fork shows its `upstream` owner unless the fork was renamed.
+    public func githubOwner() throws -> String? {
+        func parts(_ remote: String) -> [Substring]? {
+            guard let bytes = try? git(["remote", "get-url", remote]) else { return nil }
+            let url = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .newlines)
+            return GitHubRepository(remote: url)?.id.split(separator: "/")
+        }
+        guard let own = try githubRepositories().first?.id.split(separator: "/") else { return nil }
+        let upstream = parts("upstream").flatMap { $0.last == own.last ? $0 : nil }
+        return (upstream ?? own).first.map(String.init)
+    }
+
     public func githubRepositories() throws -> [GitHubRepository] {
         let names = String(decoding: try git(["remote"]), as: UTF8.self).split(separator: "\n").map(String.init)
         var seen = Set<String>()

@@ -489,10 +489,12 @@ private struct WorktreeTreeRow: View {
                     }
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: leadIcon)
-                            .font(.system(size: 11))
-                            .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
-                            .frame(width: 16)
+                        let tint = selected ? PelorusTheme.accentText : PelorusTheme.subtle
+                        if worktree.isMain {
+                            ProjectIcon(project: project, fallback: leadIcon, tint: tint)
+                        } else {
+                            Image(systemName: leadIcon).font(.system(size: 11)).foregroundStyle(tint).frame(width: 16)
+                        }
 
                         Text(verbatim: worktree.displayName ?? worktree.name)
                             .font(.body.weight(selected ? .semibold : .medium))
