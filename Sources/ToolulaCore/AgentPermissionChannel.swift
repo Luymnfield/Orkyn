@@ -57,7 +57,7 @@ final class AgentPermissionChannel {
 
     func request(_ key: String, tool: String, detail: String, context: String,
                  allow: AgentJSON, deny: AgentJSON) throws {
-        guard !closed, !key.isEmpty, !key.utf8.contains(0), seen.insert(key).inserted,
+        guard !closed, !key.isEmpty, !key.hasPrefix(AgentRuntime.toolKey), !key.utf8.contains(0), seen.insert(key).inserted,
               !tool.isEmpty, !detail.isEmpty else { throw AgentRunError.incomplete }
         guard try sql.run("""
             INSERT INTO agent_reviews(id,session_id,turn_id,provider_key,directory,tool,detail,context)
@@ -91,7 +91,7 @@ final class AgentPermissionChannel {
     func sendDecisions() throws {
         lastDecisionCheck = ProcessInfo.processInfo.systemUptime
         let rows = try sql.query("""
-            SELECT id,provider_key,decision FROM agent_reviews WHERE turn_id=? AND decision IS NOT NULL
+            SELECT id,provider_key,decision FROM agent_reviews WHERE turn_id=? AND decision IS NOT NULL AND provider_key NOT LIKE '\(AgentRuntime.toolKey)%'
             """, [.text(turn)])
         for row in rows {
             guard let key = row.string("provider_key"), let answers = pending.removeValue(forKey: key),

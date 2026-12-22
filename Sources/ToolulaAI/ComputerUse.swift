@@ -31,6 +31,8 @@ final class ComputerControl: ObservableObject {
 
     /// 当前对话的停止方法 (按 Esc 时调用)
     var stopHandler: (() -> Void)?
+    /// True while a conversation that controls the computer still works. Esc must also stop it while the model thinks.
+    var stillWorking: (() -> Bool)?
     private var escMonitors: [Any] = []
     private var hideTask: Task<Void, Never>?
     private var overlay: NSPanel?
@@ -71,16 +73,24 @@ final class ComputerControl: ObservableObject {
         showOverlay()
         if escMonitors.isEmpty {
             let handler: (NSEvent) -> Void = { [weak self] e in
-                if e.keyCode == UInt16(kVK_Escape) { Task { @MainActor in self?.stopNow() } }
+                // The agent may press Esc itself. Only the user's key stops it.
+                let own = e.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) == Int64(getpid())
+                if e.keyCode == UInt16(kVK_Escape), !own { Task { @MainActor in self?.stopNow() } }
             }
             if let g = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: handler) { escMonitors.append(g) }
             if let l = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { e in handler(e); return e }) { escMonitors.append(l) }
         }
         hideTask?.cancel()
-        hideTask = Task { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { self.end() } }
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(8))
+            while !Task.isCancelled, stillWorking?() == true { try? await Task.sleep(for: .seconds(1)) }
+            if !Task.isCancelled { end() }
+        }
     }
 
     func end() {
+        hideTask?.cancel()
+        stillWorking = nil
         activeApp = nil
         overlay?.orderOut(nil)
         for m in escMonitors { NSEvent.removeMonitor(m) }
@@ -125,9 +135,26 @@ final class ComputerControl: ObservableObject {
     }
 
     func isBlocked(_ app: NSRunningApplication?) -> Bool {
-        guard let id = app?.bundleIdentifier else { return false }
-        return Self.blocked.contains { id.hasPrefix($0) }
+        if app?.processIdentifier == getpid() { return true }
+        return isProtected(app?.bundleIdentifier ?? "")
     }
+
+    /// Password managers, system settings, the windows in which macOS itself asks for consent, and Orkyn.
+    func isProtected(_ id: String) -> Bool {
+        if let own = Bundle.main.bundleIdentifier, id == own { return true }
+        return Self.blocked.contains { id.hasPrefix($0) } || Self.consent.contains { id.hasPrefix($0) }
+    }
+
+    private static let consent = ["com.apple.SecurityAgent", "SecurityAgent", "com.apple.LocalAuthentication", "coreauth", "com.apple.UserNotificationCenter",
+                                  "UserNotificationCenter", "com.apple.accessibility.universalAccessAuthWarn", "universalAccessAuthWarn", "com.apple.loginwindow"]
+
+    /// The app an element from `readApp` belongs to, or the frontmost one.
+    func target(_ id: Int?) -> NSRunningApplication? {
+        guard let id else { return NSWorkspace.shared.frontmostApplication }
+        return element(id).flatMap { app(for: $0) }
+    }
+
+    func forget() { elements = [:]; shotFrame = nil }
 
     // MARK: 第 2 层: 读界面元素
 
@@ -572,9 +599,21 @@ struct ControlBanner: View {
 struct ComputerControlPanel: View {
     var inSettings = false
     @ObservedObject var cc = ComputerControl.shared
+    @ObservedObject private var tools = AgentToolHost.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if inSettings {
+                Toggle(isOn: $tools.enabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("让对话里的 Agent 使用 Orkyn 工具").bold()
+                        Text("Claude Code、Codex 等 Agent 可以直接画图、生成视频和音乐、修照片、操作电脑。操作每个程序前会在对话里问你一次。改动从下一条消息起生效。")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .toggleStyle(.switch)
+                FineRule()
+            }
             Toggle(isOn: $cc.enabled) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("允许 AI 操作电脑上的程序").bold()

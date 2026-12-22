@@ -97,6 +97,11 @@ final class WorkbenchState: ObservableObject {
         if let latest = try? runtime.reviews() { agentReviews = latest }
     }
 
+    func reloadReviews() {
+        guard let database = CoreBridge.shared.database, let latest = try? AgentRuntime(store: database).reviews(), latest != agentReviews else { return }
+        agentReviews = latest
+    }
+
     func refreshFleetState() {
         guard let db = CoreBridge.shared.database else { return }
         do {
@@ -127,7 +132,9 @@ final class WorkbenchState: ObservableObject {
             } catch {
                 if lastError != error.localizedDescription { lastError = error.localizedDescription }
             }
-            try? await Task.sleep(for: .seconds(1))
+            // Nothing at work and Orkyn in the background: look less often.
+            let quiet = activeAgents.isEmpty && agentReviews.isEmpty && !NSApplication.shared.isActive
+            try? await Task.sleep(for: .seconds(quiet ? 3 : 1))
         }
     }
     @Published var showSidebar: Bool = UserDefaults.standard.object(forKey: "workbenchSidebar") as? Bool ?? true {
@@ -190,9 +197,24 @@ final class WorkbenchState: ObservableObject {
         reload()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.refreshRuntimeMetrics()
+                self?.tick()
             }
         }
+    }
+
+    private var ticks = 0
+
+    /// Every 3 seconds. In the background with no agent at work, Git is read every 15 seconds; ports are looked up less often still.
+    private func tick() {
+        ticks += 1
+        let watched = NSApplication.shared.isActive || !activeAgents.isEmpty
+        guard watched || ticks % 5 == 0 else { return }
+        refreshRuntimeMetrics(ports: ticks % 5 == 0)
+    }
+
+    /// Publishing an unchanged value would still redraw every view that observes this object.
+    private func update<T: Equatable>(_ path: ReferenceWritableKeyPath<WorkbenchState, T>, _ value: T) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
     }
 
     var selectedWorktree: WorktreeRecord? {
@@ -328,9 +350,9 @@ final class WorkbenchState: ObservableObject {
         refreshRuntimeMetrics()
     }
 
-    func refreshRuntimeMetrics() {
+    func refreshRuntimeMetrics(ports lookUpPorts: Bool = true) {
         guard let wt = selectedWorktree else { return }
-        terminals = TerminalManager.shared.list(worktreeId: wt.id)
+        update(\.terminals, TerminalManager.shared.list(worktreeId: wt.id))
         let wtId = wt.id
         let request = UUID()
         metricsRequest = request
@@ -341,28 +363,28 @@ final class WorkbenchState: ObservableObject {
         let layout = CoreBridge.shared.layout
         Task.detached(priority: .utility) {
             let result = Result<GitSnapshot?, Error> { isGit ? try mgr?.gitSnapshot(wt) : nil }
-            let ports = TerminalManager.shared.detectListeningPorts(worktreeId: wtId, worktreePath: wtPath)
+            let ports = !lookUpPorts ? nil : TerminalManager.shared.detectListeningPorts(worktreeId: wtId, worktreePath: wtPath)
             let status = try? db?.statusReport(layout: layout)
             await MainActor.run {
                 guard self.selectedWorktreeId == wtId, self.metricsRequest == request else { return }
                 switch result {
                 case .success(let snapshot):
-                    self.gitError = nil
-                    self.gitSnapshot = snapshot
-                    self.changedFiles = snapshot?.files ?? []
+                    self.update(\.gitError, nil)
+                    self.update(\.gitSnapshot, snapshot)
+                    self.update(\.changedFiles, snapshot?.files ?? [])
                     if let snapshot, let index = self.worktrees.firstIndex(where: { $0.id == wtId }),
                        self.worktrees[index].branch != snapshot.branch {
                         self.worktrees[index].branch = snapshot.branch
                         self.gitRevision = UUID()
                     }
                 case .failure(let error):
-                    self.gitSnapshot = nil
-                    self.changedFiles = []
-                    self.gitError = error.localizedDescription
+                    self.update(\.gitSnapshot, nil)
+                    self.update(\.changedFiles, [])
+                    self.update(\.gitError, error.localizedDescription)
                 }
-                self.listeningPorts = ports
-                self.terminals = TerminalManager.shared.list(worktreeId: wtId)
-                if let status { self.coreStatus = status }
+                if let ports { self.update(\.listeningPorts, ports) }
+                self.update(\.terminals, TerminalManager.shared.list(worktreeId: wtId))
+                if let status { self.update(\.coreStatus, status) }
             }
         }
     }

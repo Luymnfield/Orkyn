@@ -538,6 +538,7 @@ final class ChatStore: ObservableObject {
                     budget = max(budget, min(150, 10 + PlanState.steps(p.args).count * 10))
                 }
                 ComputerControl.shared.stopHandler = { [weak self] in self?.stop(id) }
+                ComputerControl.shared.stillWorking = { [weak self] in self?.running.contains(id) == true }
                 for call in result.toolCalls {
                     if Task.isCancelled { return }
                     var output: String

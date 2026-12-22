@@ -17,6 +17,7 @@ final class MemoryBroker: ObservableObject {
         case mlx                // MTP 加速引擎
         case builtin            // 内置 llama.cpp 引擎
         case comfy              // ComfyUI 里加载的绘图 / 视频模型
+        case music              // ACE Music 服务
 
         /// 对话模型 id 对应谁
         static func forModel(_ id: String) -> Tenant? {
@@ -40,6 +41,7 @@ final class MemoryBroker: ObservableObject {
             case .mlx: return String(localized: "对话模型 · MTP 加速引擎")
             case .builtin: return String(localized: "对话模型 · 内置引擎")
             case .comfy: return String(localized: "绘图 / 视频模型 · ComfyUI")
+            case .music: return String(localized: "音乐模型 · ACE Music")
             }
         }
     }
@@ -102,6 +104,10 @@ final class MemoryBroker: ObservableObject {
                                  lastUsed: lastUsed[.builtin], busy: isBusy(.builtin)))
         }
         if let c = comfyResident() { list.append(c) }
+        // Someone else's ACE Music is not listed: Orkyn could not free it.
+        if MusicEngine.shared.host != nil, MusicEngine.shared.owned {
+            list.append(Resident(tenant: .music, name: "ACE Music V1 Flash", gb: MusicEngine.needGB, lastUsed: lastUsed[.music], busy: isBusy(.music)))
+        }
         residents = list.sorted { $0.gb > $1.gb }
     }
 
@@ -169,6 +175,7 @@ final class MemoryBroker: ObservableObject {
             await ComfyEngine.shared.free()
             ImageStore.shared.modelsUnloaded()
             VideoStore.shared.modelsUnloaded()
+        case .music: await MusicEngine.shared.stop()
         }
         lastUsed[t] = nil
     }
@@ -191,7 +198,7 @@ final class MemoryBroker: ObservableObject {
         case .builtin:
             if BuiltinEngine.shared.online { return }
             await makeRoom(8, for: t)
-        case .comfy: break
+        case .comfy, .music: break
         }
     }
 
@@ -245,7 +252,7 @@ final class MemoryBroker: ObservableObject {
             guard let p = MTPPair.pair(for: id), let target = p.target else { return false }
             return fits(Self.folderGB(target.path) * 1.1 + 2)
         case .builtin: return BuiltinEngine.shared.online || fits(8)
-        case .comfy: return true
+        case .comfy, .music: return true
         }
     }
 
@@ -333,6 +340,7 @@ struct MemoryUsageView: View {
         case .mlx: return PelorusTheme.accentText
         case .builtin: return .teal
         case .comfy: return PelorusTheme.amber
+        case .music: return .pink
         }
     }
 }

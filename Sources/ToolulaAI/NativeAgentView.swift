@@ -209,7 +209,7 @@ private struct AgentConversation: View {
                 }
                 else if model.terminal != nil { Text("运行中").foregroundStyle(PelorusTheme.live) }
                 else {
-                    Text(model.queued ? "排队中" : "后台运行中")
+                    Text(model.queued ? model.queueTitle : "后台运行中")
                         .foregroundStyle(PelorusTheme.live).help("退出 Orkyn 后仍会继续，点击停止可取消任务。")
                 }
             } else if model.session.remoteID != nil && model.warning == nil {
@@ -307,10 +307,11 @@ private struct AgentConversation: View {
                                        open: { workbench.openAgent($0, id: $1) })
                             .equatable()
                     }
+                    AgentToolRequests(session: model.session.id, workbench: workbench)
                     if model.session.busy, !model.awaitingApproval, !model.waitingCredit, model.session.entries.last?.kind != .assistant {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.mini)
-                            Text(model.stopping ? "正在停止…" : "思考中…")
+                            Text(model.stopping ? "正在停止…" : model.queued ? model.queueTitle : "思考中…")
                         }.font(.callout).foregroundStyle(PelorusTheme.subtle)
                     }
                     Color.clear.frame(height: 1).id("end")
@@ -480,6 +481,8 @@ private struct AgentEntryView: View, Equatable {
                 }
             }
             .padding(.vertical, 5).padding(.horizontal, 8)
+            let pictures = AgentPictures.find(entry)
+            if !pictures.isEmpty { AgentPictures(paths: pictures) }
         case .failure:
             Label { Text(verbatim: entry.text).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle") }
                 .foregroundStyle(PelorusTheme.amber)
@@ -525,5 +528,19 @@ extension AgentRuntime.Active.State {
         case .queued: return "排队中"
         case .stopping: return "正在停止…"
         }
+    }
+}
+
+extension AgentRuntime.Active {
+    var displayTitle: LocalizedStringKey {
+        guard state == .queued else { return state.displayTitle }
+        if waitsForCheckout == true { return "等待工作区空闲" }
+        return ahead.map(QueuePlace.title) ?? state.displayTitle
+    }
+}
+
+enum QueuePlace {
+    static func title(_ ahead: Int) -> LocalizedStringKey {
+        ahead == 0 ? "排队中，下一个开始" : "排队中，前面还有 \(ahead) 个"
     }
 }

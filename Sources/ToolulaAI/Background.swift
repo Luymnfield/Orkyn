@@ -32,17 +32,3 @@ struct MenuBarContent: View {
         NSApp.activate(ignoringOtherApps: true)
     }
 }
-
-/// 设置开关: 后台常驻
-struct BackgroundToggle: View {
-    @AppStorage("backgroundMode") private var backgroundMode = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle("后台常驻（关闭窗口后在菜单栏继续运行）", isOn: $backgroundMode)
-            Text("打开后，关闭窗口不会退出：Orkyn 留在屏幕顶部的菜单栏，自动化照常运行。")
-                .font(.caption2).foregroundStyle(.secondary)
-        }
-        .font(.caption)
-        .padding(.horizontal, 8)
-    }
-}

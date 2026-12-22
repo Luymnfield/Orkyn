@@ -2,6 +2,7 @@ import Foundation
 
 /// Everything that decides whether a running CLI can serve a turn. A mismatch starts a new one.
 struct AgentLaunch: Equatable {
+    let session: UUID
     let provider: NativeAgent
     let executable: String
     let directory: String
@@ -13,6 +14,7 @@ struct AgentLaunch: Equatable {
     var geminiHome: String?
 
     init(_ session: AgentSession, executable: String, directory: String) {
+        self.session = session.id
         provider = session.provider
         remoteID = session.remoteID
         model = session.model

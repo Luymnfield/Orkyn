@@ -61,6 +61,13 @@ struct StudioArtwork: View {
                     .rotationEffect(.degrees(-9))
                     }
                 Image(systemName: "play.fill").font(.system(size: 21)).foregroundStyle(.white)
+            case "music.note":
+                LinearGradient(colors: [.indigo, .pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+                HStack(spacing: 4) {
+                    ForEach(0..<21) { i in
+                        Capsule().fill(.white.opacity(0.75)).frame(width: 3, height: 10 + 42 * abs(sin(Double(i) * 0.71) * cos(Double(i) * 0.23)))
+                    }
+                }
             default:
                 LinearGradient(colors: [tint, .indigo, .purple], startPoint: .bottomLeading, endPoint: .topTrailing)
                 Canvas { context, size in

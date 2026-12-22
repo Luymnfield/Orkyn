@@ -39,7 +39,9 @@ final class SystemInfo: ObservableObject {
     @Published var modelId = ""
     @Published var cores = ""
     @Published var gpuCores = ""
-    @Published var usedGB: Double = 0
+    /// Always the latest reading. Views are only told when it moves by a visible amount, because half the window shows it.
+    private(set) var usedGB: Double = 0
+    private var shownGB: Double = 0
     @Published var totalGB: Double = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
     @Published var disks: [DiskInfo] = []
 
@@ -151,6 +153,7 @@ final class SystemInfo: ObservableObject {
         let page = Double(vm_kernel_page_size)
         let used = (Double(stats.active_count) + Double(stats.wire_count) + Double(stats.compressor_page_count)) * page
         usedGB = used / 1_073_741_824
+        if abs(usedGB - shownGB) >= 0.75 { shownGB = usedGB; objectWillChange.send() }
     }
 
     func updateDisks() {
@@ -169,7 +172,10 @@ final class SystemInfo: ObservableObject {
             list.append(DiskInfo(id: u.path, name: v.volumeName ?? u.lastPathComponent, total: Int64(total), free: free,
                                  isSystem: isRoot, isInternal: v.volumeIsInternal ?? isRoot))
         }
-        disks = list.sorted { ($0.isSystem ? 0 : 1, $0.name) < ($1.isSystem ? 0 : 1, $1.name) }
+        let sorted = list.sorted { ($0.isSystem ? 0 : 1, $0.name) < ($1.isSystem ? 0 : 1, $1.name) }
+        let shown = { (all: [DiskInfo]) in all.map { [$0.id, $0.name, Self.size($0.free), Self.size($0.total)] } }
+        guard shown(sorted) != shown(disks) else { return }
+        disks = sorted
         if !chip.isEmpty { SystemInfoSnapshot.text = promptText }
     }
 }

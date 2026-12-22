@@ -124,8 +124,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             CLIChatModel.discardPrepared()
             AgentWorkspace.shared.detachAll()
-            DaemonBridge.shared.stop()
-            ComfyEngine.shared.stopOwned(); BuiltinEngine.shared.stop(); MLXEngine.shared.stop()
+            DaemonBridge.shared.stop(); AgentToolHost.shared.stop()
+            ComfyEngine.shared.stopOwned(); MusicEngine.shared.stopOwned(); BuiltinEngine.shared.stop(); MLXEngine.shared.stop()
             if let chat { chat.save(); chat.storage.flush() }
         }
     }
@@ -189,6 +189,9 @@ struct ToolulaAIApp: App {
             Image(systemName: automations.runningTask == nil ? "sparkles" : "sparkles.rectangle.stack")
         }
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("关于 Orkyn") { AboutPanel.show() }
+            }
             CommandGroup(after: .appInfo) { UpdateButton() }
             // 设置在主窗口里打开 (⌘,)
             CommandGroup(replacing: .appSettings) {
@@ -289,6 +292,8 @@ struct ToolulaAIApp: App {
         // 连上设置里配置的 MCP 外部工具服务器 (在后台握手, 不耽误启动)
         if !SelfTest.isActive || CommandLine.arguments.contains("--mcp-config") { MCPManager.shared.startAll() }
         automations.photoStore = store
+        AgentToolHost.shared.photoStore = store
+        if !SelfTest.isActive { AgentToolHost.shared.start() }
         SystemInfo.shared.start()
         Task.detached(priority: .background) { StorageUsage.routineCleanup() }
         Task.detached { LightroomSetup.syncPlugin() }

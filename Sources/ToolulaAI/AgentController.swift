@@ -17,6 +17,7 @@ final class AgentController: ObservableObject {
     private var observation: Task<Void, Never>?
     private let injectedExecutable: String?
     @Published private(set) var queued = false
+    @Published private(set) var queueTitle: LocalizedStringKey = "排队中"
     @Published private(set) var waitingCredit = false
     @Published private(set) var awaitingApproval = false
     var requireApproval: Bool {
@@ -100,6 +101,7 @@ final class AgentController: ObservableObject {
             }
             draft = ""
             queued = !requireApproval
+            queueTitle = "排队中"
             waitingCredit = false
             awaitingApproval = requireApproval
             observeTurn()
@@ -118,10 +120,10 @@ final class AgentController: ObservableObject {
             var ticks = signal.ticks.makeAsyncIterator()
             while !Task.isCancelled {
                 do {
-                    let (current, status) = try await Task.detached(priority: .userInitiated) {
+                    let (current, turn) = try await Task.detached(priority: .userInitiated) {
                         try runtime.recover()
-                        let status = try runtime.active().first { $0.id == id }?.state
-                        return (try db.agentSession(id: id, worktreeId: tree), status)
+                        let turn = try runtime.active().first { $0.id == id }
+                        return (try db.agentSession(id: id, worktreeId: tree), turn)
                     }.value
                     guard let self, !Task.isCancelled else { return }
                     guard let current else {
@@ -131,7 +133,9 @@ final class AgentController: ObservableObject {
                         self.stopping = false
                         return
                     }
+                    let status = turn?.state
                     self.session = current
+                    if let turn, status == .queued, self.queueTitle != turn.displayTitle { self.queueTitle = turn.displayTitle }
                     self.waitingCredit = status == .waitingCredit
                     self.queued = status == .queued
                     self.awaitingApproval = status == .awaitingApproval

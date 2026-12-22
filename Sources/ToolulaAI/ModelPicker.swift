@@ -73,6 +73,9 @@ enum CLIChatModel {
         case .claude: return "staroflife.fill"
         case .codex: return "hexagon"
         case .gemini: return "sparkle"
+        case .antigravity: return "mountain.2"
+        case .kimi: return "moon.stars"
+        case .deepseek: return "water.waves"
         }
     }
 
@@ -217,6 +220,9 @@ struct ModelPickerPanel: View {
     /// Limits the panel to the CLI that owns the open conversation.
     var only: NativeAgent?
     var profile: String?
+    /// Tool pages run the model directly, so command-line agents are left out.
+    var tool = false
+    var visionOnly = false
     let pick: (String) -> Void
     let manage: () -> Void
 
@@ -231,12 +237,12 @@ struct ModelPickerPanel: View {
 
     private var apiNames: [String] {
         var seen = Set<String>()
-        return models.cloudModels.map(\.providerName).filter { seen.insert($0).inserted }
+        return (models.cloudModels.map(\.providerName) + (tool ? models.providers.map(\.name) : [])).filter { seen.insert($0).inserted }
     }
 
     private var sources: [Source] {
         if let only { return [.cli(only)] }
-        return [.local] + apiNames.map { .api($0) } + installed.map { .cli($0) }
+        return [.local] + apiNames.map { .api($0) } + (tool ? [] : installed.map { .cli($0) })
     }
 
     private func title(_ source: Source) -> String {
@@ -264,9 +270,9 @@ struct ModelPickerPanel: View {
     private func options(_ source: Source) -> [CLIChatModel.Option] {
         switch source {
         case .local:
-            return models.localChatModels.map { .init(id: $0.id, name: $0.displayName, detail: $0.vision ? String(localized: "能看图") : "") }
+            return models.localChatModels.filter { !visionOnly || $0.vision }.map { .init(id: $0.id, name: $0.displayName, detail: $0.vision ? String(localized: "能看图") : "") }
         case .api(let name):
-            return models.cloudModels.filter { $0.providerName == name }
+            return models.cloudModels.filter { $0.providerName == name && (!visionOnly || $0.vision) }
                 .map { .init(id: $0.id, name: $0.remoteName, detail: $0.vision ? String(localized: "能看图") : "") }
         case .cli(let provider):
             return CLIChatModel.options(provider, profile: profile)
@@ -330,7 +336,7 @@ struct ModelPickerPanel: View {
                             row(.init(id: custom, name: String(format: String(localized: "使用“%@”"), CLIChatModel.parse(custom)?.model ?? "")),
                                 source: source)
                         } else if rows.isEmpty {
-                            Text(source == .local && query.isEmpty ? "本机还没有对话模型" : "没有匹配的模型")
+                            Text(emptyText)
                                 .font(.callout).foregroundStyle(.secondary)
                                 .padding(12)
                         }
@@ -351,10 +357,17 @@ struct ModelPickerPanel: View {
                 source = .api(m.providerName)
             }
             installed = NativeAgent.allCases.filter { $0.executable != nil }
-            for provider in installed where only == nil || only == provider { agents.refresh(provider, profile: profile) }
+            for provider in installed where !tool && (only == nil || only == provider) { agents.refresh(provider, profile: profile) }
             // A popover hands focus to its first button while it opens.
             DispatchQueue.main.async { searching = true }
         }
+    }
+
+    private var emptyText: LocalizedStringKey {
+        guard query.isEmpty else { return "没有匹配的模型" }
+        if visionOnly { return "这里没有能看图的模型" }
+        if case .api = source { return "这个服务商还没有启用模型，点「添加 API…」去选择。" }
+        return "本机还没有对话模型"
     }
 
     private var line: some View { PelorusTheme.border.frame(height: 1) }
@@ -431,6 +444,12 @@ struct ModelPickerPanel: View {
                 Text(only == nil ? "用本机 \(provider.name) 的登录。发送后在代码页打开会话。" : "从下一轮开始生效，继续同一个会话。")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if tool {
+                if case .api(let name) = source {
+                    Text("内容会发送给 \(name)。").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("只在这台 Mac 上运行。").font(.caption).foregroundStyle(.secondary)
+                }
             } else {
                 Text("思考").font(.caption).foregroundStyle(.secondary)
                 Picker("思考", selection: $reasoning) {

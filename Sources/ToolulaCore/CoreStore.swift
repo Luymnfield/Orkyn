@@ -626,6 +626,17 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(24)
             }
         }
+        if version < 25 {
+            try db.transaction {
+                try db.exec("""
+                CREATE TABLE IF NOT EXISTS agent_limits (
+                    id INTEGER PRIMARY KEY CHECK(id=1), capacity INTEGER NOT NULL
+                );
+                INSERT OR IGNORE INTO agent_limits(id,capacity) VALUES (1,\(AgentRuntime.defaultCapacity));
+                """)
+                try db.setUserVersion(25)
+            }
+        }
     }
 
     // MARK: - Projects

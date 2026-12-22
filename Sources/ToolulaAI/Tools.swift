@@ -25,7 +25,7 @@ enum Tools {
     /// 旧的工具名照样可以调用 (旧对话、自定义模型不受影响)。
     /// automation: 自动化任务才提供 notify_user
     @MainActor
-    static func definitions(photo: Bool, automation: Bool = false, delegate: Bool = false) -> [[String: Any]] {
+    static func definitions(photo: Bool, automation: Bool = false, delegate: Bool = false, computer: Bool? = nil) -> [[String: Any]] {
         func fn(_ name: String, _ desc: String, _ props: [String: Any], _ required: [String] = []) -> [String: Any] {
             var params: [String: Any] = ["type": "object", "properties": props]
             if !required.isEmpty { params["required"] = required }
@@ -88,7 +88,7 @@ enum Tools {
         defs.append(fn("use_skill", "读取技能步骤；同时给 description 和 instructions 则保存为新技能",
                        ["name": str, "description": str, "instructions": str], ["name"]))
         // 操作电脑上的程序 (默认关闭, 在助手页右上角打开)
-        if ComputerControl.shared.enabled {
+        if computer ?? ComputerControl.shared.enabled {
             defs += [
                 fn("open_app", "打开或切换到程序；name 留空则列出运行中的程序", ["name": str]),
                 fn("run_shortcut", "运行快捷指令（会先问用户）；name 留空则列出全部", ["name": str, "input": str]),
@@ -551,12 +551,17 @@ enum Tools {
 import UserNotifications
 
 enum Notifier {
+    /// The notification center raises an exception in a process without an app bundle, such as the test runner.
+    private static let available = Bundle.main.bundleURL.pathExtension == "app"
+
     static func requestPermission() {
+        guard available else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
     /// link: 点通知时打开的 toolula:// 地址 (例如直接跳到生成好的图片)
     static func send(title: String, body: String, link: String? = nil) {
+        guard available else { return }
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = String(body.prefix(500))

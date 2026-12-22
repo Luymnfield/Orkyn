@@ -1,5 +1,5 @@
 import XCTest
-import ToolulaCore
+@testable import ToolulaCore
 @testable import ToolulaAI
 
 final class AgentControllerTests: XCTestCase {
@@ -83,11 +83,11 @@ final class AgentControllerTests: XCTestCase {
               echo '{"type":"system","subtype":"init","session_id":"\(id)"}'
               printf '%s' '{"type":"result","is_error":false,"result":"Hello"}'
             else
-              echo '{"id":1,"result":{"protocolVersion":1}}'
+              echo '{"id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true}}}'
               if [ "$1" = app-server ]; then IFS= read -r initialized; fi
               IFS= read -r start
               printf '%s' "$start" > start-\(provider.rawValue)
-              echo '{"id":2,"result":{"thread":{"id":"\(id)"},"sessionId":"\(id)"}}'
+              echo '{"id":2,"result":{"thread":{"id":"\(id)"},"sessionId":"\(provider.wireID(id))"}}'
               IFS= read -r prompt
               printf '%s' "$prompt" > prompt-\(provider.rawValue)
               if [ "$1" = app-server ]; then
@@ -95,7 +95,7 @@ final class AgentControllerTests: XCTestCase {
                 echo '{"method":"item/completed","params":{"threadId":"\(id)","turnId":"t","item":{"id":"x","type":"agentMessage","text":"Hello"}}}'
                 echo '{"method":"turn/completed","params":{"threadId":"\(id)","turn":{"id":"t","status":"completed"}}}'
               else
-                echo '{"method":"session/update","params":{"sessionId":"\(id)","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Hello"}}}}'
+                echo '{"method":"session/update","params":{"sessionId":"\(provider.wireID(id))","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Hello"}}}}'
                 echo '{"id":3,"result":{"stopReason":"end_turn"}}'
               fi
             fi
@@ -116,7 +116,7 @@ final class AgentControllerTests: XCTestCase {
             } else {
                 let frame = try XCTUnwrap(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
                 let params = try XCTUnwrap(frame["params"] as? [String: Any])
-                let content = params[provider == .gemini ? "prompt" : "input"] as? [[String: String]]
+                let content = params[provider == .codex ? "input" : "prompt"] as? [[String: String]]
                 XCTAssertEqual(content?.first?["text"], prompt)
             }
             controller.openTerminal()
@@ -141,10 +141,12 @@ final class AgentControllerTests: XCTestCase {
                 let start = try Data(contentsOf: layout.root.appendingPathComponent("start-" + provider.rawValue))
                 let request = try XCTUnwrap(try JSONSerialization.jsonObject(with: start) as? [String: Any])
                 let params = try XCTUnwrap(request["params"] as? [String: Any])
-                XCTAssertEqual(params[provider == .gemini ? "sessionId" : "threadId"] as? String, sid)
-                XCTAssertEqual(request["method"] as? String, provider == .gemini ? "session/load" : "thread/resume")
+                XCTAssertEqual(params[provider == .codex ? "threadId" : "sessionId"] as? String, provider.wireID(id))
+                XCTAssertEqual(request["method"] as? String, provider == .codex ? "thread/resume" : "session/load")
             }
-            let expected = provider == .gemini
+            let expected = provider.takesOptions
+                ? ["acp", provider.terminalArguments(resuming: id).joined(separator: " "), "acp"]
+                : provider == .gemini
                 ? ["--approval-mode=default --acp", "--resume \(sid)", "--approval-mode=default --acp"]
                 : provider == .codex
                 ? ["app-server --listen stdio://", "resume --no-alt-screen --no-daemon \(sid)", "app-server --listen stdio://"]

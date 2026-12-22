@@ -74,54 +74,57 @@ struct MemoryView: View {
     @State private var confirmClear = false
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("使用长期记忆（新对话会带上下面这些信息）", isOn: $memory.enabled)
-                Toggle("允许 AI 在聊天中自动记住新信息", isOn: $memory.autoSave).disabled(!memory.enabled)
-                Text("记忆只保存在这台电脑上。使用云端模型时，记忆会随对话一起发给服务商。")
-                    .font(.caption).foregroundStyle(.secondary)
-            } header: { Label("长期记忆", systemImage: "brain") }
-
-            Section {
-                HStack {
-                    TextField("手动添加，例如：我住在德国，常用 Lightroom 修图", text: $newText)
-                        .onSubmit(addNew)
-                    Button("添加", action: addNew).disabled(newText.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+        StudioPage {
+            PreferenceGroup("长期记忆", "brain") {
+                PreferenceSwitch("使用长期记忆", detail: "新对话会带上下面记住的内容。", isOn: $memory.enabled)
+                FineRule()
+                PreferenceSwitch("允许 AI 在聊天中自动记住新信息", isOn: $memory.autoSave).disabled(!memory.enabled)
+                FineRule()
+                Label("记忆只保存在这台电脑上。使用云端模型时，记忆会随对话一起发给服务商。", systemImage: "lock.shield")
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
-
-            Section {
+            SettingsPanel {
+                HStack(spacing: 9) {
+                    Image(systemName: "text.badge.checkmark").foregroundStyle(PelorusTheme.accentText).frame(width: 18)
+                    Text("记住的内容（\(memory.items.count) 条）").font(TypeScale.section).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if !memory.items.isEmpty { Button("全部清空…", role: .destructive) { confirmClear = true }.controlSize(.small) }
+                }
+                HStack(spacing: 8) {
+                    TextField("手动添加，例如：我住在德国，常用 Lightroom 修图", text: $newText)
+                        .studioField().onSubmit(addNew)
+                    Button("添加", action: addNew).buttonStyle(.pelorusPrimary)
+                        .disabled(newText.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
                 if memory.items.isEmpty {
-                    Text("还没有记住任何事。和 AI 聊天时提到你的习惯和偏好，它会自动记下来。").foregroundStyle(.secondary)
+                    Text("还没有记住任何事。和 AI 聊天时提到你的习惯和偏好，它会自动记下来。")
+                        .foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
                 }
                 ForEach(memory.items) { m in
+                    FineRule()
                     HStack(alignment: .top) {
                         if editing == m.id {
-                            TextField("", text: $editText, axis: .vertical)
+                            TextField("", text: $editText, axis: .vertical).studioField()
                                 .onSubmit { commitEdit(m) }
                             Button("保存") { commitEdit(m) }
                         } else {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(m.text).textSelection(.enabled)
-                                Text(m.created, style: .date).font(.caption2).foregroundStyle(.tertiary)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: m.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                Text(m.created, style: .date).font(.caption).foregroundStyle(PelorusTheme.tertiary)
                             }
                             Spacer()
-                            Button { editing = m.id; editText = m.text } label: { Image(systemName: "pencil") }
-                                .buttonStyle(.borderless).help(Text("编辑")).accessibilityLabel(Text("编辑"))
-                            Button { memory.items.removeAll { $0.id == m.id } } label: { Image(systemName: "trash") }
-                                .buttonStyle(.borderless).help(Text("删除")).accessibilityLabel(Text("删除"))
+                            Group {
+                                Button { editing = m.id; editText = m.text } label: { Image(systemName: "pencil") }
+                                    .help(Text("编辑")).accessibilityLabel(Text("编辑"))
+                                Button { memory.items.removeAll { $0.id == m.id } } label: { Image(systemName: "trash") }
+                                    .help(Text("删除")).accessibilityLabel(Text("删除"))
+                            }
+                            .buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle)
                         }
                     }
                 }
-            } header: {
-                HStack {
-                    Text("记住的内容（\(memory.items.count) 条）")
-                    Spacer()
-                    if !memory.items.isEmpty { Button("全部清空…") { confirmClear = true }.controlSize(.small) }
-                }
             }
         }
-        .formStyle(.grouped)
         .confirmationDialog(Text("清空全部记忆？"), isPresented: $confirmClear) {
             Button("全部清空", role: .destructive) { memory.items.removeAll() }
             Button("取消", role: .cancel) {}

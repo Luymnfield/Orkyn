@@ -408,6 +408,7 @@ struct BotsBoardView: View {
                     isBackground: bots.backgroundIDs.contains(run.id),
                     waiting: bots.waitingCreditIDs.contains(run.id),
                     held: bots.quotaHolds[run.id],
+                    ahead: bots.queuePlaces[run.id],
                     canStart: bot?.enabled == true,
                     supportsBackground: bot?.runner.executableName != nil && bot?.projectId != nil,
                     onBackground: { bots.approveBackground(run) },
@@ -661,6 +662,7 @@ private struct BotRunRow: View {
     let isBackground: Bool
     let waiting: Bool
     var held: QuotaHold?
+    var ahead: Int?
     let canStart: Bool
     let supportsBackground: Bool
     let onBackground: () -> Void
@@ -686,6 +688,7 @@ private struct BotRunRow: View {
         case .running: return "正在运行"
         case .queued:
             if let held { return "等额度 · \(held.label) \(Int(held.used.rounded()))%" }
+            if !waiting, isBackground, let ahead { return QueuePlace.title(ahead) }
             return waiting ? "等待 Claude 余额恢复" : isBackground ? "排队中" : "待确认"
         case .needsUser: return "待确认"
         case .completed: return "已完成"

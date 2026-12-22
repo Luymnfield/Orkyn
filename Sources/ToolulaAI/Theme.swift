@@ -34,8 +34,8 @@ enum PelorusTheme {
     static var accent: Color { PluginThemes.shared.adaptive("--primary", OrkynAccent.current.light, OrkynAccent.current.dark) }
     static var accentText: Color { accent }
     static var onAccent: Color { PluginThemes.shared.adaptive("--primary-foreground", 0xFFFFFF, 0x141312) }
-    static let disabledFill = adaptive(0xE8E4DB, 0x2C2925)
-    static let disabledText = adaptive(0xA39C90, 0x6A645B)
+    static let disabledFill = adaptive(0xE9ECEF, 0x2C3034)
+    static let disabledText = adaptive(0x8B929A, 0x747C84)
 
     // Status language: live = running or succeeded, amber = waiting or needs you, danger = failed or destructive.
     static let live = adaptive(0x3D7A4E, 0x8CC79A)

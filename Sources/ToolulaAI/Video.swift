@@ -613,13 +613,8 @@ final class VideoStore: ObservableObject {
             then a line starting with "Audio:" describing sound effects, ambience and music, then a line "No text, subtitles, logos or watermarks.".
             The clip is about \(Int(seconds)) seconds, so describe one or two actions only. Output only the prompt.
             """
-            let msgs: [[String: Any]] = [["role": "system", "content": system], ["role": "user", "content": idea]]
-            if let r = try? await LLMClient.stream(model: ModelManager.shared.chatModel, messages: msgs, tools: nil, reasoning: "none", onDelta: { _, _ in }) {
-                let t = r.content.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !t.isEmpty { prompt = t }
-            } else {
-                error = String(localized: "优化提示词失败（对话模型没有响应）")
-            }
+            do { prompt = try await PromptAssist.run(.video, system: system, text: idea); error = nil }
+            catch { self.error = String(localized: "优化提示词失败：\(error.localizedDescription)") }
         }
     }
 }

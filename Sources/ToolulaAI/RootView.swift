@@ -12,6 +12,8 @@ enum AppSection: String, CaseIterable, Identifiable {
     case skills = "技能"
     case memory = "记忆"
     case models = "模型"
+    // Last, so the number shortcuts of the other pages stay the same.
+    case music = "音乐"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -25,10 +27,11 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .skills: return "sparkles"
         case .memory: return "brain"
         case .models: return "cpu"
+        case .music: return "music.note"
         }
     }
-    /// 左侧功能栏里的项目 (主页用顶部的图标进入)
-    static let railItems: [AppSection] = [.workspace, .chat, .photo, .image, .video, .automation, .skills, .memory, .models]
+    /// 工具页侧边栏里的顺序
+    static let tools: [AppSection] = [.photo, .image, .video, .music, .automation, .skills, .memory, .models]
 }
 
 @MainActor
@@ -90,7 +93,6 @@ struct RootView: View {
     @EnvironmentObject var automations: AutomationStore
     @ObservedObject var workbench = WorkbenchState.shared
     @ObservedObject var models = ModelManager.shared
-    @ObservedObject var info = SystemInfo.shared
     @ObservedObject var wizard = SetupWizardState.shared
     @Environment(\.openWindow) private var openWindow
 
@@ -260,7 +262,7 @@ struct HomeView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 175), spacing: 12)], spacing: 12) {
                 StudioTileCard(
                     icon: "camera.filters",
                     title: "修图",
@@ -278,6 +280,12 @@ struct HomeView: View {
                     title: "视频",
                     subtitle: "图生视频与文生视频（MiniMax / Wan）"
                 ) { app.section = .video }
+
+                StudioTileCard(
+                    icon: "music.note",
+                    title: "音乐",
+                    subtitle: "用文字和歌词在本机写歌（ACE Music）"
+                ) { app.section = .music }
             }
         }
     }
@@ -445,6 +453,7 @@ private struct StudioTileCard: View {
         switch icon {
         case "camera.filters": return PelorusTheme.accent
         case "film": return PelorusTheme.adaptive(0xBE5933, 0xFFA478)
+        case "music.note": return PelorusTheme.adaptive(0xB03A78, 0xFF9DC5)
         default: return PelorusTheme.adaptive(0x6952CA, 0xBBAAFF)
         }
     }

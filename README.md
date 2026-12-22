@@ -32,8 +32,9 @@ Orkyn is a native SwiftUI app for **macOS 14 or later on Apple Silicon** (M1 and
   - Before/after comparison.
   - Batch editing by scene.
 - **Lightroom Classic integration**: send edits to Lightroom as RAW plus XMP, with editable AI masks. The preview is calibrated to match Lightroom's rendering. Source builds can bundle the companion Lightroom plugin when `LR_PLUGIN_DIR` points to it.
-- **Image generation**: through a local ComfyUI.
+- **Image generation**: through a local ComfyUI, or an image model of a connected cloud provider with an OpenAI-compatible `images/generations` endpoint.
 - **Video**: create short videos from images.
+- **Music**: write songs from a description and optional lyrics on an Apple silicon Mac, with [ACE Music](https://acemusic.ai). The chat model you pick, local or cloud, can expand the description and draft original lyrics. Orkyn downloads the official program and weights (about 11 GB) after you accept the model license; it does not bundle them.
 - **Automation**: scheduled and repeatable tasks.
 - **Skills**: reusable skills, including skills imported from GitHub.
 - **Models**: manage local MLX models and connect providers:
@@ -92,6 +93,12 @@ Git worktrees include tracked and non-ignored untracked files. The Files menu ca
 **Editing code** — With the editor focused, use **⌘F** to search and **⌘S** to save. The toolbar also offers Find and Replace. Each tab keeps its own in-memory draft, cursor and undo history. Drafts are not recovered after a crash. Closing a modified tab, split or quitting the app asks whether to save. A save checks the original bytes and uses a temporary file in the same directory. It preserves UTF-8 BOM, LF/CRLF/CR line endings and executable permissions. Files with multiple hard links are not replaced. If the file changed on disk, copy the draft before reloading. Review changes in the Changes inspector.
 
 **Sharing a selection** — Select code, choose **Add to agent draft** in the footer and pick Claude Code, Codex or Gemini. The new session includes the worktree-relative path, line range and selected text. Review the draft and add instructions before sending. The selection can include unsaved edits. Agents reading the worktree will see the last saved file.
+
+## Agents and local tools
+
+Conversations run Claude Code, Codex, Gemini CLI, Antigravity (`agy`), Kimi Code (`kimi`) or DeepSeek Harness (`dsh`). Install and sign in to the CLI first; its own subscription or balance applies. **Settings > General** sets how many run at once (1 to 12, default 6). Bots have a separate allowance of the same size, and a workspace runs one task at a time.
+
+While Orkyn is open, these agents can use its tools: pictures, video, music, photo editing, browsers and computer control. Switch this off under **Settings > Computer control**. Orkyn asks once per conversation before an agent sees the screen or controls an app, and every time before it runs AppleScript or a shortcut. Press **Esc** to stop. Password managers, System Settings, macOS permission dialogs and Orkyn itself cannot be controlled. macOS must grant Orkyn Accessibility and Screen Recording. Terminal handoffs and background Bots do not get these tools.
 
 ## Local Bot gateway
 
@@ -587,4 +594,4 @@ Regression results go to `regress-results/<timestamp>/summary.md`, which is not 
 
 Orkyn is licensed under the [Apache License 2.0](LICENSE). The Orkyn name, logos and app icons are not covered by the license, and neither is the Lightroom plugin, which lives in a separate repository.
 
-The engines and models Orkyn downloads at run time (llama.cpp, ComfyUI, the chat, image and video models …) keep their own licenses. Some models limit commercial use: Qwen-Image 2.1 is for non-commercial use only, and MiniMax-H3 has its own community license. [NOTICE](NOTICE) lists them all.
+The engines and models Orkyn downloads at run time (llama.cpp, ComfyUI, the chat, image and video models …) keep their own licenses. Some models limit commercial use: Qwen-Image 2.1 is for non-commercial use only, and MiniMax-H3 has its own community license. [ACE Music](https://acemusic.ai) v1 Flash also has its own [community license](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE): commercial use is free up to USD 500,000 in yearly revenue, and the music must not imitate real artists without their consent. [NOTICE](NOTICE) lists them all.

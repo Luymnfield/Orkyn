@@ -5,6 +5,7 @@ import Foundation
 ///     ~/Toolula/
 ///       Images/       绘图页生成的图片
 ///       Videos/       视频页生成的视频
+///       Music/        音乐页生成的歌曲
 ///       Exports/      修图时交给 Photoshop / Luminar 等程序的照片、LUT
 ///       Chats/        对话 (每个对话一个文件)
 ///       Attachments/  对话里的图片附件、截图
@@ -30,6 +31,7 @@ enum AppPaths {
 
     static let images = dir("Images")
     static let videos = dir("Videos")
+    static let music = dir("Music")
     static let exports = dir("Exports")
     static let chats = dir("Chats")
     static let attachments = dir("Attachments")
@@ -211,7 +213,7 @@ enum StorageUsage {
     struct Item: Identifiable { let id: String; let url: URL; let bytes: Int64 }
 
     static var categories: [(String, URL)] {
-        [("Images", AppPaths.images), ("Videos", AppPaths.videos), ("Exports", AppPaths.exports), ("Chats", AppPaths.chats), ("Attachments", AppPaths.attachments),
+        [("Images", AppPaths.images), ("Videos", AppPaths.videos), ("Music", AppPaths.music), ("Exports", AppPaths.exports), ("Chats", AppPaths.chats), ("Attachments", AppPaths.attachments),
          ("Backups", AppPaths.backups), ("Data", AppPaths.data), ("Logs", AppPaths.logs), ("Cache", AppPaths.cache),
          ("Engines", AppPaths.engines), ("Models", AppPaths.models)]
     }

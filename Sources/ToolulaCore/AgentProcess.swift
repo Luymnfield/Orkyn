@@ -74,6 +74,9 @@ public final class AgentProcess: @unchecked Sendable {
         if provider == .gemini, let home = launch.geminiHome { env = GeminiProfiles.environment(for: home, inheriting: env) }
         process.arguments = provider.arguments(resuming: launch.remoteID, interactive: interactive,
                                                model: launch.model, effort: launch.effort)
+        if interactive, let tools = AgentTools.command(launch.session) {
+            process.arguments! += AgentTools.arguments(provider, tools)
+        }
         if provider == .gemini && interactive { env["NO_BROWSER"] = "true" }
         process.environment = env
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)

@@ -3,13 +3,16 @@ import Foundation
 /// Opt-in: when every account of one CLI is out of quota, continue in the next installed CLI from a local brief.
 public struct AgentRelay: Codable, Equatable, Sendable {
     public var enabled = false
-    public var order: [NativeAgent] = [.claude, .codex, .gemini]
+    public var order: [NativeAgent] = [.claude, .codex, .gemini, .antigravity, .kimi, .deepseek]
     public init() {}
 
     static func url(_ layout: CorePathLayout) -> URL { layout.root.appendingPathComponent("relay.json") }
 
     public static func load(_ layout: CorePathLayout = .default) -> AgentRelay {
-        (try? Data(contentsOf: url(layout))).flatMap { try? JSONDecoder().decode(AgentRelay.self, from: $0) } ?? AgentRelay()
+        var relay = (try? Data(contentsOf: url(layout))).flatMap { try? JSONDecoder().decode(AgentRelay.self, from: $0) } ?? AgentRelay()
+        // The saved order may be older than some agents.
+        relay.order += NativeAgent.allCases.filter { !relay.order.contains($0) }
+        return relay
     }
 
     public func save(_ layout: CorePathLayout = .default) throws {

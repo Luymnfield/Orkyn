@@ -29,6 +29,7 @@ retains its own license.
   Python                      PSF License        https://www.python.org
   mlx-vlm                     MIT                https://github.com/Blaizzy/mlx-vlm
   ComfyUI                     GPL-3.0            https://github.com/Comfy-Org/ComfyUI
+  ACE Music (acemusic)        Apache-2.0         https://github.com/ACE-Music/ACE-Music-V1-Flash
   PyTorch and other ComfyUI   their own licenses (ComfyUI's requirements.txt)
     dependencies
 
@@ -51,6 +52,14 @@ before use, especially for commercial use):
                                                          commercial use must show "MiniMax H3" in
                                                          the UI; over USD 20M yearly revenue needs
                                                          MiniMax's written authorization
+  ACE Music v1 Flash                                     ACE Music v1 Flash Community License
+                                                         Agreement and its Acceptable Use Policy:
+                                                         apps must show a link to
+                                                         https://acemusic.ai; over USD 500,000
+                                                         yearly revenue needs a separate license.
+                                                         The user downloads the weights from the
+                                                         official source; Orkyn does not
+                                                         distribute them
   Kijai/WanVideo_comfy files                             no license stated by that repository;
                                                          see the license of each original model
 

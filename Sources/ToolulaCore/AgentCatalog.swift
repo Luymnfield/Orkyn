@@ -47,7 +47,75 @@ public enum AgentCatalog {
             }
         case .gemini:
             return [AgentModel(id: "pro", name: "Gemini Pro"), AgentModel(id: "flash", name: "Gemini Flash")]
+        case .antigravity:
+            // Opening a protocol session would leave an empty conversation in the user's history.
+            return antigravity(try text(binary, ["models"]))
+        case .kimi:
+            return kimi(try text(binary, ["provider", "list", "--json"]))
+        case .deepseek:
+            // It has no list command, so this leaves one empty conversation for the temporary folder in its history.
+            let folder = FileManager.default.temporaryDirectory.path
+            return try ask(binary, ["acp"], [:], [
+                ["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": ["protocolVersion": 1, "clientCapabilities": AgentJSON(), "clientInfo": ["name": "orkyn", "version": "1"]] as AgentJSON],
+                ["jsonrpc": "2.0", "id": 2, "method": "session/new", "params": ["cwd": folder, "mcpServers": [AgentJSON]()] as AgentJSON],
+            ]) { frame in
+                guard frame["id"] as? Int == 2 else { return nil }
+                return options((frame["result"] as? AgentJSON)?["configOptions"] as? [AgentJSON] ?? [])
+            }
         }
+    }
+
+    private static func text(_ binary: String, _ arguments: [String]) throws -> String {
+        let process = Process(), output = Pipe()
+        process.executableURL = URL(fileURLWithPath: binary)
+        process.arguments = arguments
+        process.currentDirectoryURL = FileManager.default.temporaryDirectory
+        process.environment = ProcessInfo.processInfo.environment.merging(AgentProcess.environment) { _, new in new }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 20) { if process.isRunning { process.terminate() } }
+        return String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    }
+
+    static func kimi(_ text: String) -> [AgentModel] {
+        let json = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? AgentJSON
+        return (json?["models"] as? [String: AgentJSON] ?? [:]).sorted { $0.key < $1.key }.map { id, item in
+            AgentModel(id: id, name: item["displayName"] as? String ?? id, efforts: item["supportEfforts"] as? [String] ?? [], defaultEffort: item["defaultEffort"] as? String)
+        }
+    }
+
+    /// Session options of the Agent Client Protocol. Models may come in groups.
+    static func options(_ list: [AgentJSON]) -> [AgentModel] {
+        func values(_ category: String) -> [AgentJSON] {
+            (list.first { $0["category"] as? String == category }?["options"] as? [AgentJSON] ?? []).flatMap { item in
+                (item["options"] as? [AgentJSON])?.map { $0.merging(["group": item["name"] ?? ""]) { $1 } } ?? [item]
+            }
+        }
+        let efforts = values("thought_level").compactMap { $0["value"] as? String }
+        return values("model").compactMap { item in
+            guard let id = item["value"] as? String else { return nil }
+            return AgentModel(id: id, name: item["name"] as? String ?? id, summary: item["description"] as? String ?? item["group"] as? String ?? "", efforts: efforts)
+        }
+    }
+
+    /// `agy models` prints one line per model and effort: "gemini-x-high<tab>Gemini X (High)".
+    static func antigravity(_ text: String) -> [AgentModel] {
+        let order = ["none", "low", "medium", "high", "xhigh", "max"]
+        var ids: [String] = [], names: [String: String] = [:], efforts: [String: [String]] = [:]
+        for line in text.split(separator: "\n") {
+            let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
+            guard parts.count == 2, !parts[0].contains(" ") else { continue }
+            let effort = parts[0].split(separator: "-").last.map(String.init).flatMap { order.contains($0) ? $0 : nil }
+            let id = effort.map { String(parts[0].dropLast($0.count + 1)) } ?? parts[0]
+            if names[id] == nil {
+                ids.append(id)
+                names[id] = effort == nil ? parts[1] : parts[1].replacingOccurrences(of: #"\s*\([^()]*\)$"#, with: "", options: .regularExpression)
+            }
+            if let effort { efforts[id, default: []].append(effort) }
+        }
+        return ids.map { id in AgentModel(id: id, name: names[id] ?? id, efforts: order.filter { efforts[id]?.contains($0) == true }) }
     }
 
     static func claude(_ reply: AgentJSON) -> [AgentModel] {

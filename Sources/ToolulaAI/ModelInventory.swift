@@ -434,7 +434,7 @@ struct AllModelsPage: View {
                             Spacer()
                         }
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, m in
-                            if i > 0 { Divider() }
+                            if i > 0 { FineRule() }
                             DiskModelRow(model: m)
                         }
                     }

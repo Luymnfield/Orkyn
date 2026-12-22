@@ -41,6 +41,7 @@ struct WorkbenchCanvas: View {
                     case .skills: SkillsView()
                     case .memory: MemoryView()
                     case .models: ModelsView()
+                    case .music: MusicView()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -404,7 +405,7 @@ private struct LeafPaneView: View {
 }
 
 /// Empty worktree launcher.
-private struct ConversationLauncherFallback: View {
+struct ConversationLauncherFallback: View {
     let worktree: WorktreeRecord
     let leafId: UUID
     @ObservedObject var workbench: WorkbenchState
@@ -416,7 +417,7 @@ private struct ConversationLauncherFallback: View {
                 OrkynWake().frame(height: 66)
                 Text(verbatim: worktree.displayName ?? worktree.name)
                     .font(TypeScale.greeting).lineLimit(1).truncationMode(.middle)
-                HStack(spacing: 10) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                     ForEach(NativeAgent.allCases, id: \.self) { agent in
                         Button {
                             workbench.openAgent(agent, inLeaf: leafId)

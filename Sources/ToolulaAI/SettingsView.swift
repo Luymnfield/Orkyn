@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import ToolulaCore
 
 struct GeneralSettings: View {
     @EnvironmentObject var automations: AutomationStore
@@ -17,6 +18,9 @@ struct GeneralSettings: View {
                 PreferenceSwitch("做完会改动文件的任务后，自动核查结果",
                                  detail: "只读助手会先核查结果，发现问题时让执行助手修正。每个任务约多用 10–20 秒。", isOn: $verify)
             }
+            if let database = CoreBridge.shared.database {
+                PreferenceGroup("并行", "square.stack.3d.up") { AgentCapacityPreference(database: database) }
+            }
             PreferenceGroup("启动", "power") {
                 PreferenceSwitch("登录 Mac 时自动打开", isOn: Binding(get: { automations.launchAtLogin },
                                                                        set: { automations.setLaunchAtLogin($0) }))
@@ -27,6 +31,37 @@ struct GeneralSettings: View {
                 Label("设置向导…", systemImage: "wand.and.stars")
             }
         }
+    }
+}
+
+struct AgentCapacityPreference: View {
+    let database: ToolulaDatabase
+    @State private var capacity = AgentRuntime.defaultCapacity
+    @State private var failure: String?
+
+    var body: some View {
+        Stepper(value: Binding(get: { capacity }, set: save), in: AgentRuntime.capacities) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("同时运行的 Agent 数量").font(.body.weight(.medium))
+                    Text("对话和 Bot 分别计算，超出的会排队。同一个工作区一次只运行一个任务。数量越多，内存和账号额度用得越快。")
+                        .font(.callout).foregroundStyle(PelorusTheme.subtle).lineSpacing(2)
+                }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: "\(capacity)").font(.body.weight(.semibold)).monospacedDigit()
+            }
+        }
+        .onAppear { capacity = (try? database.agentCapacity()) ?? capacity }
+        if let failure { Text(verbatim: failure).font(.caption).foregroundStyle(PelorusTheme.danger) }
+    }
+
+    private func save(_ value: Int) {
+        do {
+            try database.setAgentCapacity(value)
+            capacity = value
+            failure = nil
+            // The workbench starts waiting conversations itself. Bots need a worker for the new slots.
+            if try BotRuntime(store: database, layout: CoreBridge.shared.layout).hasQueuedWork() { _ = try BotRuntime.launchWorker() }
+        } catch { failure = error.localizedDescription }
     }
 }
 
@@ -231,6 +266,7 @@ struct StorageSection: View {
         switch id {
         case "Images": return String(localized: "生成的图片")
         case "Videos": return String(localized: "生成的视频")
+        case "Music": return String(localized: "生成的音乐")
         case "Exports": return String(localized: "修图导出和 LUT")
         case "Chats": return String(localized: "对话")
         case "Attachments": return String(localized: "对话附件和截图")
@@ -262,6 +298,7 @@ struct StorageSection: View {
         case "Chats": .pink
         case "Videos": .cyan
         case "Images": .mint
+        case "Music": .red
         case "Attachments": .brown
         case "Backups": .green
         default: .gray

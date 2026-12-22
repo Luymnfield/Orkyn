@@ -11,6 +11,7 @@ struct PageTitle: ViewModifier {
     @ObservedObject var images = ImageStore.shared
     @ObservedObject var imageModels = ImageModels.shared
     @ObservedObject var videos = VideoStore.shared
+    @ObservedObject var music = MusicStore.shared
     @ObservedObject var videoModels = VideoModels.shared
     @ObservedObject var skills = SkillStore.shared
     @ObservedObject var memory = MemoryStore.shared
@@ -38,6 +39,7 @@ struct PageTitle: ViewModifier {
         // 后台生成的进度：在别的页面也能看到
         if videos.running, section != .video { parts.append(String(localized: "视频生成中 \(percent(videos.step, videos.steps))")) }
         if images.running, section != .image { parts.append(String(localized: "绘图中 \(percent(images.step, images.steps))")) }
+        if music.running, section != .music { parts.append(String(localized: "正在写歌")) }
         parts += pageParts
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -74,10 +76,9 @@ struct PageTitle: ViewModifier {
             if store.working, !store.status.isEmpty { p.append(store.status) }
             return p
         case .image:
-            let spec = imageModels.selected
-            var p = [spec.name]
+            var p = [imageModels.choice.name]
             if images.running { p.append(String(localized: "正在生成 \(percent(images.step, images.steps))")) }
-            else if images.estimateSeconds > 0 { p.append(String(localized: "约 \(String(Int(images.estimateSeconds.rounded()))) 秒一张")) }
+            else if images.estimateSeconds > 0, imageModels.cloud == nil { p.append(String(localized: "约 \(String(Int(images.estimateSeconds.rounded()))) 秒一张")) }
             p.append(String(localized: "已生成 \(String(images.items.count)) 张"))
             return p
         case .video:
@@ -88,6 +89,8 @@ struct PageTitle: ViewModifier {
             }
             p.append(String(localized: "已生成 \(String(videos.items.count)) 个"))
             return p
+        case .music:
+            return ["ACE Music V1 Flash", String(localized: "已生成 \(String(music.items.count)) 首")]
         case .automation:
             let on = automations.tasks.filter(\.enabled).count
             var p = [String(localized: "\(String(automations.tasks.count)) 个任务"), String(localized: "\(String(on)) 个已开启")]

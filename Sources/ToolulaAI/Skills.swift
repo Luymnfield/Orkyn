@@ -186,31 +186,28 @@ struct SkillList: View {
     @State private var showGitHub = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            Button {
-                store.add(name: String(localized: "新技能"), description: "", instructions: "")
-            } label: { Label("新建技能", systemImage: "plus").frame(maxWidth: .infinity) }
-            .controlSize(.large).focusEffectDisabled().padding(.horizontal, 8).padding(.top, 8)
-            Button { showGitHub = true } label: {
-                Label("从 GitHub 添加", systemImage: "square.and.arrow.down.on.square").frame(maxWidth: .infinity)
-            }
-            .controlSize(.large).focusEffectDisabled().padding(8)
-            List(selection: $store.selected) {
-                ForEach(store.skills) { s in
-                    HStack {
-                        Image(systemName: s.source != nil ? "shippingbox" : (s.enabled ? "sparkles" : "moon.zzz"))
-                            .foregroundStyle(s.enabled ? Color.toolula : .secondary)
-                        VStack(alignment: .leading) {
-                            Text(s.name).lineLimit(1)
-                            Text(s.description).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                    .tag(s.id)
-                    .contextMenu { Button("删除技能", role: .destructive) { store.skills.removeAll { $0.id == s.id } } }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("我的技能").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                Spacer()
+                Menu {
+                    Button("新建技能") { store.add(name: String(localized: "新技能"), description: "", instructions: "") }
+                    Button("从 GitHub 添加") { showGitHub = true }
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 12, weight: .medium)).foregroundStyle(PelorusTheme.subtle)
+                        .frame(width: 22, height: 22).contentShape(Rectangle())
                 }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .help(Text("添加技能")).accessibilityLabel(Text("添加技能"))
             }
-            .listStyle(.plain).scrollContentBackground(.hidden)
-            .onDeleteCommand { if let id = store.selected { store.skills.removeAll { $0.id == id } } }
+            .padding(.leading, 8)
+            ForEach(store.skills) { s in
+                ToolListRow(title: s.name, detail: s.description, active: store.selected == s.id) {
+                    Image(systemName: s.source != nil ? "shippingbox" : (s.enabled ? "sparkles" : "moon.zzz"))
+                        .font(.system(size: 12)).foregroundStyle(s.enabled ? PelorusTheme.accentText : PelorusTheme.subtle)
+                } action: { store.selected = s.id }
+                .contextMenu { Button("删除技能", role: .destructive) { store.skills.removeAll { $0.id == s.id } } }
+            }
         }
         .sheet(isPresented: $showGitHub) { GitHubSkillsSheet() }
     }
@@ -224,11 +221,10 @@ struct SkillsView: View {
             if let id = store.selected, store.skills.contains(where: { $0.id == id }) {
                 SkillEditor(skillId: id)
             } else {
-                VStack(spacing: 12) {
-                    Image(systemName: "sparkles").font(.system(size: 44)).foregroundStyle(Color.toolula)
-                    Text("技能").font(.title.bold())
-                    Text("技能是一套可以反复使用的做事方法。\n在对话里直接说「把刚才的流程做成技能」，或者在这里手动新建。")
-                        .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                CanvasEmpty(icon: "sparkles", title: "技能",
+                            subtitle: "技能是一套可以反复使用的做事方法。\n在对话里直接说「把刚才的流程做成技能」，或者在这里手动新建。") {
+                    Button("新建技能") { store.add(name: String(localized: "新技能"), description: "", instructions: "") }
+                        .buttonStyle(.pelorusPrimary).controlSize(.large)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -249,23 +245,23 @@ struct SkillEditor: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                TextField("名称", text: bind(\.name))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("简介（AI 靠它判断什么时候用这个技能）").font(.caption).foregroundStyle(PelorusTheme.subtle)
-                    TextField("简介（AI 靠它判断什么时候用这个技能）", text: bind(\.description), axis: .vertical)
-                        .labelsHidden().lineLimit(2...6).textFieldStyle(.roundedBorder)
-                }
-                Toggle("启用", isOn: bind(\.enabled))
+        StudioPage {
+            HStack(spacing: 12) {
+                TextField("名称", text: bind(\.name)).textFieldStyle(.plain).font(TypeScale.title)
+                Toggle("启用", isOn: bind(\.enabled)).toggleStyle(.switch).labelsHidden().help(Text("启用"))
             }
-            Section {
-                TextEditor(text: bind(\.instructions)).font(.body).frame(minHeight: 220)
-            } header: { Text("具体步骤") } footer: {
+            .padding(.horizontal, 4).padding(.bottom, 4)
+            PreferenceGroup("简介", "text.alignleft") {
+                Text("AI 靠它判断什么时候用这个技能。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                TextField("简介", text: bind(\.description), axis: .vertical).labelsHidden().lineLimit(2...6).studioField()
+            }
+            PreferenceGroup("具体步骤", "list.number") {
+                PromptEditor(text: bind(\.instructions), height: 260)
                 Text("在对话里输入「/\(skill.name) 具体要求」可以直接使用这个技能；AI 也会在合适的时候自己调用。")
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
             if let repo = skill.source {
-                Section {
+                PreferenceGroup("来自 GitHub", "shippingbox") {
                     HStack {
                         Label(repo, systemImage: "shippingbox")
                         Spacer()
@@ -301,9 +297,10 @@ struct SkillEditor: View {
                         Text(files.prefix(12).joined(separator: "\n") + (files.count > 12 ? "\n…" : ""))
                             .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                     }
-                } header: { Text("来自 GitHub") }
+                }
             }
-            Section {
+            HStack {
+                Spacer()
                 Button("删除技能", role: .destructive) {
                     if let f = skill.folder { try? FileManager.default.removeItem(atPath: f) }
                     store.skills.removeAll { $0.id == skillId }
@@ -311,6 +308,5 @@ struct SkillEditor: View {
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }

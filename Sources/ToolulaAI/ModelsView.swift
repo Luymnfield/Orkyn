@@ -12,7 +12,7 @@ struct ModelsView: View {
             let wide = WorkspaceLayout.wideModels(proxy.size.width)
             VStack(spacing: 0) {
                 topBar(wide: wide)
-                Divider()
+                FineRule()
                 switch tab {
                 case 0: ScrollView { localPage(wide: wide).padding(24) }
                 case 1: ScrollView { downloadPage(wide: wide).padding(24) }
@@ -45,13 +45,8 @@ struct ModelsView: View {
                     meter(String(localized: "硬盘"), String(localized: "可用 \(SystemInfo.size(d.free))"), d.usedFraction)
                 }
             }
-            Picker("模型", selection: $tab) {
-                Text("本地模型").tag(0)
-                Text("全部模型（硬盘）").tag(3)
-                Text("下载新模型").tag(1)
-                Text("云端 API").tag(2)
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: wide, vertical: true)
+            SoftTabs(items: [(0, "本地模型"), (3, "全部模型（硬盘）"), (1, "下载新模型"), (2, "云端 API")], selection: $tab, fill: !wide)
+                .fixedSize(horizontal: wide, vertical: true)
         }
         .padding(.horizontal, 24).padding(.vertical, 16)
     }
@@ -89,10 +84,10 @@ struct ModelsView: View {
                     Text("还没有下载模型。到「下载新模型」里挑一个推荐给这台电脑的。").foregroundStyle(.secondary).font(.callout)
                 }
                 ForEach(Array(models.localChatModels.enumerated()), id: \.element.id) { i, m in
-                    if i > 0 { Divider() }
+                    if i > 0 { FineRule() }
                     ModelRow(model: m)
                 }
-                Divider()
+                FineRule()
                 HStack {
                     Button("卸载所有模型（释放内存）") { models.unloadAll() }
                     Button("在访达中打开模型文件夹") {
@@ -147,7 +142,7 @@ struct ModelsView: View {
                 Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.pelorusPrimary)
             }
         }
-        Divider()
+        FineRule()
     }
 
     // MARK: 下载
@@ -165,14 +160,14 @@ struct ModelsView: View {
             ModelCard(title: "搜索更多模型（Hugging Face）", icon: "magnifyingglass") {
                 HStack {
                     TextField("搜索模型，例如 qwen、gemma、llama、coder", text: $query)
-                        .textFieldStyle(.roundedBorder)
+                        .studioField()
                         .onSubmit { downloader.search(query) }
                     Button("搜索") { downloader.search(query) }.disabled(downloader.searching)
                     if downloader.searching { ProgressView().controlSize(.small) }
                 }
                 if let e = downloader.searchError { Text(e).foregroundStyle(PelorusTheme.amber).font(.caption) }
                 ForEach(Array(downloader.results.enumerated()), id: \.element.id) { i, m in
-                    if i > 0 { Divider() }
+                    if i > 0 { FineRule() }
                     HFRow(model: m)
                 }
                 Text("下载完成后在「本地模型」里就能用。断网或取消后再点下载会接着下。")
@@ -301,13 +296,18 @@ struct ModelCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: icon).font(.headline).foregroundStyle(.primary)
+            HStack(spacing: 9) {
+                Image(systemName: icon).foregroundStyle(PelorusTheme.accentText).frame(width: 18)
+                Text(title).font(TypeScale.section)
+            }.accessibilityAddTraits(.isHeader)
             content
         }
-        .padding(20)
+        .buttonStyle(.studioSoft)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.08)))
+        .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(PelorusTheme.border))
+        .shadow(color: .black.opacity(0.025), radius: 3, y: 1)
     }
 }
 
@@ -337,39 +337,44 @@ struct ModelRow: View {
                 }
             }
             Spacer()
-            VStack(alignment: .trailing, spacing: 4) {
-                if !model.isCloud {
-                    Button {
-                        Task { if let e = await models.benchmark(model.id) { models.lastError = e } }
-                    } label: {
-                        if models.benchmarking == model.id { HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("测速中…") } }
-                        else { Label("测速", systemImage: "speedometer") }
-                    }
-                    .disabled(models.benchmarking != nil)
-                    .help(Text("在这台 Mac 上实际跑一次：加载时间、读提示速度、输出速度"))
-                }
-                Button((models.chatModel == model.id ? "✓ 对话默认" : "设为对话默认").locKey) { models.chatModel = model.id }
-                    .disabled(models.chatModel == model.id)
-                if model.vision {
-                    Button((models.photoModel == model.id ? "✓ 修图模型" : "设为修图模型").locKey) { models.photoModel = model.id }
-                        .disabled(models.photoModel == model.id)
-                }
-                if let e = files.entries[model.id] {
-                    Button(role: .destructive) { confirmDelete = true } label: {
-                        if files.deleting == model.id { HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("删除中…") } }
-                        else { Label("删除", systemImage: "trash") }
-                    }
-                    .disabled(files.deleting != nil)
-                    .confirmationDialog(Text("删除「\(model.displayName)」？"), isPresented: $confirmDelete) {
-                        Button("移到废纸篓", role: .destructive) { files.delete(model) }
-                    } message: {
-                        Text("会先从内存卸载，再把 \(SystemInfo.size(e.bytes)) 的模型文件移到废纸篓。清空废纸篓后才真正释放硬盘空间；需要时可以重新下载。")
-                    }
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { actions }
+                VStack(alignment: .trailing, spacing: 4) { actions }
             }
             .controlSize(.small)
         }
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if !model.isCloud {
+            Button {
+                Task { if let e = await models.benchmark(model.id) { models.lastError = e } }
+            } label: {
+                if models.benchmarking == model.id { HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("测速中…") } }
+                else { Label("测速", systemImage: "speedometer") }
+            }
+            .disabled(models.benchmarking != nil)
+            .help(Text("在这台 Mac 上实际跑一次：加载时间、读提示速度、输出速度"))
+        }
+        Button((models.chatModel == model.id ? "✓ 对话默认" : "设为对话默认").locKey) { models.chatModel = model.id }
+            .disabled(models.chatModel == model.id)
+        if model.vision {
+            Button((models.photoModel == model.id ? "✓ 修图模型" : "设为修图模型").locKey) { models.photoModel = model.id }
+                .disabled(models.photoModel == model.id)
+        }
+        if let e = files.entries[model.id] {
+            Button(role: .destructive) { confirmDelete = true } label: {
+                if files.deleting == model.id { HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("删除中…") } }
+                else { Label("删除", systemImage: "trash") }
+            }
+            .disabled(files.deleting != nil)
+            .confirmationDialog(Text("删除「\(model.displayName)」？"), isPresented: $confirmDelete) {
+                Button("移到废纸篓", role: .destructive) { files.delete(model) }
+            } message: {
+                Text("会先从内存卸载，再把 \(SystemInfo.size(e.bytes)) 的模型文件移到废纸篓。清空废纸篓后才真正释放硬盘空间；需要时可以重新下载。")
+            }
+        }
     }
 }
 
@@ -756,7 +761,7 @@ struct OptionalComponentsBlock: View {
             row(name: "语义分割模型", detail: "认出水面、山、建筑、天空，在修图里单独调这些区域；也让 AI 知道画面构成。Apple 发布的 DETR（Apache-2.0）。",
                 sizeMB: SceneSegmenter.sizeMB, installed: SceneSegmenter.installed,
                 download: { store.downloadSegmenter() }, folder: SceneSegmenter.dir)
-            Divider()
+            FineRule()
             row(name: "AI 消除模型", detail: "修图里的「AI 消除」：涂掉路人、杂物、电线，自动补上背景。LaMa（Apache-2.0）。第一次用 AI 消除时也会自动下载。",
                 sizeMB: 216, installed: Inpainter.installed, download: nil, folder: Inpainter.dir)
             Text("这些模型不在 App 里，也不在 Orkyn 的代码仓库里；下载后放在 ~/Toolula/Models，只在这台 Mac 上用。")

@@ -127,6 +127,75 @@ final class AgentRPCTests: XCTestCase {
         XCTAssertEqual(result["outcome"] as? [String: String], ["outcome": "selected", "optionId": "confirmed"])
     }
 
+    func testAntigravitySetsModelAndEffortBeforeThePromptAndReportsQuota() throws {
+        var session = AgentSession(worktreeId: tree.id, provider: .antigravity)
+        session.model = "gemini-x"
+        session.effort = "max"
+        channel = AgentPermissionChannel(sql: db.db, turn: "t", directory: tree.path, writer: try FileHandle(forWritingTo: output))
+        rpc = try AgentRPC(session: session, prompt: "go", channel: channel)
+        try receive(["id": 1, "result": ["protocolVersion": 1]])
+        XCTAssertEqual(try reply()["method"] as? String, "session/new")
+        let options: [AgentJSON] = [["id": "model", "category": "model", "currentValue": "old"], ["id": "thought_level", "category": "thought_level", "currentValue": "high"]]
+        try receive(["id": 2, "result": ["sessionId": remote, "configOptions": options] as AgentJSON])
+        XCTAssertEqual((try reply()["params"] as? AgentJSON)?["value"] as? String, "gemini-x")
+        try receive(["id": 3, "result": AgentJSON()])
+        XCTAssertEqual((try reply()["params"] as? AgentJSON)?["configId"] as? String, "thought_level")
+        // This model has no such effort. It keeps its own instead of failing the turn.
+        XCTAssertEqual(try receive(["id": 4, "error": ["code": -32602, "message": "not offered"] as AgentJSON]), [])
+        XCTAssertEqual(try reply()["method"] as? String, "session/prompt")
+        let update: AgentJSON = ["sessionUpdate": "agent_message_chunk", "content": ["type": "text", "text": "\n⚠ Individual quota reached. Resets in 45m."]]
+        try receive(["method": "session/update", "params": ["sessionId": remote, "update": update] as AgentJSON])
+        XCTAssertEqual(try receive(["id": 5, "result": ["stopReason": "end_turn"]]), [.error("⚠ Individual quota reached. Resets in 45m.")])
+    }
+
+    func testAntigravityDoesNotRunWithAnotherModel() throws {
+        var session = AgentSession(worktreeId: tree.id, provider: .antigravity)
+        session.model = "gone"
+        channel = AgentPermissionChannel(sql: db.db, turn: "t", directory: tree.path, writer: try FileHandle(forWritingTo: output))
+        rpc = try AgentRPC(session: session, prompt: "go", channel: channel)
+        try receive(["id": 1, "result": ["protocolVersion": 1]])
+        try receive(["id": 2, "result": ["sessionId": remote, "configOptions": [["id": "model", "category": "model"]]] as AgentJSON])
+        XCTAssertEqual(try receive(["id": 3, "error": ["message": "unknown model"]]), [.error("unknown model")])
+        XCTAssertTrue(channel.closed)
+    }
+
+    func testKimiAndDeepSeekResumeInTheirOwnWay() throws {
+        for (provider, abilities, method, wire) in [
+            (NativeAgent.kimi, ["loadSession": true] as AgentJSON, "session/load", "session_" + remote),
+            (.deepseek, ["sessionCapabilities": ["resume": AgentJSON()]], "session/resume", remote)] {
+            try Data().write(to: output)
+            var session = AgentSession(worktreeId: tree.id, provider: provider)
+            session.remoteID = UUID(uuidString: remote)
+            session.effort = "max"
+            channel = AgentPermissionChannel(sql: db.db, turn: "t", directory: tree.path, writer: try FileHandle(forWritingTo: output))
+            rpc = try AgentRPC(session: session, prompt: "go", channel: channel)
+            try receive(["id": 1, "result": ["protocolVersion": 1, "agentCapabilities": abilities] as AgentJSON])
+            XCTAssertEqual(try reply()["method"] as? String, method)
+            XCTAssertEqual((try reply()["params"] as? AgentJSON)?["sessionId"] as? String, wire)
+            // The effort is already right, so the prompt follows at once.
+            let options: [AgentJSON] = [["id": "thinking", "category": "thought_level", "currentValue": "max"]]
+            XCTAssertEqual(try receive(["id": 2, "result": ["configOptions": options]]), [.session(UUID(uuidString: remote)!)])
+            XCTAssertEqual(try reply()["method"] as? String, "session/prompt")
+            let update: AgentJSON = ["sessionUpdate": "agent_message_chunk", "content": ["type": "text", "text": "hi"]]
+            XCTAssertEqual(try receive(["method": "session/update", "params": ["sessionId": wire, "update": update] as AgentJSON]), [.delta("hi")])
+        }
+    }
+
+    func testKimiAndDeepSeekModelLists() {
+        let kimi = AgentCatalog.kimi(#"{"models":{"kimi-code/a":{"displayName":"A","supportEfforts":["low","max"],"defaultEffort":"max"}}}"#)
+        XCTAssertEqual(kimi, [AgentModel(id: "kimi-code/a", name: "A", efforts: ["low", "max"], defaultEffort: "max")])
+        let list: [AgentJSON] = [["category": "model", "options": [["group": "g", "name": "Account", "options": [["value": "m", "name": "M"]]] as AgentJSON]],
+                                 ["category": "thought_level", "options": [["value": "off"], ["value": "high"]]]]
+        XCTAssertEqual(AgentCatalog.options(list), [AgentModel(id: "m", name: "M", summary: "Account", efforts: ["off", "high"])])
+    }
+
+    func testAntigravityModelList() {
+        let models = AgentCatalog.antigravity("Fetching available models...\ngemini-x-high\tGemini X (High)\ngemini-x-low\tGemini X (Low)\ngemini-y\tGemini Y\n")
+        XCTAssertEqual(models.map(\.id), ["gemini-x", "gemini-y"])
+        XCTAssertEqual(models.map(\.name), ["Gemini X", "Gemini Y"])
+        XCTAssertEqual(models[0].efforts, ["low", "high"])
+    }
+
     func testGeminiWithdrawnAndDuplicateOptionIDsFailClosed() throws {
         try start(.gemini)
         try receive(["id": 2, "result": AgentJSON()])

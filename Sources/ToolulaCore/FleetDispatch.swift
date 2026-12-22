@@ -45,7 +45,7 @@ extension WorkspaceManager {
     public func dispatchPlan(_ plan: FleetPlan, expected: [Int], ticket: String? = nil) throws {
         guard plan.provider.executable != nil else { throw FleetPlanError.unavailable }
         try dispatchPlan(plan, expected: expected, ticket: ticket) {
-            for _ in 0..<min(AgentRuntime.capacity, expected.count) {
+            for _ in 0..<min(try store.agentCapacity(), expected.count) {
                 _ = try BotRuntime.launchHelper(action: "agent-drain")
             }
         }

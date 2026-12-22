@@ -43,7 +43,7 @@ final class GenQueue: ObservableObject {
 
     /// 用绘图页现在的设置加一个 (或多个, 每个提示词一个) 任务
     func addImages(_ prompts: [String]) {
-        let st = ImageStore.shared, spec = ImageModels.shared.selected
+        let st = ImageStore.shared, spec = ImageModels.shared.choice
         for p in prompts.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !p.isEmpty {
             jobs.append(Job(kind: .image, prompt: p, model: spec.id, modelName: spec.name, imageAspect: st.aspect, imageQuality: st.quality,
                             count: st.count, seed: st.randomSeed ? nil : st.seed))
@@ -131,12 +131,13 @@ struct TaskCenterButton: View {
     @ObservedObject var queue = GenQueue.shared
     @ObservedObject var images = ImageStore.shared
     @ObservedObject var videos = VideoStore.shared
+    @ObservedObject var music = MusicStore.shared
     @ObservedObject var imageModels = ImageModels.shared
     @ObservedObject var videoModels = VideoModels.shared
 
     var count: Int {
         chat.running.count + queue.waiting.count + (images.running || videos.running ? 1 : 0)
-            + (store.working ? 1 : 0) + (automations.runningTask != nil ? 1 : 0)
+            + (store.working ? 1 : 0) + (music.running ? 1 : 0) + (automations.runningTask != nil ? 1 : 0)
             + imageModels.downloading.count + videoModels.downloading.count
     }
 
@@ -168,11 +169,12 @@ struct TaskCenterView: View {
     @ObservedObject var queue = GenQueue.shared
     @ObservedObject var images = ImageStore.shared
     @ObservedObject var videos = VideoStore.shared
+    @ObservedObject var music = MusicStore.shared
     @ObservedObject var imageModels = ImageModels.shared
     @ObservedObject var videoModels = VideoModels.shared
 
     var empty: Bool {
-        chat.running.isEmpty && queue.jobs.isEmpty && !images.running && !videos.running && !store.working
+        chat.running.isEmpty && queue.jobs.isEmpty && !images.running && !videos.running && !music.running && !store.working
             && automations.runningTask == nil && imageModels.downloading.isEmpty && videoModels.downloading.isEmpty
     }
 
@@ -184,7 +186,7 @@ struct TaskCenterView: View {
                 if queue.jobs.contains(where: \.isFinished) { Button("清除已完成") { queue.clearFinished() }.controlSize(.small) }
             }
             .padding(12)
-            Divider()
+            FineRule()
             if empty {
                 VStack(spacing: 6) {
                     Image(systemName: "checkmark.circle").font(.title).foregroundStyle(.secondary)
@@ -261,11 +263,17 @@ struct TaskCenterView: View {
 
     @ViewBuilder var otherSection: some View {
         let downloads = imageModels.downloading.map { ($0.key, $0.value) } + videoModels.downloading.map { ($0.key, $0.value) }
-        if store.working || automations.runningTask != nil || !downloads.isEmpty {
+        if store.working || music.running || automations.runningTask != nil || !downloads.isEmpty {
             Text("其他").font(.caption).foregroundStyle(.secondary)
             if store.working {
                 row(icon: "wand.and.stars", title: String(localized: "AI 修图"), detail: store.status, spinning: true) {
                     Button("打开") { app.section = .photo; app.showTasks = false }
+                }
+            }
+            if music.running {
+                row(icon: "music.note", title: music.prompt, detail: music.stage, spinning: true) {
+                    Button("打开") { app.section = .music; app.showTasks = false }
+                    Button { music.cancel() } label: { Image(systemName: "stop.fill") }.help(Text("停止")).accessibilityLabel(Text("停止"))
                 }
             }
             if let tid = automations.runningTask {
@@ -326,9 +334,7 @@ struct BatchPromptSheet: View {
             Text(kind == .image ? "批量画图" : "批量生成视频").font(.headline)
             Text("每行一个提示词，会用现在的模型和设置一个接一个生成。可以先加入，晚上让它慢慢做。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            TextEditor(text: $text)
-                .font(.body).frame(minHeight: 180)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+            PromptEditor(text: $text, height: 180)
             HStack {
                 Spacer()
                 Button("取消") { isPresented = false }.keyboardShortcut(.cancelAction)

@@ -88,6 +88,7 @@ enum ComfyWarmup {
 
     private static func warm(_ page: String) async {
         guard !busy else { return }
+        if page == "image", ImageModels.shared.cloud != nil { lastResult = "选的是云端图片模型，不用预热"; return }
         let engine = ComfyEngine.shared
         let wasOnline = engine.online
         await engine.start()

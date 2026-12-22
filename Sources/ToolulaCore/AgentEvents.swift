@@ -21,7 +21,7 @@ extension NativeAgent {
         switch self {
         case .claude: events = claudeEvents(type, json)
         case .codex: events = codexEvents(type, json)
-        case .gemini: events = geminiEvents(type, json)
+        case .gemini, .antigravity, .kimi, .deepseek: events = geminiEvents(type, json)
         }
         if type == (self == .codex ? "turn.completed" : "result"),
            let fields = json[self == .gemini ? "stats" : "usage"] as? AgentJSON,
@@ -76,8 +76,11 @@ extension NativeAgent {
                 case "tool_use" where type == "assistant":
                     guard let id = block["id"] as? String, let name = block["name"] as? String else { return nil }
                     let input = block["input"] as? AgentJSON ?? [:]
-                    let detail = ["command", "file_path", "pattern", "path"].compactMap { input[$0] as? String }.first
-                    return .tool(id: id, label: name, detail: detail ?? "", succeeded: nil)
+                    let own = "mcp__\(AgentTools.server)__"
+                    let ours = name.hasPrefix(own)
+                    let keys = ours ? ["action", "prompt", "app", "name", "url", "script", "keys", "text"] : ["command", "file_path", "pattern", "path"]
+                    let detail = keys.compactMap { input[$0] as? String }.first
+                    return .tool(id: id, label: ours ? "Orkyn · " + name.dropFirst(own.count) : name, detail: detail ?? "", succeeded: nil)
                 case "tool_result" where type == "user":
                     guard let id = block["tool_use_id"] as? String else { return nil }
                     let content = block["content"] as? String ?? (block["content"] as? [AgentJSON])?
@@ -114,8 +117,10 @@ extension NativeAgent {
                 label = "Diff"
                 detail = (item["changes"] as? [AgentJSON] ?? []).compactMap { $0["path"] as? String }.joined(separator: "\n")
             case "mcp_tool_call":
-                label = item["tool"] as? String ?? "MCP"
-                detail = item["server"] as? String ?? ""
+                let tool = item["tool"] as? String ?? "MCP", server = item["server"] as? String ?? ""
+                label = server == AgentTools.server ? "Orkyn · " + tool : tool
+                let output = ((item["result"] as? AgentJSON)?["content"] as? [AgentJSON])?.compactMap { $0["text"] as? String }.joined(separator: "\n")
+                detail = server == AgentTools.server ? output ?? "" : server
             case "web_search":
                 label = "Search"
                 detail = item["query"] as? String ?? ""

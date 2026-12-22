@@ -18,7 +18,6 @@ public final class BotRuntime: Sendable {
     private let quota: QuotaSource?
     private var sql: SQLiteDB { store.db }
     private var manager: WorkspaceManager { WorkspaceManager(store: store, layout: layout) }
-    public static let capacity = 2
 
     public init(store: ToolulaDatabase, layout: CorePathLayout = .default,
                 paths: [String] = CLIAgentDiscovery.defaultSearchPaths()) {
@@ -250,16 +249,8 @@ public final class BotRuntime: Sendable {
         return count
     }
 
-    private func claim(now: Date = Date()) throws -> Job? {
-        try AgentRuntime(store: store).recover()
-        // Read files before taking the write lock.
-        let stewarding = try store.quotaSteward()
-        let readings = stewarding == nil ? [] : quota?.readings() ?? []
-        return try sql.transaction {
-            let steward = try store.quotaSteward()
-            let claudeManaged = (try? accounts.routing().managed) ?? false
-            guard try recoverWorkers() < Self.capacity else { return nil }
-            let rows = try sql.query("""
+    /// Runs that may start now, in order. One Bot, and one shared project checkout, never runs twice at once.
+    private static let readyRuns = """
                 SELECT j.* FROM runtime_jobs j JOIN bot_runs b ON b.id=j.run_id JOIN bots ON bots.id=b.bot_id
                 WHERE b.status='queued' AND j.cancel_requested=0 AND bots.enabled=1 AND (j.waiting_credit=0 OR \(ClaudeAccounts.readySQL))
                   AND NOT EXISTS (
@@ -268,7 +259,28 @@ public final class BotRuntime: Sendable {
                       (a.bot_id=b.bot_id OR (other.project_id=j.project_id AND
                        other.workspace_mode!='new-per-run' AND j.workspace_mode!='new-per-run')))
                 ORDER BY b.started_at
-                """)
+                """
+
+    /// While every slot is taken: how many queued runs start before each waiting one.
+    public func queuePlaces() throws -> [String: Int] {
+        let running = try sql.query("""
+            SELECT COUNT(*) AS n FROM runtime_jobs JOIN bot_runs ON id=run_id WHERE status='running'
+            """).first?.int("n") ?? 0
+        guard running >= Int64(try store.agentCapacity()) else { return [:] }
+        let ids = try sql.query(Self.readyRuns).compactMap { $0.string("run_id") }
+        return Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func claim(now: Date = Date()) throws -> Job? {
+        try AgentRuntime(store: store).recover()
+        // Read files before taking the write lock.
+        let stewarding = try store.quotaSteward()
+        let readings = stewarding == nil ? [] : quota?.readings() ?? []
+        return try sql.transaction {
+            let steward = try store.quotaSteward()
+            let claudeManaged = (try? accounts.routing().managed) ?? false
+            guard try recoverWorkers() < store.agentCapacity() else { return nil }
+            let rows = try sql.query(Self.readyRuns)
             for row in rows {
                 guard let id = row.string("run_id"), var run = try store.botRun(id: id),
                       let bot = try store.getBot(selector: run.botId), let prompt = row.string("prompt") else { continue }

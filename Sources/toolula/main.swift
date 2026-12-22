@@ -101,6 +101,11 @@ private enum ToolulaCLI {
             return
         }
 
+        if cmd == "agent-tools" {
+            guard let session = UUID(uuidString: try args.requireOption("session")) else { throw CLIError("Invalid session UUID.") }
+            AgentTools.relay(session: session, socket: args.options["socket"] ?? AgentTools.socket().path)
+            return
+        }
         let layout = CorePathLayout.default
         if cmd == "account" {
             let profiles = BotProfiles(layout: layout)
@@ -1277,7 +1282,7 @@ private enum ToolulaCLI {
             signal(SIGHUP, SIG_IGN)
             // Independent drainers share the same transactional claim and concurrency limit.
             let group = DispatchGroup()
-            for _ in 1..<BotRuntime.capacity {
+            for _ in 1..<(try db.agentCapacity()) {
                 DispatchQueue.global(qos: .utility).async(group: group) {
                     do { while try runtime.runNext() != nil {} }
                     catch { FileHandle.standardError.write(Data(error.localizedDescription.utf8)) }

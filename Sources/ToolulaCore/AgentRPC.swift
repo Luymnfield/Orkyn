@@ -4,6 +4,7 @@ import Foundation
 /// even a lost reply can follow an already-applied edit.
 final class AgentRPC {
     private let provider: NativeAgent
+    private let conversation: UUID
     private let channel: AgentPermissionChannel
     private var prompt: String?
     private(set) var session: UUID?
@@ -29,16 +30,25 @@ final class AgentRPC {
     private var changes: [String: String] = [:]
     private var acpRequests: [String: String] = [:]
     private var acpCalls: [String: AgentJSON] = [:]
+    /// Model and effort by the category the agent gives its own options. Set before the first prompt.
+    private var options: [(category: String, value: String)] = []
+    private var offered: [AgentJSON] = []
+    private var configuring: String?
+    private var said = ""
     private let model: String?
     private let effort: String?
 
     init(session: AgentSession, prompt: String?, channel: AgentPermissionChannel) throws {
         self.provider = session.provider
+        conversation = session.id
         self.session = session.remoteID
         self.prompt = prompt
         self.channel = channel
         model = session.model
         effort = session.effort
+        if provider.takesOptions {
+            options = [("model", session.model), ("thought_level", session.effort)].compactMap { id, value in value.map { (id, $0) } }
+        }
         let info = ["name": "orkyn", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"]
         if provider == .codex {
             try send("initialize", ["clientInfo": info])
@@ -50,7 +60,7 @@ final class AgentRPC {
     private func send(_ method: String, _ params: AgentJSON) throws {
         request += 1
         var frame: AgentJSON = ["method": method, "id": request, "params": params]
-        if provider == .gemini { frame["jsonrpc"] = "2.0" }
+        if provider.acp { frame["jsonrpc"] = "2.0" }
         try channel.send(frame)
     }
 
@@ -67,7 +77,8 @@ final class AgentRPC {
     }
 
     private func start() throws {
-        guard let prompt, let id = session?.uuidString.lowercased() else { return }
+        guard let prompt, let id = session.map(provider.wireID) else { return }
+        said = ""
         let text = [["type": "text", "text": prompt]]
         if provider == .codex {
             var turn: AgentJSON = ["threadId": id, "input": text]
@@ -79,6 +90,24 @@ final class AgentRPC {
         }
     }
 
+    private func configure() throws -> [AgentEvent] {
+        while let id = session, !options.isEmpty {
+            let option = options.removeFirst()
+            guard let known = offered.first(where: { $0["category"] as? String == option.category }), let name = known["id"] as? String else {
+                // A conversation must not silently run with another model.
+                if option.category == "model" { return try complete(.error("\(provider.name): \(option.value) is not available.")) }
+                continue
+            }
+            if known["currentValue"] as? String == option.value { continue }
+            configuring = option.category
+            try send("session/set_config_option", ["sessionId": provider.wireID(id), "configId": name, "value": option.value])
+            return []
+        }
+        phase = 3
+        try start()
+        return []
+    }
+
     private func complete(_ event: AgentEvent) throws -> [AgentEvent] {
         try channel.finish()
         return [event]
@@ -86,6 +115,13 @@ final class AgentRPC {
 
     private func response(_ frame: AgentJSON) throws -> [AgentEvent] {
         guard frame["id"] as? Int == request else { return [] }
+        if let option = configuring {
+            configuring = nil
+            // An effort this model does not offer keeps the model's own. A wrong model must not run silently.
+            if let error = frame["error"] as? AgentJSON, option == "model" { return try complete(.error(error["message"] as? String ?? "RPC error")) }
+            if let changed = (frame["result"] as? AgentJSON)?["configOptions"] as? [AgentJSON] { offered = changed }
+            return try configure()
+        }
         if let error = frame["error"] as? AgentJSON {
             return try complete(.error(error["message"] as? String ?? "RPC error"))
         }
@@ -102,9 +138,12 @@ final class AgentRPC {
                 try send(session == nil ? "thread/start" : "thread/resume", params)
             } else {
                 guard result["protocolVersion"] as? Int == 1 else { throw AgentRunError.incomplete }
-                params["mcpServers"] = [AgentJSON]()
-                params["sessionId"] = session?.uuidString.lowercased()
-                try send(session == nil ? "session/new" : "session/load", params)
+                params["mcpServers"] = AgentTools.acp(AgentTools.command(conversation))
+                params["sessionId"] = session.map(provider.wireID)
+                // Loading replays the history, resuming does not. An agent may offer only one of them.
+                let abilities = result["agentCapabilities"] as? AgentJSON ?? [:]
+                let resumes = abilities["loadSession"] as? Bool != true && (abilities["sessionCapabilities"] as? AgentJSON)?["resume"] != nil
+                try send(session == nil ? "session/new" : resumes ? "session/resume" : "session/load", params)
             }
         case 2:
             let returned: String?
@@ -112,20 +151,22 @@ final class AgentRPC {
                 returned = (result["thread"] as? AgentJSON)?["id"] as? String
             } else {
                 // ACP load returns capabilities and replays history before this response.
-                returned = result["sessionId"] as? String ?? session?.uuidString
+                returned = result["sessionId"] as? String ?? session.map(provider.wireID)
             }
-            guard let id = returned.flatMap(UUID.init(uuidString:)), session == nil || session == id else {
+            guard let id = provider.sessionID(returned), session == nil || session == id else {
                 throw AgentRunError.wrongSession
             }
             session = id
-            phase = 3
-            try start()
-            return [.session(id)]
+            offered = result["configOptions"] as? [AgentJSON] ?? []
+            return [.session(id)] + (try configure())
         case 3:
-            if provider == .gemini {
+            if provider.acp {
                 let reason = result["stopReason"] as? String
                 let usage = (result["usage"] as? AgentJSON).flatMap { FleetUsage.parse($0) }
-                let events = try complete(reason == "end_turn" ? .done : .error(reason ?? "Gemini CLI error"))
+                // Antigravity reports used-up quota as an ordinary answer.
+                let notice = said.trimmingCharacters(in: .whitespacesAndNewlines)
+                if provider == .antigravity, notice.hasPrefix("⚠"), AgentRelay.geminiExhausted(notice) { return try complete(.error(notice)) }
+                let events = try complete(reason == "end_turn" ? .done : .error(reason ?? provider.name + " error"))
                 return usage.map { [.usage($0)] + events } ?? events
             }
             guard let id = (result["turn"] as? AgentJSON)?["id"] as? String, !id.isEmpty else {
@@ -149,12 +190,12 @@ final class AgentRPC {
         guard let method = frame["method"] as? String else { return try response(frame) }
         let params = frame["params"] as? AgentJSON ?? [:]
         let scope = params[provider == .codex ? "threadId" : "sessionId"] as? String
-        let matches = scope.flatMap(UUID.init(uuidString:)).map { $0 == session && phase >= 3 } ?? false
+        let matches = provider.sessionID(scope).map { $0 == session && phase >= 3 } ?? false
 
         // JSON-RPC requests always need a response, even if a different session owns them.
         if let requestID = frame["id"] {
             switch (matches, provider, method) {
-            case (true, .gemini, "session/request_permission"):
+            case (true, _, "session/request_permission") where provider.acp:
                 try geminiPermission(requestID, params)
             case (true, .codex, _) where turn != nil && (params["turnId"] as? String) == turn:
                 try codexPermission(requestID, method, params)
@@ -170,7 +211,7 @@ final class AgentRPC {
         }
         guard matches else { return [] }
         switch provider {
-        case .gemini:
+        case .gemini, .antigravity, .kimi, .deepseek:
             if method == "session/update", let delta = params["update"] as? AgentJSON {
                 return try geminiUpdate(delta)
             }
@@ -211,8 +252,10 @@ final class AgentRPC {
             detail = PatchReview.render(item["changes"])
             changes[id] = done || detail.isEmpty ? nil : detail
         case "mcpToolCall":
-            label = item["tool"] as? String ?? "MCP"
-            detail = item["server"] as? String ?? ""
+            let tool = item["tool"] as? String ?? "MCP", server = item["server"] as? String ?? ""
+            label = server == AgentTools.server ? "Orkyn · " + tool : tool
+            let output = ((item["result"] as? AgentJSON)?["content"] as? [AgentJSON])?.compactMap { $0["text"] as? String }.joined(separator: "\n")
+            detail = server == AgentTools.server ? output ?? "" : server
         case "webSearch":
             label = "Search"
             detail = item["query"] as? String ?? ""
@@ -231,7 +274,7 @@ final class AgentRPC {
 
     private func decline(_ id: Any) throws {
         var reply: AgentJSON = ["id": id, "error": ["code": -32601, "message": "Unsupported or inactive request"] as AgentJSON]
-        if provider == .gemini { reply["jsonrpc"] = "2.0" }
+        if provider.acp { reply["jsonrpc"] = "2.0" }
         try channel.send(reply)
     }
 }
@@ -255,6 +298,7 @@ private extension AgentRPC {
         case "agent_message_chunk":
             guard let block = update["content"] as? AgentJSON, block["type"] as? String == "text",
                   let delta = block["text"] as? String else { return [] }
+            if said.count < 400 { said += delta }
             return [.delta(delta)]
         case "tool_call_update", "tool_call":
             guard let ref = update["toolCallId"] as? String else { return [] }

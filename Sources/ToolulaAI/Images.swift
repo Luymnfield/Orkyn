@@ -198,6 +198,10 @@ final class ImageModels: ObservableObject {
             out[spec.id] = found
         }
         installed = out
+        if selectedId.hasPrefix("cloud:") {
+            // Keep the pick while its provider is connected, even before the model list loads.
+            if ModelManager.shared.providers.contains(where: { selectedId.hasPrefix("cloud:\($0.id.uuidString)/") }) { return }
+        }
         if ImageModelSpec.all.first(where: { $0.id == selectedId }) == nil {
             selectedId = (ImageModelSpec.all.filter { isReady($0) }.max { $0.quality < $1.quality } ?? recommended ?? ImageModelSpec.all[0]).id
         }
@@ -331,6 +335,13 @@ final class ImageStore: ObservableObject {
         let models = ImageModels.shared
         let text = (p ?? prompt).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { error = String(localized: "请先写下想要的画面"); return [] }
+        if let cloud = (model ?? models.selectedId).hasPrefix("cloud:") ? CloudImages.models.first(where: { $0.id == model ?? models.selectedId }) : nil {
+            let job = Task { await generateCloud(cloud, prompt: text, aspect: a ?? aspect, quality: q ?? quality, count: max(1, min(4, n ?? count))) }
+            cloudJob = job
+            defer { cloudJob = nil }
+            return await job.value
+        }
+        guard model?.hasPrefix("cloud:") != true else { error = String(localized: "这个云端图片模型已经不可用，请重新选择。"); return [] }
         models.scan()
         let spec = model.flatMap { id in ImageModelSpec.all.first { $0.id == id } } ?? models.selected
         guard models.isReady(spec) else {
@@ -420,7 +431,43 @@ final class ImageStore: ObservableObject {
         }
     }
 
-    func cancel() { Task { await ComfyEngine.shared.interrupt() } }
+    private var cloudJob: Task<[ImageItem], Never>?
+
+    private func generateCloud(_ model: LMModel, prompt text: String, aspect: ImageAspect, quality: ImageQuality, count: Int) async -> [ImageItem] {
+        let started = Date()
+        running = true; error = nil; step = 0; steps = count; startedAt = started; livePreview = nil; estimateSeconds = 0
+        stage = String(localized: "正在等 \(model.providerName) 画图…")
+        defer { running = false; startedAt = nil; stage = ""; steps = 0; step = 0 }
+        let endpoint = ModelManager.shared.endpoint(model.id)
+        var made: [ImageItem] = []
+        do {
+            for _ in 0..<count {
+                let data = try await CloudImages.generate(endpoint, prompt: text, aspect: aspect, quality: quality)
+                try Task.checkCancellation()
+                guard let rep = NSBitmapImageRep(data: data) else { throw CloudImages.Failure(text: String(localized: "服务商返回的不是图片")) }
+                let ext = data.starts(with: [0x89, 0x50]) ? "png" : data.starts(with: [0xFF, 0xD8]) ? "jpg" : "webp"
+                let dest = AppPaths.unique("cloud-\(Int(started.timeIntervalSince1970)).\(ext)", in: Self.folder)
+                try data.write(to: dest)
+                let item = ImageItem(prompt: text, path: dest.path, width: rep.pixelsWide, height: rep.pixelsHigh, seed: 0,
+                                     model: model.displayName, elapsed: Date().timeIntervalSince(started) / Double(made.count + 1))
+                made.append(item)
+                step = made.count
+                items.insert(item, at: 0)
+                selected = item.id
+                save()
+            }
+        } catch {
+            if !Task.isCancelled { self.error = String(localized: "生成失败：\(error.localizedDescription)") }
+        }
+        if !made.isEmpty, !NSApp.isActive {
+            Notifier.send(title: String(localized: "图片生成好了"), body: String(text.prefix(80)), link: "toolula://image/\(made[0].id.uuidString)")
+        }
+        return made
+    }
+
+    func cancel() {
+        if let cloudJob { cloudJob.cancel() } else { Task { await ComfyEngine.shared.interrupt() } }
+    }
 
     func freeMemory() { Task { await ComfyEngine.shared.free(); loadedSpec = nil } }
 
@@ -490,11 +537,8 @@ final class ImageStore: ObservableObject {
             subject, composition, lighting, colors, style, camera/lens if photographic. If the user wants text in the image, \
             keep that exact text in double quotes (do not translate it). Output only the prompt.
             """
-            let msgs: [[String: Any]] = [["role": "system", "content": sys], ["role": "user", "content": idea]]
-            if let r = try? await LLMClient.stream(model: ModelManager.shared.chatModel, messages: msgs, tools: nil, reasoning: "none", onDelta: { _, _ in }) {
-                let t = r.content.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !t.isEmpty { prompt = t }
-            }
+            do { prompt = try await PromptAssist.run(.image, system: sys, text: idea); error = nil }
+            catch { self.error = String(localized: "优化提示词失败：\(error.localizedDescription)") }
         }
     }
 }
@@ -555,7 +599,7 @@ struct ImageView: View {
                 .padding(.horizontal, 12).padding(.bottom, 12)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PelorusTheme.sidebar)
     }
 
     @ViewBuilder func menu(_ it: ImageItem) -> some View {
@@ -570,30 +614,30 @@ struct ImageView: View {
     // MARK: 中间: 深灰画布
 
     @ViewBuilder var preview: some View {
-        DarkCanvas {
+        StudioCanvas {
             if store.running, let live = store.livePreview {
                 // 生成中: 每一步的粗略预览 (画面慢慢出来), 下面是进度
                 VStack(spacing: 16) {
                     Image(nsImage: live).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.35), radius: 10)
+                        .clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.16), radius: 12, y: 4)
                         .frame(maxHeight: 640)
                     CanvasProgress(value: store.steps > 0 ? Double(store.step) / Double(store.steps) : nil, stage: store.stage, detail: nil) { store.cancel() }
                 }
                 .padding(24)
             } else if store.running {
                 CanvasProgress(value: store.steps > 0 ? Double(store.step) / Double(store.steps) : nil, stage: store.stage,
-                               detail: store.startedAt.map { t in Text(timerInterval: t...Date.distantFuture, countsDown: false) + Text(" · ") + Text("预计约 \(Int(store.estimateSeconds.rounded())) 秒") }) {
+                               detail: store.startedAt.map { t in Text(timerInterval: t...Date.distantFuture, countsDown: false) + (models.cloud == nil ? Text(" · ") + Text("预计约 \(Int(store.estimateSeconds.rounded())) 秒") : Text(verbatim: "")) }) {
                     store.cancel()
                 }
             } else if let it = store.items.first(where: { $0.id == store.selected }), let img = NSImage(contentsOfFile: it.path) {
                 VStack(spacing: 12) {
                     Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.35), radius: 10)
+                        .clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.16), radius: 12, y: 4)
                         .onDrag { NSItemProvider(contentsOf: URL(fileURLWithPath: it.path)) ?? NSItemProvider() }
-                    Text(verbatim: it.prompt).font(.callout).foregroundStyle(.white.opacity(0.7)).lineLimit(2).textSelection(.enabled)
+                    Text(verbatim: it.prompt).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(2).textSelection(.enabled)
                         .multilineTextAlignment(.center)
-                    Text("\(it.model) · \(String(it.width))×\(String(it.height)) · 种子 \(String(it.seed)) · \(Int(it.elapsed)) 秒")
-                        .font(.caption).foregroundStyle(.white.opacity(0.45))
+                    (it.seed == 0 ? Text(verbatim: "\(it.model) · \(it.width)×\(it.height)") : Text("\(it.model) · \(String(it.width))×\(String(it.height)) · 种子 \(String(it.seed)) · \(Int(it.elapsed)) 秒"))
+                        .font(.caption).foregroundStyle(PelorusTheme.tertiary)
                     FloatingBar {
                         Button { app.section = .photo; photos.add(urls: [URL(fileURLWithPath: it.path)]) } label: { Label("在修图中打开", systemImage: "camera.filters") }
                         Button { VideoStore.shared.firstFrame = URL(fileURLWithPath: it.path); app.section = .video } label: { Label("作为视频的第一帧", systemImage: "film") }
@@ -606,12 +650,7 @@ struct ImageView: View {
                 CanvasEmpty(icon: "paintbrush.pointed", title: "写下想要的画面", subtitle: "本机的图片模型几十秒就能画出来。画好的图可以直接拿去修图，或者作为视频的第一帧。") {
                     VStack(spacing: 6) {
                         ForEach(Self.examples, id: \.self) { ex in
-                            Button { store.prompt = ex.loc } label: {
-                                Text(ex.locKey).font(.caption).padding(.horizontal, 12).padding(.vertical, 4)
-                                    .foregroundStyle(.white.opacity(0.8))
-                                    .background(.white.opacity(0.08), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
+                            ExampleChip(text: Text(ex.locKey)) { store.prompt = ex.loc }
                         }
                     }
                 }
@@ -623,7 +662,7 @@ struct ImageView: View {
 
     var settings: some View {
         SettingsColumn {
-            if !ComfyEngine.installed {
+            if !ComfyEngine.installed, models.cloud == nil {
                 StepCard(title: "还没有图片引擎", icon: "exclamationmark.triangle") { EmptyView() } content: {
                     HStack {
                         Text("还没有图片引擎（ComfyUI）。设置向导可以一键安装。").font(.caption).foregroundStyle(PelorusTheme.amber)
@@ -632,37 +671,27 @@ struct ImageView: View {
                     }
                 }
             }
-            StepCard(number: 1, title: "想要什么画面", icon: "text.quote") {
-                Button { store.improvePrompt() } label: {
-                    if store.improving { ProgressView().controlSize(.mini) } else { Label("AI 优化", systemImage: "wand.and.stars").font(.caption) }
-                }
-                .buttonStyle(.borderless).foregroundStyle(Color.toolula)
-                .disabled(store.prompt.isEmpty || store.improving || store.running)
-                .help(Text("让对话模型把你的想法扩写成详细的图片提示词"))
-            } content: {
+            StepCard(number: 1, title: "想要什么画面", icon: "text.quote") { EmptyView() } content: {
                 PromptEditor(text: $store.prompt, height: 120)
+                AssistRow(tool: .image, busy: store.improving, disabled: store.prompt.isEmpty || store.running,
+                          help: "让对话模型把你的想法扩写成详细的图片提示词") { store.improvePrompt() }
                 Text("中文英文都可以；想在图里出现的文字用引号括起来").font(.caption2).foregroundStyle(.secondary)
             }
             StepCard(number: 2, title: "图片模型", icon: "square.stack.3d.up") { EmptyView() } content: {
-                ModelDisclosure(name: models.selected.name, ready: models.isReady(models.selected), open: $modelOpen) { ImageModelPicker() }
+                ModelDisclosure(name: models.cloud?.displayName ?? models.selected.name, ready: models.choiceReady, open: $modelOpen) {
+                    VStack(alignment: .leading, spacing: 14) { ImageModelPicker(); FineRule(); CloudImagePicker() }
+                }
             }
             StepCard(number: 3, title: "设置", icon: "slider.horizontal.3") { EmptyView() } content: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Picker("画面比例", selection: $store.aspect) {
-                        ForEach(ImageAspect.allCases) { Text($0.rawValue.locKey).tag($0) }
-                    }
-                    .accessibilityLabel(Text("画面比例"))
-                    Picker("清晰度", selection: $store.quality) {
-                        ForEach(ImageQuality.allCases) { Text($0.rawValue.locKey).tag($0) }
-                    }
-                    .accessibilityLabel(Text("清晰度"))
+                    StudioSelect(title: "画面比例", selection: $store.aspect, options: ImageAspect.allCases.map { ($0, $0.rawValue.locKey) })
+                    StudioSelect(title: "清晰度", selection: $store.quality, options: ImageQuality.allCases.map { ($0, $0.rawValue.locKey) })
                     Stepper("一次画 \(store.count) 张", value: $store.count, in: 1...4)
-                    HStack {
+                    if models.cloud == nil {
                         Toggle("随机种子", isOn: $store.randomSeed)
-                        if !store.randomSeed { TextField("", value: $store.seed, format: .number).frame(width: 110) }
+                        if !store.randomSeed { TextField("", value: $store.seed, format: .number).studioField() }
                     }
                 }
-                .controlSize(.small)
             }
         } footer: {
             if let e = store.error {
@@ -676,17 +705,22 @@ struct ImageView: View {
                 }
                 .buttonStyle(.pelorusPrimary).controlSize(.large)
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(store.prompt.trimmingCharacters(in: .whitespaces).isEmpty || !models.isReady(models.selected))
+                .disabled(store.prompt.trimmingCharacters(in: .whitespaces).isEmpty || !models.choiceReady)
                 Button { showBatch = true } label: { Image(systemName: "list.bullet.rectangle") }
                     .controlSize(.large)
                     .help(Text("批量：每行一个提示词，一个接一个生成"))
                     .accessibilityLabel(Text("批量画图"))
-                    .disabled(!models.isReady(models.selected))
+                    .disabled(!models.choiceReady)
             }
             .sheet(isPresented: $showBatch) { BatchPromptSheet(kind: .image, isPresented: $showBatch) }
             HStack(spacing: 8) {
-                let (w, h) = store.quality.size(store.aspect)
-                Text("\(String(w)) × \(String(h)) · 预计约 \(Int(store.currentEstimate.rounded())) 秒").font(.caption).foregroundStyle(.secondary)
+                if let cloud = models.cloud {
+                    let (w, h) = CloudImages.size(cloud.remoteName, store.aspect, store.quality)
+                    Text("\(String(w)) × \(String(h)) · 由 \(cloud.providerName) 生成并计费").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    let (w, h) = store.quality.size(store.aspect)
+                    Text("\(String(w)) × \(String(h)) · 预计约 \(Int(store.currentEstimate.rounded())) 秒").font(.caption).foregroundStyle(.secondary)
+                }
                 Spacer()
                 if engine.online {
                     Button("释放内存") { store.freeMemory() }.buttonStyle(.borderless).font(.caption).foregroundStyle(.secondary)

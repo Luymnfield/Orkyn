@@ -10,11 +10,17 @@ public struct AgentRuntime: Sendable {
         public let provider: NativeAgent
         public let title: String
         public let state: State
+        /// Queued turns that start before this one. Nil when the turn does not wait for a free slot.
+        public var ahead: Int?
+        /// True when another task uses the same checkout.
+        public var waitsForCheckout: Bool?
     }
 
     private let store: ToolulaDatabase
     var sql: SQLiteDB { store.db }
-    public static let capacity = 2
+    /// How many turns may run at the same time. Bot runs have their own, equally large, allowance.
+    public static let capacities = 1...12
+    public static let defaultCapacity = 6
 
     private let accounts: ClaudeAccounts
     public init(store: ToolulaDatabase) {
@@ -28,6 +34,18 @@ public struct AgentRuntime: Sendable {
     }
 
     public func active() throws -> [Active] {
+        var items = try turns()
+        guard items.contains(where: { $0.state == .queued }) else { return items }
+        let line = try line()
+        for index in items.indices where items[index].state == .queued {
+            let id = items[index].id.uuidString
+            if line.blocked.contains(id) { items[index].waitsForCheckout = true }
+            else if let place = line.ready.firstIndex(where: { $0.string("id") == id }), place >= line.free { items[index].ahead = place }
+        }
+        return items
+    }
+
+    private func turns() throws -> [Active] {
         try sql.query("""
             SELECT s.id,s.worktree_id,s.provider,s.title,t.owner_pid,t.cancel_requested,t.waiting_credit,
                 EXISTS(SELECT 1 FROM agent_reviews r WHERE r.turn_id=t.turn_id AND r.decision IS NULL) AS pending
@@ -203,20 +221,30 @@ public struct AgentRuntime: Sendable {
     }
 
     private func eligibleTurns() throws -> [SQLRow] {
+        let line = try line()
+        return Array(line.ready.prefix(line.free))
+    }
+
+    /// Waiting turns in the order they start, those whose checkout is in use, and the number of free slots.
+    private func line() throws -> (ready: [SQLRow], blocked: Set<String>, free: Int) {
         let queued = try sql.query("""
             SELECT t.turn_id,t.waiting_credit,s.id,s.worktree_id,w.path,f.id AS worker FROM agent_turns t
             JOIN agent_sessions s ON s.id=t.session_id JOIN worktrees w ON w.id=s.worktree_id
             LEFT JOIN fleet_workers f ON f.conversation_id=s.id
             WHERE t.owner_pid IS NULL AND (t.waiting_credit=0 OR \(ClaudeAccounts.readySQL)) ORDER BY t.rowid
             """)
-        if queued.isEmpty { return [] }
+        if queued.isEmpty { return ([], [], 0) }
         let count = try sql.query("SELECT COUNT(*) AS n FROM agent_turns WHERE owner_pid IS NOT NULL").first?.int("n") ?? 0
         var occupied = try store.occupiedCheckouts()
-        return try Array(queued.filter { row in
+        var blocked = Set<String>()
+        let ready = try queued.filter { row in
             if let worker = row.string("worker"), try store.pausedFleet(worker: worker) { return false }
             guard let path = row.string("path") else { return false }
-            return occupied.insert(CheckoutIdentity(path)).inserted
-        }.prefix(max(0, Self.capacity - Int(count))))
+            if occupied.insert(CheckoutIdentity(path)).inserted { return true }
+            if let id = row.string("id") { blocked.insert(id) }
+            return false
+        }
+        return (ready, blocked, max(0, try store.agentCapacity() - Int(count)))
     }
 
     private func claim(only id: UUID? = nil) throws -> Job? {
@@ -327,6 +355,7 @@ public struct AgentRuntime: Sendable {
             let chosen = profiles.choose()
             guard chosen == session.geminiProfile ?? "default" || session.remoteID == nil else { return nil }
             launch.geminiHome = try profiles.home(for: chosen)?.path
+        case .antigravity, .kimi, .deepseek: break
         }
         return launch
     }
@@ -517,7 +546,7 @@ public struct AgentRuntime: Sendable {
             // Every account of this CLI is out. Continue in the next CLI from a local brief, if the user opted in.
             var relayed = false
             let quota = AgentRelay.exhausted(error)
-                || (session.provider == .gemini && AgentRelay.geminiExhausted(turn.failure ?? error.localizedDescription))
+                || (session.provider.acp && AgentRelay.geminiExhausted(turn.failure ?? error.localizedDescription))
             if quota, job.worker == nil, try !cancelled(job.key),
                let target = AgentRelay.load(store.layout).next(after: session.provider, installed: { executable != nil || $0.executable != nil }) {
                 var relay = AgentSession(worktreeId: session.worktreeId, provider: target)
@@ -567,4 +596,21 @@ public struct AgentRuntime: Sendable {
             try store.startFleetChecks()
         }
     }
+}
+
+extension ToolulaDatabase {
+    /// Stored here rather than in the app's defaults, because helpers and the CLI schedule turns too.
+    public func agentCapacity() throws -> Int {
+        let value = try db.query("SELECT capacity FROM agent_limits WHERE id=1").first?.int("capacity")
+        return AgentRuntime.clamp(value.map { Int($0) } ?? AgentRuntime.defaultCapacity)
+    }
+
+    /// Lowering it never stops a running turn.
+    public func setAgentCapacity(_ value: Int) throws {
+        try db.run("INSERT OR REPLACE INTO agent_limits(id,capacity) VALUES (1,?)", [.int(Int64(AgentRuntime.clamp(value)))])
+    }
+}
+
+extension AgentRuntime {
+    static func clamp(_ value: Int) -> Int { min(max(value, capacities.lowerBound), capacities.upperBound) }
 }

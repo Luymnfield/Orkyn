@@ -8,7 +8,6 @@ struct WorkbenchSidebar: View {
     @ObservedObject var fleet = FleetOrchestrator.shared
     @ObservedObject var bots = BotOrchestrator.shared
     @ObservedObject var models = ModelManager.shared
-    @ObservedObject var info = SystemInfo.shared
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatStore
     @EnvironmentObject var automations: AutomationStore
@@ -34,8 +33,6 @@ struct WorkbenchSidebar: View {
             } else {
                 switch app.section {
                 case .chat: ChatHistoryList()
-                case .skills: SkillList()
-                case .automation: AutomationList()
                 case .workspace: projectWorktreeList
                 default: studioList
                 }
@@ -267,13 +264,17 @@ struct WorkbenchSidebar: View {
     private var studioList: some View {
         ScrollView {
             VStack(spacing: 4) {
-                ForEach([AppSection.photo, .image, .video, .automation, .skills, .memory, .models]) { item in
+                ForEach(AppSection.tools) { item in
                     SidebarNavRow(icon: item.icon, title: item.rawValue.locKey, active: app.section == item) {
                         app.section = item
                     }
                 }
+                if app.section == .automation || app.section == .skills {
+                    FineRule().padding(.vertical, 8)
+                    if app.section == .automation { AutomationList() } else { SkillList() }
+                }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 12).padding(.bottom, 12)
         }
     }
 
@@ -350,7 +351,7 @@ struct WorkbenchSidebar: View {
                             .font(.callout.weight(.medium))
                             .foregroundStyle(PelorusTheme.ink)
                             .lineLimit(1)
-                        Text(verbatim: "\(modelShort) · \(Int(info.usedGB.rounded()))/\(Int(info.totalGB.rounded())) GB")
+                        ModelAndMemory(model: modelShort)
                             .font(.caption2)
                             .foregroundStyle(PelorusTheme.subtle)
                             .lineLimit(1)
@@ -372,6 +373,16 @@ struct WorkbenchSidebar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+}
+
+/// On its own, so a new memory reading does not redraw the whole sidebar.
+private struct ModelAndMemory: View {
+    let model: String
+    @ObservedObject private var info = SystemInfo.shared
+
+    var body: some View {
+        Text(verbatim: "\(model) · \(Int(info.usedGB.rounded()))/\(Int(info.totalGB.rounded())) GB")
     }
 }
 
@@ -585,7 +596,7 @@ private struct WorktreeTreeRow: View {
                                 Text(verbatim: job.title.isEmpty ? job.provider.name : job.title).fontWeight(.medium).lineLimit(1)
                                 HStack(spacing: 4) {
                                     Text(verbatim: job.provider.rawValue.capitalized)
-                                    Text(job.state.displayTitle).truncationMode(.middle)
+                                    Text(job.displayTitle).truncationMode(.middle)
                                 }.font(.caption2).foregroundStyle(
                                     job.state == .waitingCredit || job.state == .awaitingApproval ? PelorusTheme.amber : PelorusTheme.subtle)
                             }

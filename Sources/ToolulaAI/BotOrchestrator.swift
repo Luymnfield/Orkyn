@@ -155,6 +155,7 @@ final class BotOrchestrator: ObservableObject {
 
     @Published var focusedRunID: String?
     @Published private(set) var waitingCreditIDs: Set<String> = []
+    @Published private(set) var queuePlaces: [String: Int] = [:]
     /// Scheduled runs the octopus is holding, by run ID.
     @Published private(set) var quotaHolds: [String: QuotaHold] = [:]
     @Published var selectedBotId: String?
@@ -282,6 +283,8 @@ final class BotOrchestrator: ObservableObject {
                 WHERE j.waiting_credit=1 AND b.status='queued' AND j.cancel_requested=0
                 """).compactMap { $0.string("run_id") })
             if waitingCreditIDs != waiting { waitingCreditIDs = waiting }
+            let places = try runtime?.queuePlaces() ?? [:]
+            if queuePlaces != places { queuePlaces = places }
             let holds = Dictionary(try db.quotaHolds().map { ($0.runId, $0) }, uniquingKeysWith: { a, _ in a })
             if holds != quotaHolds { quotaHolds = holds }
             if records != bots { bots = records }

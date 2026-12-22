@@ -1,25 +1,48 @@
 import Foundation
 
 public enum NativeAgent: String, Codable, Sendable, CaseIterable {
-    case claude, codex, gemini
+    case claude, codex, gemini, antigravity, kimi, deepseek
+
+    /// These speak the Agent Client Protocol.
+    var acp: Bool { self != .claude && self != .codex }
+    /// They take model and effort as session options. Gemini CLI takes a flag.
+    var takesOptions: Bool { acp && self != .gemini }
+
+    /// Kimi puts a prefix before the UUID.
+    func wireID(_ id: UUID) -> String { (self == .kimi ? "session_" : "") + id.uuidString.lowercased() }
+    func sessionID(_ wire: String?) -> UUID? {
+        wire.flatMap { UUID(uuidString: self == .kimi && $0.hasPrefix("session_") ? String($0.dropFirst(8)) : $0) }
+    }
 
     public var name: String {
         switch self {
         case .claude: return "Claude Code"
         case .codex: return "Codex"
         case .gemini: return "Gemini CLI"
+        case .antigravity: return "Antigravity"
+        case .kimi: return "Kimi"
+        case .deepseek: return "DeepSeek"
         }
     }
 
     public var executable: String? {
         let paths = CLIAgentDiscovery.defaultSearchPaths().filter { $0.hasPrefix("/") }
-        return CLIAgentDiscovery.findExecutable(rawValue, in: paths)
+        switch self {
+        case .antigravity: return CLIAgentDiscovery.findExecutable("agy", in: paths)
+        case .deepseek:
+            // An unrelated remote shell is also called dsh.
+            return (paths + ["/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin"]).lazy
+                .compactMap { CLIAgentDiscovery.findExecutable("dsh", in: [$0]) }
+                .first { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path.lowercased().contains("deepseek") }
+        default: return CLIAgentDiscovery.findExecutable(rawValue, in: paths)
+        }
     }
 
     /// RPC transports negotiate session restoration on the wire. Codex takes the model in the protocol.
     func arguments(resuming id: UUID?, interactive: Bool, model: String? = nil, effort: String? = nil) -> [String] {
         switch (self, interactive) {
         case (.gemini, true): return ["--approval-mode=default", "--acp"] + Self.flag(model)
+        case (.antigravity, _), (.kimi, _), (.deepseek, _): return ["acp"]
         case (.codex, true): return ["app-server", "--listen", "stdio://"]
         default: return arguments(resuming: id, model: model, effort: effort)
         }
@@ -36,7 +59,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         switch self {
         case .claude: return ["--effort", effort]
         case .codex: return ["-c", "model_reasoning_effort=\"\(effort)\""]
-        case .gemini: return []
+        case .gemini, .antigravity, .kimi, .deepseek: return []   // Gemini CLI has none. The others take it in the protocol.
         }
     }
 
@@ -47,6 +70,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
             return ["--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                     "--input-format", "stream-json", "--permission-prompt-tool", "stdio"]
                 + (session.map { ["--resume", $0] } ?? []) + Self.flag(model) + effortFlag(effort)
+        case .antigravity, .kimi, .deepseek: return ["acp"]
         case .gemini:
             return ["--output-format", "stream-json"] + (session.map { ["--resume", $0] } ?? []) + Self.flag(model)
         case .codex:
@@ -56,6 +80,13 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
 
     public func terminalArguments(resuming id: UUID, model: String? = nil, effort: String? = nil) -> [String] {
         let session = id.uuidString.lowercased()
+        // The conversation keeps its own model and effort.
+        switch self {
+        case .antigravity: return ["--conversation", session]
+        case .kimi: return ["--session", wireID(id)]
+        case .deepseek: return ["tui", "--resume", session]
+        default: break
+        }
         // The shared Codex daemon can retain the thread's writer after /exit, blocking the next exec resume.
         return (self == .codex ? ["resume", "--no-alt-screen", "--no-daemon", session] : ["--resume", session]) + Self.flag(model) + effortFlag(effort)
     }
@@ -66,7 +97,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         switch self {
         case .claude: return ("haiku", "opus")
         case .gemini: return ("flash", "pro")
-        case .codex: return nil
+        case .codex, .antigravity, .kimi, .deepseek: return nil
         }
     }
 }

@@ -23,8 +23,9 @@ struct InspectorView: View {
                             RecognizeArea(item: item)
                         } else {
                             Text("添加照片后，AI 会先看一看照片，说出问题并给 3 个修法。")
-                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                         }
+                        PhotoModelRow()
                     }
                     StepCard(number: 2, title: "风格", icon: "paintpalette") { EmptyView() } content: { StylePicker() }
                     if let item = store.current {
@@ -34,10 +35,12 @@ struct InspectorView: View {
                 }
                 .padding(12)
             }
-            Divider()
+            FineRule()
             footer
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .toggleStyle(.studio)
+        .buttonStyle(.studioSoft)
+        .background(PelorusTheme.canvas)
     }
 
     // MARK: 底部: 主按钮 + 发送到 + 高级
@@ -100,10 +103,8 @@ struct InspectorView: View {
             if advancedOpen {
                 VStack(alignment: .leading, spacing: 6) {
                     if store.selection.count > 1 {
-                        Picker("多张照片", selection: $store.batchMode) {
-                            ForEach(BatchMode.allCases) { Text($0.rawValue.locKey).tag($0) }
-                        }
-                        .controlSize(.small)
+                        StudioSelect(title: "多张照片", selection: $store.batchMode,
+                                     options: BatchMode.allCases.map { ($0, $0.rawValue.locKey) })
                     }
                     Toggle("二次检查（更准，时间约翻倍）", isOn: $store.selfCheck).controlSize(.small)
                     Toggle("参考我的修图习惯", isOn: $store.useTaste).controlSize(.small)
@@ -118,8 +119,7 @@ struct InspectorView: View {
                 .font(.caption)
             }
         }
-        .padding(12)
-        .background(.bar)
+        .padding(14)
     }
 }
 
@@ -146,10 +146,10 @@ struct StepCard<Trailing: View, Content: View>: View {
             }
             content
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.07)))
+        .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(PelorusTheme.border))
     }
 }
 
@@ -178,18 +178,18 @@ struct StylePicker: View {
         if group == Self.mine { return store.customStyles }
         return (Params.styleGroups.first { $0.name == group } ?? Params.styleGroups[0]).styles.map(\.loc)
     }
+    private var groups: [(value: String, title: LocalizedStringKey)] {
+        var list: [(value: String, title: LocalizedStringKey)] = Params.styleGroups.map { ($0.name, $0.name.locKey) }
+        if !store.customStyles.isEmpty { list.append((Self.mine, LocalizedStringKey("我的"))) }
+        return list
+    }
     /// 当前要求不是任何一个标签时, 显示出来
     var isCustom: Bool { !Params.styles.contains(store.style) && !store.customStyles.contains(store.style) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("类别", selection: $group) {
-                ForEach(Params.styleGroups) { g in Text(g.name.locKey).tag(g.name) }
-                if !store.customStyles.isEmpty { Text("我的").tag(Self.mine) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
+            SoftTabs(items: groups, selection: $group)
+                .accessibilityLabel(Text("类别"))
 
             FlowLayout(spacing: 6) {
                 ForEach(styles, id: \.self) { full in
@@ -199,7 +199,7 @@ struct StylePicker: View {
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .foregroundStyle(on ? Color.toolula : .primary)
                             .background(on ? Color.toolula.opacity(0.16) : Color.primary.opacity(0.06), in: Capsule())
-                            .overlay(Capsule().stroke(on ? Color.toolula.opacity(0.55) : .clear))
+                            .overlay(Capsule(style: .circular).strokeBorder(on ? Color.toolula.opacity(0.55) : .clear))
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -217,14 +217,7 @@ struct StylePicker: View {
 
             DisclosureGroup(isExpanded: $customOpen) {
                 VStack(alignment: .leading, spacing: 8) {
-                    TextEditor(text: $store.style)
-                        .font(.callout)
-                        .frame(height: 58)
-                        .scrollContentBackground(.hidden)
-                        .padding(4)
-                        .background(Color(nsColor: .textBackgroundColor))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                    PromptEditor(text: $store.style, height: 58)
                     HStack {
                         Text("写下你想要的效果，越具体越好").font(.caption2).foregroundStyle(.secondary)
                         Spacer()
@@ -410,12 +403,9 @@ struct ItemPanels: View {
             Panel(title: "细节与氛围", icon: "aqi.medium", item: item, specs: Params.presence)
             Panel(title: "色调曲线", icon: "point.topleft.down.to.point.bottomright.curvepath", item: item, specs: Params.curve)
 
-            GroupBox {
+            StudioGroup {
                 VStack(alignment: .leading) {
-                    Picker("HSL", selection: $hslKind) {
-                        Text("色相").tag("Hue"); Text("饱和度").tag("Saturation"); Text("明亮度").tag("Luminance")
-                    }
-                    .pickerStyle(.segmented).labelsHidden()
+                    SoftTabs(items: [("Hue", "色相"), ("Saturation", "饱和度"), ("Luminance", "明亮度")], selection: $hslKind)
                     ForEach(Array(Params.hsl(hslKind).enumerated()), id: \.element.key) { i, spec in
                         SliderRow(item: item, spec: spec, dot: Color(hue: Params.colors[i].hue / 360, saturation: 0.8, brightness: 0.9))
                     }
@@ -446,7 +436,7 @@ struct Panel: View {
     @State private var open = true
 
     var body: some View {
-        GroupBox {
+        StudioGroup {
             if open {
                 VStack(spacing: 2) {
                     ForEach(specs) { SliderRow(item: item, spec: $0, dot: nil) }
@@ -584,7 +574,7 @@ struct PlanCard: View {
                 .padding(.vertical, 2)
             }
             if chosen {
-                Divider()
+                FineRule()
                 Text("接下来在哪里继续？").font(.caption.bold())
                 HStack(spacing: 6) {
                     ForEach(EditorApp.allCases.filter(\.installed)) { app in

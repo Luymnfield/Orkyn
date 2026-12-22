@@ -62,27 +62,27 @@ struct VideoView: View {
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(PelorusTheme.sidebar)
     }
 
     // MARK: 中间: 深灰画布
 
     @ViewBuilder var player: some View {
-        DarkCanvas {
+        StudioCanvas {
             if store.running {
                 VStack(spacing: 16) {
                     if store.previewPath == nil, let live = store.livePreview {
                         Image(nsImage: live).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                             .frame(maxWidth: 640, maxHeight: 360)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
-                        Text("生成中的粗略预览").font(.caption).foregroundStyle(.white.opacity(0.55))
+                        Text("生成中的粗略预览").font(.caption).foregroundStyle(PelorusTheme.tertiary)
                     }
                     if let p = store.previewPath {
                         PlayerView(url: URL(fileURLWithPath: p))
                             .aspectRatio(16 / 9, contentMode: .fit)
                             .frame(maxWidth: 640, maxHeight: 360)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
-                        Text("预览（快速解码，画质略低）。高清版完成后会自动替换。").font(.caption).foregroundStyle(.white.opacity(0.55))
+                        Text("预览（快速解码，画质略低）。高清版完成后会自动替换。").font(.caption).foregroundStyle(PelorusTheme.tertiary)
                     }
                     CanvasProgress(value: store.steps > 0 ? Double(store.step) / Double(store.steps) : nil, stage: store.stage,
                                    detail: store.startedAt.map { t in Text(timerInterval: t...Date.distantFuture, countsDown: false) + Text(" · ") + Text("预计共约 \(Int(store.estimateMinutes.rounded())) 分钟") }) {
@@ -96,11 +96,11 @@ struct VideoView: View {
                         .id(v.id)
                         .aspectRatio(CGFloat(v.width) / CGFloat(max(v.height, 1)), contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
-                        .shadow(color: .black.opacity(0.35), radius: 10)
-                    Text(verbatim: v.prompt).font(.callout).foregroundStyle(.white.opacity(0.7)).lineLimit(2).textSelection(.enabled)
+                        .shadow(color: .black.opacity(0.16), radius: 12, y: 4)
+                    Text(verbatim: v.prompt).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(2).textSelection(.enabled)
                         .multilineTextAlignment(.center)
                     Text("\(v.model ?? "MiniMax H3") · \(String(v.width))×\(String(v.height)) · 种子 \(String(v.seed)) · 用时 \(Int(v.elapsed / 60)) 分钟")
-                        .font(.caption).foregroundStyle(.white.opacity(0.45))
+                        .font(.caption).foregroundStyle(PelorusTheme.tertiary)
                     FloatingBar {
                         Button { store.prompt = v.prompt } label: { Label("用这个提示词", systemImage: "text.quote") }
                         Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: v.path)]) } label: { Label("在访达中显示", systemImage: "folder") }
@@ -111,12 +111,7 @@ struct VideoView: View {
                 CanvasEmpty(icon: "film.stack", title: "写下想要的视频", subtitle: "用本机的视频模型把文字或图片变成视频。写下想要的画面，或者给一张图片作为第一帧。") {
                     VStack(spacing: 6) {
                         ForEach(Self.examples, id: \.self) { ex in
-                            Button { store.prompt = ex } label: {
-                                Text(verbatim: ex).font(.caption).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 4)
-                                    .foregroundStyle(.white.opacity(0.8))
-                                    .background(.white.opacity(0.08), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
+                            ExampleChip(text: Text(verbatim: ex)) { store.prompt = ex }
                         }
                     }
                 }
@@ -128,15 +123,10 @@ struct VideoView: View {
 
     var settings: some View {
         SettingsColumn {
-            StepCard(number: 1, title: "想要什么视频", icon: "text.quote") {
-                Button { store.improvePrompt() } label: {
-                    if store.improving { ProgressView().controlSize(.mini) } else { Label("AI 优化", systemImage: "wand.and.stars").font(.caption) }
-                }
-                .buttonStyle(.borderless).foregroundStyle(Color.toolula)
-                .disabled(store.prompt.isEmpty || store.improving || store.running)
-                .help(Text("让对话模型把你的想法扩写成详细的英文视频提示词"))
-            } content: {
+            StepCard(number: 1, title: "想要什么视频", icon: "text.quote") { EmptyView() } content: {
                 PromptEditor(text: $store.prompt, height: 120)
+                AssistRow(tool: .video, busy: store.improving, disabled: store.prompt.isEmpty || store.running,
+                          help: "让对话模型把你的想法扩写成详细的英文视频提示词") { store.improvePrompt() }
                 Text("英文效果最好；可以加一行 Audio: 描述声音").font(.caption2).foregroundStyle(.secondary)
             }
             StepCard(number: 2, title: "首帧图片（可选）", icon: "photo") { EmptyView() } content: {
@@ -176,15 +166,9 @@ struct VideoView: View {
                         Slider(value: $store.seconds, in: 2...models.selected.maxSeconds, step: 1)
                         Text("\(Int(store.seconds)) 秒").monospacedDigit().frame(width: 44, alignment: .trailing)
                     }
-                    Picker("清晰度", selection: $store.quality) {
-                        ForEach(models.selected.qualities) { Text($0.rawValue.locKey).tag($0) }
-                    }
-                    .accessibilityLabel(Text("清晰度"))
+                    StudioSelect(title: "清晰度", selection: $store.quality, options: models.selected.qualities.map { ($0, $0.rawValue.locKey) })
                     if store.firstFrame == nil {
-                        Picker("画面比例", selection: $store.aspect) {
-                            ForEach(VideoAspect.allCases) { Text($0.rawValue.locKey).tag($0) }
-                        }
-                        .accessibilityLabel(Text("画面比例"))
+                        StudioSelect(title: "画面比例", selection: $store.aspect, options: VideoAspect.allCases.map { ($0, $0.rawValue.locKey) })
                     }
                     let turboFile = models.selected.files.last!
                     if turboFile.optional {
@@ -200,15 +184,10 @@ struct VideoView: View {
                             .disabled(models.downloading[models.selected.id].map { !$0.done && !$0.failed } ?? false)
                         }
                     }
-                    HStack {
-                        Toggle("随机种子", isOn: $store.randomSeed)
-                        if !store.randomSeed {
-                            TextField("", value: $store.seed, format: .number).frame(width: 110)
-                        }
-                    }
+                    Toggle("随机种子", isOn: $store.randomSeed)
+                    if !store.randomSeed { TextField("", value: $store.seed, format: .number).studioField() }
                     Toggle("生成完释放视频模型占用的内存", isOn: $store.autoFree)
                 }
-                .controlSize(.small)
             }
         } footer: {
             if let e = store.error {

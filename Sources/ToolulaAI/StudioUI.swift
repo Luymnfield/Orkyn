@@ -1,16 +1,20 @@
 import SwiftUI
 
-// 修图 / 绘图 / 视频页共用的界面零件: 深灰画布、空状态、浮动操作条、折叠的模型选择、固定在底部的主按钮区
+// 修图 / 绘图 / 视频 / 音乐页共用的界面零件: 画布、空状态、浮动操作条、折叠的模型选择、固定在底部的主按钮区
 
-/// 深灰的看图区 (判断颜色和曝光更准, 和专业修图软件一样)
-struct DarkCanvas<Content: View>: View {
+extension PelorusTheme {
+    /// Neutral backdrop for judging photos and clips. It carries no hue in either appearance.
+    static let stage = adaptive(0xEEEFF1, 0x161718)
+}
+
+/// 看图、看片的画布: 跟随浅色 / 深色外观的中性灰
+struct StudioCanvas<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ZStack {
-            Color(white: 0.13)
+            PelorusTheme.stage
             content
         }
-        .environment(\.colorScheme, .dark)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -23,14 +27,34 @@ struct CanvasEmpty<Extra: View>: View {
     @ViewBuilder var extra: Extra
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: icon).font(.system(size: 44, weight: .light)).foregroundStyle(.white.opacity(0.55))
-            Text(title).font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
-            Text(subtitle).font(.callout).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
-            extra.padding(.top, 4)
+        VStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 26, weight: .regular)).foregroundStyle(PelorusTheme.accentText)
+                .frame(width: 64, height: 64)
+                .background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 18))
+            Text(title).font(TypeScale.title).foregroundStyle(PelorusTheme.ink)
+            Text(subtitle).font(.callout).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            extra.padding(.top, 6)
         }
-        .padding(40)
+        .padding(32)
         .frame(maxWidth: 480)
+    }
+}
+
+/// 空状态下面的示例提示词
+struct ExampleChip: View {
+    let text: Text
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            text.font(.callout).lineLimit(1).foregroundStyle(hover ? PelorusTheme.accentText : PelorusTheme.subtle)
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(PelorusTheme.surface, in: Capsule())
+                .overlay(Capsule(style: .circular).strokeBorder(hover ? PelorusTheme.accent.opacity(0.4) : PelorusTheme.border))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).onHover { hover = $0 }
     }
 }
 
@@ -40,9 +64,24 @@ struct FloatingBar<Content: View>: View {
     var body: some View {
         HStack(spacing: 2) { content }
             .buttonStyle(FloatingBarButton())
-            .padding(4)
-            .background(Color(white: 0.22), in: Capsule())
-            .overlay(Capsule().stroke(.white.opacity(0.08)))
+            .floatingCapsule()
+    }
+}
+
+extension View {
+    func floatingCapsule() -> some View {
+        padding(4)
+            .background(PelorusTheme.surfaceRaised, in: Capsule())
+            .overlay(Capsule(style: .circular).strokeBorder(PelorusTheme.border))
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 3)
+    }
+
+    /// Filled box for text fields, matching the composer.
+    func studioField() -> some View {
+        textFieldStyle(.plain)
+            .padding(.horizontal, 11).padding(.vertical, 8)
+            .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(PelorusTheme.border))
     }
 }
 
@@ -51,10 +90,124 @@ struct FloatingBarButton: ButtonStyle {
         configuration.label
             .font(.caption)
             .labelStyle(.titleAndIcon)
-            .padding(.horizontal, 12).padding(.vertical, 4)
-            .foregroundStyle(.white.opacity(configuration.isPressed ? 1 : 0.8))
-            .background(configuration.isPressed ? Color.white.opacity(0.18) : .clear, in: Capsule())
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .foregroundStyle(configuration.isPressed ? PelorusTheme.accentText : PelorusTheme.ink)
+            .background(configuration.isPressed ? PelorusTheme.navSelected : .clear, in: Capsule())
             .contentShape(Capsule())
+    }
+}
+
+/// Secondary action: a soft filled pill instead of the system bezel.
+struct StudioSoftButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.controlSize) private var size
+
+    func makeBody(configuration: Configuration) -> some View {
+        let small = size == .small || size == .mini
+        let large = size == .large || size == .extraLarge
+        configuration.label
+            .font(small ? .caption.weight(.medium) : .callout.weight(.medium))
+            .lineLimit(1)
+            .padding(.horizontal, small ? 9 : large ? 14 : 12)
+            .padding(.vertical, small ? 4 : large ? 9 : 6)
+            .foregroundStyle(!enabled ? PelorusTheme.disabledText : configuration.role == .destructive ? PelorusTheme.danger : PelorusTheme.ink)
+            .background(PelorusTheme.ink.opacity(configuration.isPressed ? 0.12 : enabled ? 0.06 : 0.035), in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+extension ButtonStyle where Self == StudioSoftButtonStyle {
+    static var studioSoft: StudioSoftButtonStyle { StudioSoftButtonStyle() }
+}
+
+/// Label on the left, small switch on the right.
+struct StudioToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.label
+            Spacer(minLength: 8)
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+        }
+    }
+}
+
+extension ToggleStyle where Self == StudioToggleStyle {
+    static var studio: StudioToggleStyle { StudioToggleStyle() }
+}
+
+/// Pill tabs, as in the sidebar's mode switch.
+struct SoftTabs<Value: Hashable>: View {
+    let items: [(value: Value, title: LocalizedStringKey)]
+    @Binding var selection: Value
+    var fill = true
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.value) { item in
+                let on = item.value == selection
+                Button { selection = item.value } label: {
+                    Text(item.title)
+                        .font(.callout.weight(on ? .semibold : .regular))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(on ? PelorusTheme.accentText : PelorusTheme.subtle)
+                        .padding(.horizontal, fill ? 4 : 14).padding(.vertical, 5)
+                        .frame(maxWidth: fill ? .infinity : nil)
+                        .background(on ? PelorusTheme.surface : .clear, in: RoundedRectangle(cornerRadius: 7))
+                        .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 2, y: 1)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).focusEffectDisabled()
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(PelorusTheme.ink.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// A setting with a menu: title on the left, the current value on the right.
+struct StudioSelect<Value: Hashable>: View {
+    let title: LocalizedStringKey
+    @Binding var selection: Value
+    let options: [(value: Value, title: LocalizedStringKey)]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Spacer(minLength: 8)
+            Menu {
+                Picker(title, selection: $selection) {
+                    ForEach(options, id: \.value) { Text($0.title).tag($0.value) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            } label: {
+                HStack(spacing: 6) {
+                    if let current = options.first(where: { $0.value == selection }) { Text(current.title).lineLimit(1) }
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .medium)).foregroundStyle(PelorusTheme.subtle)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(PelorusTheme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel(Text(title))
+        }
+    }
+}
+
+/// Scrolling page of cards, for tools that are lists of settings.
+struct StudioPage<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) { content }
+                .frame(maxWidth: 780)
+                .frame(maxWidth: .infinity)
+                .padding(24)
+        }
+        .buttonStyle(.studioSoft)
+        .background(PelorusTheme.canvas)
     }
 }
 
@@ -67,9 +220,9 @@ struct CanvasProgress: View {
     var body: some View {
         VStack(spacing: 16) {
             ProgressView(value: value).frame(width: 320).tint(Color.toolula)
-            Text(stage).font(.headline).foregroundStyle(.white.opacity(0.92))
-            if let detail { detail.font(.callout).foregroundStyle(.white.opacity(0.6)).monospacedDigit() }
-            Button("停止", action: stop)
+            Text(stage).font(TypeScale.section).foregroundStyle(PelorusTheme.ink)
+            if let detail { detail.font(.callout).foregroundStyle(PelorusTheme.subtle).monospacedDigit() }
+            Button("停止", action: stop).buttonStyle(.studioSoft)
         }
     }
 }
@@ -109,12 +262,13 @@ struct SettingsColumn<Cards: View, Footer: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) { cards }.padding(12)
             }
-            Divider()
+            FineRule()
             VStack(alignment: .leading, spacing: 8) { footer }
-                .padding(12)
-                .background(PelorusTheme.sidebar)
+                .padding(14)
         }
-        .background(PelorusTheme.sidebar)
+        .toggleStyle(.studio)
+        .buttonStyle(.studioSoft)
+        .background(PelorusTheme.canvas)
     }
 }
 
@@ -122,12 +276,14 @@ struct SettingsColumn<Cards: View, Footer: View>: View {
 struct PromptEditor: View {
     @Binding var text: String
     var height: CGFloat = 110
+    @FocusState private var focused: Bool
     var body: some View {
         TextEditor(text: $text)
-            .font(.callout).frame(height: height)
-            .scrollContentBackground(.hidden).padding(4)
-            .background(Color(nsColor: .textBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+            .font(.body).lineSpacing(2).frame(height: height)
+            .scrollContentBackground(.hidden).padding(.horizontal, 5).padding(.vertical, 8)
+            .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(focused ? PelorusTheme.accent.opacity(0.55) : PelorusTheme.border))
+            .focused($focused)
     }
 }
 
@@ -169,20 +325,38 @@ struct StudioWorkspace<History: View, Preview: View, Settings: View>: View {
                     }
                     .buttonStyle(.borderless)
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    Divider()
+                    FineRule()
                 }
                 HStack(spacing: 0) {
                     if hasHistory && !layout.historyDrawer {
                         history.frame(width: historyWidth)
-                        Divider()
+                        PelorusTheme.border.frame(width: 1)
                     }
                     preview.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity).clipped()
                     if !layout.settingsDrawer {
-                        Divider()
+                        PelorusTheme.border.frame(width: 1)
                         settings.frame(width: settingsWidth)
                     }
                 }
             }
         }
+    }
+}
+
+
+/// Titled group inside the photo inspector.
+struct StudioGroup<Content: View, Header: View>: View {
+    @ViewBuilder var content: Content
+    @ViewBuilder var label: Header
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            label.font(.subheadline.weight(.semibold))
+            content
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(PelorusTheme.border))
     }
 }

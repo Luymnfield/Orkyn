@@ -7263,6 +7263,10 @@
   "Setup Assistant",
   "Einrichtungsassistent"
  ],
+ "关于 Orkyn": [
+  "About Orkyn",
+  "Über Orkyn"
+ ],
  "设置向导…": [
   "Setup Assistant…",
   "Einrichtungsassistent …"
@@ -10350,5 +10354,517 @@
  "思考强度": [
   "Effort",
   "Aufwand"
+ ],
+ "写下要做的事之后，这个任务才会运行。": [
+  "This task runs only after you write what it should do.",
+  "Diese Aufgabe läuft erst, wenn du beschreibst, was sie tun soll."
+ ],
+ "任务内容和它读到的文件会发送给 %@。": [
+  "The task and the files it reads are sent to %@.",
+  "Die Aufgabe und die gelesenen Dateien werden an %@ gesendet."
+ ],
+ "AI 记下的进度，下次运行会带上。": [
+  "Progress noted by the AI, carried into the next run.",
+  "Von der KI notierter Stand, der beim nächsten Lauf mitgegeben wird."
+ ],
+ "一直运行": [
+  "Keep running",
+  "Immer aktiv"
+ ],
+ "需要你确认": [
+  "Needs your approval",
+  "Bestätigung nötig"
+ ],
+ "先试运行一次": [
+  "Try it once first",
+  "Erst einmal testen"
+ ],
+ "运行笔记": [
+  "Run notes",
+  "Laufnotizen"
+ ],
+ "这个云端图片模型已经不可用，请重新选择。": [
+  "This cloud image model is no longer available. Choose another one.",
+  "Dieses Cloud-Bildmodell ist nicht mehr verfügbar. Wähle ein anderes."
+ ],
+ "正在等 %@ 画图…": [
+  "Waiting for %@ to draw…",
+  "Warte auf das Bild von %@…"
+ ],
+ "服务商返回的不是图片": [
+  "The provider did not return an image",
+  "Der Anbieter hat kein Bild geliefert"
+ ],
+ "优化提示词失败：%@": [
+  "Could not improve the prompt: %@",
+  "Prompt konnte nicht verbessert werden: %@"
+ ],
+ "%@ × %@ · 由 %@ 生成并计费": [
+  "%@ × %@ · made and billed by %@",
+  "%@ × %@ · erstellt und berechnet von %@"
+ ],
+ "音乐模型 · ACE Music": [
+  "Music model · ACE Music",
+  "Musikmodell · ACE Music"
+ ],
+ "没有匹配的模型": [
+  "No matching models",
+  "Keine passenden Modelle"
+ ],
+ "这里没有能看图的模型": [
+  "No model here can see images",
+  "Kein Modell hier kann Bilder sehen"
+ ],
+ "这个服务商还没有启用模型，点「添加 API…」去选择。": [
+  "No models are enabled for this provider. Click “Add API…” to choose some.",
+  "Für diesen Anbieter sind keine Modelle aktiviert. Klicke auf „API hinzufügen…“, um welche auszuwählen."
+ ],
+ "本机还没有对话模型": [
+  "No chat model on this Mac yet",
+  "Noch kein Chatmodell auf diesem Mac"
+ ],
+ "内容会发送给 %@。": [
+  "The content is sent to %@.",
+  "Der Inhalt wird an %@ gesendet."
+ ],
+ "只在这台 Mac 上运行。": [
+  "Runs only on this Mac.",
+  "Läuft nur auf diesem Mac."
+ ],
+ "下载 ACE Music 程序…": [
+  "Downloading the ACE Music program…",
+  "ACE Music wird geladen…"
+ ],
+ "没有找到 ACE Music 程序": [
+  "The ACE Music program was not found",
+  "ACE Music wurde nicht gefunden"
+ ],
+ "准备运行环境（第一次要几分钟）…": [
+  "Preparing the environment (a few minutes the first time)…",
+  "Umgebung wird vorbereitet (beim ersten Mal einige Minuten)…"
+ ],
+ "下载音乐模型（约 11 GB，可以中断后继续）…": [
+  "Downloading the music model (about 11 GB, can be resumed)…",
+  "Musikmodell wird geladen (ca. 11 GB, fortsetzbar)…"
+ ],
+ "音乐模型需要 Apple 芯片的 Mac。": [
+  "The music model needs a Mac with Apple silicon.",
+  "Das Musikmodell braucht einen Mac mit Apple-Chip."
+ ],
+ "下载失败，请检查网络后重试。": [
+  "Download failed. Check your connection and try again.",
+  "Download fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
+ ],
+ "下载的文件校验不通过，没有安装。": [
+  "The downloaded file did not match its checksum and was not installed.",
+  "Die Prüfsumme der Datei stimmt nicht. Sie wurde nicht installiert."
+ ],
+ "音乐模型还没有准备好": [
+  "The music model is not ready yet",
+  "Das Musikmodell ist noch nicht bereit"
+ ],
+ "音乐服务没有启动": [
+  "The music service did not start",
+  "Der Musikdienst wurde nicht gestartet"
+ ],
+ "新歌曲": [
+  "New song",
+  "Neuer Song"
+ ],
+ "启动音乐模型（第一次约一分钟）…": [
+  "Starting the music model (about a minute the first time)…",
+  "Musikmodell wird gestartet (beim ersten Mal etwa eine Minute)…"
+ ],
+ "歌曲写好了": [
+  "Your song is ready",
+  "Dein Song ist fertig"
+ ],
+ "音乐服务没有接受这个任务": [
+  "The music service did not accept the request",
+  "Der Musikdienst hat den Auftrag nicht angenommen"
+ ],
+ "音乐服务没有响应": [
+  "The music service is not responding",
+  "Der Musikdienst antwortet nicht"
+ ],
+ "前面还有别的歌在生成，排队中…": [
+  "Another song is being made first. Waiting…",
+  "Ein anderer Song ist zuerst dran. Warte…"
+ ],
+ "已唱出 %lld 秒": [
+  "%lld seconds sung",
+  "%lld Sekunden fertig"
+ ],
+ "正在写旋律…": [
+  "Writing the melody…",
+  "Melodie wird geschrieben…"
+ ],
+ "正在构思…": [
+  "Planning the song…",
+  "Song wird geplant…"
+ ],
+ "保存歌曲…": [
+  "Saving the song…",
+  "Song wird gesichert…"
+ ],
+ "生成失败": [
+  "Generation failed",
+  "Erstellung fehlgeschlagen"
+ ],
+ "这首歌在 ACE Music 里被停下了": [
+  "This song was stopped in ACE Music",
+  "Dieser Song wurde in ACE Music gestoppt"
+ ],
+ "没有取到生成的歌曲": [
+  "The finished song could not be fetched",
+  "Der fertige Song konnte nicht abgerufen werden"
+ ],
+ "写歌词失败：%@": [
+  "Could not write lyrics: %@",
+  "Songtext konnte nicht geschrieben werden: %@"
+ ],
+ "民谣": [
+  "Folk",
+  "Folk"
+ ],
+ "流行": [
+  "Pop",
+  "Pop"
+ ],
+ "电子": [
+  "Electronic",
+  "Elektro"
+ ],
+ "爵士": [
+  "Jazz",
+  "Jazz"
+ ],
+ "古典": [
+  "Classical",
+  "Klassik"
+ ],
+ "摇滚": [
+  "Rock",
+  "Rock"
+ ],
+ "国风": [
+  "Traditional Chinese",
+  "Chinesisch-traditionell"
+ ],
+ "温暖的独立民谣，指弹吉他，轻柔女声，96 BPM": [
+  "Warm indie folk, fingerpicked guitar, soft female vocal, 96 BPM",
+  "Warmer Indie-Folk, gezupfte Gitarre, sanfte Frauenstimme, 96 BPM"
+ ],
+ "雨夜咖啡馆的 Lo-fi，柔和钢琴和鼓刷，纯音乐": [
+  "Rainy café lo-fi, mellow piano and brushed drums, instrumental",
+  "Lo-fi im Café bei Regen, sanftes Klavier und Besen, instrumental"
+ ],
+ "明亮的城市流行，合成器贝斯，男女对唱，112 BPM": [
+  "Bright city pop, synth bass, male and female duet, 112 BPM",
+  "Heller City-Pop, Synth-Bass, Duett Mann und Frau, 112 BPM"
+ ],
+ "%lld 首": [
+  "%lld songs",
+  "%lld Songs"
+ ],
+ "在访达中打开音乐文件夹": [
+  "Open the music folder in Finder",
+  "Musikordner im Finder öffnen"
+ ],
+ "用这个描述和歌词": [
+  "Use this description and lyrics",
+  "Beschreibung und Text übernehmen"
+ ],
+ "删除歌曲": [
+  "Delete song",
+  "Song löschen"
+ ],
+ "写下想要的音乐": [
+  "Describe the music you want",
+  "Beschreibe deine Musik"
+ ],
+ "描述风格、乐器、情绪和人声，也可以加上歌词。歌曲在这台 Mac 上生成。": [
+  "Describe the style, instruments, mood and voice, and add lyrics if you like. Songs are made on this Mac.",
+  "Beschreibe Stil, Instrumente, Stimmung und Stimme, auf Wunsch mit Text. Die Songs entstehen auf diesem Mac."
+ ],
+ "想要什么音乐": [
+  "What music do you want?",
+  "Welche Musik möchtest du?"
+ ],
+ "让对话模型把你的想法扩写成详细的音乐描述": [
+  "Let the chat model turn your idea into a detailed music description",
+  "Das Chatmodell macht aus deiner Idee eine genaue Musikbeschreibung"
+ ],
+ "歌词": [
+  "Lyrics",
+  "Songtext"
+ ],
+ "有歌词": [
+  "With lyrics",
+  "Mit Text"
+ ],
+ "纯音乐": [
+  "Instrumental",
+  "Instrumental"
+ ],
+ "用 [Verse]、[Chorus] 分段": [
+  "Mark sections with [Verse] and [Chorus]",
+  "Abschnitte mit [Verse] und [Chorus] markieren"
+ ],
+ "AI 写词": [
+  "Write lyrics",
+  "Text schreiben"
+ ],
+ "用上面选的模型，按描述写一份原创歌词": [
+  "Write original lyrics for the description with the model chosen above",
+  "Mit dem oben gewählten Modell einen eigenen Text zur Beschreibung schreiben"
+ ],
+ "保存格式": [
+  "File format",
+  "Dateiformat"
+ ],
+ "生成音乐": [
+  "Make music",
+  "Musik erstellen"
+ ],
+ "不要模仿真实歌手的声音或名字，也不要使用别人的歌词。作品由你负责。": [
+  "Do not imitate real singers’ voices or names or use other people’s lyrics. You are responsible for what you make.",
+  "Ahme keine echten Stimmen oder Namen nach und nutze keine fremden Texte. Du bist für deine Werke verantwortlich."
+ ],
+ "音乐模型已在内存里": [
+  "The music model is in memory",
+  "Das Musikmodell ist im Speicher"
+ ],
+ "音乐由本机模型生成": [
+  "Music made on this Mac",
+  "Musik entsteht auf diesem Mac"
+ ],
+ "模型许可": [
+  "Model license",
+  "Modelllizenz"
+ ],
+ "在这台 Mac 上写歌": [
+  "Make songs on this Mac",
+  "Songs auf diesem Mac erstellen"
+ ],
+ "程序是 Apache 2.0 开源的；模型权重可以免费使用，但有自己的社区许可，不是完全开源。": [
+  "The program is open source under Apache 2.0. The model weights are free to use under their own community license, which is not a full open source license.",
+  "Das Programm ist Open Source (Apache 2.0). Die Modellgewichte sind kostenlos nutzbar, haben aber eine eigene Community-Lizenz und sind nicht vollständig Open Source."
+ ],
+ "可以商用。你和关联公司 12 个月总收入超过 50 万美元时，要在 30 天内通知 TimeDomain，并另外取得授权。": [
+  "Commercial use is allowed. If you and your affiliates earn more than USD 500,000 in total over 12 months, you must notify TimeDomain within 30 days and get a separate license.",
+  "Kommerzielle Nutzung ist erlaubt. Übersteigt der Gesamtumsatz von dir und verbundenen Unternehmen in 12 Monaten 500.000 USD, musst du TimeDomain innerhalb von 30 Tagen informieren und eine eigene Lizenz einholen."
+ ],
+ "没有本人事先同意，不能模仿真实歌手的声音、名字或形象；不能侵犯别人的词曲和录音。": [
+  "Do not imitate a real singer’s voice, name or likeness without their prior consent, and do not infringe other people’s songs or recordings.",
+  "Ahme Stimme, Namen oder Erscheinung echter Personen nicht ohne deren vorherige Zustimmung nach und verletze keine Rechte an fremden Songs oder Aufnahmen."
+ ],
+ "不能用这个模型或它生成的音乐训练其他 AI 模型。": [
+  "Do not use this model or its music to train other AI models.",
+  "Nutze weder das Modell noch seine Musik zum Trainieren anderer KI-Modelle."
+ ],
+ "生成的作品由你负责。公开发布时，建议注明是 AI 生成。": [
+  "You are responsible for what you make. When you publish it, we suggest saying that it was made with AI.",
+  "Du bist für deine Werke verantwortlich. Weise beim Veröffentlichen am besten darauf hin, dass sie mit KI erstellt wurden."
+ ],
+ "阅读完整许可和使用政策": [
+  "Read the full license and use policy",
+  "Vollständige Lizenz und Nutzungsrichtlinie lesen"
+ ],
+ "我已阅读并同意上述许可和使用政策": [
+  "I have read and accept this license and use policy",
+  "Ich habe Lizenz und Nutzungsrichtlinie gelesen und stimme zu"
+ ],
+ "程序和模型从官方发布页直接下载，约 11 GB。建议内存 16 GB 以上。": [
+  "The program and model come straight from their official release pages, about 11 GB. More than 16 GB of memory is recommended.",
+  "Programm und Modell kommen direkt von den offiziellen Seiten, ca. 11 GB. Mehr als 16 GB Arbeitsspeicher empfohlen."
+ ],
+ "同意并开始": [
+  "Accept and start",
+  "Zustimmen und starten"
+ ],
+ "同意并下载": [
+  "Accept and download",
+  "Zustimmen und laden"
+ ],
+ "暂停": [
+  "Pause",
+  "Pause"
+ ],
+ "播放": [
+  "Play",
+  "Abspielen"
+ ],
+ "打不开这个音乐文件": [
+  "This music file cannot be opened",
+  "Diese Musikdatei lässt sich nicht öffnen"
+ ],
+ "AI 生成": [
+  "Made with AI",
+  "Mit KI erstellt"
+ ],
+ "播放位置": [
+  "Playback position",
+  "Wiedergabeposition"
+ ],
+ "正在写歌": [
+  "Making a song",
+  "Song wird erstellt"
+ ],
+ "已生成 %@ 首": [
+  "%@ songs made",
+  "%@ Songs erstellt"
+ ],
+ "音乐": [
+  "Music",
+  "Musik"
+ ],
+ "用文字和歌词在本机写歌（ACE Music）": [
+  "Turn words and lyrics into songs on this Mac (ACE Music)",
+  "Aus Text wird auf diesem Mac ein Song (ACE Music)"
+ ],
+ "生成的音乐": [
+  "Music you made",
+  "Erstellte Musik"
+ ],
+ "我的技能": [
+  "My skills",
+  "Meine Skills"
+ ],
+ "添加技能": [
+  "Add skill",
+  "Skill hinzufügen"
+ ],
+ "AI 靠它判断什么时候用这个技能。": [
+  "The AI uses this to decide when the skill applies.",
+  "Daran erkennt die KI, wann der Skill passt."
+ ],
+ "简介": [
+  "Description",
+  "Beschreibung"
+ ],
+ "使用长期记忆": [
+  "Use long-term memory",
+  "Langzeitgedächtnis verwenden"
+ ],
+ "新对话会带上下面记住的内容。": [
+  "New chats include what is remembered below.",
+  "Neue Chats enthalten das unten Gemerkte."
+ ],
+ "修图模型": [
+  "Photo model",
+  "Fotomodell"
+ ],
+ "照片会缩小后发送给 %@ 识别。": [
+  "A smaller copy of the photo is sent to %@ for recognition.",
+  "Eine verkleinerte Kopie des Fotos wird zur Erkennung an %@ gesendet."
+ ],
+ "云端图片模型": [
+  "Cloud image models",
+  "Cloud-Bildmodelle"
+ ],
+ "连接 OpenAI、SiliconFlow 等有图片模型的服务商并获取模型列表后，可以在这里选用。": [
+  "Connect a provider with image models, such as OpenAI or SiliconFlow, and fetch its model list to choose one here.",
+  "Verbinde einen Anbieter mit Bildmodellen, etwa OpenAI oder SiliconFlow, und lade seine Modellliste, um hier zu wählen."
+ ],
+ "管理云端 API": [
+  "Manage cloud APIs",
+  "Cloud-APIs verwalten"
+ ],
+ "提示词会发送给服务商，并按服务商的价格计费。": [
+  "The prompt is sent to the provider, which charges its own price.",
+  "Der Prompt wird an den Anbieter gesendet, der nach eigenem Preis abrechnet."
+ ],
+ "模型没有返回内容，请换一个模型再试。": [
+  "The model returned nothing. Try another model.",
+  "Das Modell hat nichts geliefert. Versuche ein anderes."
+ ],
+ "换一个模型：本机的，或已连接的云端模型": [
+  "Change the model: one on this Mac or a connected cloud model",
+  "Modell wechseln: lokal oder aus einer verbundenen Cloud"
+ ],
+ "并行": [
+  "Parallel work",
+  "Parallelbetrieb"
+ ],
+ "同时运行的 Agent 数量": [
+  "Agents running at once",
+  "Gleichzeitig laufende Agents"
+ ],
+ "对话和 Bot 分别计算，超出的会排队。同一个工作区一次只运行一个任务。数量越多，内存和账号额度用得越快。": [
+  "Chats and Bots are counted separately. Extra ones wait in line. A workspace runs one task at a time. Higher numbers use memory and account quota faster.",
+  "Chats und Bots werden getrennt gezählt. Weitere warten in der Warteschlange. Ein Arbeitsbereich führt immer nur eine Aufgabe aus. Höhere Werte verbrauchen Speicher und Kontingent schneller."
+ ],
+ "等待工作区空闲": [
+  "Waiting for the workspace",
+  "Wartet auf den Arbeitsbereich"
+ ],
+ "排队中，下一个开始": [
+  "Queued, starts next",
+  "Wartend, startet als Nächstes"
+ ],
+ "排队中，前面还有 %lld 个": [
+  "Queued, %lld ahead",
+  "Wartend, %lld davor"
+ ],
+ "Claude Code、Codex 等 Agent 可以直接画图、生成视频和音乐、修照片、操作电脑。操作每个程序前会在对话里问你一次。改动从下一条消息起生效。": [
+  "Agents such as Claude Code and Codex can create images, video and music, edit photos and control your computer. They ask once in the conversation before using each app. Changes apply from the next message.",
+  "Agents wie Claude Code und Codex können Bilder, Videos und Musik erstellen, Fotos bearbeiten und den Computer bedienen. Vor der ersten Nutzung jeder App fragen sie einmal im Chat. Änderungen gelten ab der nächsten Nachricht."
+ ],
+ "使用 Orkyn 浏览器": [
+  "Use the Orkyn browser",
+  "Orkyn-Browser verwenden"
+ ],
+ "使用云端图片模型": [
+  "Use a cloud image model",
+  "Cloud-Bildmodell verwenden"
+ ],
+ "使用系统快捷键": [
+  "Use system shortcuts",
+  "Systemkurzbefehle verwenden"
+ ],
+ "允许这个对话使用会离开当前程序的快捷键，例如 %@。": [
+  "Allow this conversation to use shortcuts that leave the current app, such as %@.",
+  "Erlaubt diesem Chat Kurzbefehle, die die aktuelle App verlassen, zum Beispiel %@."
+ ],
+ "允许这个对话在 Orkyn 浏览器的网页里输入文字。": [
+  "Allow this conversation to type on web pages in the Orkyn browser.",
+  "Erlaubt diesem Chat, auf Webseiten im Orkyn-Browser Text einzugeben."
+ ],
+ "允许这个对话截取屏幕画面。截图会发送给这个 Agent 使用的模型。": [
+  "Allow this conversation to take screenshots. They are sent to the model this agent uses.",
+  "Erlaubt diesem Chat Bildschirmfotos. Sie werden an das Modell dieses Agents gesendet."
+ ],
+ "允许这个对话查看和操作「%@」：点击、输入和按键。按 Esc 可以随时停止。": [
+  "Allow this conversation to view and control “%@”: clicking, typing and pressing keys. Press Esc at any time to stop.",
+  "Erlaubt diesem Chat, „%@“ zu sehen und zu bedienen: klicken, tippen und Tasten drücken. Mit Esc jederzeit stoppen."
+ ],
+ "允许这个对话用 %@ 画图。费用按你的云端账号计算。": [
+  "Allow this conversation to create images with %@. Your cloud account is charged.",
+  "Erlaubt diesem Chat, Bilder mit %@ zu erstellen. Die Kosten trägt dein Cloud-Konto."
+ ],
+ "打开「操作电脑」功能。之后每个程序第一次使用时会再问你，按 Esc 可以随时停止。": [
+  "Turn on computer control. You are asked again the first time each app is used. Press Esc at any time to stop.",
+  "Computersteuerung einschalten. Bei der ersten Nutzung jeder App wirst du erneut gefragt. Mit Esc jederzeit stoppen."
+ ],
+ "操作": [
+  "Control",
+  "Bedienen"
+ ],
+ "操作「%@」": [
+  "Control “%@”",
+  "„%@“ bedienen"
+ ],
+ "查看屏幕": [
+  "View the screen",
+  "Bildschirm ansehen"
+ ],
+ "注意：这个程序能执行任意命令。": [
+  "Note: this app can run any command.",
+  "Hinweis: Diese App kann beliebige Befehle ausführen."
+ ],
+ "让对话里的 Agent 使用 Orkyn 工具": [
+  "Let agents in conversations use Orkyn’s tools",
+  "Agents in Chats dürfen Orkyn-Werkzeuge verwenden"
  ]
 }

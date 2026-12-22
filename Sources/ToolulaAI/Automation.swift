@@ -42,6 +42,9 @@ struct AutomationTask: Codable, Identifiable, Hashable {
     var lastRun: Date?
     var seen: [String] = []
 
+    /// Nothing to run yet. Such a task never starts.
+    var missingPrompt: Bool { prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var triggerText: String {
         switch kind {
         case .interval: return String(localized: "每 \(intervalMinutes) 分钟")
@@ -242,7 +245,7 @@ final class AutomationStore: ObservableObject {
             return
         }
         let now = Date()
-        for t in tasks where t.enabled {
+        for t in tasks where t.enabled && !t.missingPrompt {
             if t.kind == .folder, !t.folder.isEmpty {
                 let files = Self.listFiles(t.folder)
                 let new = files.filter { !t.seen.contains($0) }
@@ -261,7 +264,7 @@ final class AutomationStore: ObservableObject {
     }
 
     func run(_ id: UUID, extra: String = "") {
-        guard runningTask == nil, let t = tasks.first(where: { $0.id == id }) else { return }
+        guard runningTask == nil, let t = tasks.first(where: { $0.id == id }), !t.missingPrompt else { return }
         runningTask = id
         update(id) { $0.lastRun = Date() }
         Notifier.requestPermission()

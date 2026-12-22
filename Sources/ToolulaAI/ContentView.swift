@@ -12,7 +12,7 @@ struct ContentView: View {
                 photoActionBar.labelStyle(.iconOnly)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Divider().hidden().overlay(PelorusTheme.border)
+            FineRule()
             StudioWorkspace(hasHistory: !store.photos.isEmpty, historyWidth: 104, settingsWidth: 330) {
                 FilmstripView()
             } preview: {
@@ -53,19 +53,19 @@ struct ContentView: View {
             Button { openPanel(store) } label: {
                 Label("添加照片", systemImage: "plus")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.studioSoft)
             .help("添加照片或文件夹（也可以直接拖进窗口）")
 
             Spacer()
 
-            Toggle(isOn: Binding(get: { store.eraseMode }, set: { on in
-                store.eraseMode = on
-                if on { store.viewMode = .after }
-            })) {
-                Label("AI 消除", systemImage: "eraser")
+            Button {
+                store.eraseMode.toggle()
+                if store.eraseMode { store.viewMode = .after }
+            } label: {
+                Label("AI 消除", systemImage: "eraser").foregroundStyle(store.eraseMode ? PelorusTheme.accentText : store.current == nil ? PelorusTheme.tertiary : PelorusTheme.ink)
             }
-            .toggleStyle(.button)
+            .buttonStyle(.studioSoft)
+            .accessibilityAddTraits(store.eraseMode ? .isSelected : [])
             .controlSize(.small)
             .disabled(store.current == nil)
             .help("用笔刷涂掉路人、杂物、电线，AI 自动补上背景")
@@ -224,7 +224,7 @@ struct ViewerView: View {
 
     var body: some View {
         ZStack {
-            Color(white: 0.13)
+            PelorusTheme.stage
             if let item = store.current {
                 CompareView(item: item, mode: store.eraseMode ? .after : (holdOriginal ? .before : store.viewMode))
                     .padding(24)
@@ -241,7 +241,6 @@ struct ViewerView: View {
                 EmptyDropView()
             }
         }
-        .environment(\.colorScheme, .dark)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { e in
@@ -266,17 +265,15 @@ struct ViewModeBar: View {
                 let on = holdOriginal ? m == .before : store.viewMode == m
                 Button { store.viewMode = m } label: {
                     Text(label(m)).font(.caption).padding(.horizontal, 12).padding(.vertical, 4)
-                        .foregroundStyle(on ? Color.white : Color.white.opacity(0.7))
-                        .background(on ? Color.white.opacity(0.18) : .clear, in: Capsule())
+                        .foregroundStyle(on ? PelorusTheme.accentText : PelorusTheme.subtle)
+                        .background(on ? PelorusTheme.navSelected : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
-            Text("按住 \\ 看原图").font(.caption2).foregroundStyle(.white.opacity(0.45)).padding(.horizontal, 8)
+            Text("按住 \\ 看原图").font(.caption2).foregroundStyle(PelorusTheme.tertiary).padding(.horizontal, 8)
         }
-        .padding(4)
-        .background(Color(white: 0.22), in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.08)))
+        .floatingCapsule()
     }
 
     func label(_ m: ViewMode) -> LocalizedStringKey {
@@ -294,16 +291,19 @@ struct EmptyDropView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: "photo.on.rectangle.angled").font(.system(size: 44, weight: .light)).foregroundStyle(.white.opacity(0.55))
-            Text("把照片拖到这里开始修图").font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
-            Text("支持 RAW、JPEG、HEIC，也可以拖入整个文件夹").font(.callout).foregroundStyle(.white.opacity(0.55))
+            Image(systemName: "photo.on.rectangle.angled").font(.system(size: 26)).foregroundStyle(PelorusTheme.accentText)
+                .frame(width: 64, height: 64)
+                .background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 18))
+            Text("把照片拖到这里开始修图").font(TypeScale.title).foregroundStyle(PelorusTheme.ink)
+            Text("支持 RAW、JPEG、HEIC，也可以拖入整个文件夹").font(.callout).foregroundStyle(PelorusTheme.subtle)
             Button { openPanel(store) } label: { Text("选择照片…").padding(.horizontal, 12) }
                 .buttonStyle(.pelorusPrimary).controlSize(.large)
                 .padding(.top, 4)
         }
         .padding(40)
         .frame(maxWidth: 460)
-        .background(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6])))
+        .background(PelorusTheme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(PelorusTheme.borderStrong, style: StrokeStyle(lineWidth: 1.5, dash: [7, 6])))
     }
 }
 
@@ -441,7 +441,7 @@ struct EraseBar: View {
                 Slider(value: $store.eraseBrush, in: 0.006...0.08).frame(width: 110)
                     .help(Text("笔刷大小"))
                 Image(systemName: "circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
-                Divider().frame(height: 18)
+                PelorusTheme.border.frame(width: 1, height: 18)
                 Button { store.eraseStrokes = [] } label: { Image(systemName: "xmark.circle") }
                     .help(Text("清除笔迹")).accessibilityLabel(Text("清除笔迹")).disabled(store.eraseStrokes.isEmpty || store.erasing)
                 Button { store.undoErase() } label: { Image(systemName: "arrow.uturn.backward") }
@@ -453,8 +453,9 @@ struct EraseBar: View {
                 Button("完成") { store.eraseMode = false }.fixedSize()
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
-            .shadow(radius: 6)
+            .background(PelorusTheme.surfaceRaised, in: Capsule())
+            .overlay(Capsule().stroke(PelorusTheme.border))
+            .shadow(color: .black.opacity(0.1), radius: 10, y: 3)
         }
     }
 }
