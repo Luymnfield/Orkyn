@@ -5,12 +5,16 @@ import Darwin
 /// presentation data cross the database boundary, never reusable authorization rules.
 final class AgentPermissionChannel {
     private let sql: SQLiteDB
-    private let turn: String
+    private var turn: String
     let directory: String
     private let writer: FileHandle
     private var pending: [String: (allow: AgentJSON, deny: AgentJSON)] = [:]
     private var seen = Set<String>()
     private(set) var closed = false
+    /// The CLI outlives this turn, so finishing must not close its stdin.
+    private var keepsWriter = false
+    /// Claude starts another turn by itself when a background task ends.
+    var hasBackgroundTasks = false
     private var lastDecisionCheck = ProcessInfo.processInfo.systemUptime
 
     init(sql: SQLiteDB, turn: String, directory: String, writer: FileHandle) {
@@ -18,6 +22,14 @@ final class AgentPermissionChannel {
         self.turn = turn
         self.directory = directory
         self.writer = writer
+    }
+
+    func attach(turn: String, keepsWriter: Bool) {
+        self.turn = turn
+        self.keepsWriter = keepsWriter
+        closed = false
+        pending.removeAll()
+        seen.removeAll()
     }
 
     static func pretty(_ input: Any) throws -> String {
@@ -35,7 +47,7 @@ final class AgentPermissionChannel {
         closed = true
         pending.removeAll()
         try sql.run("DELETE FROM agent_reviews WHERE turn_id=?", [.text(turn)])
-        try writer.close()
+        if !keepsWriter { try writer.close() }
     }
 
     func withdraw(_ key: String) throws {

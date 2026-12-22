@@ -10298,5 +10298,57 @@
  "全部文件夹": [
   "All folders",
   "Alle Ordner"
+ ],
+ "软件更新": [
+  "Software Update",
+  "Softwareupdate"
+ ],
+ "检查更新…": [
+  "Check for Updates…",
+  "Nach Updates suchen…"
+ ],
+ "上次检查：%@": [
+  "Last checked: %@",
+  "Zuletzt geprüft: %@"
+ ],
+ "每天自动检查更新": [
+  "Check for updates daily",
+  "Täglich nach Updates suchen"
+ ],
+ "自动下载并在退出时安装": [
+  "Download automatically and install on quit",
+  "Automatisch laden und beim Beenden installieren"
+ ],
+ "更新来自 GitHub，安装前会验证签名。": [
+  "Orkyn verifies the signature of each update from GitHub before installation.",
+  "Orkyn prüft vor der Installation die Signatur jedes Updates von GitHub."
+ ],
+ "默认": [
+  "Default",
+  "Standard"
+ ],
+ "极高": [
+  "X-High",
+  "Sehr hoch"
+ ],
+ "最高": [
+  "Max",
+  "Max"
+ ],
+ "使用“%@”": [
+  "Use “%@”",
+  "„%@“ verwenden"
+ ],
+ "从下一轮开始生效，继续同一个会话。": [
+  "Applies from the next turn of the same session.",
+  "Gilt ab der nächsten Runde derselben Sitzung."
+ ],
+ "上一个命令行进程还没有退出，请稍后再试。": [
+  "The previous CLI process has not exited yet. Try again shortly.",
+  "Der vorherige CLI-Prozess wurde noch nicht beendet. Versuche es gleich noch einmal."
+ ],
+ "思考强度": [
+  "Effort",
+  "Aufwand"
  ]
 }

@@ -1136,7 +1136,7 @@ extension AppDelegate {
                 try? await Task.sleep(for: .seconds(0.5))
                 SelfTestKeys.post("cmd+,")
                 try? await Task.sleep(for: .seconds(1.5))
-                let app = (NSApp.delegate as? AppDelegate)?.app
+                let app = AppDelegate.current?.app
                 for page in SettingsPage.allCases {
                     app?.settingsPage = page
                     try? await Task.sleep(for: .seconds(1.2))

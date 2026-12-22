@@ -8,7 +8,10 @@ final class AgentController: ObservableObject {
     @Published private(set) var terminal: TerminalSession?
     @Published private(set) var stopping = false
     @Published var warning: String?
-    @Published var draft = ""
+    @Published var draft = "" {
+        didSet { if oldValue.isEmpty, !draft.isEmpty { warmUp() } }
+    }
+    private var host: Process?
     private let database: ToolulaDatabase
     private let directory: String
     private var observation: Task<Void, Never>?
@@ -20,7 +23,10 @@ final class AgentController: ObservableObject {
         get { session.requireApproval == true }
         set {
             guard !session.busy else { return }
-            do { session = try AgentRuntime(store: database).setConfirmation(newValue, for: session) }
+            do {
+                session = try AgentRuntime(store: database).setConfirmation(newValue, for: session)
+                AgentSignal.post(session.id)
+            }
             catch { warning = error.localizedDescription }
         }
     }
@@ -37,10 +43,27 @@ final class AgentController: ObservableObject {
 
     var installed: Bool { executable != nil }
 
-    func setModel(_ model: String?) {
+    func setModel(_ model: String?, effort: String? = nil) {
         guard !session.busy, terminal == nil else { return }
-        do { session = try AgentRuntime(store: database).setModel(model, for: session) }
-        catch { warning = error.localizedDescription }
+        do {
+            session = try AgentRuntime(store: database).setModel(model, effort: effort, for: session)
+            AgentSignal.post(session.id)
+            warmUp()
+        } catch { warning = error.localizedDescription }
+    }
+
+    /// Starts the CLI while the user is still typing, so the first message does not wait for it.
+    /// Failing is harmless: sending then starts the CLI as usual.
+    func warmUp() {
+        guard injectedExecutable == nil, installed, !session.busy, terminal == nil, !requireApproval,
+              host?.isRunning != true else { return }
+        host = try? AgentRuntime.launchHost(session)
+        if host != nil { AgentWorkspace.shared.warmed(session.id) }
+    }
+
+    /// Ends the idle helper. A turn that is still running finishes first.
+    func coolDown() {
+        if let host, host.isRunning { host.terminate() }
     }
 
     @discardableResult
@@ -68,7 +91,12 @@ final class AgentController: ObservableObject {
                     catch { warning = error.localizedDescription }
                 }
             } else {
-                session = try runtime.submit(session, prompt: prompt, requireApproval: requireApproval)
+                // The warm helper claims the turn at once. Another helper follows in case it is gone.
+                let warm = host?.isRunning == true
+                session = try runtime.submit(session, prompt: prompt, requireApproval: requireApproval, launch: {
+                    guard warm else { return try AgentRuntime.launchDrain() }
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 1) { try? AgentRuntime.launchDrain() }
+                })
             }
             draft = ""
             queued = !requireApproval
@@ -85,7 +113,9 @@ final class AgentController: ObservableObject {
         let tree = session.worktreeId
         let db = database
         let runtime = AgentRuntime(store: db)
+        let signal = AgentSignal(id, every: .milliseconds(250))
         observation = Task { [weak self] in
+            var ticks = signal.ticks.makeAsyncIterator()
             while !Task.isCancelled {
                 do {
                     let (current, status) = try await Task.detached(priority: .userInitiated) {
@@ -109,12 +139,13 @@ final class AgentController: ObservableObject {
                     if !current.busy {
                         self.stopping = false
                         self.observation = nil
+                        self.warmUp()
                         return
                     }
                 } catch {
                     self?.warning = error.localizedDescription
                 }
-                try? await Task.sleep(for: .milliseconds(250))
+                await ticks.next()
             }
         }
     }
@@ -123,6 +154,7 @@ final class AgentController: ObservableObject {
         observation?.cancel()
         observation = nil
         if terminal != nil { stop() }
+        coolDown()
     }
 
     func stop() {
@@ -143,6 +175,15 @@ final class AgentController: ObservableObject {
     func openTerminal() {
         guard let id = session.remoteID, let executable, !session.busy, terminal == nil, observation == nil else { return }
         warning = nil
+        if let host, host.isRunning {
+            // Two CLIs must not hold the same conversation.
+            coolDown()
+            Task {
+                for _ in 0..<150 where host.isRunning { try? await Task.sleep(for: .milliseconds(20)) }
+                if host.isRunning { warning = String(localized: "上一个命令行进程还没有退出，请稍后再试。") } else { openTerminal() }
+            }
+            return
+        }
         do {
             var environment = AgentProcess.environment
             if session.provider == .claude {
@@ -160,7 +201,7 @@ final class AgentController: ObservableObject {
             session = try AgentRuntime(store: database).reserveTerminal(session)
             let tty = try TerminalManager.shared.createSession(
                 worktreeId: session.worktreeId, workDir: directory, title: session.provider.name,
-                shell: executable, arguments: session.provider.terminalArguments(resuming: id, model: session.model),
+                shell: executable, arguments: session.provider.terminalArguments(resuming: id, model: session.model, effort: session.effort),
                 extraEnv: environment
             )
             terminal = tty
@@ -204,6 +245,15 @@ final class AgentWorkspace {
     static let shared = AgentWorkspace()
     private var controllers: [UUID: AgentController] = [:]
     private var pendingClose: [UUID: Task<Void, Never>] = [:]
+
+    private var warmOrder: [UUID] = []
+
+    /// Each idle CLI uses a few hundred megabytes. Keep only the most recent ones.
+    func warmed(_ id: UUID) {
+        warmOrder.removeAll { $0 == id }
+        warmOrder.append(id)
+        while warmOrder.count > 3 { controllers[warmOrder.removeFirst()]?.coolDown() }
+    }
 
     private var observedVersions: [UUID: Double] = [:]
     var openSessionIDs: [UUID] { Array(controllers.keys) }

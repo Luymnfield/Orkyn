@@ -1,14 +1,17 @@
 import Foundation
 
-/// One stdio server per native turn. Never retry a prompt on a different transport:
+/// One stdio server per conversation, serving one turn at a time. Never retry a prompt on a different transport:
 /// even a lost reply can follow an already-applied edit.
 final class AgentRPC {
     private let provider: NativeAgent
     private let channel: AgentPermissionChannel
-    private let prompt: String
-    private var session: UUID?
-    // Client request IDs correspond to initialize, open/load, and prompt/start.
+    private var prompt: String?
+    private(set) var session: UUID?
+    // initialize, open/load, then prompt/start for every turn.
     private var phase = 1
+    private var request = 0
+    /// The conversation is open and no prompt was sent yet.
+    var ready: Bool { phase == 3 && prompt == nil }
     private let startupDeadline = ProcessInfo.processInfo.systemUptime + 60
 
     func awaitHandshake(_ reader: FileHandle) throws {
@@ -27,13 +30,15 @@ final class AgentRPC {
     private var acpRequests: [String: String] = [:]
     private var acpCalls: [String: AgentJSON] = [:]
     private let model: String?
+    private let effort: String?
 
-    init(session: AgentSession, prompt: String, channel: AgentPermissionChannel) throws {
+    init(session: AgentSession, prompt: String?, channel: AgentPermissionChannel) throws {
         self.provider = session.provider
         self.session = session.remoteID
         self.prompt = prompt
         self.channel = channel
         model = session.model
+        effort = session.effort
         let info = ["name": "orkyn", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"]
         if provider == .codex {
             try send("initialize", ["clientInfo": info])
@@ -43,9 +48,35 @@ final class AgentRPC {
     }
 
     private func send(_ method: String, _ params: AgentJSON) throws {
-        var frame: AgentJSON = ["method": method, "id": phase, "params": params]
+        request += 1
+        var frame: AgentJSON = ["method": method, "id": request, "params": params]
         if provider == .gemini { frame["jsonrpc"] = "2.0" }
         try channel.send(frame)
+    }
+
+    /// Sends the next prompt on an open conversation. A turn never sees the previous one's IDs.
+    func begin(_ prompt: String) throws {
+        guard phase >= 3, session != nil else { throw AgentRunError.incomplete }
+        phase = 3
+        turn = nil
+        changes = [:]
+        acpRequests = [:]
+        acpCalls = [:]
+        self.prompt = prompt
+        try start()
+    }
+
+    private func start() throws {
+        guard let prompt, let id = session?.uuidString.lowercased() else { return }
+        let text = [["type": "text", "text": prompt]]
+        if provider == .codex {
+            var turn: AgentJSON = ["threadId": id, "input": text]
+            if let model { turn["model"] = model }
+            if let effort { turn["effort"] = effort }
+            try send("turn/start", turn)
+        } else {
+            try send("session/prompt", ["sessionId": id, "prompt": text])
+        }
     }
 
     private func complete(_ event: AgentEvent) throws -> [AgentEvent] {
@@ -54,7 +85,7 @@ final class AgentRPC {
     }
 
     private func response(_ frame: AgentJSON) throws -> [AgentEvent] {
-        guard frame["id"] as? Int == phase else { return [] }
+        guard frame["id"] as? Int == request else { return [] }
         if let error = frame["error"] as? AgentJSON {
             return try complete(.error(error["message"] as? String ?? "RPC error"))
         }
@@ -88,14 +119,7 @@ final class AgentRPC {
             }
             session = id
             phase = 3
-            let text = [["type": "text", "text": prompt]]
-            if provider == .codex {
-                var turn: AgentJSON = ["threadId": id.uuidString.lowercased(), "input": text]
-                if let model { turn["model"] = model }
-                try send("turn/start", turn)
-            } else {
-                try send("session/prompt", ["sessionId": id.uuidString.lowercased(), "prompt": text])
-            }
+            try start()
             return [.session(id)]
         case 3:
             if provider == .gemini {

@@ -489,6 +489,7 @@ struct ConversationView: View {
                             .padding(.vertical, 6)
                     }
                     TextEditor(text: $input)
+                        .onChange(of: input.isEmpty) { _, empty in if !empty { prepareCLI() } }
                         .font(.system(size: 14))
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: 50, maxHeight: 140)
@@ -571,6 +572,7 @@ struct ConversationView: View {
     private func setFolder(_ path: String) {
         chat.update(conversationId) { $0.workDir = path }
         chat.save()
+        prepareCLI()
     }
 
     @ViewBuilder
@@ -623,7 +625,7 @@ struct ConversationView: View {
             }
 
             Button { picking.toggle() } label: {
-                let shown = CLIChatModel.parse(conv.model) == nil ? currentModelName + " · " + reasonTitle : currentModelName
+                let shown = CLIChatModel.label(conv.model, effort: conv.effort) ?? currentModelName + " · " + reasonTitle
                 ComposerChip(icon: CLIChatModel.parse(conv.model).map { CLIChatModel.icon($0.provider) } ?? "cpu",
                              text: shown, maxWidth: compact ? 110 : 220)
             }
@@ -634,20 +636,36 @@ struct ConversationView: View {
                 ModelPickerPanel(selection: conv.model, reasoning: Binding(
                     get: { conv.reasoning },
                     set: { value in chat.update(conversationId) { $0.reasoning = value }; chat.save() }
-                ), pick: { id in
-                    chat.update(conversationId) { $0.model = id }
-                    chat.save()
-                    UserDefaults.standard.set(id, forKey: "chatPick")
-                    picking = false
+                ), effort: Binding(get: { conv.effort }, set: { setModel(conv.model, effort: $0) }), pick: { id in
+                    let levels = CLIChatModel.model(id)?.efforts ?? []
+                    setModel(id, effort: conv.effort.flatMap { levels.contains($0) ? $0 : nil })
+                    // The effort can still be set for a CLI model.
+                    if CLIChatModel.parse(id) == nil { picking = false }
                 }, manage: {
                     picking = false
-                    (NSApp.delegate as? AppDelegate)?.app?.openSettings(.cloud)
+                    AppDelegate.current?.app?.openSettings(.cloud)
                 })
             }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 4)
+    }
+
+    private func setModel(_ id: String, effort: String?) {
+        chat.update(conversationId) {
+            $0.model = id
+            $0.effort = effort
+        }
+        chat.save()
+        UserDefaults.standard.set(id, forKey: "chatPick")
+        UserDefaults.standard.set(effort, forKey: "chatEffort")
+        prepareCLI()
+    }
+
+    private func prepareCLI() {
+        guard let conv, CLIChatModel.parse(conv.model) != nil else { return }
+        CLIChatModel.prepare(conv.model, effort: conv.effort, directory: conv.workDir)
     }
 
     func sendNow() {
@@ -658,13 +676,13 @@ struct ConversationView: View {
                 docError = String(localized: "命令行助手暂时不能接收附件。请移除附件，或在提示里写上文件路径。")
                 return
             }
-            if let error = CLIChatModel.handOff(conv.model, prompt: t, directory: conv.workDir) {
+            if let error = CLIChatModel.handOff(conv.model, effort: conv.effort, prompt: t, directory: conv.workDir) {
                 docError = error
                 return
             }
             input = ""
             docError = nil
-            (NSApp.delegate as? AppDelegate)?.app?.section = .workspace
+            AppDelegate.current?.app?.section = .workspace
             return
         }
         chat.selected = conversationId

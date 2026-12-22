@@ -12,6 +12,9 @@ extension AgentPermissionChannel {
             try finish()
             return
         }
+        if type == "system", frame["subtype"] as? String == "background_tasks_changed" {
+            hasBackgroundTasks = !(frame["tasks"] as? [Any] ?? []).isEmpty
+        }
         guard type == "control_request" || type == "control_cancel_request" else { return }
         guard let key = frame["request_id"] as? String, !key.isEmpty, !key.utf8.contains(0) else {
             throw AgentRunError.incomplete

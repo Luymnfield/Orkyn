@@ -45,14 +45,14 @@ extension WorkbenchExperienceTests {
             for panel in ["resources", "market", "accounts", "remote", "pair", "models"] {
                 let market = panel == "market"
                 let initial = try? JSONDecoder().decode(ResourceRevision.self, from: Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent("example.json")))
-                let size = panel == "models" ? CGSize(width: 440, height: 367) : panel == "resources" ? CGSize(width: 940, height: 640) : panel == "accounts" ? CGSize(width: 1040, height: 660) : market ? CGSize(width: dark ? 900 : 720, height: dark ? 630 : 480)
+                let size = panel == "models" ? CGSize(width: 440, height: 403) : panel == "resources" ? CGSize(width: 940, height: 640) : panel == "accounts" ? CGSize(width: 1040, height: 660) : market ? CGSize(width: dark ? 900 : 720, height: dark ? 630 : 480)
                                   : CGSize(width: dark ? 660 : 570, height: dark ? 610 : 535)
                 let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless],
                                       backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
                 defer { window.close() }
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-                let content = panel == "models" ? AnyView(ModelPickerPanel(selection: CLIChatModel.id(.claude, "claude-opus-5-5"), reasoning: .constant("medium"), pick: { _ in }, manage: {})) : panel == "resources" ? AnyView(GitHubResourceCenter(initial: initial)) : panel == "accounts" ? AnyView(SettingsScreen(page: .codex).environmentObject(AppState())) : market ? AnyView(PluginMarketView()) : AnyView(RemoteView(initialPage: panel == "pair" ? 1 : 0).environmentObject(AppState()))
+                let content = panel == "models" ? AnyView(ModelPickerPanel(selection: CLIChatModel.id(.claude, "claude-opus-5-5"), reasoning: .constant("medium"), effort: .constant("high"), only: dark ? .claude : nil, pick: { _ in }, manage: {})) : panel == "resources" ? AnyView(GitHubResourceCenter(initial: initial)) : panel == "accounts" ? AnyView(SettingsScreen(page: .codex).environmentObject(AppState())) : market ? AnyView(PluginMarketView()) : AnyView(RemoteView(initialPage: panel == "pair" ? 1 : 0).environmentObject(AppState()))
                 let host = NSHostingView(rootView: content.environment(\.colorScheme, dark ? .dark : .light))
                 window.contentView = host
                 window.setContentSize(size)

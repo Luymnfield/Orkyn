@@ -6,7 +6,15 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var store: Store?
     var chat: ChatStore?
+    /// SwiftUI installs its own `NSApp.delegate` and forwards to this one, so casting that never works.
+    private(set) static weak var current: AppDelegate?
     var app: AppState?
+
+    override init() {
+        super.init()
+        Self.current = self
+    }
+
     var pending: [URL] = []
     var pendingLinks: [URL] = []
 
@@ -71,6 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task.detached(priority: .utility) { ProcessJanitor.cleanupOrphans() }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        AppUpdates.shared.start()
+        // Left behind if the app was killed before a warmed-up conversation was used.
+        try? CoreBridge.shared.database?.discardPreparedAgentSessions()
         // 后台常驻: 主窗口关掉后隐藏 Dock 图标, 留在菜单栏
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
             guard BackgroundMode.enabled, let w = note.object as? NSWindow, w.identifier?.rawValue.contains("main") == true else { return }
@@ -111,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
+            CLIChatModel.discardPrepared()
             AgentWorkspace.shared.detachAll()
             DaemonBridge.shared.stop()
             ComfyEngine.shared.stopOwned(); BuiltinEngine.shared.stop(); MLXEngine.shared.stop()
@@ -177,6 +189,7 @@ struct ToolulaAIApp: App {
             Image(systemName: automations.runningTask == nil ? "sparkles" : "sparkles.rectangle.stack")
         }
         .commands {
+            CommandGroup(after: .appInfo) { UpdateButton() }
             // 设置在主窗口里打开 (⌘,)
             CommandGroup(replacing: .appSettings) {
                 Button("设置…") { app.openSettings() }.keyboardShortcut(",")

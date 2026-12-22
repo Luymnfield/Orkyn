@@ -58,6 +58,8 @@ Orkyn is a native SwiftUI app for **macOS 14 or later on Apple Silicon** (M1 and
    ```
 4. The setup wizard guides you through choosing models. Local models need a lot of memory: 16 GB of RAM is the minimum, and 32 GB or more is recommended. Cloud providers need an API key.
 
+From version 1.8, Orkyn checks GitHub for updates once a day, verifies their signature and installs them when you quit. Change this in **Settings → General**. Upgrade earlier versions manually once.
+
 Optional:
 - [LM Studio](https://lmstudio.ai) or [Ollama](https://ollama.com) for local models.
 - ComfyUI for image generation.
@@ -72,6 +74,7 @@ Use a Swift 6.2 or newer toolchain on macOS. SwiftPM resolves the versions in `P
 ./build_app.sh --selftest  # self-test build -> build/selftest/Orkyn.app (adds --snapshot and other switches, see Sources/ToolulaAI/SelfTest.swift)
 scripts/install.sh         # install the release build to /Applications and re-register it
 scripts/make_dmg.sh        # package build/Orkyn.app as build/Orkyn-<version>.dmg
+scripts/make_appcast.sh    # sign the DMG and the update feed for a GitHub release
 ```
 
 The build is signed with a local certificate called "Toolula Local Signing", which is kept in the Keychain and is not part of this repository. A stable signature means that macOS permissions such as Accessibility survive rebuilds. If the certificate is missing, the app is signed ad hoc.
@@ -119,7 +122,8 @@ Open a project in **Code**. Choose **New coding session** and select **Claude Co
 - **Chat** displays the response and expandable command, file and tool activity. Stop interrupts the current turn. Check the worktree for partial changes before retrying.
 - **Terminal** becomes available between turns when the CLI supplies a session ID. Review any trust prompts in the terminal. Use `/exit` to return to Chat. Both modes resume the same ID. The Codex terminal requires a CLI with `resume --no-daemon` support so it can release the session when you exit. The local transcript marks the handoff and leaves terminal-only messages in the CLI’s history.
 - **Hand off** (the arrow in the session header) opens a new Codex, Claude Code or Gemini CLI session with a brief in the composer: the original request, the latest instruction, files the session edited, `git status` and the most recent progress, capped at 12,000 characters. Orkyn builds it locally without calling a model. Review or edit it before sending. The other CLI gets only this brief, not the original transcript.
-- Use the **model menu in the composer** to change models for the next turn. Choose the CLI default, a faster model (Claude `haiku`, Gemini `flash`), a larger model (`opus`, `pro`), a model from the local Codex cache or any name the CLI accepts. The conversation keeps its context.
+- Use the **model menu in the composer** to change the model and effort for the next turn. The list comes from the installed CLI, so it matches the models and effort levels of your account. Search to enter any other name the CLI accepts. The conversation keeps its context.
+- Orkyn starts the CLI when you begin typing and keeps it running between turns, so replies start about as fast as in the CLI itself. An idle CLI closes after 20 minutes, when you close the tab or when you quit. At most three stay open. **Confirm before running** starts it only after approval.
 - **Local sessions** appear automatically in the Code sidebar. Orkyn groups Claude Code and Codex sessions under the closest matching project, including subfolders and nested worktrees. Before you add a project, you can select a session to add its folder and continue working. Use **Search** to find sessions by title or folder.
 - Orkyn reads Claude Code conversations from `~/.claude/projects` and Codex threads from the system login and registered Codex identities. Selecting one imports prompts, replies and tool calls (not reasoning or tool output) and continues the same session with `--resume`, so the CLI keeps its full context. Codex threads continue in the identity whose home holds them. Long transcripts show the original request and the latest 400 entries. Orkyn never modifies Claude’s files. Selecting an imported session again picks up turns added in a terminal. Avoid running the same session in a terminal and Orkyn at the same time.
 - **Coding session history** reopens a conversation in the current worktree. Orkyn saves prompts, replies, tool excerpts and the session ID in `~/Toolula/Data/toolula-core.sqlite`. Closing a tab or quitting Orkyn leaves submitted Chat turns running in the bundled helper. Reopen the session from history or select a running task in the sidebar. Interactive terminals close on quit. Resuming requires the original CLI session to remain available. See the [Gemini CLI session guide](https://geminicli.com/docs/cli/session-management/) for its session controls.

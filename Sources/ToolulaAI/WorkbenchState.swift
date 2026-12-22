@@ -617,7 +617,7 @@ final class WorkbenchState: ObservableObject {
 
     func openNewChat(chat: ChatStore, inLeaf preferredLeaf: UUID? = nil) {
         guard let wt = selectedWorktree else { return }
-        var conv = Conversation(model: CLIChatModel.defaultChatModel)
+        var conv = Conversation(model: CLIChatModel.defaultChatModel, effort: CLIChatModel.defaultEffort)
         conv.workDir = wt.path
         conv.title = wt.displayName ?? wt.name
         chat.conversations.insert(conv, at: 0)

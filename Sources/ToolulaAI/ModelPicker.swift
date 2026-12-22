@@ -22,28 +22,51 @@ enum CLIChatModel {
     }
 
     @MainActor
-    static func options(_ provider: NativeAgent) -> [Option] {
-        let fallback = Option(id: id(provider, ""), name: String(localized: "CLI 默认"), detail: String(localized: "用命令行里设置的模型"))
-        switch provider {
-        case .claude:
-            return [fallback] + [("claude-opus-5-5", "Opus 5.5"), ("claude-sonnet-5-5", "Sonnet 5.5"),
-                                 ("claude-fable-5-2", "Fable 5.2"), ("claude-haiku-5-5", "Haiku 5.5")]
-                .map { Option(id: id(provider, $0.0), name: $0.1) }
-        case .codex:
-            return [fallback] + BotProfiles(layout: CoreBridge.shared.layout).models()
-                .map { Option(id: id(provider, $0.slug), name: $0.name, detail: $0.summary) }
-        case .gemini:
-            return [fallback, Option(id: id(provider, "pro"), name: "Gemini Pro"),
-                    Option(id: id(provider, "flash"), name: "Gemini Flash")]
-        }
+    static func models(_ provider: NativeAgent, profile: String? = nil) -> [AgentModel] {
+        AgentModels.shared.list(provider, profile: profile)
+    }
+
+    @MainActor
+    static func model(_ id: String, profile: String? = nil) -> AgentModel? {
+        guard let (provider, model) = parse(id) else { return nil }
+        return models(provider, profile: profile).first { $0.id == model || ($0.resolved != nil && $0.resolved == model) }
+    }
+
+    @MainActor
+    static func options(_ provider: NativeAgent, profile: String? = nil) -> [Option] {
+        let listed = models(provider, profile: profile)
+        let standard = listed.first { $0.id.isEmpty }
+        let fallback = Option(id: id(provider, ""), name: String(localized: "CLI 默认"),
+                              detail: standard?.summary ?? String(localized: "用命令行里设置的模型"))
+        return [fallback] + listed.filter { !$0.id.isEmpty }.map { Option(id: id(provider, $0.id), name: $0.name, detail: $0.summary) }
     }
 
     @MainActor
     static func name(_ id: String) -> String? {
         guard let (provider, model) = parse(id) else { return nil }
-        if model.isEmpty { return provider.name }
-        return options(provider).first { $0.id == id }?.name ?? model
+        return model.isEmpty ? provider.name : Self.model(id)?.name ?? model
     }
+
+    static func effortName(_ effort: String?) -> String {
+        switch effort {
+        case nil: return String(localized: "默认")
+        case "low": return String(localized: "低")
+        case "medium": return String(localized: "中")
+        case "high": return String(localized: "高")
+        case "xhigh": return String(localized: "极高")
+        case "max": return String(localized: "最高")
+        case "persistent": return String(localized: "持续")
+        case let other?: return other.capitalized
+        }
+    }
+
+    /// Model and effort on one line, for the composer.
+    @MainActor
+    static func label(_ id: String, effort: String?) -> String? {
+        name(id).map { effort == nil ? $0 : $0 + " · " + effortName(effort) }
+    }
+
+    static var defaultEffort: String? { UserDefaults.standard.string(forKey: "chatEffort") }
 
     static func icon(_ provider: NativeAgent) -> String {
         switch provider {
@@ -61,36 +84,82 @@ enum CLIChatModel {
         return ModelManager.shared.chatModel
     }
 
+    /// The conversation whose CLI is already starting for the Chat page.
+    @MainActor private static var standby: (provider: NativeAgent, tree: WorktreeRecord, session: UUID)?
+
+    @MainActor
+    private static func worktree(_ directory: String) -> WorktreeRecord? {
+        let path = URL(fileURLWithPath: directory).standardizedFileURL.path
+        return WorkbenchState.shared.worktrees.first { URL(fileURLWithPath: $0.path).standardizedFileURL.path == path }
+    }
+
+    /// Starts the CLI while the message is still being typed. Folders that are not in the sidebar yet are left alone.
+    @MainActor
+    static func prepare(_ id: String, effort: String?, directory: String) {
+        guard let (provider, model) = parse(id), let tree = worktree(directory), let db = CoreBridge.shared.database else {
+            return discardPrepared()
+        }
+        do {
+            if standby?.provider != provider || standby?.tree.id != tree.id {
+                discardPrepared()
+                var session = AgentSession(worktreeId: tree.id, provider: provider)
+                session.prepared = true
+                session.model = model.isEmpty ? nil : model
+                session.effort = effort
+                try db.saveAgentSession(session)
+                standby = (provider, tree, session.id)
+            }
+            guard let standby, let controller = try AgentWorkspace.shared.controller(id: standby.session, worktree: tree) else { return }
+            if (controller.session.model ?? "") != model || controller.session.effort != effort {
+                controller.setModel(model, effort: effort)
+            } else { controller.warmUp() }
+        } catch { discardPrepared() }
+    }
+
+    @MainActor
+    static func discardPrepared() {
+        guard let old = standby else { return }
+        standby = nil
+        AgentWorkspace.shared.close(old.session)
+        try? CoreBridge.shared.database?.discardPreparedAgentSessions()
+    }
+
     /// Runs the prompt in a Code page session for the chat's folder. Returns an error to show, if any.
     @MainActor
-    static func handOff(_ id: String, prompt: String, directory: String, start: Bool = true) -> String? {
+    static func handOff(_ id: String, effort: String? = nil, prompt: String, directory: String, start: Bool = true) -> String? {
         guard let (provider, model) = parse(id) else { return nil }
         guard provider.executable != nil else {
             return String(localized: "没有找到 \(provider.name) 命令行。请先安装并登录。")
         }
         let wb = WorkbenchState.shared
         let path = URL(fileURLWithPath: directory).standardizedFileURL.path
-        func match() -> WorktreeRecord? {
-            wb.worktrees.first { URL(fileURLWithPath: $0.path).standardizedFileURL.path == path }
-        }
-        if match() == nil {
+        if worktree(path) == nil {
             wb.addProject(path: path, kind: path == NSHomeDirectory() ? .folder : nil)
             if let error = wb.lastError { return error }
         }
-        guard let tree = match(), let db = CoreBridge.shared.database else {
+        guard let tree = worktree(path), let db = CoreBridge.shared.database else {
             return String(localized: "无法打开这个文件夹：\(path)")
         }
         wb.selectedWorktreeId = tree.id
         do {
-            var session = AgentSession(worktreeId: tree.id, provider: provider)
-            try db.saveAgentSession(session)
-            session = try AgentRuntime(store: db).setModel(model, for: session)
-            wb.openAgent(provider, id: session.id)
-            guard let controller = try AgentWorkspace.shared.controller(id: session.id, worktree: tree) else {
+            let session: UUID
+            if start, let ready = standby, ready.provider == provider, ready.tree.id == tree.id {
+                session = ready.session
+                standby = nil
+            } else {
+                let new = AgentSession(worktreeId: tree.id, provider: provider)
+                try db.saveAgentSession(new)
+                session = new.id
+            }
+            guard let controller = try AgentWorkspace.shared.controller(id: session, worktree: tree) else {
                 return String(localized: "无法打开会话。")
+            }
+            if (controller.session.model ?? "") != model || controller.session.effort != effort {
+                controller.setModel(model, effort: effort)
             }
             controller.draft = prompt
             if start { controller.send() }
+            wb.openAgent(provider, id: session)
             return controller.warning
         } catch {
             return error.localizedDescription
@@ -98,11 +167,56 @@ enum CLIChatModel {
     }
 }
 
+/// The CLI's own model list, kept from the last launch and refreshed when a picker opens.
+@MainActor
+final class AgentModels: ObservableObject {
+    static let shared = AgentModels()
+    @Published private var lists: [String: [AgentModel]]
+    private var refreshed: [String: Date] = [:]
+    private static let key = "agentModelLists"
+
+    private init() {
+        lists = UserDefaults.standard.data(forKey: Self.key)
+            .flatMap { try? JSONDecoder().decode([String: [AgentModel]].self, from: $0) } ?? [:]
+    }
+
+    private func id(_ provider: NativeAgent, _ profile: String?) -> String {
+        provider == .codex ? "codex/" + (profile ?? "default") : provider.rawValue
+    }
+
+    func list(_ provider: NativeAgent, profile: String? = nil) -> [AgentModel] { lists[id(provider, profile)] ?? [] }
+
+    func refresh(_ provider: NativeAgent, profile: String? = nil) {
+        let id = id(provider, profile)
+        guard Date().timeIntervalSince(refreshed[id] ?? .distantPast) > 300 else { return }
+        refreshed[id] = Date()
+        let layout = CoreBridge.shared.layout
+        Task {
+            let found = await Task.detached(priority: .userInitiated) {
+                let home = provider == .codex && profile != nil && profile != "default"
+                    ? try? BotProfiles(layout: layout).home(for: profile ?? "").path : nil
+                return try? AgentCatalog.fetch(provider, codexHome: home)
+            }.value
+            guard let found, !found.isEmpty else {
+                refreshed[id] = nil
+                return
+            }
+            lists[id] = found
+            UserDefaults.standard.set(try? JSONEncoder().encode(lists), forKey: Self.key)
+        }
+    }
+}
+
 /// Orca-style picker: search on top, sources on the left, models on the right, effort at the bottom.
 struct ModelPickerPanel: View {
     @ObservedObject var models = ModelManager.shared
+    @ObservedObject private var agents = AgentModels.shared
     let selection: String
     @Binding var reasoning: String
+    @Binding var effort: String?
+    /// Limits the panel to the CLI that owns the open conversation.
+    var only: NativeAgent?
+    var profile: String?
     let pick: (String) -> Void
     let manage: () -> Void
 
@@ -113,7 +227,6 @@ struct ModelPickerPanel: View {
     @State private var source: Source = .local
     @State private var query = ""
     @State private var installed: [NativeAgent] = []
-    @State private var cliOptions: [NativeAgent: [CLIChatModel.Option]] = [:]
     @FocusState private var searching: Bool
 
     private var apiNames: [String] {
@@ -122,7 +235,8 @@ struct ModelPickerPanel: View {
     }
 
     private var sources: [Source] {
-        [.local] + apiNames.map { .api($0) } + installed.map { .cli($0) }
+        if let only { return [.cli(only)] }
+        return [.local] + apiNames.map { .api($0) } + installed.map { .cli($0) }
     }
 
     private func title(_ source: Source) -> String {
@@ -155,7 +269,7 @@ struct ModelPickerPanel: View {
             return models.cloudModels.filter { $0.providerName == name }
                 .map { .init(id: $0.id, name: $0.remoteName, detail: $0.vision ? String(localized: "能看图") : "") }
         case .cli(let provider):
-            return cliOptions[provider] ?? []
+            return CLIChatModel.options(provider, profile: profile)
         }
     }
 
@@ -174,11 +288,12 @@ struct ModelPickerPanel: View {
                 TextField("搜索所有模型…", text: $query)
                     .textFieldStyle(.plain)
                     .focused($searching)
+                    .onSubmit { if let custom { pick(custom) } else if let first = rows.first, !query.isEmpty { pick(first.1.id) } }
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
-            Divider()
+            line
             HStack(spacing: 0) {
-                ScrollView {
+                if only == nil { ScrollView {
                     VStack(spacing: 4) {
                         ForEach(sources, id: \.self) { s in
                             Button {
@@ -194,13 +309,13 @@ struct ModelPickerPanel: View {
                                     )
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).focusEffectDisabled()
                             .help(Text(verbatim: title(s)))
                             .accessibilityLabel(Text(verbatim: title(s)))
                         }
                     }.padding(6)
                 }.frame(width: 46)
-                Divider()
+                PelorusTheme.border.frame(width: 1) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         if query.isEmpty {
@@ -211,7 +326,10 @@ struct ModelPickerPanel: View {
                         ForEach(rows, id: \.1.id) { s, option in
                             row(option, source: s)
                         }
-                        if rows.isEmpty {
+                        if let custom {
+                            row(.init(id: custom, name: String(format: String(localized: "使用“%@”"), CLIChatModel.parse(custom)?.model ?? "")),
+                                source: source)
+                        } else if rows.isEmpty {
                             Text(source == .local && query.isEmpty ? "本机还没有对话模型" : "没有匹配的模型")
                                 .font(.callout).foregroundStyle(.secondary)
                                 .padding(12)
@@ -220,20 +338,68 @@ struct ModelPickerPanel: View {
                 }
             }
             .frame(height: 300)
-            Divider()
+            line
+            if let levels { effortRow(levels) }
             footer
         }
         .frame(width: 440)
+        .background(PelorusTheme.surface.padding(-40))
         .onAppear {
             if let (provider, _) = CLIChatModel.parse(selection) {
                 source = .cli(provider)
             } else if let m = models.model(selection), m.isCloud {
                 source = .api(m.providerName)
             }
-            searching = true
             installed = NativeAgent.allCases.filter { $0.executable != nil }
-            for provider in installed { cliOptions[provider] = CLIChatModel.options(provider) }
+            for provider in installed where only == nil || only == provider { agents.refresh(provider, profile: profile) }
+            // A popover hands focus to its first button while it opens.
+            DispatchQueue.main.async { searching = true }
         }
+    }
+
+    private var line: some View { PelorusTheme.border.frame(height: 1) }
+
+    /// Any model name the CLI accepts can be typed.
+    private var custom: String? {
+        let name = query.trimmingCharacters(in: .whitespaces)
+        guard case .cli(let provider) = source, !name.isEmpty, rows.isEmpty, !name.hasPrefix("-") else { return nil }
+        return CLIChatModel.id(provider, name)
+    }
+
+    /// Levels the selected CLI model supports.
+    private var levels: [String]? {
+        guard CLIChatModel.parse(selection) != nil, let model = CLIChatModel.model(selection, profile: profile) else { return nil }
+        return model.efforts.isEmpty ? nil : model.efforts
+    }
+
+    private func effortRow(_ levels: [String]) -> some View {
+        HStack(spacing: 8) {
+            Text("思考强度").font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 2) {
+                ForEach([nil] + levels.map(Optional.some), id: \.self) { level in
+                    Button { effort = level } label: {
+                        Text(verbatim: CLIChatModel.effortName(level))
+                            .font(.caption.weight(level == effort ? .semibold : .regular))
+                            .foregroundStyle(level == effort ? PelorusTheme.accentText : PelorusTheme.ink)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity).padding(.vertical, 5)
+                            .background(level == effort ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 6))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).focusEffectDisabled()
+                    .accessibilityAddTraits(level == effort ? .isSelected : [])
+                }
+            }
+            .padding(2).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 12).padding(.top, 9)
+    }
+
+    private func isSelected(_ id: String) -> Bool {
+        if id == selection { return true }
+        guard let chosen = CLIChatModel.model(selection, profile: profile), let (provider, name) = CLIChatModel.parse(id) else { return false }
+        return CLIChatModel.parse(selection)?.provider == provider && chosen.id == name
     }
 
     private func row(_ option: CLIChatModel.Option, source s: Source) -> some View {
@@ -247,12 +413,12 @@ struct ModelPickerPanel: View {
                     }
                 }
                 Spacer()
-                if option.id == selection {
+                if isSelected(option.id) {
                     Image(systemName: "checkmark").font(.caption.weight(.semibold))
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(option.id == selection ? PelorusTheme.ink.opacity(0.06) : .clear)
+            .background(isSelected(option.id) ? PelorusTheme.ink.opacity(0.06) : .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -262,7 +428,7 @@ struct ModelPickerPanel: View {
     private var footer: some View {
         HStack(spacing: 10) {
             if let (provider, _) = CLIChatModel.parse(selection) {
-                Text("用本机 \(provider.name) 的登录。发送后在代码页打开会话。")
+                Text(only == nil ? "用本机 \(provider.name) 的登录。发送后在代码页打开会话。" : "从下一轮开始生效，继续同一个会话。")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -276,8 +442,10 @@ struct ModelPickerPanel: View {
                 .pickerStyle(.segmented).labelsHidden().frame(width: 180)
             }
             Spacer()
-            Button("添加 API…", action: manage)
-                .buttonStyle(.link).font(.caption)
+            if only == nil {
+                Button("添加 API…", action: manage)
+                    .buttonStyle(.link).font(.caption)
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
     }

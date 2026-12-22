@@ -1149,6 +1149,33 @@ private enum ToolulaCLI {
                 }
             }
             dispatchMain()
+        case "agent-host":
+            guard let id = UUID(uuidString: try args.requireOption("session")) else { throw CLIError("Invalid session UUID.") }
+            let tree = try args.requireOption("worktree")
+            signal(SIGHUP, SIG_IGN)
+            signal(SIGTERM, SIG_IGN)
+            let leave = AgentHostExit()
+            let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global())
+            source.setEventHandler {
+                leave.request()
+                AgentSignal.post(id)
+            }
+            source.resume()
+            Task.detached {
+                do {
+                    let agents = AgentRuntime(store: db)
+                    try await agents.host(id, worktree: tree, retired: { leave.requested || getppid() == 1 }) {
+                        try db.syncFleetSessions()
+                        try agents.resumeQueue()
+                        if try runtime.hasQueuedWork() { try BotRuntime.launchWorker() }
+                    }
+                    Foundation.exit(0)
+                } catch {
+                    FileHandle.standardError.write(Data(error.localizedDescription.utf8))
+                    Foundation.exit(1)
+                }
+            }
+            withExtendedLifetime(source) { dispatchMain() }
         case "agent-submit":
             guard args.options["require-approval"] == nil else { throw CLIError("Use --require-approval without a value.") }
             guard let provider = NativeAgent(rawValue: try args.requireOption("provider")) else {
@@ -1169,7 +1196,7 @@ private enum ToolulaCLI {
                 if try db.agentSession(id: conversation.id, worktreeId: tree.id) == nil {
                     try db.saveAgentSession(conversation)
                 }
-                conversation = try AgentRuntime(store: db).setModel(model, for: conversation)
+                conversation = try AgentRuntime(store: db).setModel(model, effort: args.options["effort"], for: conversation)
             }
             let session = try AgentRuntime(store: db).submit(conversation, prompt: prompt,
                 requireApproval: args.flags.contains("require-approval") ? true : nil)
@@ -1487,7 +1514,7 @@ private enum ToolulaCLI {
           account list|login NAME|use NAME|logout NAME|claude-status    Codex Bot profiles and Claude status line
           plugin list|install|inspect|enable|disable|rm|call|usage
                                                Install and run trusted Orkyn plugins
-          runtime agent-submit --provider claude|codex|gemini --worktree <selector> [--session <uuid>] [--prompt <text>] [--model <name>] [--require-approval]
+          runtime agent-submit --provider claude|codex|gemini --worktree <selector> [--session <uuid>] [--prompt <text>] [--model <name>] [--effort <level>] [--require-approval]
           runtime agent-requests
           runtime agent-approve|agent-reject --request <uuid>
           runtime agent-status [--session <uuid>]
@@ -1588,3 +1615,11 @@ private struct AgentContextSchema: Encodable {
 }
 
 ToolulaCLI.main()
+
+/// Set from a signal handler queue and read by the host loop.
+private final class AgentHostExit: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var requested: Bool { lock.withLock { value } }
+    func request() { lock.withLock { value = true } }
+}

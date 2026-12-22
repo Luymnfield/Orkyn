@@ -1554,5 +1554,18 @@
  "玫瑰红": "Rosa",
  "陶土橙": "Argila",
  "石墨灰": "Grafite",
- "全部文件夹": "Todas as pastas"
+ "全部文件夹": "Todas as pastas",
+ "软件更新": "Atualização de software",
+ "检查更新…": "Buscar atualizações…",
+ "上次检查：%@": "Última verificação: %@",
+ "每天自动检查更新": "Verificar atualizações diariamente",
+ "自动下载并在退出时安装": "Baixar automaticamente e instalar ao sair",
+ "更新来自 GitHub，安装前会验证签名。": "O Orkyn verifica a assinatura de cada atualização do GitHub antes de instalar.",
+ "默认": "Padrão",
+ "极高": "Muito alto",
+ "最高": "Máx.",
+ "使用“%@”": "Usar “%@”",
+ "从下一轮开始生效，继续同一个会话。": "Vale a partir do próximo turno da mesma sessão.",
+ "上一个命令行进程还没有退出，请稍后再试。": "O processo anterior da CLI ainda não terminou. Tente novamente em instantes.",
+ "思考强度": "Esforço"
 }

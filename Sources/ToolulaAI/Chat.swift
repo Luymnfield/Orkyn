@@ -33,6 +33,7 @@ struct Conversation: Codable, Identifiable, Hashable {
     var agent = true                // 允许使用工具
     var autoApprove = false         // 本对话自动允许命令
     var reasoning = "none"          // none / low / medium / high
+    var effort: String?             // 命令行助手的强度, nil = 用 CLI 的设置
     var workDir: String = NSHomeDirectory()
     var created = Date()
     var updated = Date()
@@ -286,7 +287,7 @@ final class ChatStore: ObservableObject {
             selected = empty.id
             return empty.id
         }
-        let c = Conversation(model: CLIChatModel.defaultChatModel)
+        let c = Conversation(model: CLIChatModel.defaultChatModel, effort: CLIChatModel.defaultEffort)
         conversations.insert(c, at: 0)
         selected = c.id
         save()

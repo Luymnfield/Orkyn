@@ -12,6 +12,7 @@ struct GeneralSettings: View {
             PreferenceGroup("语言", "globe") {
                 LanguagePicker()
             }
+            UpdatePreferences()
             PreferenceGroup("助手", "checkmark.shield") {
                 PreferenceSwitch("做完会改动文件的任务后，自动核查结果",
                                  detail: "只读助手会先核查结果，发现问题时让执行助手修正。每个任务约多用 10–20 秒。", isOn: $verify)

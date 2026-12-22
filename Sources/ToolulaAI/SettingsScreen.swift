@@ -90,7 +90,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     /// Extra words the sidebar search matches, in both Chinese and English.
     private var keywords: String {
         switch self {
-        case .general: return "语言 language 启动 登录 login 后台 background 向导 wizard 核查 verify"
+        case .general: return "语言 language 启动 登录 login 后台 background 向导 wizard 核查 verify 更新 版本 update version upgrade sparkle"
         case .appearance: return "主题 theme 深色 dark 浅色 light 插件 plugin 市场 market 资源"
         case .shortcuts: return "快捷键 hotkey shortcut 小窗 翻译 改写"
         case .privacy: return "存储 storage 备份 backup 缓存 cache 删除 delete 聚焦 spotlight"

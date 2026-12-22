@@ -693,7 +693,7 @@ extension BotRuntime {
         try launchHelper(action: "drain")
     }
 
-    static func launchHelper(action: String) throws -> Process {
+    static func launchHelper(action: String, options: [String] = []) throws -> Process {
         guard let executable = Bundle.main.executableURL else { throw Failure("No executable URL.") }
         let helper = executable.deletingLastPathComponent().appendingPathComponent("toolula")
         guard FileManager.default.isExecutableFile(atPath: helper.path) else {
@@ -701,7 +701,7 @@ extension BotRuntime {
         }
         let process = Process()
         process.executableURL = helper
-        process.arguments = ["runtime", action]
+        process.arguments = ["runtime", action] + options
         process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice

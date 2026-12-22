@@ -4,8 +4,8 @@
 #   ./build_app.sh --selftest  自测版 (带 --snapshot 等自测开关) -> build/selftest/Orkyn.app
 set -e
 cd "$(dirname "$0")"
-APP_VERSION=1.7.2
-BUILD_NUMBER=10
+APP_VERSION=1.8
+BUILD_NUMBER=11
 SELFTEST=0
 [[ "$1" == "--selftest" ]] && SELFTEST=1
 if (( SELFTEST )); then
@@ -22,6 +22,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Orkyn"
 cp "$(dirname "$BIN")/toolula" "$APP/Contents/MacOS/toolula"
 cp NOTICE LICENSE "$APP/Contents/Resources/"
+SCRATCH=.build; (( SELFTEST )) && SCRATCH=.build-selftest
+SPARKLE_DIRS=("$SCRATCH"/artifacts/*/Sparkle(N/))
+(( ${#SPARKLE_DIRS} == 1 )) || { echo "Expected one Sparkle artifact in $SCRATCH"; exit 1; }
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$SPARKLE_DIRS[1]/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+cp "$SPARKLE_DIRS[1]/LICENSE" "$APP/Contents/Resources/Sparkle-LICENSE.txt"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/pelorus_icon.png "$APP/Contents/Resources/pelorus_icon.png"
 LR_PLUGIN_DIR="${LR_PLUGIN_DIR:-../AIPhotoEdit.lrplugin}"
@@ -53,6 +59,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$APP_VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
+  <key>SUFeedURL</key><string>https://github.com/Luymnfield/ToolulaAI/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>r2isO/KwSSznuRhicFgu+nPbq2FSvJASGpHh0suHldg=</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>86400</integer>
+  <key>SUAutomaticallyUpdate</key><true/>
+  <key>SUEnableSystemProfiling</key><false/>
+  <key>SUVerifyUpdateBeforeExtraction</key><true/>
+  <key>SURequireSignedFeed</key><true/>
+  <key>SURequireFeedBundleIdentifier</key><true/>
+  <key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
+  <key>SUAllowsKeyRotationBeforeExtraction</key><false/>
+  <key>SUAllowsPackageUpdates</key><false/>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -152,7 +170,6 @@ ru|Кратко с Orkyn|Изменить в Orkyn|Создать видео в 
 SERVICES
 # 快捷指令动作的元数据 (AppIntents): swift build 已经导出了编译器的常量信息 (.swiftconstvalues), 用它生成 Metadata.appintents
 INT=.build/intents; mkdir -p $INT
-SCRATCH=.build; (( SELFTEST )) && SCRATCH=.build-selftest
 CV=$(find $SCRATCH -name 'ToolulaAI*.swiftconstvalues' -newer Sources/ToolulaAI/Intents.swift 2>/dev/null | head -1)
 [[ -z "$CV" ]] && CV=$(find $SCRATCH -name 'ToolulaAI*.swiftconstvalues' 2>/dev/null | head -1)
 if [[ -n "$CV" ]]; then

@@ -140,8 +140,8 @@ private struct AgentConversation: View {
     let worktree: WorktreeRecord
     @ObservedObject var workbench: WorkbenchState
     @State private var confirmExit = false
-    @State private var customModel: String?
-    @State private var codexModels: [CodexModel] = []
+    @State private var picking = false
+    @ObservedObject private var agents = AgentModels.shared
     @FocusState private var focused: Bool
     private var provider: NativeAgent { model.session.provider }
 
@@ -251,40 +251,31 @@ private struct AgentConversation: View {
         .overlay(alignment: .bottom) { PelorusTheme.border.frame(height: 1) }
     }
 
-    /// Cheap for routine work, strong for hard problems. Applies from the next turn of the same session.
+    /// The CLI's own models and effort levels. Applies from the next turn of the same session.
     private var modelMenu: some View {
-        Menu {
-            Button("CLI 默认模型") { model.setModel(nil) }
-            if let tiers = provider.modelTiers {
-                Button(String(format: String(localized: "省钱：%@"), tiers.economy)) { model.setModel(tiers.economy) }
-                Button(String(format: String(localized: "强力：%@"), tiers.strong)) { model.setModel(tiers.strong) }
-            }
-            ForEach(codexModels) { item in
-                Button(item.summary.isEmpty ? item.name : item.name + " · " + item.summary) { model.setModel(item.slug) }
-            }
-            Divider()
-            Button("其他模型…") { customModel = model.session.model ?? "" }
-        } label: {
-            HStack(spacing: 3) {
+        let session = model.session
+        let selection = CLIChatModel.id(provider, session.model ?? "")
+        let name = session.model == nil ? String(localized: "默认模型")
+            : CLIChatModel.model(selection, profile: session.codexProfile)?.name ?? session.model ?? ""
+        return Button { picking.toggle() } label: {
+            HStack(spacing: 4) {
                 Image(systemName: "slider.horizontal.3")
-                Text(verbatim: model.session.model ?? String(localized: "默认模型")).frame(maxWidth: 110).truncationMode(.tail)
-            }
+                Text(verbatim: session.effort == nil ? name : name + " · " + CLIChatModel.effortName(session.effort))
+                    .frame(maxWidth: 200).truncationMode(.tail)
+                Image(systemName: "chevron.down").font(.caption2)
+            }.contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .buttonStyle(.plain).fixedSize()
         .foregroundStyle(PelorusTheme.accentText)
-        .disabled(model.session.busy || model.terminal != nil)
+        .disabled(session.busy || model.terminal != nil)
         .help(Text("为这个会话选择模型，从下一轮开始生效，继续同一个会话。"))
-        .onAppear {
-            guard provider == .codex else { return }
-            let profile = model.session.codexProfile ?? "default"
-            codexModels = BotProfiles(layout: CoreBridge.shared.layout).models(for: profile)
-        }
-        .alert("其他模型", isPresented: Binding(get: { customModel != nil }, set: { if !$0 { customModel = nil } })) {
-            TextField("模型名称", text: Binding(get: { customModel ?? "" }, set: { customModel = $0 }))
-            Button("使用") { model.setModel(customModel); customModel = nil }
-            Button("取消", role: .cancel) { customModel = nil }
-        } message: {
-            Text("输入 CLI 支持的模型名称。留空则使用 CLI 默认模型。")
+        .popover(isPresented: $picking, arrowEdge: .top) {
+            ModelPickerPanel(selection: selection, reasoning: .constant("none"),
+                             effort: Binding(get: { model.session.effort }, set: { model.setModel(model.session.model, effort: $0) }),
+                             only: provider, profile: session.codexProfile, pick: { id in
+                let levels = CLIChatModel.model(id, profile: session.codexProfile)?.efforts ?? []
+                model.setModel(CLIChatModel.parse(id)?.model, effort: model.session.effort.flatMap { levels.contains($0) ? $0 : nil })
+            }, manage: {})
         }
     }
 
@@ -314,6 +305,13 @@ private struct AgentConversation: View {
                     ForEach(model.session.entries) { entry in
                         AgentEntryView(entry: entry, name: provider.name, busy: model.session.busy,
                                        open: { workbench.openAgent($0, id: $1) })
+                            .equatable()
+                    }
+                    if model.session.busy, !model.awaitingApproval, !model.waitingCredit, model.session.entries.last?.kind != .assistant {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.mini)
+                            Text(model.stopping ? "正在停止…" : "思考中…")
+                        }.font(.callout).foregroundStyle(PelorusTheme.subtle)
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
@@ -424,7 +422,13 @@ enum AgentTranscript {
     }
 }
 
-private struct AgentEntryView: View {
+private struct AgentEntryView: View, Equatable {
+    /// While an answer streams, only its own entry changes.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.entry.id == b.entry.id && a.busy == b.busy && a.name == b.name && a.entry.succeeded == b.entry.succeeded
+            && a.entry.text == b.entry.text && a.entry.detail == b.entry.detail
+    }
+
     let entry: AgentEntry
     let name: String
     let busy: Bool

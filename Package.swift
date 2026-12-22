@@ -13,6 +13,11 @@ let package = Package(
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6")
     ],
     targets: [
+        .binaryTarget(
+            name: "Sparkle",
+            url: "https://github.com/sparkle-project/Sparkle/releases/download/2.11.0/Sparkle-for-Swift-Package-Manager.zip",
+            checksum: "f5328479d1cc4474e22ee872b4bba05f1db736490aedf9edfa50cf07f98a6c15"
+        ),
         .target(
             name: "ToolulaCore",
             dependencies: ["SwiftTerm"],
@@ -26,9 +31,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "ToolulaAI",
-            dependencies: ["ToolulaCore", "SwiftTerm"],
+            dependencies: ["ToolulaCore", "SwiftTerm", "Sparkle"],
             path: "Sources/ToolulaAI",
             linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
                 .linkedFramework("AVKit"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("WebKit"),
