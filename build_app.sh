@@ -59,7 +59,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$APP_VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
-  <key>SUFeedURL</key><string>https://github.com/Luymnfield/ToolulaAI/releases/latest/download/appcast.xml</string>
+  <key>SUFeedURL</key><string>https://github.com/Luymnfield/Orkyn/releases/latest/download/appcast.xml</string>
   <key>SUPublicEDKey</key><string>r2isO/KwSSznuRhicFgu+nPbq2FSvJASGpHh0suHldg=</string>
   <key>SUEnableAutomaticChecks</key><true/>
   <key>SUScheduledCheckInterval</key><integer>86400</integer>

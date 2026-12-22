@@ -174,7 +174,7 @@ struct StudioSelect<Value: Hashable>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title)
+            Text(title).lineLimit(1).layoutPriority(1)
             Spacer(minLength: 8)
             Menu {
                 Picker(title, selection: $selection) {
@@ -190,7 +190,7 @@ struct StudioSelect<Value: Hashable>: View {
                 .background(PelorusTheme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(RoundedRectangle(cornerRadius: 8))
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(Text(title))
         }
     }

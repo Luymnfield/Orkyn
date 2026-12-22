@@ -15,5 +15,5 @@ mkdir -p "$OUT"
 cp "$DMG" "$OUT/"
 [[ -n "$1" ]] && cp "$1" "$OUT/Orkyn-$VER.md"
 $BIN[1]/generate_appcast --account $ACCOUNT --embed-release-notes \
-  --download-url-prefix "https://github.com/Luymnfield/ToolulaAI/releases/download/v$VER/" "$OUT"
+  --download-url-prefix "https://github.com/Luymnfield/Orkyn/releases/download/v$VER/" "$OUT"
 echo "built: $OUT/appcast.xml"

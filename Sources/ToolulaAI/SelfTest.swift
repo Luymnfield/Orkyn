@@ -394,6 +394,18 @@ extension AppDelegate {
                 }
                 app.showRequests = true
             }
+            // README pictures: the newest saved session of an isolated test home.
+            if args.contains("--open-latest-agent"),
+               !(ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"] ?? "").isEmpty {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = args.contains("--with-inspector")
+                if let tree = wb.worktrees.first(where: { $0.path.hasSuffix("/PhotoShelf") }) {
+                    wb.selectedWorktreeId = tree.id
+                    if let item = try? CoreBridge.shared.database?.agentHistory(worktreeId: tree.id).first { wb.openAgent(item.provider, id: item.id) }
+                }
+            }
             if args.contains("--demo-workbench") {
                 app.section = .workspace
                 let wb = WorkbenchState.shared

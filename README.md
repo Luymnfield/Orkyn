@@ -8,13 +8,15 @@ Orkyn was previously named Pelorus and Toolula Core. The CLI remains `toolula`. 
 
 Orkyn is a native SwiftUI app for **macOS 14 or later on Apple Silicon** (M1 and newer). Its interface is available in English, Simplified and Traditional Chinese, Japanese, Korean, German, French, Spanish, Portuguese and Russian.
 
-![Orkyn 1.7 coding workspace with an example conversation](docs/screenshots/workspace.png)
+![Orkyn 1.9 coding workspace with an example conversation](docs/screenshots/workspace.png)
 
-| Photo editing | Video |
+| Tools | Photo editing |
 |---|---|
-| ![Photo editing](docs/screenshots/photo.png) | ![Video generation](docs/screenshots/video.png) |
+| ![Tools](docs/screenshots/home.png) | ![Photo editing with the original and the edit side by side](docs/screenshots/photo.png) |
 
-![Models](docs/screenshots/models.png)
+| Video | Models |
+|---|---|
+| ![Video generation](docs/screenshots/video.png) | ![Cloud model providers](docs/screenshots/models.png) |
 
 ## Features
 
