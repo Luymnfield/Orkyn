@@ -11338,5 +11338,37 @@
  "智能体和 Bot 工作时，电脑不会自动睡眠，屏幕仍会关闭。对话等你批准时不会阻止睡眠。合上笔记本的盖子仍会睡眠。": [
   "Your Mac does not go to sleep by itself while agents and Bots work. The display still turns off. A conversation waiting for your approval does not keep it awake. Closing a laptop’s lid still puts it to sleep.",
   "Dein Mac schläft nicht von selbst ein, während Agenten und Bots arbeiten. Das Display schaltet sich weiterhin aus. Wartet eine Unterhaltung auf deine Freigabe, bleibt der Mac nicht wach. Beim Schließen des Deckels schläft er weiterhin."
+ ],
+ "粘贴的图片": [
+  "Pasted picture",
+  "Eingefügtes Bild"
+ ],
+ "拖入的图片": [
+  "Dropped picture",
+  "Abgelegtes Bild"
+ ],
+ "此智能体看不到图片，只会收到文件路径。": [
+  "This agent cannot see pictures. It only gets the file path.",
+  "Dieser Agent kann keine Bilder sehen. Er erhält nur den Dateipfad."
+ ],
+ "↑↓ 选择    ↩ 引用    esc 关闭": [
+  "↑↓ Select    ↩ Reference    esc Close",
+  "↑↓ Auswählen    ↩ Verweisen    esc Schließen"
+ ],
+ "引用文件": [
+  "Reference a file",
+  "Auf Datei verweisen"
+ ],
+ "一条消息最多附 %@ 张图片。": [
+  "A message can have up to %@ pictures.",
+  "Eine Nachricht kann höchstens %@ Bilder enthalten."
+ ],
+ "添加图片或文件。也可以拖入、粘贴，或输入 @ 引用文件。": [
+  "Add pictures or files. You can also drop or paste them, or type @ to reference a file.",
+  "Bilder oder Dateien hinzufügen. Du kannst sie auch ablegen oder einfügen oder mit @ auf eine Datei verweisen."
+ ],
+ "添加图片或文件": [
+  "Add pictures or files",
+  "Bilder oder Dateien hinzufügen"
  ]
 }

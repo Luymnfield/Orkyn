@@ -213,7 +213,7 @@ public final class AgentProcess: @unchecked Sendable {
                             rpc = try AgentRPC(session: session, prompt: prompt, channel: channel)
                         }
                     } else {
-                        let data = provider == .claude ? try AgentPermissionChannel.claudeMessage(prompt) : Data(prompt.utf8)
+                        let data = provider == .claude ? try AgentPermissionChannel.claudeMessage(prompt) : Data(AgentAttachments.wire(prompt, attached: false, in: AgentAttachments.folder).text.utf8)
                         DispatchQueue.global(qos: .userInitiated).async {
                             defer { if !interactive { try? writer.close() } }
                             try? writer.write(contentsOf: data)

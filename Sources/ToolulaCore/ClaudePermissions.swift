@@ -2,11 +2,11 @@ import Foundation
 
 extension AgentPermissionChannel {
     static func claudeMessage(_ prompt: String) throws -> Data {
-        try JSONSerialization.data(withJSONObject: ["type": "user", "message": ["role": "user", "content": prompt]]) + Data([10])
+        try JSONSerialization.data(withJSONObject: ["type": "user", "message": ["role": "user", "content": AgentAttachments.claude(prompt)]]) + Data([10])
     }
 
     static func claudeAddition(_ id: UUID, _ text: String) -> AgentJSON {
-        ["type": "user", "uuid": id.uuidString.lowercased(), "message": ["role": "user", "content": text] as AgentJSON]
+        ["type": "user", "uuid": id.uuidString.lowercased(), "message": ["role": "user", "content": AgentAttachments.claude(text)] as AgentJSON]
     }
 
     /// True when the frame ends an answer although the CLI goes on with a message that arrived at the last moment.

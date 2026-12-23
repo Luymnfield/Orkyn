@@ -16,6 +16,18 @@ final class AgentPermissionChannel {
     /// Claude has begun this turn.
     var begun = false
     private var seen = Set<String>()
+    private let writes = Writes()
+
+    /// Large frames, written in order on another thread.
+    private final class Writes: @unchecked Sendable {
+        private let queue = DispatchQueue(label: "agent-writes", qos: .userInitiated), lock = NSLock()
+        private var count = 0
+        var waiting: Bool { lock.withLock { count > 0 } }
+        func add(_ write: @escaping @Sendable () -> Void) {
+            lock.withLock { count += 1 }
+            queue.async { write(); self.lock.withLock { self.count -= 1 } }
+        }
+    }
     private(set) var closed = false
     /// The CLI outlives this turn, so finishing must not close its stdin.
     private var keepsWriter = false
@@ -47,7 +59,10 @@ final class AgentPermissionChannel {
 
     func send(_ frame: AgentJSON) throws {
         guard !closed else { throw AgentRunError.incomplete }
-        try writer.write(contentsOf: JSONSerialization.data(withJSONObject: frame) + Data([10]))
+        let data = try JSONSerialization.data(withJSONObject: frame) + Data([10])
+        // A picture does not fit into the pipe. Waiting here could block both sides, because this thread also reads.
+        guard data.count > 32 * 1024 || writes.waiting else { return try writer.write(contentsOf: data) }
+        writes.add { [writer] in try? writer.write(contentsOf: data) }
     }
 
     func finish() throws {
@@ -55,7 +70,8 @@ final class AgentPermissionChannel {
         closed = true
         pending.removeAll()
         try sql.run("DELETE FROM agent_reviews WHERE turn_id=?", [.text(turn)])
-        if !keepsWriter { try writer.close() }
+        guard !keepsWriter else { return }
+        if writes.waiting { writes.add { [writer] in try? writer.close() } } else { try writer.close() }
     }
 
     func withdraw(_ key: String) throws {

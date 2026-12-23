@@ -141,6 +141,7 @@ private struct AgentConversation: View {
     @ObservedObject var workbench: WorkbenchState
     @State private var confirmExit = false
     @State private var picking = false
+    @State private var dropping = false
     @ObservedObject private var agents = AgentModels.shared
     @FocusState private var focused: Bool
     private var provider: NativeAgent { model.session.provider }
@@ -154,9 +155,22 @@ private struct AgentConversation: View {
             if let terminal = model.terminal {
                 TerminalPaneView(handle: terminal.handle, worktree: worktree, workbench: workbench)
             } else {
-                transcript
-                WorkersPanel(session: model.session.id, workbench: workbench)
-                composer
+                VStack(spacing: 0) {
+                    transcript
+                    WorkersPanel(session: model.session.id, workbench: workbench)
+                    composer
+                }
+                .overlay {
+                    if dropping {
+                        RoundedRectangle(cornerRadius: 12).stroke(PelorusTheme.accent, lineWidth: 2).padding(4).allowsHitTesting(false)
+                    }
+                }
+                .onDrop(of: [.fileURL, .image], isTargeted: $dropping) { providers in
+                    guard model.installed else { return false }
+                    model.drop(providers, root: worktree.path)
+                    focused = true
+                    return true
+                }
             }
         }
         .foregroundStyle(PelorusTheme.ink)
@@ -331,7 +345,7 @@ private struct AgentConversation: View {
 
     private var composer: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !model.session.busy, model.draft.isEmpty,
+            if !model.session.busy, model.draft.isEmpty, model.pictures.isEmpty,
                let last = model.session.entries.last, last.kind == .failure || last.kind == .interrupted,
                let previous = model.session.entries.last(where: { $0.kind == .user && !$0.isSteered && !$0.text.hasPrefix(Orchestration.mark) }) {
                 HStack {
@@ -340,7 +354,7 @@ private struct AgentConversation: View {
                     }
                     Spacer()
                     Button("载入上次请求") {
-                        model.draft = previous.text
+                        model.load(previous.text)
                         focused = true
                     }.controlSize(.small)
                 }.font(.caption)
@@ -354,15 +368,11 @@ private struct AgentConversation: View {
                     .foregroundStyle(PelorusTheme.amber)
             }
             if !model.queue.isEmpty { AgentQueueList(model: model) }
-            TextField(model.session.busy ? "继续写，会在这一轮结束后发送…" : "描述你想完成的任务…", text: $model.draft, axis: .vertical)
-                .lineLimit(2...8).textFieldStyle(.plain).font(.system(size: 15)).focused($focused)
-                .disabled(!model.installed)
-                .onSubmit { model.send() }
-                .background {
-                    Button("") { model.enqueue(now: true) }.keyboardShortcut(.return, modifiers: .command).opacity(0)
-                        .disabled(!focused || !model.canSteer).accessibilityHidden(true)
-                }
+            AgentComposerField(model: model, worktree: worktree, focused: $focused)
             HStack(spacing: 10) {
+                Button { model.choose(root: worktree.path); focused = true } label: { Image(systemName: "paperclip").font(.body) }
+                    .buttonStyle(.plain).disabled(!model.installed)
+                    .help(Text("添加图片或文件。也可以拖入、粘贴，或输入 @ 引用文件。")).accessibilityLabel(Text("添加图片或文件"))
                 modelMenu
                 Spacer()
                 if !model.session.busy {
@@ -370,7 +380,7 @@ private struct AgentConversation: View {
                         .toggleStyle(.switch).controlSize(.mini).fixedSize()
                         .help("此会话的新任务会先进入待处理，批准后才会启动。")
                 }
-                if model.session.busy, model.terminal == nil, !model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if model.session.busy, model.terminal == nil, !model.message.isEmpty {
                     if model.canSteer { Button("立即插话 ⌘↩") { model.enqueue(now: true) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
                         .help(Text("不等这一轮结束，在下一步之前告诉智能体。")) }
                     Button("排队 ↩") { model.enqueue() }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
@@ -384,7 +394,7 @@ private struct AgentConversation: View {
                         .frame(width: 31, height: 31).background(PelorusTheme.accent, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .disabled(model.stopping || (!model.session.busy && (!model.installed || model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)))
+                .disabled(model.stopping || (!model.session.busy && (!model.installed || model.message.isEmpty)))
                 .accessibilityLabel(model.session.busy ? Text("停止") : Text("发送"))
             }
             .font(.caption).foregroundStyle(PelorusTheme.subtle)
@@ -456,8 +466,15 @@ private struct AgentEntryView: View, Equatable {
         case .user where entry.text.hasPrefix(Orchestration.mark):
             WorkerNews(text: entry.text)
         case .user:
+            let (words, pictures) = AgentAttachments.split(WorkerNews.task(entry.text))
             VStack(alignment: .trailing, spacing: 4) {
-                Text(verbatim: WorkerNews.task(entry.text)).textSelection(.enabled)
+                VStack(alignment: .leading, spacing: 10) {
+                    if !pictures.isEmpty {
+                        AgentPictureStrip(pictures: pictures, size: 96)
+                            .frame(width: CGFloat(min(pictures.count, 4)) * 104 - 8)
+                    }
+                    if !words.isEmpty { Text(verbatim: words).textSelection(.enabled) }
+                }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 15))
                 if entry.isSteered { Text("中途插话").font(.caption).foregroundStyle(PelorusTheme.subtle) }

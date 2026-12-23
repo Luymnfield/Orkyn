@@ -128,7 +128,7 @@ struct AgentQueueList: View {
             ForEach(model.queue) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
                     Image(systemName: item.steer ? "arrow.turn.down.right" : "clock").foregroundStyle(PelorusTheme.accentText)
-                    Text(verbatim: item.text).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).help(Text(verbatim: item.text))
+                    Text(verbatim: AgentAttachments.readable(item.text)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).help(Text(verbatim: AgentAttachments.readable(item.text)))
                     if item.steer {
                         Text("正在插话…").foregroundStyle(PelorusTheme.subtle)
                     } else {

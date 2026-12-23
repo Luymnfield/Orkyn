@@ -35,6 +35,8 @@ final class AgentRPC {
     private var offered: [AgentJSON] = []
     private var configuring: String?
     private var said = ""
+    /// ACP agents say in the handshake whether they can see pictures.
+    private var takesImages = false
     /// Requests that added a message to the running turn.
     private var additions: [Int: UUID] = [:]
     private let model: String?
@@ -82,7 +84,7 @@ final class AgentRPC {
     /// Codex takes a message while it works, but only for the turn that is running.
     func steer(_ id: UUID, _ text: String) throws -> Bool {
         guard provider == .codex, phase == 4, let turn, let session else { return false }
-        try send("turn/steer", ["threadId": provider.wireID(session), "expectedTurnId": turn, "input": [["type": "text", "text": text]]])
+        try send("turn/steer", ["threadId": provider.wireID(session), "expectedTurnId": turn, "input": AgentAttachments.codex(text)])
         additions[request] = id
         return true
     }
@@ -90,14 +92,13 @@ final class AgentRPC {
     private func start() throws {
         guard let prompt, let id = session.map(provider.wireID) else { return }
         said = ""
-        let text = [["type": "text", "text": prompt]]
         if provider == .codex {
-            var turn: AgentJSON = ["threadId": id, "input": text]
+            var turn: AgentJSON = ["threadId": id, "input": AgentAttachments.codex(prompt)]
             if let model { turn["model"] = model }
             if let effort { turn["effort"] = effort }
             try send("turn/start", turn)
         } else {
-            try send("session/prompt", ["sessionId": id, "prompt": text])
+            try send("session/prompt", ["sessionId": id, "prompt": AgentAttachments.acp(prompt, images: takesImages)])
         }
     }
 
@@ -158,6 +159,7 @@ final class AgentRPC {
                 params["sessionId"] = session.map(provider.wireID)
                 // Loading replays the history, resuming does not. An agent may offer only one of them.
                 let abilities = result["agentCapabilities"] as? AgentJSON ?? [:]
+                takesImages = (abilities["promptCapabilities"] as? AgentJSON)?["image"] as? Bool == true
                 let resumes = abilities["loadSession"] as? Bool != true && (abilities["sessionCapabilities"] as? AgentJSON)?["resume"] != nil
                 try send(session == nil ? "session/new" : resumes ? "session/resume" : "session/load", params)
             }

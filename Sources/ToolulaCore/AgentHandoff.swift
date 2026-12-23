@@ -15,10 +15,10 @@ public enum AgentHandoff {
         """)
         let prompts = session.entries.filter { $0.kind == .user }
         if let first = prompts.first {
-            sections.append("## 原始需求\n" + clip(first.text, 2_500))
+            sections.append("## 原始需求\n" + request(first.text, 2_500))
         }
         if prompts.count > 1, let latest = prompts.last {
-            sections.append("## 最近一次指示\n" + clip(latest.text, 1_500))
+            sections.append("## 最近一次指示\n" + request(latest.text, 1_500))
         }
         let edits = editedFiles(session.entries)
         if !edits.isEmpty {
@@ -35,6 +35,12 @@ public enum AgentHandoff {
         3. 如果本说明与代码现状不符，以代码为准，并说明差异。
         """)
         return clip(sections.joined(separator: "\n\n"), characterBudget)
+    }
+
+    /// Pictures go along whole, also when the words are cut.
+    private static func request(_ text: String, _ limit: Int) -> String {
+        let (words, pictures) = AgentAttachments.split(text)
+        return AgentAttachments.join(clip(words, limit), pictures)
     }
 
     static func clip(_ text: String, _ limit: Int) -> String {
@@ -61,7 +67,7 @@ public enum AgentHandoff {
         for entry in entries.reversed() {
             let line: String
             switch entry.kind {
-            case .user: line = "- 用户：" + clip(entry.text, 600)
+            case .user: line = "- 用户：" + clip(AgentAttachments.readable(entry.text), 600)
             case .assistant: line = "- 助手：" + clip(entry.text, 900)
             case .tool:
                 let mark = entry.succeeded == false ? "（失败）" : ""

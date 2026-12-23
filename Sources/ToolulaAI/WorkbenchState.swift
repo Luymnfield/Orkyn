@@ -553,7 +553,7 @@ final class WorkbenchState: ObservableObject {
             showFleetBoard = false
             showBotsBoard = false
             if let draft, let controller = try AgentWorkspace.shared.controller(id: sessionID, worktree: wt) {
-                controller.draft += draft
+                controller.load(draft)
             }
             let kind = WorkspaceTabKind.agent(sessionId: sessionID)
             if let (leafID, tabID) = activeLayout.agentTab(sessionID) {
