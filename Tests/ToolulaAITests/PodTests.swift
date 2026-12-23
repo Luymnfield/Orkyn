@@ -31,7 +31,7 @@ final class PodTests: XCTestCase {
 
     func testSpeciesSurvivesSaveAndCustomBotsHaveNone() throws {
         let db = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try db.db.userVersion, 25)
+        XCTAssertEqual(try db.db.userVersion, 27)
         var watch = BotRecord(name: "守夜人", role: "Night Watch", preamble: "x", runner: .codex, species: .orca)
         try db.upsertBot(watch)
         try db.upsertBot(BotRecord(name: "Custom", role: "", preamble: ""))

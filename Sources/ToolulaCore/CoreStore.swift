@@ -637,6 +637,13 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(25)
             }
         }
+        // 26 belongs to a branch that merges first. This step does not depend on it.
+        if version < 27 {
+            try db.transaction {
+                try db.exec(Orchestration.schema)
+                try db.setUserVersion(27)
+            }
+        }
     }
 
     // MARK: - Projects

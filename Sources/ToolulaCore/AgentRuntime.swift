@@ -155,6 +155,7 @@ public struct AgentRuntime: Sendable {
 
     public func cancel(_ id: UUID) throws {
         defer { AgentSignal.post(id) }
+        defer { try? Orchestration(store: store).cancelled(id) }
         try sql.transaction {
             if let pending = try sql.query("SELECT * FROM agent_reviews WHERE session_id=? AND provider_key IS NULL",
                                            [.text(id.uuidString)]).first {
@@ -203,6 +204,7 @@ public struct AgentRuntime: Sendable {
                 }
             }
         }
+        try Orchestration(store: store).reconcile()
     }
 
     public func resumeQueue() throws {

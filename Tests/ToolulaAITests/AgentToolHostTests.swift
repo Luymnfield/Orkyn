@@ -61,6 +61,26 @@ final class AgentToolHostTests: XCTestCase {
         ((reply?["result"] as? [String: Any])?["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? ""
     }
 
+    func testWorkersAreServedOverTheSocket() async throws {
+        try beginTurn()
+        try Orchestration(store: store).save(.init())
+        let list: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": "tools/list"]
+        func names(_ replies: [[String: Any]]) -> [String] {
+            ((replies.first { $0["id"] as? Int == 1 }?["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
+        }
+        let on = try await exchange([list, call(2, "worker_status")], replies: 2)
+        XCTAssertTrue(names(on).contains("worker_start"))
+        XCTAssertFalse(names(on).contains("worker_approve"), "Only after the user allows it")
+        XCTAssertFalse(text(on.first { $0["id"] as? Int == 2 }).contains("Unknown tool"))
+        var off = Orchestration.Settings()
+        off.enabled = false
+        try Orchestration(store: store).save(off)
+        let replies = try await exchange([list, call(2, "worker_start", ["agent": "claude", "task": "x"])], replies: 2)
+        XCTAssertFalse(names(replies).contains("worker_start"))
+        XCTAssertTrue(names(replies).contains("computer_screenshot") || names(replies).contains("generate_image") || names(replies).count > 0, "Other tools stay")
+        XCTAssertTrue(try Orchestration(store: store).workers(of: session.id).isEmpty)
+    }
+
     func testHandshakeAndToolList() async throws {
         let mode = try FileManager.default.attributesOfItem(atPath: host.socket.path)[.posixPermissions] as? Int
         XCTAssertEqual(mode, 0o600)
