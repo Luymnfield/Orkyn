@@ -395,6 +395,8 @@ extension AppDelegate {
                 app.showRequests = true
             }
             if args.contains("--orchestration-test") { await OrchestrationSelfTest.run(out: out) }
+            if args.contains("--conversation-shots") { await ConversationSelfTest.shots(out: out) }
+            if args.contains("--conversation-test") { await ConversationSelfTest.run(out: out) }
             if args.contains("--orchestration-shots") { await OrchestrationSelfTest.shots(out: out) }
             // README pictures: the newest saved session of an isolated test home.
             if args.contains("--open-latest-agent"),

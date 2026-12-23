@@ -150,8 +150,8 @@ final class AgentControllerTests: XCTestCase {
                 ? ["--approval-mode=default --acp", "--resume \(sid)", "--approval-mode=default --acp"]
                 : provider == .codex
                 ? ["app-server --listen stdio://", "resume --no-alt-screen --no-daemon \(sid)", "app-server --listen stdio://"]
-                : ["--print --output-format stream-json --verbose --include-partial-messages --input-format stream-json --permission-prompt-tool stdio", "--resume \(sid)",
-                   "--print --output-format stream-json --verbose --include-partial-messages --input-format stream-json --permission-prompt-tool stdio --resume \(sid)"]
+                : ["--print --output-format stream-json --verbose --include-partial-messages --input-format stream-json --permission-prompt-tool stdio --replay-user-messages", "--resume \(sid)",
+                   "--print --output-format stream-json --verbose --include-partial-messages --input-format stream-json --permission-prompt-tool stdio --replay-user-messages --resume \(sid)"]
             XCTAssertEqual(args.components(separatedBy: "\n").dropLast(), expected[...])
         }
     }

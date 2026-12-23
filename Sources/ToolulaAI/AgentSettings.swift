@@ -52,6 +52,9 @@ struct AgentSettingsPage: View {
     @State private var standard = AgentPreferences.standard
     @State private var installed: [NativeAgent: String] = [:]
     @State private var perAgent = false
+    @State private var alerts = AgentAlerts.enabled
+    @State private var awake = true
+    @State private var issue: String?
 
     var body: some View {
         PreferenceList {
@@ -93,6 +96,21 @@ struct AgentSettingsPage: View {
                     }.labelsHidden().fixedSize()
                 }
             }
+            PreferenceGroup("任务运行时", "bell") {
+                PreferenceSwitch("完成、失败或需要你时发通知", detail: "只在你没有看着那个对话时发送。点通知可以打开它。",
+                                 isOn: Binding(get: { alerts }, set: {
+                                     alerts = $0
+                                     AgentAlerts.enabled = $0
+                                     if $0 { Notifier.requestPermission() }
+                                 }))
+                FineRule()
+                PreferenceSwitch("防止电脑睡眠", detail: "智能体和 Bot 工作时，电脑不会自动睡眠，屏幕仍会关闭。对话等你批准时不会阻止睡眠。合上笔记本的盖子仍会睡眠。",
+                                 isOn: Binding(get: { awake }, set: { on in
+                                     guard let db = CoreBridge.shared.database else { return }
+                                     do { try db.setKeepsAwake(on); awake = on; issue = nil } catch { issue = error.localizedDescription }
+                                 }))
+                if let issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
+            }
             PreferenceGroup("已安装的智能体", "shippingbox") {
                 ForEach(NativeAgent.allCases, id: \.self) { agent in
                     HStack(spacing: 10) {
@@ -122,6 +140,7 @@ struct AgentSettingsPage: View {
     }
 
     private func check() {
+        if let db = CoreBridge.shared.database { awake = (try? db.keepsAwake()) ?? true }
         installed = Dictionary(uniqueKeysWithValues: NativeAgent.allCases.compactMap { agent in agent.executable.map { (agent, $0) } })
         own = Dictionary(uniqueKeysWithValues: NativeAgent.allCases.compactMap { agent in AgentPreferences.own(agent).map { (agent, $0) } })
     }

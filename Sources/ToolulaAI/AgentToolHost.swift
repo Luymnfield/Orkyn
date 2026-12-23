@@ -452,6 +452,7 @@ struct AgentToolRequests: View {
 
     var body: some View {
         ForEach(workbench.agentReviews.filter { $0.sessionId == session }) { item in
+            if item.needsAnswer { AgentAnswerCard(item: item, workbench: workbench) } else {
             VStack(alignment: .leading, spacing: 10) {
                 Label { Text(verbatim: item.tool.isEmpty ? item.provider.name : item.tool) } icon: {
                     Image(systemName: "hand.raised").foregroundStyle(PelorusTheme.accentText)
@@ -465,6 +466,7 @@ struct AgentToolRequests: View {
                 }
             }
             .padding(14).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 12))
+            }
         }
     }
 }

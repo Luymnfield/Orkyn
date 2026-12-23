@@ -18,7 +18,7 @@ struct NeedsYouView: View {
     /// Cards in display order with their primary action. Uncertain GitHub replies are excluded on purpose.
     private var entries: [(id: String, run: () -> Void)] {
         var list: [(id: String, run: () -> Void)] = []
-        for item in workbench.agentReviews { list.append(("n" + "\(item.id)", { workbench.decide(item, allow: true) })) }
+        for item in workbench.agentReviews where !item.needsAnswer { list.append(("n" + "\(item.id)", { workbench.decide(item, allow: true) })) }
         for item in chat.approvals { list.append(("c" + item.id.uuidString, { chat.answerApproval(item.id, true) })) }
         if let item = automations.approval { list.append(("a", { automations.answer(item.id, true) })) }
         for run in bots.pendingRequests {
@@ -76,7 +76,7 @@ struct NeedsYouView: View {
                     VStack(spacing: 12) {
                         if waiting { creditSection }
                         ForEach(workbench.agentReviews) { item in
-                            mark("n" + "\(item.id)", nativeCard(item))
+                            if item.needsAnswer { AgentAnswerCard(item: item, workbench: workbench) } else { mark("n" + "\(item.id)", nativeCard(item)) }
                         }
                         ForEach(chat.approvals, id: \.id) { item in
                             let conversation = chat.conversations.first { $0.id == item.conversationId }

@@ -1,0 +1,114 @@
+#if TOOLULA_SELFTEST
+import SwiftUI
+import ToolulaCore
+
+/// Queue, additions to a running turn, questions and plans, inside a test home.
+@MainActor
+enum ConversationSelfTest {
+    private static func open(_ provider: NativeAgent = .claude) -> (ToolulaDatabase, WorktreeRecord)? {
+        guard let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty, let db = CoreBridge.shared.database else { return nil }
+        let folder = home + "/PhotoShelf"
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        AppDelegate.current?.app?.section = .workspace
+        WorkbenchState.shared.showInspector = false
+        WorkbenchState.shared.addProject(path: folder, kind: .folder)
+        return WorkbenchState.shared.selectedWorktree.map { (db, $0) }
+    }
+
+    /// Without a model: this process pretends to run the turn.
+    static func shots(out: URL) async {
+        guard let (db, tree) = open(), let app = AppDelegate.current?.app else { return }
+        let runtime = AgentRuntime(store: db)
+        let questions = #"{"questions":[{"question":"Which photos should the import skip?","header":"Import","multiSelect":false,"options":[{"label":"Damaged files","description":"They stay in the folder and appear in a report."},{"label":"Duplicates","description":"Compared by content, not by name."}]},{"question":"Which formats matter to you?","header":"Formats","multiSelect":true,"options":[{"label":"RAW","description":""},{"label":"HEIC","description":""}]}]}"#
+        let plan = ###"{"plan":"## Fix the import crash\n\n1. Read the file header before decoding.\n2. Skip damaged files and list them in a report.\n3. Add a test with a truncated JPEG."}"###
+        for (name, tool, detail) in [("question", "AskUserQuestion", questions), ("plan", "ExitPlanMode", plan), ("queue", "", ""), ("held", "", "")] {
+            guard var session = try? runtime.submit(AgentSession(worktreeId: tree.id, provider: .claude), prompt: "Fix the crash when importing damaged photos.", launch: {}),
+                  let turn = session.entries.last?.id.uuidString else { return }
+            _ = try? db.db.run("UPDATE agent_turns SET owner_pid=? WHERE turn_id=?", [.int(Int64(getpid())), .text(turn)])
+            if !tool.isEmpty {
+                _ = try? db.db.run("INSERT INTO agent_reviews(id,session_id,turn_id,provider_key,directory,tool,detail) VALUES (?,?,?,'1',?,?,?)",
+                                   [.text(UUID().uuidString), .text(session.id.uuidString), .text(turn), .text(tree.path), .text(tool), .text(detail)])
+            }
+            if name == "queue" || name == "held" {
+                _ = try? runtime.addToQueue(session.id, text: "Then update the release notes.")
+                _ = try? runtime.addToQueue(session.id, text: "Use the new logger, not print.", steer: name == "queue")
+            }
+            WorkbenchState.shared.openAgent(.claude, id: session.id)
+            WorkbenchState.shared.reloadReviews()
+            if name == "held" {
+                session.busy = false
+                session.entries.append(AgentEntry(.failure, "Claude Code error"))
+                _ = try? db.db.run("DELETE FROM agent_turns WHERE turn_id=?", [.text(turn)])
+                try? db.saveAgentSession(session)
+                try? runtime.recover()
+            } else if name == "queue" {
+                (try? AgentWorkspace.shared.controller(id: session.id, worktree: tree))?.draft = "And check the HEIC path too."
+            }
+            try? await Task.sleep(for: .seconds(2.5))
+            OrchestrationSelfTest.shoot(out, name)
+            _ = try? db.db.run("DELETE FROM agent_turns WHERE turn_id=?", [.text(turn)])
+            _ = try? db.db.run("DELETE FROM agent_queue")
+        }
+        let host = NSHostingView(rootView: SettingsPage.agents.content.environmentObject(app).frame(width: 800, height: 1200).background(PelorusTheme.canvas))
+        let window = NSWindow(contentRect: CGRect(x: -5200, y: -5200, width: 800, height: 1200), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        try? await Task.sleep(for: .seconds(1.5))
+        if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("agents.png"))
+        }
+        window.orderOut(nil)
+    }
+
+    /// One real conversation with Claude Code on its cheapest model.
+    static func run(out: URL) async {
+        guard let (db, tree) = open() else { return }
+        let session = AgentSession(worktreeId: tree.id, provider: .claude), runtime = AgentRuntime(store: db)
+        try? db.saveAgentSession(session)
+        WorkbenchState.shared.openAgent(.claude, id: session.id)
+        guard let model = try? AgentWorkspace.shared.controller(id: session.id, worktree: tree) else { return }
+        model.setModel("haiku")
+        model.draft = "First ask me with AskUserQuestion which colour I like, options Red and Blue. Then run `sleep 6; echo ok` with Bash. Then reply with my colour in one short line."
+        model.send()
+        var log = "", steered = false, awake = "", waiting = ""
+        let begin = Date()
+        func note(_ text: String) { log += "\(Int(Date().timeIntervalSince(begin)))s \(text)\n" }
+        func assertions() -> String {
+            Exporter.shell("/usr/bin/pmset", ["-g", "assertions"]).1.split(separator: "\n").filter { $0.contains("Orkyn agent task") }.joined(separator: " | ")
+        }
+        while Date().timeIntervalSince(begin) < 90 {
+            try? await Task.sleep(for: .seconds(0.3))
+            for request in (try? runtime.reviews()) ?? [] {
+                if let question = request.questions?.first {
+                    try? await Task.sleep(for: .seconds(1.6))
+                    waiting = assertions()
+                    note("question: \(question.question) \(question.options.map(\.label))")
+                    WorkbenchState.shared.reloadReviews()
+                    WorkbenchState.shared.decide(request, allow: true, answer: AgentQuestion.encode([question.question: "Teal"]))
+                } else {
+                    note("allow \(request.tool)")
+                    try? runtime.decide(request.id, allow: true)
+                }
+            }
+            if !steered, model.session.entries.contains(where: { $0.kind == .tool && $0.text == "Bash" }), !((try? runtime.reviews()) ?? []).contains(where: { _ in true }) {
+                steered = true
+                model.draft = "Also end that line with the word PINEAPPLE."
+                model.enqueue(now: true)
+                model.draft = "Reply with the single word DONE."
+                model.send()
+                note("added one, queued one: \(model.queue.map { "\($0.text) steer=\($0.steer)" })")
+                try? await Task.sleep(for: .seconds(1.5))
+                awake = assertions()
+            }
+            if steered, model.queue.isEmpty, !model.session.busy { break }
+        }
+        note("awake while working: \(awake.isEmpty ? "NO" : awake)")
+        note("awake while waiting for the user: \(waiting.isEmpty ? "no" : waiting)")
+        for entry in model.session.entries { log += "  [\(entry.kind)\(entry.isSteered ? " added" : "")] \(entry.text.prefix(300))\n" }
+        OrchestrationSelfTest.shoot(out, "real")
+        try? log.write(to: out.deletingPathExtension().appendingPathExtension("conversation.txt"), atomically: true, encoding: .utf8)
+    }
+}
+#endif

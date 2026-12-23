@@ -650,6 +650,9 @@ public final class BotRuntime: Sendable {
             }
             selected = wt
             _ = try manager.setWorktree(selector: "id:\(wt.id)", status: .working, unread: false)
+            let awake = AwakeHold()
+            awake.set((try? store.keepsAwake()) == true)
+            defer { awake.set(false) }
             let result = try execute(job, in: wt.path)
             code = result.0
             output = result.1

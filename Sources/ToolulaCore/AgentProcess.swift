@@ -197,6 +197,12 @@ public final class AgentProcess: @unchecked Sendable {
                         let channel = channel ?? AgentPermissionChannel(sql: database, turn: turn, directory: directory, writer: writer)
                         channel.attach(turn: turn, keepsWriter: keep)
                         self.channel = channel
+                        // A managed key may have to repeat the turn with another key, so its turns take no additions.
+                        channel.steer = managed ? nil : provider == .claude ? { [unowned channel] id, text in
+                            guard channel.begun else { return false }
+                            try channel.send(AgentPermissionChannel.claudeAddition(id, text))
+                            return true
+                        } : provider == .codex ? { [weak self] id, text in try self?.rpc?.steer(id, text) ?? false } : nil
                     }
                     if let channel, provider != .claude {
                         if let rpc {
@@ -226,9 +232,9 @@ public final class AgentProcess: @unchecked Sendable {
                             for event in try rpc.receive(line) { continuation.yield(event) }
                         } else {
                             let open = channel?.closed == false
-                            try channel?.receiveClaude(line)
+                            let goesOn = try channel?.receiveClaude(line) { continuation.yield($0) } ?? false
                             // After its result, a CLI that still has background tasks is only waited for.
-                            if !keep || open { for event in provider.events(line: line) { continuation.yield(event) } }
+                            if !keep || open { for event in provider.events(line: line) where !goesOn || event != .done { continuation.yield(event) } }
                         }
                         if keep, let channel, channel.closed, channel.hasBackgroundTasks { try? writer.close() }
                     }
