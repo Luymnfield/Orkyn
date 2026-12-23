@@ -104,6 +104,8 @@ While Orkyn is open, these agents can use its tools: pictures, video, music, pho
 
 An agent in a conversation can also give work to other agents. Ask for it in plain words, for example "send two workers to fix these two problems, each in its own workspace". Workers appear above the composer with their state and result; click one to open its conversation. A worker can ask its coordinator, and the coordinator continues by itself when its workers have finished. Stopping the coordinator stops its workers. Workers have no more rights than the conversation that started them, and every worker uses your quota. **Settings > Orchestration** has the switch, the available agents, the limits and whether finished workers close automatically. **Settings > Agents** sets the default agent and whether new sessions open as a chat or in a terminal.
 
+Drop, paste or choose pictures in the message field of a coding conversation. Orkyn keeps a scaled copy without metadata in `~/Toolula/Attachments/Agent` and sends it in the agent's own format. An agent that cannot see pictures gets the file path. Type `@` to find a file of the workspace and reference it. Dropped files that are not pictures become references too.
+
 You can keep writing while an agent works. **Return** queues the message for the end of the turn. **Command-Return** adds it to the running turn, which Claude Code and Codex support. After a failure or a stop, queued messages wait until you send them. Claude's questions and plans appear in the conversation and under **Needs You**: choose an option, write your own answer, approve the plan or send it back with feedback. **Settings > Agents** controls notifications and whether the Mac stays awake while tasks run.
 
 ## Local Bot gateway

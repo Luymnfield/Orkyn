@@ -5,7 +5,7 @@ import ToolulaCore
 /// Queue, additions to a running turn, questions and plans, inside a test home.
 @MainActor
 enum ConversationSelfTest {
-    private static func open(_ provider: NativeAgent = .claude) -> (ToolulaDatabase, WorktreeRecord)? {
+    static func open(_ provider: NativeAgent = .claude) -> (ToolulaDatabase, WorktreeRecord)? {
         guard let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty, let db = CoreBridge.shared.database else { return nil }
         let folder = home + "/PhotoShelf"
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
