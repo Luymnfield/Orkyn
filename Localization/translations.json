@@ -11898,5 +11898,129 @@
  "智能体和 Bot 工作时，电脑不会自动睡眠，屏幕仍会关闭。对话等你批准时不会阻止睡眠。合上笔记本的盖子仍会睡眠。": [
   "Your Mac does not go to sleep by itself while agents and Bots work. The display still turns off. A conversation waiting for your approval does not keep it awake. Closing a laptop’s lid still puts it to sleep.",
   "Dein Mac schläft nicht von selbst ein, während Agenten und Bots arbeiten. Das Display schaltet sich weiterhin aus. Wartet eine Unterhaltung auf deine Freigabe, bleibt der Mac nicht wach. Beim Schließen des Deckels schläft er weiterhin."
+ ],
+ "拉取请求": [
+  "Pull requests",
+  "Pull Requests"
+ ],
+ "刷新 Git 状态": [
+  "Refresh Git status",
+  "Git-Status aktualisieren"
+ ],
+ "进行中的 PR": [
+  "Open PR",
+  "Offener PR"
+ ],
+ "PR 草稿": [
+  "Draft PR",
+  "PR-Entwurf"
+ ],
+ "PR 已合并": [
+  "PR merged",
+  "PR zusammengeführt"
+ ],
+ "PR 已关闭": [
+  "PR closed",
+  "PR geschlossen"
+ ],
+ "与目标分支有冲突": [
+  "Conflicts with the target branch",
+  "Konflikte mit dem Zielbranch"
+ ],
+ "检查已通过": [
+  "Checks passed",
+  "Prüfungen bestanden"
+ ],
+ "检查未通过": [
+  "Checks failed",
+  "Prüfungen fehlgeschlagen"
+ ],
+ "检查进行中": [
+  "Checks running",
+  "Prüfungen laufen"
+ ],
+ "评审已批准": [
+  "Review approved",
+  "Review genehmigt"
+ ],
+ "评审要求修改": [
+  "Changes requested",
+  "Änderungen angefordert"
+ ],
+ "等待评审": [
+  "Waiting for review",
+  "Wartet auf Review"
+ ],
+ "%lld 个提交未推送，%lld 个提交未拉取": [
+  "%lld commits to push, %lld to pull",
+  "%lld Commits zu pushen, %lld abzurufen"
+ ],
+ "用市场部经理模板": [
+  "Use the marketing manager template",
+  "Vorlage Marketingleitung verwenden"
+ ],
+ "预算": [
+  "Budget",
+  "Budget"
+ ],
+ "能力": [
+  "Abilities",
+  "Fähigkeiten"
+ ],
+ "电脑和 Orkyn 开着时才会上班。": [
+  "It works only while the Mac and Orkyn are running.",
+  "Es arbeitet nur, wenn Mac und Orkyn laufen."
+ ],
+ "上网搜索和读网页": [
+  "Search and read the web",
+  "Im Web suchen und lesen"
+ ],
+ "写对外发布的内容和回复": [
+  "Write posts and replies for the public",
+  "Beiträge und Antworten für die Öffentlichkeit schreiben"
+ ],
+ "制作图片和视频": [
+  "Make pictures and videos",
+  "Bilder und Videos erstellen"
+ ],
+ "只打开这个岗位需要的。任何岗位都没有命令行、鼠标键盘和你的账号，不能付款、发邮件、改密码、删数据或签合同。除了自主发布，要对外的内容都会先交给你。": [
+  "Turn on only what this job needs. No job has a command line, mouse, keyboard or your accounts. It cannot pay, send e-mail, change passwords, delete data or sign contracts. Except for automatic publishing, everything meant for others comes to you first.",
+  "Aktiviere nur, was diese Stelle braucht. Keine Stelle hat Kommandozeile, Maus, Tastatur oder deine Konten. Sie kann nicht bezahlen, E-Mails senden, Passwörter ändern, Daten löschen oder Verträge unterschreiben. Außer beim automatischen Veröffentlichen kommt alles für andere zuerst zu dir."
+ ],
+ "推广我的产品，让更多合适的人下载": [
+  "Promote my product so that more of the right people download it",
+  "Mein Produkt bekannter machen, damit mehr passende Leute es laden"
+ ],
+ "每周一整理竞品的新功能和价格": [
+  "Every Monday, sum up competitors’ new features and prices",
+  "Jeden Montag neue Funktionen und Preise der Konkurrenz zusammenfassen"
+ ],
+ "检查项目文档，找出过时和写错的地方": [
+  "Check the project’s documentation for outdated or wrong parts",
+  "Projektdokumentation auf Veraltetes und Fehler prüfen"
+ ],
+ "每天早上汇总我这个行业的重要新闻": [
+  "Every morning, sum up the important news in my industry",
+  "Jeden Morgen wichtige Nachrichten meiner Branche zusammenfassen"
+ ],
+ "你需要一个什么样的员工？": [
+  "What should this employee do?",
+  "Was soll diese Stelle erledigen?"
+ ],
+ "用一句话说明。AI 会写好职责、目标、上班时间和需要的能力，你检查后再保存。": [
+  "Say it in one sentence. The AI writes the mission, goal, working hours and abilities. You check them before saving.",
+  "Sag es in einem Satz. Die KI schreibt Aufgabe, Ziel, Arbeitszeiten und Fähigkeiten. Du prüfst alles vor dem Sichern."
+ ],
+ "自己填写": [
+  "Fill in myself",
+  "Selbst ausfüllen"
+ ],
+ "正在起草…": [
+  "Drafting…",
+  "Entwurf läuft …"
+ ],
+ "起草": [
+  "Draft",
+  "Entwerfen"
  ]
 }

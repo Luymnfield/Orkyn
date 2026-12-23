@@ -130,7 +130,7 @@ public struct GitHubDetail: Sendable {
 public struct GitHubClient: Sendable {
     public let repo: GitHubRepository
     public static let pageSize = 25
-    private let cli: GitHubCLI
+    let cli: GitHubCLI
     private var root: String { "repos/" + repo.name }
 
     public init(repo: GitHubRepository) {

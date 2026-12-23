@@ -156,6 +156,65 @@ final class PositionsTests: XCTestCase {
         XCTAssertEqual(try core.all().map(\.id), [other.id])
     }
 
+    func testAbilitiesDecideBriefAndTools() throws {
+        core.channels = [SocialService.bluesky.rawValue]
+        let quiet = try make { $0.publishes = false; $0.makesMedia = false; $0.autonomous = true }
+        XCTAssertFalse(quiet.autonomous, "nothing goes out from a job that does not publish")
+        let brief = try core.brief(quiet), full = try core.brief(try make { $0.autonomous = true })
+        for text in ["# Automatic channels", "# Channels the owner", "# Pictures and videos"] {
+            XCTAssertFalse(brief.contains(text), text); XCTAssertTrue(full.contains(text), text)
+        }
+        XCTAssertTrue(brief.contains("\"Owner\""))
+
+        let shift = try core.start(quiet.id, launch: {})
+        func propose(_ extra: [String: Any]) throws -> String {
+            try core.call("job_propose", ["title": "T", "body": "B", "reason": "R"].merging(extra) { $1 }, session: shift.session)
+        }
+        XCTAssertThrowsError(try propose(["channel": "bluesky"]))
+        XCTAssertThrowsError(try propose(["channel": HandoffSite.allCases[0].rawValue]))
+        XCTAssertThrowsError(try propose(["channel": "Owner", "image": "a.png", "alt": "A"]))
+        XCTAssertThrowsError(try propose(["channel": "Owner", "reply_to": 1]))
+        XCTAssertNoThrow(try propose(["channel": "Owner"]))
+
+        func fields(_ publishes: Bool, _ media: Bool) -> Set<String> {
+            let tool = Positions.tools(publishes: publishes, media: media).first { $0["name"] as? String == "job_propose" }
+            return Set(((tool?["inputSchema"] as? [String: Any])?["properties"] as? [String: Any] ?? [:]).keys)
+        }
+        XCTAssertEqual(fields(false, false), ["channel", "title", "body", "reason"])
+        XCTAssertTrue(fields(true, true).isSuperset(of: ["reply_to", "image", "video", "alt"]))
+    }
+
+    func testPositionsSavedBeforeTheSwitchesKeepTheirAbilities() throws {
+        let position = try make()
+        try store.db.run("UPDATE positions SET data=json_remove(data,'$.publishing','$.media') WHERE id=?", [.text(position.id)])
+        let old = try XCTUnwrap(core.position(position.id))
+        XCTAssertTrue(old.publishes); XCTAssertTrue(old.makesMedia)
+    }
+
+    func testDraftFillsTheFormAndKeepsSafeDefaults() throws {
+        let program = layout.root.appendingPathComponent("claude")
+        func answer(_ json: String) throws {
+            try Data("#!/bin/sh\ncat > \"$(dirname \"$0\")/wish\"\nprintf '%s\\n' \"$@\" > \"$(dirname \"$0\")/arguments\"\ncat <<'X'\n\(json)\nX\n".utf8).write(to: program)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        }
+        func make() throws -> PositionDraft { try PositionDraft.make(" Weekly news ", project: ("App", "/tmp/App"), executable: program.path) }
+        try answer(#"{"structured_output":{"name":"Scout","mission":"Read news","metric":"","target":0,"days":0,"hour":7,"minute":30,"weekdays":[2,9],"read_project":false,"web":true,"publish":false,"media":false,"gaps":"No e-mail","autonomous":true,"active":true,"shiftUSD":90}}"#)
+        let draft = try make(), position = draft.position
+        XCTAssertEqual(position.name, "Scout"); XCTAssertEqual(position.minute, 450); XCTAssertEqual(position.weekdays, [2])
+        XCTAssertNil(position.target); XCTAssertNil(position.deadline); XCTAssertNil(position.projectPath)
+        XCTAssertTrue(position.web); XCTAssertFalse(position.publishes); XCTAssertFalse(position.makesMedia)
+        XCTAssertFalse(position.active); XCTAssertFalse(position.autonomous); XCTAssertEqual(position.shiftUSD, 2)
+        XCTAssertEqual(draft.gaps, "No e-mail")
+        XCTAssertNoThrow(try core.save(position))
+        XCTAssertEqual(try String(contentsOf: layout.root.appendingPathComponent("wish"), encoding: .utf8), "Open project: App\n\nWish:\nWeekly news")
+        XCTAssertFalse(try String(contentsOf: layout.root.appendingPathComponent("arguments"), encoding: .utf8).contains("Weekly news"), "not visible in the process list")
+
+        try answer(#"{"is_error":true,"result":"You've hit your limit"}"#)
+        XCTAssertThrowsError(try make()) { XCTAssertTrue($0.localizedDescription.contains("limit")) }
+        try answer("")
+        XCTAssertThrowsError(try make())
+    }
+
     func testFailuresPauseAndLongShiftsStop() throws {
         let position = try make { $0.active = true }
         for n in 1...3 {
