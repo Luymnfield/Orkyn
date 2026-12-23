@@ -51,6 +51,13 @@ public struct Position: Codable, Identifiable, Hashable, Sendable {
     public var minute = 9 * 60
     public var weekdays: Set<Int> = [2, 3, 4, 5, 6]
     public var web = true
+    /// Missing in positions saved before these switches existed; those could do both.
+    private var publishing: Bool?
+    private var media: Bool?
+    /// Prepares posts and replies for other people.
+    public var publishes: Bool { get { publishing ?? true } set { publishing = newValue } }
+    /// Makes pictures and videos.
+    public var makesMedia: Bool { get { media ?? true } set { media = newValue } }
     public var shiftUSD = 2.0
     public var monthUSD = 30.0
     /// Posts for connected channels go out after an independent check, without the owner.
@@ -190,6 +197,7 @@ public struct Positions: Sendable {
         guard !next.name.isEmpty, !next.mission.isEmpty, next.mission.utf8.count <= 16_000 else { throw Failure("A position needs a name and a mission.") }
         guard UUID(uuidString: next.id) != nil, (0..<1440).contains(next.minute), next.weekdays.isSubset(of: Set(1...7)),
               (0.1...100).contains(next.shiftUSD), next.monthUSD >= next.shiftUSD, (1...10).contains(next.postsPerDay) else { throw Failure("Invalid timetable or budget.") }
+        if !next.publishes { next.autonomous = false }
         if !next.repository.isEmpty {
             guard let name = Self.repositoryName(next.repository) else { throw Failure("Enter the GitHub repository as owner/name.") }
             next.repository = name
@@ -425,12 +433,12 @@ public struct Positions: Sendable {
         if let earlier, earlier < week.timeIntervalSince1970 {
             parts.append("""
                 # Weekly review
-                This is the first shift of a new week. Begin with a review: what moved the number, which posts did well or badly, which decisions of the owner or the checker repeat. Then change the plan: drop tasks that do not help and save what you learned with job_note. Put the review at the top of the report. If the data is too thin for a conclusion, say so.
+                This is the first shift of a new week. Begin with a review: what moved the number, which work helped and which did not, which decisions of the owner or the checker repeat. Then change the plan: drop tasks that do not help and save what you learned with job_note. Put the review at the top of the report. If the data is too thin for a conclusion, say so.
                 """)
         }
         func list(_ title: String, _ lines: [String]) { parts.append("# \(title)\n" + (lines.isEmpty ? "None yet." : lines.map { "- \($0)" }.joined(separator: "\n"))) }
         let allowed = position.links.isEmpty ? "No links are allowed." : "Links only to: \(position.links)."
-        if position.autonomous, !channels.isEmpty {
+        if position.publishes, position.autonomous, !channels.isEmpty {
             var text = """
                 # Automatic channels
                 Proposals with these channel names (exactly) are published without the owner: an independent checker verifies every claim against sources, then the program publishes your text word for word. No @mentions, at most two hashtags. \(allowed) At most \(position.postsPerDay) per day and channel go out; submit no more than that per shift. Name your sources in reason.
@@ -443,14 +451,17 @@ public struct Positions: Sendable {
             if channels.count > 1 { text += "\nWrite for each channel separately. Do not send the same text everywhere, and do not use a channel just because it is there." }
             parts.append(text + "\nAll other channels wait for the owner.")
         }
-        if let replies = try replyBrief(position.id, now: now) { parts.append(replies) }
-        parts.append("# Channels the owner publishes on\nOrkyn opens the page and the owner publishes. Use these names:\n"
-                     + HandoffSite.allCases.map { "- \"\($0.rawValue)\": \($0.brief)" }.joined(separator: "\n"))
-        parts.append("""
+        if !position.publishes {
+            parts.append("# Other people\nThis job does not write for the public. Results are files in the current folder and the report. Use job_propose with the channel \"Owner\" for a decision you need or for finished work that the owner should approve.")
+        }
+        if position.publishes, let replies = try replyBrief(position.id, now: now) { parts.append(replies) }
+        if position.publishes { parts.append("# Channels the owner publishes on\nOrkyn opens the page and the owner publishes. Use these names:\n"
+                     + HandoffSite.allCases.map { "- \"\($0.rawValue)\": \($0.brief)" }.joined(separator: "\n")) }
+        if position.makesMedia { parts.append("""
             # Pictures and videos
             job_image makes one finished picture from a headline and, best, a real picture of the product. Submit it with image and alt. A picture of the real product usually does more than a text alone. Look at it before you submit.
             job_capture takes a picture of a page on an allowed address. job_video joins 1 to 12 scenes (headline, subtitle, picture) with optional music from generate_music into a finished video. Upright videos under 60 seconds suit YouTube Shorts. Show the real product, open with the viewer's problem, keep each text readable in its scene, end with one next step. Look at the overview picture that job_video makes before you submit, and correct what is cut off or unclear.
-            """)
+            """) }
         let tasks = try tasks(position.id)
         list("Numbers, newest first", try metrics(position.id, limit: 20).map { "\(day($0.at)) \($0.name): \($0.value.formatted(.number.grouping(.never))) (\(cut($0.source, 200)))" })
         list("Open tasks", tasks.filter { $0.status == .todo || $0.status == .doing }.map { "#\($0.id) [\($0.status.rawValue)] \($0.title) \(cut($0.detail, 300))" })
@@ -468,12 +479,21 @@ public struct Positions: Sendable {
 
     public static let toolNames: Set<String> = ["job_task", "job_metric", "job_propose", "job_note", "job_report", "job_verdict"]
 
-    public static func tools(_ kind: PositionShift.Kind = .work) -> [[String: Any]] {
+    /// `publishes` and `media` are the switches of the position. What is off is not offered.
+    public static func tools(_ kind: PositionShift.Kind = .work, publishes: Bool = true, media: Bool = true) -> [[String: Any]] {
         if kind == .check { return checkTools }
         func tool(_ name: String, _ text: String, _ properties: [String: Any], _ required: [String]) -> [String: Any] {
             ["name": name, "description": text, "inputSchema": ["type": "object", "properties": properties, "required": required] as [String: Any]]
         }
         let string = ["type": "string"]
+        var proposal: [String: Any] = ["channel": string, "title": string, "body": string, "reason": ["type": "string", "description": "Why it helps the goal, what it is based on, and the risks"]]
+        if media {
+            proposal["video"] = ["type": "string", "description": "File name from job_video. Needed for YouTube, Instagram and TikTok."]
+            proposal["image"] = ["type": "string", "description": "File name from job_image or job_capture. One picture, not together with video."]
+            proposal["alt"] = ["type": "string", "description": "What the picture shows, for people who cannot see it. Needed with image."]
+            proposal["realistic_ai"] = ["type": "boolean", "description": "True if it shows realistic people, places or events that an AI generated"]
+        }
+        if publishes { proposal["reply_to"] = ["type": "integer", "description": "Number of the comment that this answers"] }
         return [
             tool("job_task", "Add a task to your board, or change one by id.",
                  ["id": ["type": "integer"], "title": string, "detail": string, "result": string,
@@ -481,13 +501,7 @@ public struct Positions: Sendable {
             tool("job_metric", "Record a number you have just verified. source says where it comes from, with the address if there is one.",
                  ["name": string, "value": ["type": "number"], "source": string], ["name", "value", "source"]),
             tool("job_propose", "Submit something for the outside world (post, reply, e-mail, website text, purchase, partnership) for the owner's decision. body is the complete final text.",
-                 ["channel": string, "title": string, "body": string, "reason": ["type": "string", "description": "Why it helps the goal, what it is based on, and the risks"],
-                  "video": ["type": "string", "description": "File name from job_video. Needed for YouTube, Instagram and TikTok."],
-                  "image": ["type": "string", "description": "File name from job_image or job_capture. One picture, not together with video."],
-                  "alt": ["type": "string", "description": "What the picture shows, for people who cannot see it. Needed with image."],
-                  "reply_to": ["type": "integer", "description": "Number of the comment that this answers"],
-                  "realistic_ai": ["type": "boolean", "description": "True if it shows realistic people, places or events that an AI generated"]],
-                 ["channel", "title", "body", "reason"]),
+                 proposal, ["channel", "title", "body", "reason"]),
             tool("job_note", "Save one lesson for later shifts.", ["text": string], ["text"]),
             tool("job_report", "Finish the shift with a short report for the owner.", ["report": string], ["report"]),
         ]
@@ -547,14 +561,17 @@ public struct Positions: Sendable {
             let title = try needed("title", limit: 200), body = try needed("body", limit: 30_000), reason = try needed("reason", limit: 4000)
             guard let position = try position(shift.position) else { throw Failure("This position no longer exists.") }
             let film = try text("video", limit: 80), image = try text("image", limit: 80), alt = try text("alt", limit: 1000), file = film.isEmpty ? image : film
+            guard position.makesMedia || file.isEmpty else { throw Failure("This job has no pictures or videos.") }
             var channel = "", hash = "", reply: Int64 = 0
             if let key = (a["reply_to"] as? NSNumber)?.int64Value, key != 0 {
+                guard position.publishes else { throw Failure("This job does not write for the public.") }
                 guard let comment = try open(position.id, now: now).first(where: { $0.id == key }) else { throw Failure("Comment #\(key) is not waiting for an answer.") }
                 guard file.isEmpty else { throw Failure("Replies are text only.") }
                 if let problem = Self.replyProblem(body, position) { throw Failure(problem) }
                 (channel, reply) = (comment.channel, key)
             } else {
                 channel = Self.channel(try needed("channel", limit: 80))
+                guard position.publishes || !Self.automatic.contains(channel) && HandoffSite(rawValue: channel) == nil else { throw Failure("This job does not write for the public. Use the channel \"Owner\".") }
                 guard film.isEmpty || image.isEmpty else { throw Failure("Submit either a picture or a video.") }
                 guard film.isEmpty || PostMedia.of(film) == .video, image.isEmpty || PostMedia.of(image) == .picture else { throw Failure("video takes an .mp4 file, image a .png or .jpg file.") }
                 guard image.isEmpty || !alt.isEmpty else { throw Failure("Describe the picture in alt.") }
