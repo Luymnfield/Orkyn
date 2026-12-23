@@ -567,7 +567,8 @@ public struct AgentRuntime: Sendable {
             var relayed = false
             let quota = AgentRelay.exhausted(error)
                 || (session.provider.acp && AgentRelay.geminiExhausted(turn.failure ?? error.localizedDescription))
-            if quota, job.worker == nil, try !cancelled(job.key),
+            // Another CLI would not carry the limits of a shift.
+            if quota, job.worker == nil, session.duty == nil, try !cancelled(job.key),
                let target = AgentRelay.load(store.layout).next(after: session.provider, installed: { executable != nil || $0.executable != nil }) {
                 var relay = AgentSession(worktreeId: session.worktreeId, provider: target)
                 relay.requireApproval = session.requireApproval

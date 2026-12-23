@@ -26,7 +26,7 @@ protocol ClaudeVault: Sendable {
 private struct SystemVault: ClaudeVault {
     private func query(_ id: UUID) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "com.toolula.orkyn.claude",
+         kSecAttrService as String: AppEdition.keychain("com.toolula.orkyn.claude"),
          kSecAttrAccount as String: id.uuidString,
          kSecAttrSynchronizable as String: false]
     }

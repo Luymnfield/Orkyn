@@ -637,14 +637,33 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(25)
             }
         }
-        // 26 belongs to a branch that merges first. This step does not depend on it.
+        if version < 26 {
+            try db.transaction {
+                try db.exec(Positions.schema)
+                try db.setUserVersion(26)
+            }
+        } else if try db.query("SELECT 1 FROM pragma_table_info('position_proposals') WHERE name='file_hash'").isEmpty,
+                  try db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='positions'").isEmpty
+                    || db.query("SELECT 1 FROM positions LIMIT 1").isEmpty {
+            // Unreleased builds made version 26 with fewer columns, or 27 without these tables. Nothing is stored yet, so make them again.
+            try db.transaction {
+                for table in ["position_comments", "position_metrics", "position_notes", "position_proposals", "position_shifts", "position_tasks", "positions"] {
+                    try db.exec("DROP TABLE IF EXISTS \(table);")
+                }
+                try db.exec(Positions.schema)
+            }
+        }
         if version < 27 {
             try db.transaction {
                 try db.exec(Orchestration.schema)
                 try db.setUserVersion(27)
             }
         }
-        // 28 belongs to another branch. This step does not depend on it.
+        // By column: the tables above may just have been made again.
+        if try db.query("SELECT 1 FROM pragma_table_info('position_proposals') WHERE name='reply_to'").isEmpty {
+            try db.transaction { try db.exec(Positions.replySchema) }
+        }
+        if version < 28 { try db.setUserVersion(28) }
         if version < 29 {
             try db.transaction {
                 try db.exec(AgentRuntime.queueSchema)

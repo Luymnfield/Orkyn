@@ -1,4 +1,5 @@
 import Foundation
+import ToolulaCore
 
 /// Orkyn 的所有文件都放在用户主目录下的一个文件夹里, 按类别分好:
 ///
@@ -23,9 +24,9 @@ enum AppPaths {
     /// 测试搬家时可以用环境变量 TOOLULA_TEST_HOME 换一个假的主目录 (新旧位置都在它下面, 不碰真实数据)
     static let home: URL = {
         if let h = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !h.isEmpty { return URL(fileURLWithPath: h, isDirectory: true) }
-        return FileManager.default.homeDirectoryForCurrentUser
+        return TestProcess.home ?? FileManager.default.homeDirectoryForCurrentUser
     }()
-    static let root = home.appendingPathComponent("Toolula", isDirectory: true)
+    static let root = home.appendingPathComponent(AppEdition.dataFolder, isDirectory: true)
     /// 旧版本的数据文件夹 (迁移后是指向 root 的链接)
     static let legacySupport = home.appendingPathComponent("Library/Application Support/ToolulaAI")
 
@@ -82,6 +83,7 @@ enum StorageMigration {
     nonisolated(unsafe) static var report: [String] = []
 
     static func runIfNeeded() {
+        guard !AppEdition.isBeta else { return }   // 旧数据属于正式版
         moveEditedPhotos()
         guard !done else { return }
         let fm = FileManager.default

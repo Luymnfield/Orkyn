@@ -9,7 +9,7 @@ private actor LinearKeychain {
         var errorDescription: String? { String(localized: "无法访问 Linear 钥匙串条目，请检查授权。") }
     }
     private var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.toolula.ai.linear",
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: AppEdition.keychain("com.toolula.ai.linear"),
          kSecAttrAccount as String: "personal"]
     }
 

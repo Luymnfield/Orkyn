@@ -8383,6 +8383,14 @@
   "Page Annotations",
   "Seitennotizen"
  ],
+ "所属仓库": [
+  "Repository",
+  "Repository"
+ ],
+ "所属项目": [
+  "Project",
+  "Projekt"
+ ],
  "项目": [
   "Projects",
   "Projekte"
@@ -10867,6 +10875,546 @@
   "Let agents in conversations use Orkyn’s tools",
   "Agents in Chats dürfen Orkyn-Werkzeuge verwenden"
  ],
+ "岗位与 Bots": [
+  "Jobs and Bots",
+  "Stellen und Bots"
+ ],
+ "设一个市场部经理": [
+  "Set Up a Marketing Manager",
+  "Marketingleitung einrichten"
+ ],
+ "还没有岗位": [
+  "No jobs yet",
+  "Noch keine Stellen"
+ ],
+ "给 AI 一个岗位：目标、预算和上班时间。它按时上班、记录数字、准备内容，要对外发布的都先等你同意。": [
+  "Give the AI a job with a goal, a budget and working hours. It starts on time, tracks the numbers and prepares content. Anything for the public waits for your approval.",
+  "Gib der KI eine Stelle mit Ziel, Budget und Arbeitszeit. Sie beginnt pünktlich, erfasst Zahlen und bereitet Inhalte vor. Alles für die Öffentlichkeit wartet auf deine Zustimmung."
+ ],
+ "删除这个岗位？": [
+  "Delete this job?",
+  "Diese Stelle löschen?"
+ ],
+ "删除岗位": [
+  "Delete Job",
+  "Stelle löschen"
+ ],
+ "删除岗位…": [
+  "Delete Job…",
+  "Stelle löschen…"
+ ],
+ "目标、任务、数字和待批内容会删除。对话和它写的文件保留。": [
+  "The goal, tasks, numbers and pending content will be deleted. Conversations and files it wrote are kept.",
+  "Ziel, Aufgaben, Zahlen und offene Inhalte werden gelöscht. Gespräche und geschriebene Dateien bleiben erhalten."
+ ],
+ "岗位": [
+  "Jobs",
+  "Stellen"
+ ],
+ "新建岗位": [
+  "New Job",
+  "Neue Stelle"
+ ],
+ "正在上班": [
+  "Working",
+  "Arbeitet"
+ ],
+ "下次上班 %@": [
+  "Next shift %@",
+  "Nächste Schicht %@"
+ ],
+ "没有排班": [
+  "Not scheduled",
+  "Kein Dienstplan"
+ ],
+ "停止这一班": [
+  "Stop Shift",
+  "Schicht stoppen"
+ ],
+ "现在上班": [
+  "Start Shift",
+  "Schicht starten"
+ ],
+ "开始排班": [
+  "Start Schedule",
+  "Dienstplan starten"
+ ],
+ "暂停排班": [
+  "Pause Schedule",
+  "Dienstplan pausieren"
+ ],
+ "编辑…": [
+  "Edit…",
+  "Bearbeiten…"
+ ],
+ "还没有数字": [
+  "No data yet",
+  "Noch keine Daten"
+ ],
+ "截止": [
+  "Deadline",
+  "Frist"
+ ],
+ "本月花费": [
+  "Spent this month",
+  "Ausgaben diesen Monat"
+ ],
+ "由 Claude Code 估算。使用订阅时不会另外扣款，但会占用订阅额度。": [
+  "Estimated by Claude Code. With a subscription you are not charged extra, but it uses your plan’s limits.",
+  "Von Claude Code geschätzt. Mit einem Abo entstehen keine Zusatzkosten, es zählt aber zu deinem Kontingent."
+ ],
+ "等你决定": [
+  "Waiting for You",
+  "Wartet auf dich"
+ ],
+ "没有等你决定的内容。": [
+  "Nothing is waiting for your decision.",
+  "Nichts wartet auf deine Entscheidung."
+ ],
+ "已经决定的内容 (%lld)": [
+  "Decided (%lld)",
+  "Entschieden (%lld)"
+ ],
+ "上第一班后，它会自己列出任务。": [
+  "It will list its own tasks after the first shift.",
+  "Nach der ersten Schicht stellt sie ihre Aufgaben selbst auf."
+ ],
+ "上班记录": [
+  "Shifts",
+  "Schichten"
+ ],
+ "查看对话": [
+  "Open Conversation",
+  "Gespräch öffnen"
+ ],
+ "已同意，等你发布": [
+  "Approved, ready for you to publish",
+  "Genehmigt, kann von dir veröffentlicht werden"
+ ],
+ "已退回": [
+  "Sent back",
+  "Zurückgegeben"
+ ],
+ "已发布": [
+  "Published",
+  "Veröffentlicht"
+ ],
+ "理由：%@": [
+  "Reason: %@",
+  "Begründung: %@"
+ ],
+ "你的意见：%@": [
+  "Your feedback: %@",
+  "Dein Feedback: %@"
+ ],
+ "哪里要改？它下一班会看到": [
+  "What should change? It will see this next shift",
+  "Was soll sich ändern? Sie sieht es in der nächsten Schicht"
+ ],
+ "退回": [
+  "Send Back",
+  "Zurückgeben"
+ ],
+ "退回修改": [
+  "Send back",
+  "Zurückgeben"
+ ],
+ "看全文再决定": [
+  "Read in Full to Decide",
+  "Ganz lesen und entscheiden"
+ ],
+ "全文和理由": [
+  "Full Text and Reason",
+  "Ganzer Text und Begründung"
+ ],
+ "同意": [
+  "Approve",
+  "Genehmigen"
+ ],
+ "复制全文": [
+  "Copy Text",
+  "Text kopieren"
+ ],
+ "我已发布": [
+  "I Published It",
+  "Ich habe es veröffentlicht"
+ ],
+ "市场部经理": [
+  "Marketing Manager",
+  "Marketingleitung"
+ ],
+ "GitHub 下载量": [
+  "GitHub downloads",
+  "GitHub-Downloads"
+ ],
+ "岗位名称": [
+  "Job title",
+  "Stellenbezeichnung"
+ ],
+ "职责": [
+  "Responsibilities",
+  "Aufgabenbereich"
+ ],
+ "可以读的项目": [
+  "Project it can read",
+  "Lesbares Projekt"
+ ],
+ "无": [
+  "None",
+  "Keines"
+ ],
+ "它只能读这个项目，不能修改。密钥和 .env 文件读不到。": [
+  "It can read this project but not change it. Key files and .env files are blocked.",
+  "Sie kann dieses Projekt lesen, aber nicht ändern. Schlüssel- und .env-Dateien sind gesperrt."
+ ],
+ "目标": [
+  "Goal",
+  "Ziel"
+ ],
+ "看哪个数字": [
+  "Metric",
+  "Kennzahl"
+ ],
+ "要达到多少": [
+  "Target",
+  "Zielwert"
+ ],
+ "有截止日期": [
+  "Has a deadline",
+  "Mit Frist"
+ ],
+ "上班时间": [
+  "Working Hours",
+  "Arbeitszeit"
+ ],
+ "几点": [
+  "Time",
+  "Uhrzeit"
+ ],
+ "这一班没有完成：%@": [
+  "The shift did not finish: %@",
+  "Die Schicht wurde nicht beendet: %@"
+ ],
+ "下班了，有 %@ 条内容等你决定。": [
+  "Shift finished. Items waiting for your decision: %@",
+  "Schicht beendet. Wartet auf deine Entscheidung: %@"
+ ],
+ "下班了，有 %lld 条内容等你决定。": [
+  "Shift finished. Items waiting for your decision: %lld",
+  "Schicht beendet. Wartet auf deine Entscheidung: %lld"
+ ],
+ "下班了，可以看报告。": [
+  "Shift finished. The report is ready.",
+  "Schicht beendet. Der Bericht ist fertig."
+ ],
+ "每班最多 (美元)": [
+  "Limit per shift (USD)",
+  "Limit pro Schicht (USD)"
+ ],
+ "每月最多 (美元)": [
+  "Limit per month (USD)",
+  "Limit pro Monat (USD)"
+ ],
+ "可以上网搜索和读网页": [
+  "Can search the web and read pages",
+  "Darf im Web suchen und Seiten lesen"
+ ],
+ "预算和权限": [
+  "Budget and Permissions",
+  "Budget und Rechte"
+ ],
+ "负责这个产品的推广，让更多合适的人知道并下载它。\n先读懂项目，弄清它解决谁的什么问题、和同类产品有什么不同。\n每班选一两件最可能带来下载的事：改进项目介绍、写发布内容、找合适的社区和媒体、分析竞品。\n只说真实的功能和数字。宁可少发，也要对读者有用。": [
+  "Promote this product so that more of the right people find and download it.\nStart by understanding the project: whose problem it solves and how it differs from similar products.\nEach shift, pick the one or two things most likely to bring downloads: improve the project page, write launch content, find suitable communities and media, study competitors.\nState only real features and numbers. Publish less rather than waste the reader’s time.",
+  "Mach dieses Produkt bekannt, damit mehr passende Menschen es finden und laden.\nVerstehe zuerst das Projekt: wessen Problem es löst und was es von ähnlichen Produkten unterscheidet.\nWähle pro Schicht ein oder zwei Dinge, die am ehesten Downloads bringen: Projektseite verbessern, Beiträge schreiben, passende Communitys und Medien finden, Wettbewerb analysieren.\nNenne nur echte Funktionen und Zahlen. Lieber weniger veröffentlichen, dafür nützlich."
+ ],
+ "核对": [
+  "Check",
+  "Prüfung"
+ ],
+ "正在发布": [
+  "Publishing",
+  "Wird veröffentlicht"
+ ],
+ "没有发布成功": [
+  "Not published",
+  "Nicht veröffentlicht"
+ ],
+ "再发一次": [
+  "Try Again",
+  "Erneut versuchen"
+ ],
+ "现在发布": [
+  "Publish Now",
+  "Jetzt veröffentlichen"
+ ],
+ "打开帖子": [
+  "Open Post",
+  "Beitrag öffnen"
+ ],
+ "它没有命令行、鼠标键盘和你的账号，不能发邮件或付款。除了下面的自主发布，要对外的内容都会先交给你。电脑和 Orkyn 开着时才会上班。": [
+  "It has no command line, mouse, keyboard or access to your accounts, and cannot send email or pay. Apart from autonomous publishing below, anything for the public comes to you first. It only works while your Mac and Orkyn are running.",
+  "Sie hat weder Kommandozeile, Maus und Tastatur noch Zugriff auf deine Konten und kann nichts mailen oder bezahlen. Außer beim selbstständigen Veröffentlichen unten kommt alles für die Öffentlichkeit zuerst zu dir. Sie arbeitet nur, wenn dein Mac und Orkyn laufen."
+ ],
+ "每天最多 %@ 条": [
+  "Up to %@ posts per day",
+  "Höchstens %@ Beiträge pro Tag"
+ ],
+ "每天最多 %lld 条": [
+  "Up to %lld posts per day",
+  "Höchstens %lld Beiträge pro Tag"
+ ],
+ "允许的链接": [
+  "Allowed links",
+  "Erlaubte Links"
+ ],
+ "自主发布": [
+  "Autonomous Publishing",
+  "Selbstständiges Veröffentlichen"
+ ],
+ "连接 X": [
+  "Connect X",
+  "X verbinden"
+ ],
+ "已连接 @%@": [
+  "Connected as @%@",
+  "Verbunden als @%@"
+ ],
+ "X 已连接": [
+  "X Connected",
+  "X verbunden"
+ ],
+ "在 X 开发者后台建一个应用，权限选“Read and write”，再把“Keys and tokens”里的四个值贴到这里。它们只保存在这台 Mac 的钥匙串里，AI 看不到。X 按条收费：普通帖约 $0.015，带链接约 $0.20。": [
+  "Create an app in the X developer console with “Read and write” permission, then paste the four values from “Keys and tokens” here. They are stored only in this Mac’s Keychain and the AI never sees them. X charges per post: about $0.015, or about $0.20 with a link.",
+  "Erstelle in der X-Entwicklerkonsole eine App mit der Berechtigung „Read and write“ und füge die vier Werte aus „Keys and tokens“ hier ein. Sie liegen nur im Schlüsselbund dieses Macs, die KI sieht sie nie. X berechnet pro Beitrag etwa 0,015 $, mit Link etwa 0,20 $."
+ ],
+ "打开 X 开发者后台": [
+  "Open X Developer Console",
+  "X-Entwicklerkonsole öffnen"
+ ],
+ "检查并连接": [
+  "Check and Connect",
+  "Prüfen und verbinden"
+ ],
+ "自主发布在排班开始后生效": [
+  "Autonomous publishing begins when the schedule starts",
+  "Selbstständiges Veröffentlichen beginnt mit dem Dienstplan"
+ ],
+ "核对通过，排队发布": [
+  "Checked, waiting to be published",
+  "Geprüft, wartet auf Veröffentlichung"
+ ],
+ "核对意见：%@": [
+  "Checker: %@",
+  "Prüfung: %@"
+ ],
+ "原因：%@": [
+  "Reason: %@",
+  "Grund: %@"
+ ],
+ "打开它写的文件": [
+  "Open Its Files",
+  "Ihre Dateien öffnen"
+ ],
+ "本月预算不够再上一班了。下个月会自动继续，或者在“编辑”里提高预算。": [
+  "This month’s budget does not cover another shift. Work resumes next month, or raise the budget in Edit.",
+  "Das Monatsbudget reicht nicht für eine weitere Schicht. Nächsten Monat geht es weiter, oder erhöhe das Budget unter „Bearbeiten“."
+ ],
+ "连续 3 班失败，排班已暂停。看看下面的原因，修好后再开始排班。": [
+  "Three shifts in a row failed, so the schedule is paused. Check the reason below, then start the schedule again.",
+  "Drei Schichten in Folge sind fehlgeschlagen, der Dienstplan ist pausiert. Sieh dir unten den Grund an und starte ihn dann neu."
+ ],
+ "告诉它方向、事实或你的回答，下一班会先看": [
+  "Give direction, facts or answers. The next shift reads them first",
+  "Richtung, Fakten oder Antworten. Die nächste Schicht liest sie zuerst"
+ ],
+ "给它留言": [
+  "Leave a Message",
+  "Nachricht hinterlassen"
+ ],
+ "留言": [
+  "Send",
+  "Senden"
+ ],
+ "删除留言": [
+  "Delete message",
+  "Nachricht löschen"
+ ],
+ "删除留言，之后的班不再看到它": [
+  "Delete the message so later shifts no longer see it",
+  "Nachricht löschen, spätere Schichten sehen sie dann nicht mehr"
+ ],
+ "全文": [
+  "Full text",
+  "Ganzer Text"
+ ],
+ "连续失败，已暂停排班。": [
+  "Repeated failures, schedule paused.",
+  "Wiederholt fehlgeschlagen, Dienstplan pausiert."
+ ],
+ "保存并同意": [
+  "Save and Approve",
+  "Sichern und genehmigen"
+ ],
+ "我来改": [
+  "Edit Myself",
+  "Selbst bearbeiten"
+ ],
+ "看报告": [
+  "Show Report",
+  "Bericht anzeigen"
+ ],
+ "登录超时，请再试一次。": [
+  "Sign-in timed out. Try again.",
+  "Die Anmeldung hat zu lange gedauert. Versuche es noch einmal."
+ ],
+ "你没有允许访问，Google 没有连接。": [
+  "Access was not allowed, so Google is not connected.",
+  "Der Zugriff wurde nicht erlaubt, Google ist nicht verbunden."
+ ],
+ "平台": [
+  "Platforms",
+  "Plattformen"
+ ],
+ "连接 YouTube 和 Google Analytics": [
+  "Connect YouTube and Google Analytics",
+  "YouTube und Google Analytics verbinden"
+ ],
+ "YouTube 和 Google Analytics 已连接": [
+  "YouTube and Google Analytics Connected",
+  "YouTube und Google Analytics verbunden"
+ ],
+ "自主发布已打开，但还没有连接平台": [
+  "Autonomous publishing is on, but no platform is connected",
+  "Selbstständiges Veröffentlichen ist an, aber keine Plattform ist verbunden"
+ ],
+ "自主发布到 %@：核对通过后自动发出，每个平台每天最多 %lld 条": [
+  "Publishes to %1$@ on its own after a check, up to %2$lld per platform and day",
+  "Veröffentlicht geprüfte Beiträge selbstständig auf %1$@, höchstens %2$lld pro Plattform und Tag"
+ ],
+ "视频画面总览": [
+  "Overview of the video",
+  "Übersicht des Videos"
+ ],
+ "播放视频": [
+  "Play Video",
+  "Video abspielen"
+ ],
+ "数字从哪里来": [
+  "Source of the number",
+  "Quelle der Zahl"
+ ],
+ "它自己查，注明来源": [
+  "It looks it up and names the source",
+  "Sie sucht sie selbst und nennt die Quelle"
+ ],
+ "Google Analytics 使用人数": [
+  "Google Analytics active users",
+  "Aktive Nutzer in Google Analytics"
+ ],
+ "GitHub 仓库": [
+  "GitHub repository",
+  "GitHub-Repository"
+ ],
+ "媒体资源编号或网址": [
+  "Property number or address",
+  "Property-Nummer oder Adresse"
+ ],
+ "自主发布到已连接的平台": [
+  "Publish to connected platforms on its own",
+  "Selbstständig auf verbundenen Plattformen veröffentlichen"
+ ],
+ "已连接，但没有 YouTube 频道": [
+  "Connected, but without a YouTube channel",
+  "Verbunden, aber ohne YouTube-Kanal"
+ ],
+ "已连接频道：%@": [
+  "Connected channel: %@",
+  "Verbundener Kanal: %@"
+ ],
+ "1. 在 Google Cloud 建一个项目，启用 YouTube Data API v3 和 Google Analytics Data API。\n2. 在“Google Auth Platform”里把应用设为正式发布，否则授权 7 天后失效。\n3. 建一个“桌面应用”客户端，把编号和密钥贴到这里。\n4. 点“登录”，在浏览器里选择有频道和统计权限的账号。\n授权只允许上传视频、看频道和看统计，只保存在这台 Mac 的钥匙串里，AI 看不到。": [
+  "1. Create a project in Google Cloud and enable YouTube Data API v3 and Google Analytics Data API.\n2. In Google Auth Platform, publish the app to production. Otherwise the permission ends after 7 days.\n3. Create a “Desktop app” client and paste its ID and secret here.\n4. Click Sign In and choose the account with your channel and statistics in the browser.\nThe permission covers uploading videos and viewing the channel and statistics. It is stored only in this Mac’s Keychain and the AI never sees it.",
+  "1. Lege in Google Cloud ein Projekt an und aktiviere YouTube Data API v3 und Google Analytics Data API.\n2. Veröffentliche die App in der Google Auth Platform für die Produktion. Sonst endet die Erlaubnis nach 7 Tagen.\n3. Erstelle einen Client vom Typ „Desktop-App“ und füge ID und Schlüssel hier ein.\n4. Klicke auf „Anmelden“ und wähle im Browser das Konto mit deinem Kanal und deinen Statistiken.\nDie Erlaubnis umfasst das Hochladen von Videos und das Ansehen von Kanal und Statistiken. Sie liegt nur im Schlüsselbund dieses Macs, die KI sieht sie nie."
+ ],
+ "打开 Google Cloud": [
+  "Open Google Cloud",
+  "Google Cloud öffnen"
+ ],
+ "客户端编号": [
+  "Client ID",
+  "Client-ID"
+ ],
+ "客户端密钥": [
+  "Client secret",
+  "Clientschlüssel"
+ ],
+ "在浏览器里完成登录": [
+  "Finish signing in in the browser",
+  "Schließe die Anmeldung im Browser ab"
+ ],
+ "打开发布页": [
+  "Open Posting Page",
+  "Veröffentlichungsseite öffnen"
+ ],
+ "只打开页面，文字由你自己写": [
+  "Only opens the page. You write the text yourself",
+  "Öffnet nur die Seite. Den Text schreibst du selbst"
+ ],
+ "复制全文并打开页面，有视频时在访达里选中它": [
+  "Copies the text and opens the page. A video is selected in Finder",
+  "Kopiert den Text und öffnet die Seite. Ein Video wird im Finder ausgewählt"
+ ],
+ "Hacker News 禁止 AI 写的帖子和评论。上面是给你的素材，请用自己的话写。": [
+  "Hacker News forbids posts and comments written by AI. The text above is material for you. Please write in your own words.",
+  "Hacker News verbietet von KI geschriebene Beiträge und Kommentare. Der Text oben ist Material für dich. Bitte schreibe mit eigenen Worten."
+ ],
+ "DEV 不允许用 AI 辅助的文章推广产品。上面是给你的素材，请自己写。": [
+  "DEV does not allow AI-assisted articles that promote a product. The text above is material for you. Please write the article yourself.",
+  "DEV erlaubt keine KI-gestützten Artikel, die ein Produkt bewerben. Der Text oben ist Material für dich. Bitte schreibe den Artikel selbst."
+ ],
+ "在 Bluesky 设置里建一个应用专用密码，不要用账号密码。建议在个人资料里写明这是产品的自动账号。": [
+  "Create an app password in the Bluesky settings. Do not use the password of the account. We suggest saying in the profile that this is the product's automated account.",
+  "Erstelle in den Bluesky-Einstellungen ein App-Passwort. Verwende nicht das Passwort des Kontos. Am besten steht im Profil, dass es das automatische Konto des Produkts ist."
+ ],
+ "登录你的服务器，在“偏好设置 → 开发”里新建应用，权限勾选 read、write:media 和 write:statuses，再复制访问令牌。请先看服务器规则是否允许推广，并把账号标为机器人。": [
+  "Sign in to your server, create an application under Preferences → Development with the scopes read, write:media and write:statuses, then copy the access token. First check whether the server's rules allow promotion, and mark the account as automated.",
+  "Melde dich bei deinem Server an, erstelle unter Einstellungen → Entwicklung eine Anwendung mit den Rechten read, write:media und write:statuses und kopiere das Zugriffstoken. Prüfe vorher, ob die Serverregeln Werbung erlauben, und kennzeichne das Konto als automatisiert."
+ ],
+ "向 @BotFather 发送 /newbot 建一个机器人，把它设为你频道的管理员并允许发消息，再贴上令牌和频道名。": [
+  "Send /newbot to @BotFather to create a bot, make it an administrator of your channel with permission to post, then paste the token and the channel name.",
+  "Sende /newbot an @BotFather, um einen Bot zu erstellen, mache ihn zum Administrator deines Kanals mit dem Recht, Nachrichten zu senden, und füge Token und Kanalnamen ein."
+ ],
+ "在你自己的服务器里打开频道设置 → 整合 → Webhook，新建一个并复制网址。知道网址的人都能在这个频道发消息。": [
+  "On your own server, open the channel's settings → Integrations → Webhooks, create one and copy its URL. Anyone who knows the URL can post in this channel.",
+  "Öffne auf deinem eigenen Server die Kanaleinstellungen → Integrationen → Webhooks, erstelle einen und kopiere die URL. Wer die URL kennt, kann in diesem Kanal schreiben."
+ ],
+ "在 LinkedIn 开发者后台建应用，添加“Share on LinkedIn”和“Sign In with LinkedIn using OpenID Connect”，再用后台的令牌工具生成令牌，权限选 openid、profile 和 w_member_social。会发到你的个人账号，令牌约 60 天后要换新。": [
+  "Create an app in the LinkedIn developer portal, add “Share on LinkedIn” and “Sign In with LinkedIn using OpenID Connect”, then create a token with the portal's token tool and the scopes openid, profile and w_member_social. Posts appear on your personal account. The token needs replacing after about 60 days.",
+  "Erstelle im LinkedIn-Entwicklerportal eine App, füge „Share on LinkedIn“ und „Sign In with LinkedIn using OpenID Connect“ hinzu und erzeuge mit dem Token-Werkzeug des Portals ein Token mit den Rechten openid, profile und w_member_social. Beiträge erscheinen in deinem persönlichen Konto. Das Token muss nach etwa 60 Tagen erneuert werden."
+ ],
+ "需要 Instagram 专业账号，并连接到你的 Facebook 主页。在 Meta 开发者后台建应用，生成带 instagram_basic、instagram_content_publish 和 pages_read_engagement 权限的令牌，再贴上 Instagram 账号编号。只发视频。": [
+  "Needs an Instagram professional account that is linked to your Facebook Page. Create an app in Meta's developer portal, create a token with instagram_basic, instagram_content_publish and pages_read_engagement, then paste the Instagram account ID too. Videos only.",
+  "Benötigt ein professionelles Instagram-Konto, das mit deiner Facebook-Seite verbunden ist. Erstelle im Meta-Entwicklerportal eine App, erzeuge ein Token mit instagram_basic, instagram_content_publish und pages_read_engagement und füge auch die Instagram-Konto-ID ein. Nur Videos."
+ ],
+ "连接 %@": [
+  "Connect %@",
+  "%@ verbinden"
+ ],
+ "%@ 已连接": [
+  "%@ Connected",
+  "%@ verbunden"
+ ],
+ "已连接：%@": [
+  "Connected: %@",
+  "Verbunden: %@"
+ ],
+ "访问数据只保存在这台 Mac 的钥匙串里，AI 看不到。": [
+  "The access data stays in this Mac's keychain. The AI cannot see it.",
+  "Die Zugangsdaten bleiben im Schlüsselbund dieses Macs. Die KI kann sie nicht sehen."
+ ],
+ "打开 %@ 的页面": [
+  "Open the %@ Page",
+  "Seite von %@ öffnen"
+ ],
  "%lld 个未完成，共 %lld 个": [
   "%lld unfinished, %lld in total",
   "%lld offen, %lld insgesamt"
@@ -11219,6 +11767,22 @@
   "This worker’s workspace had no changes left and was closed. Sending a message here starts afresh, without the earlier context.",
   "Der Arbeitsbereich dieses Workers enthielt keine Änderungen und wurde geschlossen. Eine neue Nachricht hier beginnt ohne den bisherigen Kontext."
  ],
+ "回复 %@": [
+  "Reply to %@",
+  "Antwort an %@"
+ ],
+ "查看留言": [
+  "View comment",
+  "Kommentar ansehen"
+ ],
+ "图片说明：%@": [
+  "Image description: %@",
+  "Bildbeschreibung: %@"
+ ],
+ "打开后不再逐条问你：另一个 AI 会独立核对事实，通过后原文直接发布。它只回复在它的帖子下留言的人，不会 @ 别人或私信，链接和网页截图只限上面的地址。暂停排班会同时停止发布。": [
+  "When this is on, you are not asked about each post. A second AI checks the facts independently, and approved text is published word for word. It only replies to people who commented on its own posts, and never mentions or messages anyone. Links and page pictures are limited to the addresses above. Pausing the schedule also stops publishing.",
+  "Wenn aktiv, wirst du nicht zu jedem Beitrag gefragt. Eine zweite KI prüft die Fakten unabhängig, genehmigter Text erscheint wortwörtlich. Sie antwortet nur Personen, die ihre eigenen Beiträge kommentiert haben, erwähnt niemanden und schreibt keine Nachrichten. Links und Seitenbilder sind auf die Adressen oben beschränkt. Pausieren des Dienstplans stoppt auch das Veröffentlichen."
+ ],
  "%@ 想问你": [
   "%@ has a question",
   "%@ hat eine Frage"
@@ -11306,10 +11870,6 @@
  "这一轮结束后自动发送。": [
   "Sent automatically when this turn ends.",
   "Wird nach diesem Durchgang automatisch gesendet."
- ],
- "退回修改": [
-  "Send back",
-  "Zurückgeben"
  ],
  "需要你的许可：%@": [
   "Needs your permission: %@",

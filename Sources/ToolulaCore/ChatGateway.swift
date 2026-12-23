@@ -9,6 +9,9 @@ public struct ChatCredentials: Sendable {
         case slackApp = "slack.app", slackBot = "slack.bot", discordBot = "discord.bot"
         /// Shared with the Linear inbox, which stores it under its own Keychain item.
         case linear = "linear.api"
+        case x = "x.api"
+        case google = "google.api"
+        case social = "social.api"
     }
 
     private let file: URL?
@@ -16,6 +19,8 @@ public struct ChatCredentials: Sendable {
     public init() {
         if let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
             file = URL(fileURLWithPath: home).appendingPathComponent("chat-credentials.json")
+        } else if let home = TestProcess.home {
+            file = home.appendingPathComponent("chat-credentials.json")
         } else {
             file = nil
         }
@@ -59,6 +64,34 @@ public struct ChatCredentials: Sendable {
 
     public func disconnect(_ platform: ChatPlatform) throws {
         for key in keys(platform) { try remove(key) }
+    }
+
+    public func x() -> XKeys? { read(.x).flatMap { try? JSONDecoder().decode(XKeys.self, from: Data($0.utf8)) } }
+
+    public func google() -> GoogleKeys? { read(.google).flatMap { try? JSONDecoder().decode(GoogleKeys.self, from: Data($0.utf8)) } }
+
+    public func setGoogle(_ keys: GoogleKeys?) throws {
+        guard let keys else { return try remove(.google) }
+        try write(.google, String(decoding: JSONEncoder().encode(keys), as: UTF8.self))
+    }
+
+    public func social() -> [SocialService: SocialKeys] {
+        let list = read(.social).flatMap { try? JSONDecoder().decode([SocialKeys].self, from: Data($0.utf8)) } ?? []
+        return Dictionary(list.map { ($0.service, $0) }) { $1 }
+    }
+
+    /// `nil` disconnects this service and leaves the others.
+    public func setSocial(_ service: SocialService, _ keys: SocialKeys?) throws {
+        var all = social()
+        all[service] = keys
+        guard !all.isEmpty else { return try remove(.social) }
+        try write(.social, String(decoding: JSONEncoder().encode(all.values.sorted { $0.service.rawValue < $1.service.rawValue }), as: UTF8.self))
+    }
+
+    /// `nil` disconnects.
+    public func setX(_ keys: XKeys?) throws {
+        guard let keys else { return try remove(.x) }
+        try write(.x, String(decoding: JSONEncoder().encode(keys), as: UTF8.self))
     }
 
     func read(_ key: Key) -> String? {
@@ -107,7 +140,7 @@ public struct ChatCredentials: Sendable {
     private func query(_ key: Key) -> [String: Any] {
         // The Linear inbox saved its key first; both features use that one item.
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: key == .linear ? "com.toolula.ai.linear" : "com.toolula.orkyn.chat",
+         kSecAttrService as String: AppEdition.keychain(key == .linear ? "com.toolula.ai.linear" : "com.toolula.orkyn.chat"),
          kSecAttrAccount as String: key == .linear ? "personal" : key.rawValue,
          kSecAttrSynchronizable as String: false]
     }

@@ -140,7 +140,7 @@ struct Provider: Codable, Identifiable, Hashable {
 
 /// API Key 存在 macOS 钥匙串里, 不写进普通文件
 enum Keychain {
-    static let service = "com.toolula.ai.provider"
+    static let service = AppEdition.keychain("com.toolula.ai.provider")
 
     static func set(_ key: String, for id: UUID) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,

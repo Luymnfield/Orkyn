@@ -9,6 +9,7 @@ struct AgentLaunch: Equatable {
     var remoteID: UUID?
     let model: String?
     let effort: String?
+    let duty: AgentDuty?
     var claudeEnvironment: [String: String] = [:]
     var codexHome: String?
     var geminiHome: String?
@@ -19,6 +20,7 @@ struct AgentLaunch: Equatable {
         remoteID = session.remoteID
         model = session.model
         effort = session.effort
+        duty = session.duty
         self.executable = executable
         self.directory = directory
     }

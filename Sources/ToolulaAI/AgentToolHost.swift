@@ -132,6 +132,21 @@ final class AgentToolHost: ObservableObject {
         return out
     }
 
+    /// A shift creates material and reports. It gets no mouse, browser, AppleScript or automation.
+    private static let shiftTools: Set<String> = ["generate_image", "generate_music", "generate_video"]
+
+    func tools(for session: UUID) -> [[String: Any]] {
+        guard isShift(session) else { return tools() }
+        if let database, (try? Positions(store: database).kind(session)) == .check { return Positions.tools(.check) }
+        return Positions.tools() + PositionStudio.tools() + tools().filter { Self.shiftTools.contains($0["name"] as? String ?? "") }
+    }
+
+    /// Any doubt counts as a shift, which has fewer rights.
+    private func isShift(_ session: UUID) -> Bool {
+        guard let database else { return true }
+        return (try? Positions(store: database).isShift(session)) ?? true
+    }
+
     /// Nil for notifications.
     func answer(_ frame: [String: Any], session: UUID, progress: @escaping @MainActor () -> Void) async -> [String: Any]? {
         guard let id = frame["id"], let method = frame["method"] as? String else { return nil }
@@ -140,9 +155,11 @@ final class AgentToolHost: ObservableObject {
         switch method {
         case "initialize":
             return reply(["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": [String: Any]()],
-                          "serverInfo": ["name": AgentTools.server, "title": "Orkyn", "version": "1"], "instructions": Self.instructions])
+                          "serverInfo": ["name": AgentTools.server, "title": "Orkyn", "version": "1"], "instructions": isShift(session) ? "" : Self.instructions])
         case "ping": return reply([:])
-        case "tools/list": return reply(["tools": tools() + OrchestrationCenter.shared.tools(session, database: database)])
+        case "tools/list":
+            // A shift gets only its own tools; it cannot start other agents.
+            return reply(["tools": tools(for: session) + (isShift(session) ? [] : OrchestrationCenter.shared.tools(session, database: database))])
         case "tools/call":
             let beat = Task { while !Task.isCancelled { try await Task.sleep(for: .seconds(10)); progress() } }
             defer { beat.cancel() }
@@ -160,6 +177,19 @@ final class AgentToolHost: ObservableObject {
 
     private func call(_ name: String, _ arguments: [String: Any], session: UUID) async throws -> [[String: Any]] {
         guard try runtime?.runningDirectory(session) != nil else { throw Failure("This conversation has no running turn in Orkyn.") }
+        if isShift(session) {
+            guard tools(for: session).contains(where: { $0["name"] as? String == name }), let database else { throw Failure("Unknown tool: \(name)") }
+            if PositionStudio.names.contains(name) {
+                let core = Positions(store: database)
+                guard let position = try core.working(session) else { throw Failure("This conversation is not a running shift.") }
+                return try await inLine(\.mediaLine) { try await PositionStudio.run(name, arguments, position: position, folder: core.folder(position)) }
+            }
+            if Positions.toolNames.contains(name) {
+                defer { PositionCenter.shared.reload() }
+                return Self.text(try Positions(store: database).call(name, arguments, session: session))
+            }
+            return try await perform(name, arguments, session: session)
+        }
         if Orchestration.toolNames.contains(name), let database {
             return Self.text(try await OrchestrationCenter.shared.call(name, arguments, session: session, database: database))
         }
@@ -337,6 +367,7 @@ final class AgentToolHost: ObservableObject {
     }
 
     private func ask(_ session: UUID, _ title: String, _ detail: String) async throws {
+        if isShift(session) { throw Failure("This needs the owner's permission, and nobody is there during a shift. Do without it, or use job_propose.") }
         guard let runtime, let id = try runtime.askTool(session, tool: title, detail: detail) else { throw CancellationError() }
         WorkbenchState.shared.reloadReviews()
         defer { WorkbenchState.shared.reloadReviews() }

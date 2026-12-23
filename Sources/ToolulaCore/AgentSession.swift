@@ -135,6 +135,8 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     public var geminiProfile: String?
     /// The Codex identity whose home holds this thread. `nil` is the system login without switching.
     public var codexProfile: String?
+    /// Set for the shift of a position. Limits what the CLI may do, also when the user continues the conversation.
+    public var duty: AgentDuty?
     /// Created only to warm up the CLI. Hidden from history until the first message.
     public var prepared: Bool?
     var claudeThreadUSD: Double?
@@ -159,7 +161,7 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     }
 
     public var title: String {
-        String((entries.first { $0.kind == .user }?.text ?? provider.name).prefix(48))
+        String((duty?.title ?? entries.first { $0.kind == .user }?.text ?? provider.name).prefix(48))
             .replacingOccurrences(of: "\n", with: " ")
     }
 
