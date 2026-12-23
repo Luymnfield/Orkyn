@@ -139,6 +139,14 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     public var duty: AgentDuty?
     /// Created only to warm up the CLI. Hidden from history until the first message.
     public var prepared: Bool?
+    /// Claude Code reads and proposes a plan, but changes nothing until the user agrees.
+    public var planning: Bool?
+    /// How full the model's memory of this conversation is, as of the last answer.
+    public var context: AgentContext?
+    /// Set in a branch until its first message: where in `remoteID`, the original conversation, it goes on.
+    public internal(set) var fork: String?
+    /// Continues another conversation from an earlier point. That one stays as it is.
+    public internal(set) var branched: Bool?
     var claudeThreadUSD: Double?
     var codexThreadTokens: Int?
     public var entries: [AgentEntry] = []
@@ -161,9 +169,12 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     }
 
     public var title: String {
-        String((duty?.title ?? entries.first { $0.kind == .user }.map { AgentAttachments.readable($0.text) } ?? provider.name).prefix(48))
+        (branched == true ? "↳ " : "") + String((duty?.title ?? entries.first { $0.kind == .user }.map { AgentAttachments.readable($0.text) } ?? provider.name).prefix(48))
             .replacingOccurrences(of: "\n", with: " ")
     }
+
+    /// The CLI's conversation, once it is this one's own.
+    public var ownRemoteID: UUID? { fork == nil ? remoteID : nil }
 
     public init(worktreeId: String, provider: NativeAgent) {
         self.init(id: UUID(), worktreeId: worktreeId, provider: provider)

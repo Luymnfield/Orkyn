@@ -841,7 +841,7 @@ extension WorkbenchState {
     func hasAgentTab(_ id: UUID) -> Bool { activeLayout.agentTab(id) != nil }
 }
 
-private extension WorkspacePaneNode {
+extension WorkspacePaneNode {
     func agentTab(_ id: UUID) -> (UUID, UUID)? {
         switch self {
         case .leaf(let leaf, let tabs, _):

@@ -65,7 +65,7 @@ public struct AgentRuntime: Sendable {
         }
     }
 
-    private func validateIdle(_ session: AgentSession) throws {
+    func validateIdle(_ session: AgentSession) throws {
         guard !session.busy else { throw AgentRunError.wrongSession }
         if let stored = try store.agentSession(id: session.id, worktreeId: session.worktreeId) {
             guard !stored.busy, stored.provider == session.provider, stored.remoteID == session.remoteID,
@@ -98,8 +98,22 @@ public struct AgentRuntime: Sendable {
         return try sql.transaction {
             try validateIdle(session)
             var next = session
+            // Another model may take more or less.
+            if next.model != (value?.isEmpty == false ? value : nil) { next.context?.limit = nil }
             next.model = value?.isEmpty == false ? value : nil
             next.effort = effort
+            try store.saveAgentSession(next)
+            return next
+        }
+    }
+
+    /// Claude Code only. Takes effect from the next turn, and ends when the user agrees to a plan.
+    public func setPlanning(_ on: Bool, for session: AgentSession) throws -> AgentSession {
+        guard session.provider == .claude, session.duty == nil else { throw BotRuntime.Failure("Only Claude Code plans first.") }
+        return try sql.transaction {
+            try validateIdle(session)
+            var next = session
+            next.planning = on ? true : nil
             try store.saveAgentSession(next)
             return next
         }
@@ -108,7 +122,7 @@ public struct AgentRuntime: Sendable {
     public func reserveTerminal(_ session: AgentSession) throws -> AgentSession {
         try sql.transaction {
             try validateIdle(session)
-            guard session.remoteID != nil else { throw AgentRunError.wrongSession }
+            guard session.ownRemoteID != nil else { throw AgentRunError.wrongSession }
             if let tree = try store.worktree(id: session.worktreeId),
                try store.gitCheckouts().contains(CheckoutIdentity(tree.path)) { throw GitIssue.busy }
             var next = session
@@ -450,7 +464,8 @@ public struct AgentRuntime: Sendable {
                     if try cancelled(job.key) { throw CancellationError() }
                     let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: prompt,
                                                  database: sql, turn: job.key, claudeEnvironment: environment, codexHome: codexHome,
-                                                 geminiHome: geminiHome, keep: keep)
+                                                 geminiHome: geminiHome, keep: keep,
+                                                 message: index == 0 && !job.retrying && prompt == job.prompt ? UUID(uuidString: job.key) : nil)
                     let watcher = Task {
                         while !Task.isCancelled {
                             if (try? cancelled(job.key)) == true { process.cancel(); return }

@@ -108,6 +108,10 @@ Drop, paste or choose pictures in the message field of a coding conversation. Or
 
 You can keep writing while an agent works. **Return** queues the message for the end of the turn. **Command-Return** adds it to the running turn, which Claude Code and Codex support. After a failure or a stop, queued messages wait until you send them. Claude's questions and plans appear in the conversation and under **Needs You**: choose an option, write your own answer, approve the plan or send it back with feedback. **Settings > Agents** controls notifications and whether the Mac stays awake while tasks run.
 
+Type `/` in a Claude Code conversation to see its commands and skills with a short description. **Plan first** (**Shift-Tab**) lets the agent look around and propose a plan before it changes anything. The water level beside it shows how full the conversation is. Click it to see the numbers and, with Claude Code, to compress the conversation.
+
+Under each of your messages to Claude Code, **Go back to here** opens a new conversation from that point and can also restore the files to that moment. Orkyn lists the affected files first and puts copies of their present versions in the Trash. Only edits Claude made with its own file tools can be restored, not changes made by commands. **New conversation from here** leaves the files alone. The original conversation always stays.
+
 ## Local Bot gateway
 
 Orkyn starts a local HTTP server on launch. Use the Bots board to copy its address, inspect recent connector events, or stop it. To run the gateway without the app, use `swift run toolula serve --port 0` in a separate terminal. Port zero selects a free port. Use one gateway per data directory.

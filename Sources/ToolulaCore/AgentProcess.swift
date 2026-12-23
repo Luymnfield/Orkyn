@@ -74,6 +74,11 @@ public final class AgentProcess: @unchecked Sendable {
         if provider == .gemini, let home = launch.geminiHome { env = GeminiProfiles.environment(for: home, inheriting: env) }
         process.arguments = provider.arguments(resuming: launch.remoteID, interactive: interactive,
                                                model: launch.model, effort: launch.effort)
+        if provider == .claude, interactive, launch.duty == nil {
+            process.arguments! += ClaudeBranch.arguments(launch)
+            // Lets the user take back what Claude edits from here on.
+            env[ClaudeControl.checkpoints] = "1"
+        }
         if let duty = launch.duty {
             // Never start a shift without its limits.
             guard provider == .claude, interactive, let tools = AgentTools.command(launch.session) else {
@@ -175,11 +180,12 @@ public final class AgentProcess: @unchecked Sendable {
         }
     }
 
+    /// `message` identifies the prompt in the CLI's own records. Claude Code ignores one that it has seen before.
     /// With `keep`, a finished turn leaves the CLI running for the next one. Check `isReusable` before using it again.
     public func run(executable: String, session: AgentSession, directory: String,
                     prompt: String, database: SQLiteDB? = nil, turn: String? = nil,
                     claudeEnvironment: [String: String] = [:], codexHome: String? = nil,
-                    geminiHome: String? = nil, keep: Bool = false) throws -> AsyncThrowingStream<AgentEvent, Error> {
+                    geminiHome: String? = nil, keep: Bool = false, message: UUID? = nil) throws -> AsyncThrowingStream<AgentEvent, Error> {
         let provider = session.provider
         let interactive = database != nil && turn != nil
         let managed = provider == .claude && !claudeEnvironment.isEmpty
@@ -220,7 +226,7 @@ public final class AgentProcess: @unchecked Sendable {
                             rpc = try AgentRPC(session: session, prompt: prompt, channel: channel)
                         }
                     } else {
-                        let data = provider == .claude ? try AgentPermissionChannel.claudeMessage(prompt) : Data(AgentAttachments.wire(prompt, attached: false, in: AgentAttachments.folder).text.utf8)
+                        let data = provider == .claude ? try AgentPermissionChannel.claudeMessage(prompt, id: message) : Data(AgentAttachments.wire(prompt, attached: false, in: AgentAttachments.folder).text.utf8)
                         DispatchQueue.global(qos: .userInitiated).async {
                             defer { if !interactive { try? writer.close() } }
                             try? writer.write(contentsOf: data)

@@ -12,18 +12,29 @@ struct AgentComposerField: View {
     @ObservedObject var model: AgentController
     let worktree: WorktreeRecord
     var focused: FocusState<Bool>.Binding
-    @State private var query: String?
-    @State private var hits: [ProjectFileSearch.Hit] = []
+    @State private var query: Query?
+    @State private var choices: [Choice] = []
     @State private var index = 0
     @State private var files: WorktreeFiles?
     @State private var listed = Date.distantPast
     /// Where the list was closed with Esc. It stays closed for that reference.
     @State private var closed: Int?
-    @State private var keys = ComposerKeys()
+    @ObservedObject var keys: ComposerKeys
+
+    private struct Query: Equatable { let text: String, command: Bool }
+    private enum Choice: Identifiable {
+        case file(ProjectFileSearch.Hit), command(ClaudeControl.Command)
+        var id: String {
+            switch self {
+            case .file(let hit): hit.id
+            case .command(let command): "/" + command.name
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if query != nil, !hits.isEmpty { list }
+            if query != nil, !choices.isEmpty { list }
             if !model.pictures.isEmpty {
                 AgentPictureStrip(pictures: model.pictures) { picture in model.pictures.removeAll { $0 == picture } }
                 if !model.session.provider.seesPictures {
@@ -48,13 +59,19 @@ struct AgentComposerField: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 1) {
-            ForEach(Array(hits.enumerated()), id: \.element.id) { i, hit in
-                let parent = (hit.path as NSString).deletingLastPathComponent
+            ForEach(Array(choices.enumerated()), id: \.element.id) { i, choice in
                 Button { index = i; _ = choose() } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "doc.text").foregroundStyle(PelorusTheme.accentText)
-                        Text(verbatim: (hit.path as NSString).lastPathComponent)
-                        Text(verbatim: parent).font(.caption).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle)
+                        switch choice {
+                        case .file(let hit):
+                            Image(systemName: "doc.text").foregroundStyle(PelorusTheme.accentText)
+                            Text(verbatim: (hit.path as NSString).lastPathComponent)
+                            Text(verbatim: (hit.path as NSString).deletingLastPathComponent).font(.caption).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle)
+                        case .command(let command):
+                            Text(verbatim: "/" + command.name).fontWeight(.semibold).foregroundStyle(i == index ? PelorusTheme.accentText : PelorusTheme.ink)
+                                .layoutPriority(1)
+                            Text(verbatim: command.detail).foregroundStyle(PelorusTheme.subtle).help(Text(verbatim: command.detail))
+                        }
                         Spacer(minLength: 0)
                         if i == index { Image(systemName: "return").font(.caption).foregroundStyle(PelorusTheme.accentText) }
                     }
@@ -64,49 +81,70 @@ struct AgentComposerField: View {
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(i == index ? .isSelected : [])
             }
-            Text("↑↓ 选择    ↩ 引用    esc 关闭").font(.caption).foregroundStyle(PelorusTheme.subtle)
-                .padding(.horizontal, 10).padding(.top, 5)
+            Text(query?.command == true ? "继续输入可以查找    ↑↓ 选择    ↩ 使用    esc 关闭" : "↑↓ 选择    ↩ 引用    esc 关闭")
+                .font(.caption).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 10).padding(.top, 5)
         }
         .font(.callout).padding(6)
         .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
-        .accessibilityElement(children: .contain).accessibilityLabel(Text("引用文件"))
+        .accessibilityElement(children: .contain).accessibilityLabel(query?.command == true ? Text("命令") : Text("引用文件"))
     }
 
-    private func token() -> (range: NSRange, query: String)? {
+    private func token() -> (range: NSRange, query: Query)? {
         guard focused.wrappedValue, let editor = keys.editor, !editor.hasMarkedText(), editor.string == model.draft,
               editor.selectedRange().length == 0 else { return nil }
-        return AgentMention.token(in: model.draft, caret: editor.selectedRange().location)
+        let caret = editor.selectedRange().location
+        if model.session.provider == .claude, let name = AgentCommands.query(in: model.draft, caret: caret) {
+            return (NSRange(location: 0, length: caret), Query(text: name, command: true))
+        }
+        return AgentMention.token(in: model.draft, caret: caret).map { ($0.range, Query(text: $0.query, command: false)) }
     }
 
     private func follow() {
         keys.leaveFilesToTheConversation()
         let token = token()
         if token?.range.location != closed { closed = nil }
-        query = closed == nil ? token?.query : nil
-        if query == nil { hits = [] }
+        let next = closed == nil ? token?.query : nil
+        if next == nil || next?.command != query?.command { choices = [] }
+        query = next
     }
 
     private func search() async {
         guard let query else { return }
+        if query.command {
+            show(ClaudeCommands.known, for: query)
+            let all = await ClaudeCommands.shared.list(in: worktree.path)
+            if !Task.isCancelled { show(all, for: query) }
+            return
+        }
         if files == nil || Date().timeIntervalSince(listed) > 10 {
             let root = URL(fileURLWithPath: worktree.path)
             guard let latest = try? await WorktreeFiles(root: root) else { return }
             files = latest
             listed = Date()
         }
-        guard let files, !Task.isCancelled, let found = try? await ProjectFileSearch(mode: .name, query: query).run(in: files, limit: 7),
+        guard let files, !Task.isCancelled, let found = try? await ProjectFileSearch(mode: .name, query: query.text).run(in: files, limit: 7),
               !Task.isCancelled else { return }
-        hits = found.hits
+        choices = found.hits.map(Choice.file)
+        index = 0
+    }
+
+    private func show(_ commands: [ClaudeControl.Command], for query: Query) {
+        choices = AgentCommands.search(query.text, in: commands).prefix(7).map(Choice.command)
         index = 0
     }
 
     private func choose() -> Bool {
-        guard hits.indices.contains(index), let editor = keys.editor, let token = token() else { return false }
-        let hit = hits[index]
+        guard choices.indices.contains(index), let editor = keys.editor, let token = token() else { return false }
+        let choice = choices[index]
         query = nil
-        hits = []
+        choices = []
+        let text: String
+        switch choice {
+        case .file(let hit): text = AgentMention.reference(hit.path) + (hit.line.map { ":\($0)" } ?? "")
+        case .command(let command): text = "/" + command.name
+        }
         // Through the field itself, so that the caret stays behind it and undo works.
-        editor.insertText(AgentMention.reference(hit.path) + (hit.line.map { ":\($0)" } ?? "") + " ", replacementRange: token.range)
+        editor.insertText(text + " ", replacementRange: token.range)
         return true
     }
 
@@ -115,15 +153,21 @@ struct AgentComposerField: View {
         guard focused.wrappedValue, let editor = keys.editor, !editor.hasMarkedText() else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if modifiers == .command, event.charactersIgnoringModifiers == "v" { return model.paste(.general, root: worktree.path) }
-        guard modifiers.isEmpty, query != nil, !hits.isEmpty else { return false }
+        if modifiers == .shift, event.keyCode == 48, model.session.provider == .claude, !model.session.busy {
+            model.setPlanning(model.session.planning != true)
+            return true
+        }
+        guard modifiers.isEmpty, let query, !choices.isEmpty else { return false }
+        // A command that is typed out is sent, not chosen again.
+        if query.command, event.keyCode == 36 || event.keyCode == 76, case .command(let command) = choices[index], command.name == query.text { return false }
         switch event.keyCode {
-        case 125: index = (index + 1) % hits.count
-        case 126: index = (index + hits.count - 1) % hits.count
+        case 125: index = (index + 1) % choices.count
+        case 126: index = (index + choices.count - 1) % choices.count
         case 36, 48, 76: return choose()
         case 53:
             closed = token()?.range.location
-            query = nil
-            hits = []
+            self.query = nil
+            choices = []
         default: return false
         }
         return true
@@ -132,10 +176,17 @@ struct AgentComposerField: View {
 
 /// Sees keys before the field does. Input methods come first: nothing is taken while they compose.
 @MainActor
-final class ComposerKeys {
+final class ComposerKeys: ObservableObject {
     fileprivate(set) weak var view: NSView?
     var press: (NSEvent) -> Bool = { _ in false }
     var editor: NSTextView? { view?.window?.firstResponder as? NSTextView }
+
+    /// Puts a slash in front, with the caret behind it. What is already written becomes its argument.
+    func beginCommand() {
+        guard let editor, !editor.hasMarkedText(), !editor.string.hasPrefix("/") else { return }
+        editor.insertText(editor.string.isEmpty ? "/" : "/ ", replacementRange: NSRange(location: 0, length: 0))
+        editor.setSelectedRange(NSRange(location: 1, length: 0))
+    }
 
     /// The field would insert the path of a dropped file as text.
     func leaveFilesToTheConversation() {

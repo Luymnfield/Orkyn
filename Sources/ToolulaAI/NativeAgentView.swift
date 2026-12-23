@@ -142,6 +142,8 @@ private struct AgentConversation: View {
     @State private var confirmExit = false
     @State private var picking = false
     @State private var dropping = false
+    @State private var returning: AgentEntry?
+    @StateObject private var keys = ComposerKeys()
     @ObservedObject private var agents = AgentModels.shared
     @FocusState private var focused: Bool
     private var provider: NativeAgent { model.session.provider }
@@ -181,6 +183,9 @@ private struct AgentConversation: View {
         } message: {
             Text("正在执行的命令可能会中断。也可以在终端输入 /exit 正常退出。")
         }
+        .sheet(item: $returning) { entry in
+            ReturnSheet(model: model, entry: entry) { branch in show(branch, of: entry, instead: true) }
+        }
         .onAppear {
             focused = model.draft.isEmpty
             AgentAlerts.shared.visible.insert(model.session.id)
@@ -190,6 +195,17 @@ private struct AgentConversation: View {
             let session = model.session
             if workbench.agentTitles[session.id] != display { workbench.agentTitles[session.id] = display }
         }
+    }
+
+    /// The message goes back into the field. `instead` closes this tab; the conversation stays in the history.
+    private func show(_ branch: AgentSession, of entry: AgentEntry, instead: Bool) {
+        let old = model.session.id, tab = workbench.activeLayout.agentTab(old)
+        workbench.openAgent(branch.provider, id: branch.id, inLeaf: tab?.0, draft: entry.text)
+        if instead, let (leaf, id) = tab { workbench.closeTab(id, inLeaf: leaf) }
+    }
+
+    private func openBranch(before entry: AgentEntry) {
+        Task { if let branch = await model.branch(before: entry) { show(branch, of: entry, instead: false) } }
     }
 
     private var sessionTitle: String {
@@ -231,7 +247,7 @@ private struct AgentConversation: View {
                     Text(model.queued ? model.queueTitle : "后台运行中")
                         .foregroundStyle(PelorusTheme.live).help("退出 Orkyn 后仍会继续，点击停止可取消任务。")
                 }
-            } else if model.session.remoteID != nil && model.warning == nil {
+            } else if model.session.ownRemoteID != nil && model.warning == nil {
                 ViewThatFits(in: .horizontal) {
                     Label("已保存", systemImage: "checkmark.circle").fixedSize()
                     Image(systemName: "checkmark.circle").accessibilityLabel(Text("已保存"))
@@ -246,7 +262,7 @@ private struct AgentConversation: View {
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
             }.buttonStyle(.plain)
-            .disabled(!model.installed || model.session.remoteID == nil || (model.session.busy && model.terminal == nil) || model.stopping)
+            .disabled(!model.installed || model.session.ownRemoteID == nil || (model.session.busy && model.terminal == nil) || model.stopping)
             .help(Text("收到会话 ID 后，可在两轮对话之间切换到终端"))
             Menu {
                 ForEach(NativeAgent.allCases.filter { $0 != provider }, id: \.self) { target in
@@ -285,7 +301,7 @@ private struct AgentConversation: View {
             }.contentShape(Rectangle())
         }
         .buttonStyle(.plain).fixedSize()
-        .foregroundStyle(PelorusTheme.accentText)
+        .foregroundStyle(PelorusTheme.ink)
         .disabled(session.busy || model.terminal != nil)
         .help(Text("为这个会话选择模型，从下一轮开始生效，继续同一个会话。"))
         .popover(isPresented: $picking, arrowEdge: .top) {
@@ -309,6 +325,12 @@ private struct AgentConversation: View {
     }
 
     private var transcript: some View {
+        // Its actions stay visible, so that they are found.
+        let latest = model.session.entries.last { AgentRuntime.branches(model.session, at: $0) }?.id
+        return conversation(latest)
+    }
+
+    private func conversation(_ latest: UUID?) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 21) {
@@ -323,7 +345,9 @@ private struct AgentConversation: View {
                     }
                     ForEach(model.session.entries) { entry in
                         AgentEntryView(entry: entry, name: provider.name, busy: model.session.busy,
-                                       open: { workbench.openAgent($0, id: $1) })
+                                       latest: entry.id == latest, branches: !model.session.busy && model.terminal == nil && AgentRuntime.branches(model.session, at: entry),
+                                       open: { workbench.openAgent($0, id: $1) },
+                                       goBack: { returning = entry }, branch: { openBranch(before: entry) })
                             .equatable()
                     }
                     AgentToolRequests(session: model.session.id, workbench: workbench)
@@ -368,34 +392,11 @@ private struct AgentConversation: View {
                     .foregroundStyle(PelorusTheme.amber)
             }
             if !model.queue.isEmpty { AgentQueueList(model: model) }
-            AgentComposerField(model: model, worktree: worktree, focused: $focused)
-            HStack(spacing: 10) {
-                Button { model.choose(root: worktree.path); focused = true } label: { Image(systemName: "paperclip").font(.body) }
-                    .buttonStyle(.plain).disabled(!model.installed)
-                    .help(Text("添加图片或文件。也可以拖入、粘贴，或输入 @ 引用文件。")).accessibilityLabel(Text("添加图片或文件"))
-                modelMenu
-                Spacer()
-                if !model.session.busy {
-                    Toggle("执行前确认", isOn: $model.requireApproval)
-                        .toggleStyle(.switch).controlSize(.mini).fixedSize()
-                        .help("此会话的新任务会先进入待处理，批准后才会启动。")
-                }
-                if model.session.busy, model.terminal == nil, !model.message.isEmpty {
-                    if model.canSteer { Button("立即插话 ⌘↩") { model.enqueue(now: true) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
-                        .help(Text("不等这一轮结束，在下一步之前告诉智能体。")) }
-                    Button("排队 ↩") { model.enqueue() }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
-                        .help(Text("这一轮结束后自动发送。"))
-                }
-                Button {
-                    if model.session.busy { model.stop() } else { model.send() }
-                } label: {
-                    Image(systemName: model.session.busy ? "stop.fill" : "arrow.up")
-                        .font(.body.weight(.semibold)).foregroundStyle(PelorusTheme.onAccent)
-                        .frame(width: 31, height: 31).background(PelorusTheme.accent, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(model.stopping || (!model.session.busy && (!model.installed || model.message.isEmpty)))
-                .accessibilityLabel(model.session.busy ? Text("停止") : Text("发送"))
+            if model.session.planning == true { PlanStrip(model: model) }
+            AgentComposerField(model: model, worktree: worktree, focused: $focused, keys: keys)
+            ViewThatFits(in: .horizontal) {
+                controls(words: true)
+                controls(words: false)
             }
             .font(.caption).foregroundStyle(PelorusTheme.subtle)
         }
@@ -414,6 +415,57 @@ private struct AgentConversation: View {
                 .padding(.horizontal, 8).offset(y: 25)
         }
         .frame(maxWidth: 760).padding(.horizontal, 24).padding(.bottom, 42)
+    }
+
+    /// Without words when there is little room.
+    private func controls(words: Bool) -> some View {
+            HStack(spacing: 6) {
+                Button { model.choose(root: worktree.path); focused = true } label: { ComposerLabel(title: "图片和文件", icon: "paperclip", words: words) }
+                    .buttonStyle(.plain).disabled(!model.installed)
+                    .help(Text("添加图片或文件。也可以拖入、粘贴，或输入 @ 引用文件。")).accessibilityLabel(Text("添加图片或文件"))
+                if provider == .claude {
+                    Button {
+                        focused = true
+                        // The field takes the focus first.
+                        DispatchQueue.main.async { keys.beginCommand() }
+                    } label: { ComposerLabel(title: "命令", icon: nil, words: words) }
+                        .buttonStyle(.plain).disabled(!model.installed).help(Text("命令和技能。也可以在开头输入 /。")).accessibilityLabel(Text("命令"))
+                    if model.session.duty == nil {
+                        Button { model.setPlanning(model.session.planning != true); focused = true } label: {
+                            ComposerLabel(title: "先做计划", icon: "list.bullet.clipboard", words: words, on: model.session.planning == true)
+                        }
+                            .buttonStyle(.plain).disabled(!model.installed || model.session.busy)
+                            .help(Text("Claude 先读代码并给出计划，你同意后才动手。快捷键 ⇧⇥")).accessibilityLabel(Text("先做计划"))
+                            .accessibilityAddTraits(model.session.planning == true ? .isSelected : [])
+                    }
+                }
+                modelMenu.padding(.leading, 4)
+                Spacer(minLength: 0)
+                if !model.session.busy {
+                    Toggle("执行前确认", isOn: $model.requireApproval)
+                        .toggleStyle(.switch).controlSize(.mini).fixedSize()
+                        .help("此会话的新任务会先进入待处理，批准后才会启动。")
+                }
+                if model.session.busy, model.terminal == nil, !model.message.isEmpty {
+                    if model.canSteer { Button("立即插话 ⌘↩") { model.enqueue(now: true) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
+                        .help(Text("不等这一轮结束，在下一步之前告诉智能体。")) }
+                    Button("排队 ↩") { model.enqueue() }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
+                        .help(Text("这一轮结束后自动发送。"))
+                }
+                if model.terminal == nil, let context = model.session.context, let level = context.level {
+                    ContextGauge(model: model, directory: worktree.path, context: context, level: level)
+                }
+                Button {
+                    if model.session.busy { model.stop() } else { model.send() }
+                } label: {
+                    Image(systemName: model.session.busy ? "stop.fill" : "arrow.up")
+                        .font(.body.weight(.semibold)).foregroundStyle(PelorusTheme.onAccent)
+                        .frame(width: 31, height: 31).background(PelorusTheme.accent, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.stopping || (!model.session.busy && (!model.installed || model.message.isEmpty)))
+                .accessibilityLabel(model.session.busy ? Text("停止") : Text("发送"))
+            }
     }
 }
 
@@ -452,14 +504,19 @@ enum AgentTranscript {
 private struct AgentEntryView: View, Equatable {
     /// While an answer streams, only its own entry changes.
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.entry.id == b.entry.id && a.busy == b.busy && a.name == b.name && a.entry.succeeded == b.entry.succeeded
+        a.entry.id == b.entry.id && a.busy == b.busy && a.branches == b.branches && a.latest == b.latest && a.name == b.name && a.entry.succeeded == b.entry.succeeded
             && a.entry.text == b.entry.text && a.entry.detail == b.entry.detail
     }
 
     let entry: AgentEntry
     let name: String
     let busy: Bool
-    var open: (NativeAgent, UUID) -> Void = { _, _ in }
+    let latest: Bool
+    let branches: Bool
+    let open: (NativeAgent, UUID) -> Void
+    let goBack: () -> Void
+    let branch: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         switch entry.kind {
@@ -478,7 +535,12 @@ private struct AgentEntryView: View, Equatable {
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 15))
                 if entry.isSteered { Text("中途插话").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                else {
+                    CodingMessageActions(text: words, goBack: branches ? goBack : nil, branch: branches ? branch : nil)
+                        .opacity(hovering || latest && branches ? 1 : 0)
+                }
             }
+                .contentShape(Rectangle()).onHover { hovering = $0 }
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 32)
         case .assistant:
             let text = AgentTranscript.displayText(entry.text)
@@ -506,6 +568,10 @@ private struct AgentEntryView: View, Equatable {
                     MarkdownText(text: text).font(.system(size: 14)).lineSpacing(4)
                 }
             }
+        case .tool where entry.compaction != nil:
+            if let (before, after) = entry.compaction { CompactionMark(before: before, after: after) }
+        case .tool where entry.restoredFiles != nil:
+            RestoredFiles(files: entry.restoredFiles ?? [])
         case .tool:
             DisclosureGroup {
                 Text(verbatim: entry.detail.isEmpty ? entry.text : entry.detail)

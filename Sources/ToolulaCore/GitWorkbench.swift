@@ -334,10 +334,31 @@ extension WorkspaceManager {
     /// Returns whether the branch now points to another commit.
     @discardableResult
     public func applyGit(_ action: GitAction, treeID: String, expected: GitSnapshot) throws -> Bool {
+        try reserving(treeID, check: { tree in
+            guard tree.path == expected.root, try store.project(id: tree.projectId)?.kind == .git else { throw GitIssue.unsupported }
+            switch action {
+            case .switchTo, .create, .amend, .update(_, rebase: true):
+                if try !store.db.query("SELECT 1 FROM fleet_workers WHERE worktree_id=? AND status NOT IN ('merged','discarded') LIMIT 1",
+                                       [.text(treeID)]).isEmpty { throw GitIssue.busy }
+            default: break
+            }
+        }) { tree in
+            try GitWorkbench(root: tree.path).execute(action, expected: expected)
+            switch action {
+            case .switchTo, .create: _ = try gitSnapshot(tree)
+            default: break
+            }
+            // The work is done. Not being able to look again is no failure of it.
+            return (try? GitWorkbench(root: tree.path).snapshot())?.head != expected.head
+        }
+    }
+
+    /// Changes files only while no agent works in the same folder, and keeps agents from starting meanwhile.
+    func reserving<T>(_ treeID: String, check: (WorktreeRecord) throws -> Void = { _ in }, _ work: (WorktreeRecord) throws -> T) throws -> T {
         let token = UUID().uuidString
         let tree = try store.db.transaction {
-            guard let tree = try store.worktree(id: treeID), tree.path == expected.root,
-                  try store.project(id: tree.projectId)?.kind == .git else { throw GitIssue.unsupported }
+            guard let tree = try store.worktree(id: treeID) else { throw GitIssue.unsupported }
+            try check(tree)
             guard try !store.occupiedCheckouts().contains(CheckoutIdentity(tree.path)) else { throw GitIssue.busy }
             let pending = try store.db.query("""
                 SELECT 1 FROM agent_sessions s WHERE s.worktree_id=? AND (
@@ -350,23 +371,11 @@ extension WorkspaceManager {
                     if try store.agentSession(id: item.id, worktreeId: treeID)?.busy == true { throw GitIssue.busy }
                 }
             }
-            switch action {
-            case .switchTo, .create, .amend, .update(_, rebase: true):
-                if try !store.db.query("SELECT 1 FROM fleet_workers WHERE worktree_id=? AND status NOT IN ('merged','discarded') LIMIT 1",
-                                       [.text(treeID)]).isEmpty { throw GitIssue.busy }
-            default: break
-            }
             try store.db.run("INSERT INTO git_operations VALUES(?,?,?)",
                              [.text(token), .text(tree.path), .int(Int64(getpid()))])
             return tree
         }
         defer { _ = try? store.db.run("DELETE FROM git_operations WHERE token=?", [.text(token)]) }
-        try GitWorkbench(root: tree.path).execute(action, expected: expected)
-        switch action {
-        case .switchTo, .create: _ = try gitSnapshot(tree)
-        default: break
-        }
-        // The work is done. Not being able to look again is no failure of it.
-        return (try? GitWorkbench(root: tree.path).snapshot())?.head != expected.head
+        return try work(tree)
     }
 }
