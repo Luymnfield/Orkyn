@@ -52,6 +52,24 @@ final class AgentRPCTests: XCTestCase {
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(line)) as? AgentJSON)
     }
 
+    func testCodexTakesAMessageIntoTheRunningTurnOnly() throws {
+        try start(.codex)
+        let session = try XCTUnwrap(db.db.query("SELECT session_id FROM agent_turns").first?.string("session_id").flatMap(UUID.init(uuidString:)))
+        let first = try runtime.addToQueue(session, text: "also this", steer: true)
+        channel.unread[first] = "also this"
+        XCTAssertTrue(try rpc.steer(first, "also this"))
+        let frame = try reply(), params = try XCTUnwrap(frame["params"] as? AgentJSON)
+        XCTAssertEqual(frame["method"] as? String, "turn/steer")
+        XCTAssertEqual(params["expectedTurnId"] as? String, "turn")
+        XCTAssertEqual(try receive(["id": frame["id"]!, "result": ["turnId": "turn"]]), [.steered(first, "also this")])
+        // Refused because the turn is ending: it waits for the next turn.
+        let second = try runtime.addToQueue(session, text: "too late", steer: true)
+        channel.unread[second] = "too late"
+        XCTAssertTrue(try rpc.steer(second, "too late"))
+        XCTAssertEqual(try receive(["id": reply()["id"]!, "error": ["message": "no active turn"]]), [])
+        XCTAssertEqual(try runtime.queue(session).last?.steer, false)
+    }
+
     func testCodexRejectsStaleAndWithdrawnRequestsAndDoesNotPersistRules() throws {
         try start(.codex)
         var params: AgentJSON = ["threadId": remote, "turnId": "old", "command": "ls", "itemId": "cmd",

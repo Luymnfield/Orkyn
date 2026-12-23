@@ -644,6 +644,17 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(27)
             }
         }
+        // 28 belongs to another branch. This step does not depend on it.
+        if version < 29 {
+            try db.transaction {
+                try db.exec(AgentRuntime.queueSchema)
+                for (table, column, type) in [("agent_reviews", "answer", "TEXT"), ("agent_limits", "keep_awake", "INTEGER NOT NULL DEFAULT 1")]
+                where try !db.query("PRAGMA table_info(\(table))").contains(where: { $0.string("name") == column }) {
+                    try db.exec("ALTER TABLE \(table) ADD COLUMN \(column) \(type)")
+                }
+                try db.setUserVersion(29)
+            }
+        }
     }
 
     // MARK: - Projects

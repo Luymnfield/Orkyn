@@ -103,7 +103,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .cloud: return "api key 密钥 服务商 provider 模型 model " + Provider.presets.map(\.searchTerms).joined(separator: " ")
         case .acceleration: return "加速 推测解码 draft 快模型 fast 压缩 compress 上下文 context 本地 local"
         case .mcp: return "mcp 工具 tools server"
-        case .agents: return "agent 默认 default 终端 terminal 聊天 chat 打开方式 安装 install 助手"
+        case .agents: return "agent 默认 default 终端 terminal 聊天 chat 打开方式 安装 install 助手 通知 notification 睡眠 sleep awake"
         case .orchestration: return "orchestration 派工 工作者 worker 移交 handoff 协调者 coordinator 嵌套 子智能体 subagent 并行"
         case .computer: return "计算机控制 computer use 截图 重置 辅助功能 accessibility 屏幕录制 screen 权限 permission"
         case .codex: return "codex openai chatgpt 账号 account 换号 switch 额度 quota"

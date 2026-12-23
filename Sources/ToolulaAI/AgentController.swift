@@ -20,6 +20,8 @@ final class AgentController: ObservableObject {
     @Published private(set) var queueTitle: LocalizedStringKey = "排队中"
     @Published private(set) var waitingCredit = false
     @Published private(set) var awaitingApproval = false
+    /// Written while the agent works.
+    @Published private(set) var queue: [AgentRuntime.Queued] = []
     var requireApproval: Bool {
         get { session.requireApproval == true }
         set {
@@ -39,6 +41,7 @@ final class AgentController: ObservableObject {
         self.directory = directory
         self.injectedExecutable = executable
         self.executable = executable ?? session.provider.executable
+        reloadQueue()
         if session.busy { observeTurn() }
     }
 
@@ -78,7 +81,42 @@ final class AgentController: ObservableObject {
         }
     }
 
+    // MARK: Queue
+
+    /// Only a turn that is under way can take a message.
+    var canSteer: Bool { session.provider.steers && session.busy && terminal == nil && !queued && !waitingCredit && !stopping && !(awaitingApproval && requireApproval) }
+
+    private func reloadQueue() {
+        guard let latest = try? AgentRuntime(store: database).queue(session.id), latest != queue else { return }
+        queue = latest
+    }
+
+    private func change(_ action: (AgentRuntime) throws -> Void) {
+        do { try action(AgentRuntime(store: database)) } catch { warning = error.localizedDescription }
+        reloadQueue()
+    }
+
+    /// With `now`, the agent reads it before its next step instead of after this turn.
+    func enqueue(now: Bool = false) {
+        guard session.busy, terminal == nil, !stopping, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        change { try $0.addToQueue(session.id, text: draft, steer: now && canSteer); draft = "" }
+    }
+
+    func steer(_ item: AgentRuntime.Queued) { change { try $0.steer(item.id) } }
+    func discard(_ item: AgentRuntime.Queued) { change { _ = try $0.takeFromQueue(item.id) } }
+
+    /// Back into the field. What is already written there stays.
+    func edit(_ item: AgentRuntime.Queued) {
+        change { if let text = try $0.takeFromQueue(item.id) { draft = draft.isEmpty ? text : draft + "\n" + text } }
+    }
+
+    func releaseQueue() {
+        change { try $0.releaseQueue(session.id) }
+        refreshExternalTurn()
+    }
+
     func send() {
+        if session.busy { return enqueue() }
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, installed, !session.busy, observation == nil, terminal == nil else { return }
         warning = nil
@@ -135,6 +173,7 @@ final class AgentController: ObservableObject {
                     }
                     let status = turn?.state
                     self.session = current
+                    self.reloadQueue()
                     if let turn, status == .queued, self.queueTitle != turn.displayTitle { self.queueTitle = turn.displayTitle }
                     self.waitingCredit = status == .waitingCredit
                     self.queued = status == .queued
@@ -235,6 +274,7 @@ final class AgentController: ObservableObject {
 
     func refreshExternalTurn() {
         guard terminal == nil, observation == nil else { return }
+        reloadQueue()
         do {
             if let latest = try database.agentSession(id: session.id, worktreeId: session.worktreeId) {
                 session = latest
