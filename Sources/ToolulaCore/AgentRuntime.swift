@@ -17,6 +17,7 @@ public struct AgentRuntime: Sendable {
     }
 
     private let store: ToolulaDatabase
+    var database: ToolulaDatabase { store }
     var sql: SQLiteDB { store.db }
     /// How many turns may run at the same time. Bot runs have their own, equally large, allowance.
     public static let capacities = 1...12
@@ -204,6 +205,8 @@ public struct AgentRuntime: Sendable {
                 }
             }
         }
+        // The user's own messages go before news from workers.
+        try deliverQueues()
         try Orchestration(store: store).reconcile()
     }
 
@@ -327,7 +330,8 @@ public struct AgentRuntime: Sendable {
             } else if changed || !standby.usable {
                 await standby.prepare(try? standbyLaunch(session, executable: executable), session: session, database: sql)
             }
-            if retired() || Date().timeIntervalSince(used) > idle { break }
+            // Queued messages still go out after the app has quit.
+            if retired() || Date().timeIntervalSince(used) > idle, try !queueWaits(id) { break }
             guard await ticks.next() != nil else { break }
             changed = signal.consume()
             if changed { used = Date() }
@@ -366,6 +370,19 @@ public struct AgentRuntime: Sendable {
         var session = job.session
         var turn = AgentTurn()
         let firstEntry = session.entries.count - 1
+        let awake = AwakeHold()
+        let guardian = Task {
+            while !Task.isCancelled {
+                // Waiting for the user may take all night, so that alone does not keep the Mac awake.
+                let waits = try? sql.query("SELECT 1 FROM agent_reviews WHERE turn_id=? AND decision IS NULL LIMIT 1", [.text(job.key)]).isEmpty == false
+                awake.set((try? store.keepsAwake()) == true && waits != true)
+                try await Task.sleep(for: .seconds(1))
+            }
+        }
+        defer {
+            guardian.cancel()
+            awake.set(false)
+        }
         func saveUsage() throws {
             guard let worker = job.worker else { return }
             let usage = turn.usage ?? FleetUsage(tokens: nil, bytes: session.entries[firstEntry...].reduce(0) {
@@ -452,6 +469,7 @@ public struct AgentRuntime: Sendable {
                         try sql.transaction {
                             if try cancelled(job.key) { throw CancellationError() }
                             try store.writeAgentSession(session, turn: job.key)
+                            if case .steered(let id, _) = event { try sql.run("DELETE FROM agent_queue WHERE id=?", [.text(id.uuidString)]) }
                             try saveUsage()
                         }
                         AgentSignal.post(session.id)
@@ -592,6 +610,8 @@ public struct AgentRuntime: Sendable {
             else if let failure { session.entries.append(AgentEntry(.failure, failure)) }
             session.busy = false
             try store.saveAgentSession(session)
+            // What did not make it into this turn is an ordinary message again.
+            try sql.run("UPDATE agent_queue SET steer=0,sent=0,held=0 WHERE session_id=?", [.text(session.id.uuidString)])
         }
         if try !sql.query("SELECT 1 FROM fleet_workers WHERE conversation_id=? LIMIT 1",
                           [.text(session.id.uuidString)]).isEmpty {
@@ -610,7 +630,7 @@ extension ToolulaDatabase {
 
     /// Lowering it never stops a running turn.
     public func setAgentCapacity(_ value: Int) throws {
-        try db.run("INSERT OR REPLACE INTO agent_limits(id,capacity) VALUES (1,?)", [.int(Int64(AgentRuntime.clamp(value)))])
+        try db.run("INSERT INTO agent_limits(id,capacity) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET capacity=excluded.capacity", [.int(Int64(AgentRuntime.clamp(value)))])
     }
 }
 

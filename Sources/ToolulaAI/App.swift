@@ -59,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "automation":
             app.section = .automation
             if parts.count > 1, let id = UUID(uuidString: parts[1]) { AutomationStore.shared?.selected = id }
+        case "agent":
+            if parts.count > 1, let id = UUID(uuidString: parts[1]) { AgentAlerts.shared.open(id, app: app) }
         case "models": app.section = .models
         case "positions":
             app.section = .workspace

@@ -11016,8 +11016,8 @@
   "Zurückgeben"
  ],
  "退回修改": [
-  "Request Changes",
-  "Änderungen anfordern"
+  "Send back",
+  "Zurückgeben"
  ],
  "看全文再决定": [
   "Read in Full to Decide",
@@ -11782,5 +11782,121 @@
  "打开后不再逐条问你：另一个 AI 会独立核对事实，通过后原文直接发布。它只回复在它的帖子下留言的人，不会 @ 别人或私信，链接和网页截图只限上面的地址。暂停排班会同时停止发布。": [
   "When this is on, you are not asked about each post. A second AI checks the facts independently, and approved text is published word for word. It only replies to people who commented on its own posts, and never mentions or messages anyone. Links and page pictures are limited to the addresses above. Pausing the schedule also stops publishing.",
   "Wenn aktiv, wirst du nicht zu jedem Beitrag gefragt. Eine zweite KI prüft die Fakten unabhängig, genehmigter Text erscheint wortwörtlich. Sie antwortet nur Personen, die ihre eigenen Beiträge kommentiert haben, erwähnt niemanden und schreibt keine Nachrichten. Links und Seitenbilder sind auf die Adressen oben beschränkt. Pausieren des Dienstplans stoppt auch das Veröffentlichen."
+ ],
+ "%@ 想问你": [
+  "%@ has a question",
+  "%@ hat eine Frage"
+ ],
+ "%@ 的计划": [
+  "Plan from %@",
+  "Plan von %@"
+ ],
+ "上一轮没有正常完成，排队的消息先不发送。": [
+  "The last turn did not finish normally, so queued messages are on hold.",
+  "Der letzte Durchgang wurde nicht normal beendet. Wartende Nachrichten werden zurückgehalten."
+ ],
+ "不回答": [
+  "Don’t answer",
+  "Nicht antworten"
+ ],
+ "不等这一轮结束，在下一步之前告诉智能体。": [
+  "Tells the agent before its next step, without waiting for this turn to end.",
+  "Teilt es dem Agenten vor dem nächsten Schritt mit, ohne das Ende abzuwarten."
+ ],
+ "中途插话": [
+  "Added while working",
+  "Während der Arbeit ergänzt"
+ ],
+ "任务中断了，可能是它的进程意外退出。": [
+  "The task was interrupted. Its process may have quit unexpectedly.",
+  "Die Aufgabe wurde unterbrochen. Möglicherweise wurde ihr Prozess unerwartet beendet."
+ ],
+ "其他答案": [
+  "Another answer",
+  "Andere Antwort"
+ ],
+ "写了修改意见时，请先退回修改。": [
+  "You wrote feedback, so send the plan back first.",
+  "Du hast Feedback geschrieben. Gib den Plan zuerst zurück."
+ ],
+ "删除这条消息": [
+  "Delete this message",
+  "Diese Nachricht löschen"
+ ],
+ "发送答案": [
+  "Send answer",
+  "Antwort senden"
+ ],
+ "可以选多个": [
+  "You can choose more than one",
+  "Mehrfachauswahl möglich"
+ ],
+ "想改什么？写在这里": [
+  "What should change? Write it here",
+  "Was soll sich ändern? Hier schreiben"
+ ],
+ "批准并开始": [
+  "Approve and start",
+  "Genehmigen und starten"
+ ],
+ "排队 ↩": [
+  "Queue ↩",
+  "Einreihen ↩"
+ ],
+ "改一改再发": [
+  "Edit before sending",
+  "Vor dem Senden bearbeiten"
+ ],
+ "正在插话…": [
+  "Adding…",
+  "Wird ergänzt…"
+ ],
+ "立即插话": [
+  "Add now",
+  "Jetzt ergänzen"
+ ],
+ "立即插话 ⌘↩": [
+  "Add now ⌘↩",
+  "Jetzt ergänzen ⌘↩"
+ ],
+ "继续发送": [
+  "Send now",
+  "Jetzt senden"
+ ],
+ "计划写好了，等你确认。": [
+  "The plan is ready for your review.",
+  "Der Plan ist fertig und wartet auf deine Prüfung."
+ ],
+ "这一轮结束后自动发送。": [
+  "Sent automatically when this turn ends.",
+  "Wird nach diesem Durchgang automatisch gesendet."
+ ],
+ "需要你的许可：%@": [
+  "Needs your permission: %@",
+  "Benötigt deine Erlaubnis: %@"
+ ],
+ "继续写，会在这一轮结束后发送…": [
+  "Keep writing. It is sent when this turn ends…",
+  "Schreib weiter. Es wird nach diesem Durchgang gesendet…"
+ ],
+ "任务运行时": [
+  "While tasks run",
+  "Während Aufgaben laufen"
+ ],
+ "完成、失败或需要你时发通知": [
+  "Notify me when a task finishes, fails or needs me",
+  "Benachrichtigen, wenn eine Aufgabe fertig ist, scheitert oder mich braucht"
+ ],
+ "只在你没有看着那个对话时发送。点通知可以打开它。": [
+  "Only sent while you are not looking at that conversation. Click a notification to open it.",
+  "Nur wenn du die Unterhaltung gerade nicht ansiehst. Ein Klick auf die Mitteilung öffnet sie."
+ ],
+ "防止电脑睡眠": [
+  "Keep the Mac awake",
+  "Mac wach halten"
+ ],
+ "智能体和 Bot 工作时，电脑不会自动睡眠，屏幕仍会关闭。对话等你批准时不会阻止睡眠。合上笔记本的盖子仍会睡眠。": [
+  "Your Mac does not go to sleep by itself while agents and Bots work. The display still turns off. A conversation waiting for your approval does not keep it awake. Closing a laptop’s lid still puts it to sleep.",
+  "Dein Mac schläft nicht von selbst ein, während Agenten und Bots arbeiten. Das Display schaltet sich weiterhin aus. Wartet eine Unterhaltung auf deine Freigabe, bleibt der Mac nicht wach. Beim Schließen des Deckels schläft er weiterhin."
  ]
 }

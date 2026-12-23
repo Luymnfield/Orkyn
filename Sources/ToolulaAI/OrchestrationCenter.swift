@@ -11,6 +11,7 @@ final class OrchestrationCenter: ObservableObject {
 
     func start() {
         guard upkeep == nil else { return }
+        AgentAlerts.shared.start()
         upkeep = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.closeFinished()

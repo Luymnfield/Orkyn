@@ -167,7 +167,11 @@ private struct AgentConversation: View {
         } message: {
             Text("正在执行的命令可能会中断。也可以在终端输入 /exit 正常退出。")
         }
-        .onAppear { focused = model.draft.isEmpty }
+        .onAppear {
+            focused = model.draft.isEmpty
+            AgentAlerts.shared.visible.insert(model.session.id)
+        }
+        .onDisappear { AgentAlerts.shared.visible.remove(model.session.id) }
         .onChange(of: sessionTitle, initial: true) { _, display in
             let session = model.session
             if workbench.agentTitles[session.id] != display { workbench.agentTitles[session.id] = display }
@@ -329,7 +333,7 @@ private struct AgentConversation: View {
         VStack(alignment: .leading, spacing: 12) {
             if !model.session.busy, model.draft.isEmpty,
                let last = model.session.entries.last, last.kind == .failure || last.kind == .interrupted,
-               let previous = model.session.entries.last(where: { $0.kind == .user && !$0.text.hasPrefix(Orchestration.mark) }) {
+               let previous = model.session.entries.last(where: { $0.kind == .user && !$0.isSteered && !$0.text.hasPrefix(Orchestration.mark) }) {
                 HStack {
                     if last.detail != "declined" {
                         Text("重试前请检查工作区内已完成的更改。").foregroundStyle(PelorusTheme.subtle)
@@ -349,10 +353,15 @@ private struct AgentConversation: View {
                 Text("未找到命令行工具。请先安装并登录，再重新打开此标签。")
                     .foregroundStyle(PelorusTheme.amber)
             }
-            TextField("描述你想完成的任务…", text: $model.draft, axis: .vertical)
+            if !model.queue.isEmpty { AgentQueueList(model: model) }
+            TextField(model.session.busy ? "继续写，会在这一轮结束后发送…" : "描述你想完成的任务…", text: $model.draft, axis: .vertical)
                 .lineLimit(2...8).textFieldStyle(.plain).font(.system(size: 15)).focused($focused)
                 .disabled(!model.installed)
                 .onSubmit { model.send() }
+                .background {
+                    Button("") { model.enqueue(now: true) }.keyboardShortcut(.return, modifiers: .command).opacity(0)
+                        .disabled(!focused || !model.canSteer).accessibilityHidden(true)
+                }
             HStack(spacing: 10) {
                 modelMenu
                 Spacer()
@@ -360,6 +369,12 @@ private struct AgentConversation: View {
                     Toggle("执行前确认", isOn: $model.requireApproval)
                         .toggleStyle(.switch).controlSize(.mini).fixedSize()
                         .help("此会话的新任务会先进入待处理，批准后才会启动。")
+                }
+                if model.session.busy, model.terminal == nil, !model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if model.canSteer { Button("立即插话 ⌘↩") { model.enqueue(now: true) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
+                        .help(Text("不等这一轮结束，在下一步之前告诉智能体。")) }
+                    Button("排队 ↩") { model.enqueue() }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
+                        .help(Text("这一轮结束后自动发送。"))
                 }
                 Button {
                     if model.session.busy { model.stop() } else { model.send() }
@@ -441,9 +456,12 @@ private struct AgentEntryView: View, Equatable {
         case .user where entry.text.hasPrefix(Orchestration.mark):
             WorkerNews(text: entry.text)
         case .user:
-            Text(verbatim: WorkerNews.task(entry.text)).textSelection(.enabled)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 15))
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(verbatim: WorkerNews.task(entry.text)).textSelection(.enabled)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 15))
+                if entry.isSteered { Text("中途插话").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+            }
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 32)
         case .assistant:
             let text = AgentTranscript.displayText(entry.text)

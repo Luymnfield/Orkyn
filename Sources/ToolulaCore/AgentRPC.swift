@@ -35,6 +35,8 @@ final class AgentRPC {
     private var offered: [AgentJSON] = []
     private var configuring: String?
     private var said = ""
+    /// Requests that added a message to the running turn.
+    private var additions: [Int: UUID] = [:]
     private let model: String?
     private let effort: String?
 
@@ -72,8 +74,17 @@ final class AgentRPC {
         changes = [:]
         acpRequests = [:]
         acpCalls = [:]
+        additions = [:]
         self.prompt = prompt
         try start()
+    }
+
+    /// Codex takes a message while it works, but only for the turn that is running.
+    func steer(_ id: UUID, _ text: String) throws -> Bool {
+        guard provider == .codex, phase == 4, let turn, let session else { return false }
+        try send("turn/steer", ["threadId": provider.wireID(session), "expectedTurnId": turn, "input": [["type": "text", "text": text]]])
+        additions[request] = id
+        return true
     }
 
     private func start() throws {
@@ -114,6 +125,11 @@ final class AgentRPC {
     }
 
     private func response(_ frame: AgentJSON) throws -> [AgentEvent] {
+        if let number = frame["id"] as? Int, let id = additions.removeValue(forKey: number) {
+            // Refused, for example because the turn is just ending: the next turn takes it.
+            guard frame["error"] == nil, let text = channel.unread.removeValue(forKey: id) else { try channel.unsteer(id, giveUp: true); return [] }
+            return [.steered(id, text)]
+        }
         guard frame["id"] as? Int == request else { return [] }
         if let option = configuring {
             configuring = nil

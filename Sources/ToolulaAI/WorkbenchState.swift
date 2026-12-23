@@ -88,11 +88,11 @@ final class WorkbenchState: ObservableObject {
     @Published private(set) var agentReviews: [AgentRuntime.Review] = []
     @Published var reviewError: String?
 
-    func decide(_ item: AgentRuntime.Review, allow: Bool) {
+    func decide(_ item: AgentRuntime.Review, allow: Bool, answer: String? = nil) {
         guard let database = CoreBridge.shared.database else { return }
         let runtime = AgentRuntime(store: database)
         do {
-            try runtime.decide(item.id, allow: allow)
+            try runtime.decide(item.id, allow: allow, answer: answer)
             reviewError = nil
         } catch { reviewError = error.localizedDescription }
         if let latest = try? runtime.reviews() { agentReviews = latest }

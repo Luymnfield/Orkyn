@@ -7,6 +7,8 @@ public enum AgentEvent: Sendable, Equatable {
     case delta(String)
     case message(String)
     case tool(id: String, label: String, detail: String, succeeded: Bool?)
+    /// The agent has read a message that the user added to the running turn.
+    case steered(UUID, String)
     case done
     case error(String)
 }
@@ -163,7 +165,9 @@ public struct AgentTurn {
                 // Claude reports cumulative cost across --resume, but turn-local tokens.
                 let previous = session.claudeThreadUSD ?? 0
                 session.claudeThreadUSD = total
-                usage = FleetUsage(tokens: value.tokens, bytes: 0, reportedUSD: total >= previous ? total - previous : total)
+                // A message that arrives at the very end makes the CLI report twice in one turn.
+                usage = FleetUsage(tokens: value.tokens + (usage?.tokens ?? 0), bytes: 0,
+                                   reportedUSD: (total >= previous ? total - previous : total) + (usage?.reportedUSD ?? 0))
             } else { usage = value }
         case .session(let id):
             guard session.remoteID == nil || session.remoteID == id else { throw AgentRunError.wrongSession }
@@ -192,6 +196,9 @@ public struct AgentTurn {
                 tools[id] = session.entries.count
                 session.entries.append(AgentEntry(.tool, String(label.prefix(512)), detail: String(detail.prefix(4096)), succeeded: success))
             }
+        case .steered(_, let text):
+            streaming = false
+            session.entries.append(AgentEntry(.user, text, detail: AgentEntry.steered))
         case .done:
             finished = true
             failure = nil

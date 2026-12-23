@@ -8,7 +8,13 @@ final class AgentPermissionChannel {
     private var turn: String
     let directory: String
     private let writer: FileHandle
-    private var pending: [String: (allow: AgentJSON, deny: AgentJSON)] = [:]
+    private var pending: [String: (Bool, String?) -> AgentJSON] = [:]
+    /// Writes a message into the running turn. False while the CLI cannot take one yet.
+    var steer: ((UUID, String) throws -> Bool)?
+    /// Sent into the turn, not confirmed by the CLI yet.
+    var unread: [UUID: String] = [:]
+    /// Claude has begun this turn.
+    var begun = false
     private var seen = Set<String>()
     private(set) var closed = false
     /// The CLI outlives this turn, so finishing must not close its stdin.
@@ -32,6 +38,8 @@ final class AgentPermissionChannel {
         closed = false
         pending.removeAll()
         seen.removeAll()
+        unread.removeAll()
+        begun = false
     }
 
     static func pretty(_ input: Any) throws -> String {
@@ -59,6 +67,10 @@ final class AgentPermissionChannel {
 
     func request(_ key: String, tool: String, detail: String, context: String,
                  allow: AgentJSON, deny: AgentJSON) throws {
+        try request(key, tool: tool, detail: detail, context: context) { yes, _ in yes ? allow : deny }
+    }
+
+    func request(_ key: String, tool: String, detail: String, context: String, reply: @escaping (Bool, String?) -> AgentJSON) throws {
         guard !closed, !key.isEmpty, !key.hasPrefix(AgentRuntime.toolKey), !key.utf8.contains(0), seen.insert(key).inserted,
               !tool.isEmpty, !detail.isEmpty else { throw AgentRunError.incomplete }
         guard try sql.run("""
@@ -67,18 +79,18 @@ final class AgentPermissionChannel {
             WHERE turn_id=? AND owner_pid=? AND cancel_requested=0
             """, [.text(UUID().uuidString), .text(key), .text(directory), .text(tool), .text(detail), .text(context),
                   .text(turn), .int(Int64(getpid()))]) == 1 else { throw CancellationError() }
-        pending[key] = (allow, deny)
+        pending[key] = reply
     }
 
     /// Prioritize an already-readable withdrawal or end-of-turn frame over a UI decision.
     func waitForOutput(_ reader: FileHandle) throws {
-        while !pending.isEmpty {
+        while !closed, !pending.isEmpty || steer != nil {
             var fd = pollfd(fd: reader.fileDescriptor, events: Int16(POLLIN), revents: 0)
             let count = poll(&fd, 1, 150)
             if count > 0 {
                 // Activity on another tool must not starve an already displayed request.
                 if ProcessInfo.processInfo.systemUptime - lastDecisionCheck > 0.3 {
-                    try sendDecisions()
+                    try attend()
                 }
                 return
             }
@@ -86,20 +98,41 @@ final class AgentPermissionChannel {
                 if errno == EINTR { continue }
                 throw AgentRunError.incomplete
             }
-            try sendDecisions()
+            try attend()
         }
     }
 
-    func sendDecisions() throws {
+    private func attend() throws {
         lastDecisionCheck = ProcessInfo.processInfo.systemUptime
+        if !pending.isEmpty { try sendDecisions() }
+        guard let steer else { return }
+        for row in try sql.query("""
+            SELECT q.id,q.text FROM agent_queue q JOIN agent_turns t ON t.session_id=q.session_id
+            WHERE t.turn_id=? AND t.cancel_requested=0 AND q.steer=1 AND q.sent=0 ORDER BY q.rowid
+            """, [.text(turn)]) {
+            guard let key = row.string("id"), let id = UUID(uuidString: key), let text = row.string("text") else { continue }
+            // Marked first, so that nothing sends it twice.
+            guard try sql.run("UPDATE agent_queue SET sent=1 WHERE id=? AND sent=0", [.text(key)]) == 1 else { continue }
+            unread[id] = text
+            if try !steer(id, text) { try unsteer(id) }
+        }
+    }
+
+    /// The CLI could not take it. It waits for the next turn, or for the next attempt.
+    func unsteer(_ id: UUID, giveUp: Bool = false) throws {
+        unread[id] = nil
+        try sql.run("UPDATE agent_queue SET sent=0,steer=? WHERE id=?", [.int(giveUp ? 0 : 1), .text(id.uuidString)])
+    }
+
+    func sendDecisions() throws {
         let rows = try sql.query("""
-            SELECT id,provider_key,decision FROM agent_reviews WHERE turn_id=? AND decision IS NOT NULL AND provider_key NOT LIKE '\(AgentRuntime.toolKey)%'
+            SELECT id,provider_key,decision,answer FROM agent_reviews WHERE turn_id=? AND decision IS NOT NULL AND provider_key NOT LIKE '\(AgentRuntime.toolKey)%'
             """, [.text(turn)])
         for row in rows {
-            guard let key = row.string("provider_key"), let answers = pending.removeValue(forKey: key),
+            guard let key = row.string("provider_key"), let reply = pending.removeValue(forKey: key),
                   let id = row.string("id") else { throw AgentRunError.wrongSession }
             guard try sql.run("DELETE FROM agent_reviews WHERE id=?", [.text(id)]) == 1 else { throw CancellationError() }
-            try send(row.bool("decision") ? answers.allow : answers.deny)
+            try send(reply(row.bool("decision"), row.string("answer")))
         }
     }
 }

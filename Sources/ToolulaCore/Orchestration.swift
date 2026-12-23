@@ -505,6 +505,7 @@ public struct Orchestration: Sendable {
             SELECT r.id AS request, r.tool, r.detail, w.id, w.parent FROM agent_reviews r JOIN orchestration_workers w ON w.session_id=r.session_id
             JOIN agent_sessions a ON a.id=w.session_id JOIN agent_sessions p ON p.id=w.parent
             WHERE w.state='active' AND r.decision IS NULL AND r.provider_key IS NOT NULL AND r.provider_key NOT LIKE '\(AgentRuntime.toolKey)%'
+              AND r.tool NOT IN (\(ClaudeDialog.tools.map { "'" + $0 + "'" }.joined(separator: ",")))
               AND a.worktree_id<>p.worktree_id AND NOT EXISTS (SELECT 1 FROM orchestration_messages m WHERE m.ref=r.id)
             """)
     }
@@ -561,7 +562,7 @@ public struct Orchestration: Sendable {
             return
         }
         let report = row.string("report")
-        let turn = session.entries.lastIndex { $0.kind == .user } ?? 0
+        let turn = session.entries.lastIndex { $0.kind == .user && !$0.isSteered } ?? 0
         let said = AgentHandoff.clip(session.entries[turn...].last { $0.kind == .assistant }?.text ?? "", 24_000)
         switch last.kind {
         case .failure:
@@ -634,6 +635,7 @@ public struct Orchestration: Sendable {
             """, [.text(id.uuidString), .text(parent.uuidString)]).first, let worker = row.string("id") else {
             throw Failure("No such open request from one of your workers. The user may have answered it already.")
         }
+        guard !ClaudeDialog.tools.contains(row.string("tool") ?? "") else { throw Failure("Only the user may answer this one.") }
         // `decide` accepts one answer only, whoever gives it first.
         do { try runtime.decide(id, allow: allow) } catch { throw Failure("The request was already answered or withdrawn.") }
         try post(worker, to: parent.uuidString, "approval", "\(allow ? "✓" : "✗") \(row.string("tool") ?? "") · \(why)", delivered: true)

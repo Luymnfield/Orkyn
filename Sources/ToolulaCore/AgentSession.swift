@@ -68,7 +68,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         switch self {
         case .claude:
             return ["--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-                    "--input-format", "stream-json", "--permission-prompt-tool", "stdio"]
+                    "--input-format", "stream-json", "--permission-prompt-tool", "stdio", "--replay-user-messages"]
                 + (session.map { ["--resume", $0] } ?? []) + Self.flag(model) + effortFlag(effort)
         case .antigravity, .kimi, .deepseek: return ["acp"]
         case .gemini:

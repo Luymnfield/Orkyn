@@ -135,7 +135,7 @@ enum OrchestrationSelfTest {
         }
     }
 
-    private static func shoot(_ out: URL, _ name: String) {
+    static func shoot(_ out: URL, _ name: String) {
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.contains("main") == true }),
               let view = window.contentView?.superview ?? window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
