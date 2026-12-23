@@ -54,7 +54,7 @@ extension GitWorkbench {
 }
 
 public enum GitHubIssue: LocalizedError {
-    case missingCLI, auth, limited, inaccessible, invalid, timeout, failed, stale, notPushed, uncertain
+    case missingCLI, auth, limited, inaccessible, invalid, timeout, failed, stale, notPushed, uncertain, rejected
     public var errorDescription: String? {
         switch self {
         case .missingCLI: return String(localized: "请安装 GitHub CLI 并运行 gh auth login。")
@@ -67,6 +67,7 @@ public enum GitHubIssue: LocalizedError {
         case .stale: return String(localized: "仓库或提交已变更，请刷新后重试。")
         case .notPushed: return String(localized: "请先将当前提交推送到所选仓库的同名分支。")
         case .uncertain: return String(localized: "无法确认发布结果，请先到 GitHub 核对，避免重复发布。")
+        case .rejected: return String(localized: "GitHub 拒绝了这次操作。请核对检查、审批、冲突，以及是否已有同一分支的 PR。")
         }
     }
 }
@@ -79,21 +80,21 @@ struct GitHubCLI: Sendable {
             CLIAgentDiscovery.defaultSearchPaths().filter { $0.hasPrefix("/") })
     }
 
-    func request(_ endpoint: String, _ body: Data?) async throws -> Data {
+    func request(_ endpoint: String, _ body: Data?, method: String = "POST") async throws -> Data {
         guard let binary else { throw GitHubIssue.missingCLI }
         try Task.checkCancellation()
         return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(with: Result { try Self.run(binary, endpoint, body) })
+                continuation.resume(with: Result { try Self.run(binary, endpoint, body, method: method) })
             }
         }
     }
 
-    static func run(_ binary: String, _ endpoint: String, _ body: Data?) throws -> Data {
+    static func run(_ binary: String, _ endpoint: String, _ body: Data?, method: String = "POST") throws -> Data {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
-        process.arguments = ["api", "--hostname", "github.com", "--method", body == nil ? "GET" : "POST",
+        process.arguments = ["api", "--hostname", "github.com", "--method", body == nil ? "GET" : method,
                              "-H", "Accept: application/vnd.github+json", endpoint] + (body == nil ? [] : ["--input", "-"])
         var env = ProcessInfo.processInfo.environment
         env["GH_PROMPT_DISABLED"] = "1"
@@ -129,6 +130,8 @@ struct GitHubCLI: Sendable {
             if message.contains("auth login") || message.contains("http 401") { throw GitHubIssue.auth }
             if message.contains("rate limit") || message.contains("http 429") { throw GitHubIssue.limited }
             if message.contains("http 403") || message.contains("http 404") { throw GitHubIssue.inaccessible }
+            if body != nil, message.contains("http 409") { throw GitHubIssue.stale }
+            if body != nil, message.contains("http 405") || message.contains("http 422") { throw GitHubIssue.rejected }
             throw body == nil ? GitHubIssue.failed : GitHubIssue.uncertain
         }
         guard try output.seekToEnd() <= 12 * 1024 * 1024 else { throw GitHubIssue.invalid }

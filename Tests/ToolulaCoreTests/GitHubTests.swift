@@ -46,14 +46,22 @@ final class GitHubTests: XCTestCase {
         cd "$(dirname "$0")"
         [ "$1" = api ] && [ "$2" = --hostname ] && [ "$3" = github.com ] || exit 1
         if [ -f refused ]; then echo "private diagnostic (HTTP 403)" >&2; exit 1; fi
-        if [ "$5" = POST ]; then
+        if [ "$5" != GET ]; then
           [ "$9" = --input ] && [ "${10}" = - ] && [ "$#" = 10 ] || exit 2
           cat > posted
           echo "$8" >> writes
         fi
         sha=$(cat sha)
         pr="{\"id\":9,\"number\":42,\"head\":{\"ref\":\"feature/index\",\"sha\":\"$sha\"},\"updated_at\":\"yesterday\",\"title\":\"Fix duplicates\"}"
+        if [ -f pull ]; then pr=$(sed "s/SHA/$sha/" pull); fi
         case "$8" in
+          repos/demo/photos) echo '{"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":true}' ;;
+          repos/demo/photos/pulls/42/merge)
+            [ "$5" = PUT ] || exit 3
+            if [ -f protected ]; then echo "gh: Required status check is failing (HTTP 405)" >&2; exit 1; fi
+            echo '{"merged":true,"sha":"x"}' ;;
+          graphql) echo '{"data":{"markPullRequestReadyForReview":{"pullRequest":{"isDraft":false}}}}' ;;
+          repos/demo/photos/actions/jobs/99/logs) printf '2026-01-02T03:04:05.123Z compiling\n2026-01-02T03:04:06.123Z error: photo is nil\n' ;;
           user) echo '{"login":"demo"}' ;;
           repos/demo/photos/pulls\?*) echo "[$pr]" ;;
           repos/demo/photos/pulls/42|repos/demo/photos/pulls) echo "$pr" ;;
@@ -115,6 +123,39 @@ final class GitHubTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("writes")).split(separator: "\n").count, 3)
     }
 
+    private func pull(_ more: String) async throws -> GitHubDetail {
+        try data("pull", #"{"id":9,"number":42,"node_id":"PR_x","state":"open","head":{"ref":"feature/index","sha":"SHA"},"base":{"ref":"main","sha":"b"},"updated_at":"today","# + more + "}")
+        let first = try await client.list(.pulls).first
+        return try await client.detail(XCTUnwrap(first))
+    }
+
+    func testMergeOnlyWhatTheUserHasSeen() async throws {
+        let methods = try await client.mergeMethods()
+        XCTAssertEqual(methods, [.squash, .rebase])
+        let draft = try await pull(#""draft":true"#)
+        do { try await client.merge(draft, method: .squash, as: "demo"); XCTFail() } catch GitHubIssue.stale {}
+        do { try await client.markReady(draft, as: "someone-else"); XCTFail() } catch GitHubIssue.auth {}
+        try await client.markReady(draft, as: "demo")
+        XCTAssertEqual((try response("posted")["variables"] as? [String: Any])?["id"] as? String, "PR_x")
+
+        let conflicting = try await pull(#""draft":false,"mergeable":false"#)
+        do { try await client.merge(conflicting, method: .squash, as: "demo"); XCTFail() } catch GitHubIssue.rejected {}
+        let open = try await pull(#""draft":false,"mergeable":true"#)
+        do { try await client.markReady(open, as: "demo"); XCTFail() } catch GitHubIssue.stale {}
+        do { try await client.merge(open, method: .squash, as: "someone-else"); XCTFail() } catch GitHubIssue.auth {}
+        try data("protected", "")
+        do { try await client.merge(open, method: .squash, as: "demo"); XCTFail() } catch GitHubIssue.rejected {}
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("protected"))
+        try await client.merge(open, method: .squash, as: "demo")
+        let sent = try response("posted")
+        XCTAssertEqual(sent["sha"] as? String, sha)
+        XCTAssertEqual(sent["merge_method"] as? String, "squash")
+        let writes = try String(contentsOf: dir.appendingPathComponent("writes"))
+        try data("sha", String(repeating: "a", count: 40))
+        do { try await client.merge(open, method: .squash, as: "demo"); XCTFail() } catch GitHubIssue.stale {}
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("writes")), writes)
+    }
+
     func testChangedRevisionNeverPostsOrSchedules() async throws {
         let prs = try await client.list(.pulls)
         let detail = try await client.detail(XCTUnwrap(prs.first))
@@ -152,6 +193,8 @@ final class GitHubTests: XCTestCase {
         XCTAssertEqual(try runtime.active().first?.state, .awaitingApproval)
         let review = try XCTUnwrap(runtime.reviews().first)
         XCTAssertTrue(review.detail.contains("testImport"))
+        XCTAssertTrue(review.detail.contains("error: photo is nil"))
+        XCTAssertFalse(review.detail.contains("03:04:06"))
         try runtime.decide(review.id, allow: true, launch: {})
         try data("cli", """
         #!/bin/sh

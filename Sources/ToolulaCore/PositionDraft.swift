@@ -1,7 +1,7 @@
 import Foundation
 
 /// Turns one sentence into a complete position for the user to check. The AI only fills in a form: it has no tools,
-/// and it cannot turn on publishing, start the timetable or raise the budget.
+/// and it cannot let the position publish on its own, start the timetable or raise the budget.
 public struct PositionDraft: Sendable {
     public let position: Position
     /// What the wish asks for and a position cannot do.
@@ -36,30 +36,8 @@ public struct PositionDraft: Sendable {
     public static func make(_ wish: String, project: (name: String, path: String)?, executable: String? = nil) throws -> PositionDraft {
         let wish = wish.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !wish.isEmpty, wish.count <= 4000 else { throw Positions.Failure("Describe the job in at most 4000 characters.") }
-        guard let binary = executable ?? NativeAgent.claude.executable else { throw Positions.Failure("Claude Code is not installed.") }
-        let schema = String(decoding: try JSONSerialization.data(withJSONObject: form, options: .sortedKeys), as: UTF8.self)
-        let process = Process(), input = Pipe(), output = Pipe()
-        process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = ["--print", "--output-format", "json", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
-                             "--model", "sonnet", "--max-budget-usd", "0.50", "--json-schema", schema, "--system-prompt", instructions]
-        process.currentDirectoryURL = FileManager.default.temporaryDirectory
-        process.environment = ProcessInfo.processInfo.environment.merging(AgentProcess.environment) { _, new in new }
-        process.standardInput = input
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        // The program may end before it has read everything; that must not end Orkyn.
-        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
-        try? input.fileHandleForWriting.write(contentsOf: Data((project.map { "Open project: \($0.name)\n\n" } ?? "").utf8) + Data("Wish:\n\(wish)".utf8))
-        try? input.fileHandleForWriting.close()
-        DispatchQueue.global().asyncAfter(deadline: .now() + 120) { if process.isRunning { process.terminate() } }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        let reply = (try? JSONSerialization.jsonObject(with: data)) as? AgentJSON ?? [:]
-        guard let filled = reply["structured_output"] as? AgentJSON else {
-            let reason = (reply["result"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            throw Positions.Failure(reason.isEmpty ? "Claude did not return a draft. Try again." : String(reason.prefix(400)))
-        }
+        let input = (project.map { "Open project: \($0.name)\n\n" } ?? "") + "Wish:\n\(wish)"
+        let filled = try ClaudeForm.fill(form, instructions: instructions, input: input, executable: executable)
         return read(filled, path: project?.path)
     }
 

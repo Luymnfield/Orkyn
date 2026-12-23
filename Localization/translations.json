@@ -12022,5 +12022,309 @@
  "起草": [
   "Draft",
   "Entwerfen"
+ ],
+ "拉取 %@": [
+  "Pull %@",
+  "%@ holen"
+ ],
+ "拉取 %@，并把我的提交放在后面": [
+  "Pull %@ and put my commits on top",
+  "%@ holen und meine Commits obenauf setzen"
+ ],
+ "把 %@ 合并进来": [
+  "Merge %@ into this branch",
+  "%@ in diesen Branch mergen"
+ ],
+ "变基到 %@": [
+  "Rebase onto %@",
+  "Auf %@ rebasen"
+ ],
+ "拉取": [
+  "Pull",
+  "Holen"
+ ],
+ "覆盖 %@ 上的旧提交…": [
+  "Replace old commits on %@…",
+  "Alte Commits auf %@ ersetzen …"
+ ],
+ "让 AI 处理冲突": [
+  "Resolve with AI",
+  "Konflikte mit KI lösen"
+ ],
+ "继续变基": [
+  "Continue rebase",
+  "Rebase fortsetzen"
+ ],
+ "放弃变基": [
+  "Abort rebase",
+  "Rebase abbrechen"
+ ],
+ "放弃合并": [
+  "Abort merge",
+  "Merge abbrechen"
+ ],
+ "正在变基": [
+  "Rebase in progress",
+  "Rebase läuft"
+ ],
+ "修改上一次提交": [
+  "Amend last commit",
+  "Letzten Commit ändern"
+ ],
+ "更新上一次提交": [
+  "Update last commit",
+  "Letzten Commit aktualisieren"
+ ],
+ "提交说明（可留空）": [
+  "Commit message (optional)",
+  "Commit-Nachricht (optional)"
+ ],
+ "让 Claude 写提交说明": [
+  "Let Claude write the commit message",
+  "Commit-Nachricht von Claude schreiben lassen"
+ ],
+ "已经是最新的": [
+  "Already up to date",
+  "Bereits aktuell"
+ ],
+ "交给 AI 修复": [
+  "Fix with AI",
+  "Mit KI beheben"
+ ],
+ "覆盖": [
+  "Replace",
+  "Ersetzen"
+ ],
+ "放弃改动": [
+  "Discard changes",
+  "Änderungen verwerfen"
+ ],
+ "放弃": [
+  "Abort",
+  "Abbrechen und verwerfen"
+ ],
+ "远端这个分支上的旧提交会被你的版本替换。如果上面有你还没有拉取的提交，Git 会拒绝。": [
+  "The old commits of this branch on the remote are replaced by yours. Git refuses if it holds commits that you have not pulled.",
+  "Die alten Commits dieses Branches auf dem Remote werden durch deine ersetzt. Git lehnt ab, wenn dort Commits liegen, die du noch nicht geholt hast."
+ ],
+ "当前内容会移到废纸篓。": [
+  "The current content is moved to the Trash.",
+  "Der aktuelle Inhalt kommt in den Papierkorb."
+ ],
+ "分支回到开始之前的状态，已经处理的冲突会丢失。": [
+  "The branch returns to its state before the start. Conflicts you have already resolved are lost.",
+  "Der Branch kehrt zum Stand vor dem Start zurück. Bereits gelöste Konflikte gehen verloren."
+ ],
+ "覆盖远端分支？": [
+  "Replace the remote branch?",
+  "Remote-Branch ersetzen?"
+ ],
+ "放弃这个文件的改动？": [
+  "Discard the changes in this file?",
+  "Änderungen in dieser Datei verwerfen?"
+ ],
+ "放弃合并？": [
+  "Abort the merge?",
+  "Merge abbrechen?"
+ ],
+ "放弃变基？": [
+  "Abort the rebase?",
+  "Rebase abbrechen?"
+ ],
+ "先作为草稿": [
+  "Create as draft",
+  "Als Entwurf anlegen"
+ ],
+ "让 Claude 写": [
+  "Write with Claude",
+  "Von Claude schreiben lassen"
+ ],
+ "审查者会收到通知，之后可以合并。": [
+  "Reviewers are notified, and it can be merged afterwards.",
+  "Die Prüfenden werden benachrichtigt, danach kann gemergt werden."
+ ],
+ "合并": [
+  "Merge",
+  "Mergen"
+ ],
+ "合并…": [
+  "Merge…",
+  "Mergen …"
+ ],
+ "合并这个 PR？": [
+  "Merge this PR?",
+  "Diesen PR mergen?"
+ ],
+ "标为可审查": [
+  "Mark ready for review",
+  "Zur Prüfung freigeben"
+ ],
+ "标为可审查？": [
+  "Mark ready for review?",
+  "Zur Prüfung freigeben?"
+ ],
+ "压缩成一个提交": [
+  "Squash into one commit",
+  "Zu einem Commit zusammenfassen"
+ ],
+ "保留全部提交，并加一个合并提交": [
+  "Keep all commits and add a merge commit",
+  "Alle Commits behalten und einen Merge-Commit hinzufügen"
+ ],
+ "把提交逐个接在目标分支后面": [
+  "Rebase the commits onto the target branch",
+  "Commits einzeln auf den Ziel-Branch setzen"
+ ],
+ "合并方式": [
+  "Merge method",
+  "Merge-Methode"
+ ],
+ "还没有通过的检查：%@": [
+  "Checks that have not passed: %@",
+  "Noch nicht bestandene Prüfungen: %@"
+ ],
+ "合并后分支会保留。": [
+  "The branch stays after the merge.",
+  "Der Branch bleibt nach dem Merge erhalten."
+ ],
+ "在这里修复": [
+  "Fix here",
+  "Hier beheben"
+ ],
+ "这个 PR 与目标分支有冲突。请先在“更改”中合并或变基，再推送。": [
+  "This PR conflicts with its target branch. Merge or rebase under “Changes” first, then push.",
+  "Dieser PR steht im Konflikt mit dem Ziel-Branch. Erst unter „Änderungen“ mergen oder rebasen, dann pushen."
+ ],
+ "新建 PR": [
+  "New PR",
+  "Neuer PR"
+ ],
+ "拉取未完成，请检查网络和 Git 授权。": [
+  "Pull did not finish. Check the network and your Git sign-in.",
+  "Holen nicht abgeschlossen. Prüfe das Netz und deine Git-Anmeldung."
+ ],
+ "两边的改动有冲突。请处理冲突后继续，或放弃这次操作。": [
+  "Both sides changed the same lines. Resolve the conflicts and continue, or abort.",
+  "Beide Seiten haben dieselben Stellen geändert. Löse die Konflikte und mach weiter, oder brich ab."
+ ],
+ "请先完成或放弃正在进行的合并或变基。": [
+  "Finish or abort the current merge or rebase first.",
+  "Schließe zuerst den laufenden Merge oder Rebase ab oder brich ihn ab."
+ ],
+ "请先提交或放弃当前改动，再合并或变基。": [
+  "Commit or discard your changes before merging or rebasing.",
+  "Committe oder verwirf deine Änderungen vor dem Merge oder Rebase."
+ ],
+ "上一次提交已经推送，不能再修改。": [
+  "The last commit has already been pushed and can no longer be amended.",
+  "Der letzte Commit ist bereits gepusht und kann nicht mehr geändert werden."
+ ],
+ "没有可以拉取的远端分支。": [
+  "There is no remote branch to pull from.",
+  "Es gibt keinen Remote-Branch zum Holen."
+ ],
+ "不能强制推送主分支。": [
+  "The main branch cannot be force-pushed.",
+  "Der Haupt-Branch kann nicht überschrieben werden."
+ ],
+ "GitHub 拒绝了这次操作。请核对检查、审批、冲突，以及是否已有同一分支的 PR。": [
+  "GitHub refused. Look at checks, reviews and conflicts, and whether this branch already has a PR.",
+  "GitHub hat abgelehnt. Prüfe Checks, Reviews und Konflikte und ob dieser Branch schon einen PR hat."
+ ],
+ "让 Claude 根据更改写提交说明": [
+  "Let Claude write the commit message from the changes",
+  "Claude schreibt die Commit-Nachricht aus den Änderungen"
+ ],
+ "还没有提交": [
+  "No commits yet",
+  "Noch keine Commits"
+ ],
+ "只在这台 Mac 上，没有远端仓库": [
+  "Only on this Mac, no remote repository",
+  "Nur auf diesem Mac, kein Remote-Repository"
+ ],
+ "%lld 个提交待推送": [
+  "%lld to push",
+  "%lld zu pushen"
+ ],
+ "%lld 个新提交可拉取": [
+  "%lld to pull",
+  "%lld zu holen"
+ ],
+ "还没有推送": [
+  "Not pushed yet",
+  "Noch nicht gepusht"
+ ],
+ "与远端一致": [
+  "In sync with the remote",
+  "Gleich wie auf dem Remote"
+ ],
+ "推送到 %@": [
+  "Push to %@",
+  "Auf %@ pushen"
+ ],
+ "拉取新提交": [
+  "Pull new commits",
+  "Neue Commits holen"
+ ],
+ "查看或新建 PR": [
+  "View or create a PR",
+  "PR ansehen oder anlegen"
+ ],
+ "提交全部更改": [
+  "Commit all changes",
+  "Alle Änderungen committen"
+ ],
+ "完成合并": [
+  "Finish merge",
+  "Merge abschließen"
+ ],
+ "将提交": [
+  "In this commit",
+  "In diesem Commit"
+ ],
+ "不会提交": [
+  "Not in this commit",
+  "Nicht in diesem Commit"
+ ],
+ "全部移出": [
+  "Remove all",
+  "Alle entfernen"
+ ],
+ "全部加入": [
+  "Add all",
+  "Alle hinzufügen"
+ ],
+ "从这次提交移出": [
+  "Remove from this commit",
+  "Aus diesem Commit entfernen"
+ ],
+ "加入这次提交": [
+  "Add to this commit",
+  "Zu diesem Commit hinzufügen"
+ ],
+ "提交所选文件": [
+  "Commit selected files",
+  "Ausgewählte Dateien committen"
+ ],
+ "两边都改了": [
+  "Changed on both sides",
+  "Auf beiden Seiten geändert"
+ ],
+ "新文件": [
+  "New file",
+  "Neue Datei"
+ ],
+ "已删除": [
+  "Deleted",
+  "Gelöscht"
+ ],
+ "已移动": [
+  "Moved",
+  "Verschoben"
+ ],
+ "已修改": [
+  "Modified",
+  "Geändert"
  ]
 }
