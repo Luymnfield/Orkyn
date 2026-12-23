@@ -130,10 +130,19 @@ struct GitHubWorkspace: View {
         .onChange(of: model.filter) { _, _ in
             if !model.filtered.contains(where: { $0.id == model.selection?.id }) { model.select(model.filtered.first) }
         }
+        #if TOOLULA_SELFTEST
+        .onChange(of: model.detail?.item.id) { _, _ in
+            guard let state = workbench.gitSnapshot, let detail = model.detail else { return }
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("--composer-merge") { composer = .init(repo: detail.repository, state: state, kind: .merge(detail)) }
+            if args.contains("--composer-draft") { composer = .init(repo: detail.repository, state: state, kind: .draft) }
+        }
+        #endif
         .sheet(item: $composer) { context in
             GitHubComposer(context: context, tree: tree, workbench: workbench) { url in
                 model.published = url
                 model.revision = UUID()
+                Task { await WorkspaceGitStatus.shared.refresh(workbench, now: true) }
             }
         }
     }
@@ -157,8 +166,8 @@ struct GitHubWorkspace: View {
                 if model.loading { ProgressView().controlSize(.mini) }
                 if let repo = model.repo, let snapshot = workbench.gitSnapshot, snapshot.root == tree.path {
                     Button { composer = .init(repo: repo, state: snapshot, kind: .draft) } label: {
-                        Label("新建草稿 PR", systemImage: "plus")
-                    }.controlSize(.small).disabled(snapshot.head == nil || snapshot.branch == nil || snapshot.merging)
+                        Label("新建 PR", systemImage: "plus")
+                    }.controlSize(.small).disabled(snapshot.head == nil || snapshot.branch == nil || snapshot.paused)
                 }
                 Button { model.revision = UUID() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.plain).accessibilityLabel(Text("刷新 GitHub"))

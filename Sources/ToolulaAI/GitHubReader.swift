@@ -71,17 +71,48 @@ struct GitHubReader: View {
                         } label: { Text(verbatim: provider.name) }
                     }
                 } label: { Label("审查草稿", systemImage: "text.bubble") }.fixedSize()
+                if item.section == .actions || detail.checks.contains(where: { $0.result == "failure" }) {
+                    Menu {
+                        ForEach(NativeAgent.allCases, id: \.self) { provider in
+                            Button { repairHere(provider, head: head) } label: { Text(verbatim: provider.name) }
+                                .disabled(provider.executable == nil)
+                        }
+                    } label: { Label("在这里修复", systemImage: "wrench.and.screwdriver") }.fixedSize().disabled(!matches)
+                }
                 if item.number != nil {
                     Button("写评论") { composer = .init(repo: detail.repository, state: snapshot, kind: .comment(detail)) }
+                }
+                if item.section == .pulls, item.state == "open" {
+                    if item.draft == true {
+                        Button("标为可审查") { composer = .init(repo: detail.repository, state: snapshot, kind: .ready(detail)) }
+                    } else {
+                        Button("合并…") { composer = .init(repo: detail.repository, state: snapshot, kind: .merge(detail)) }
+                            .disabled(item.mergeable == false)
+                    }
                 }
                 Spacer(minLength: 0)
                 Button("隔离修复") { composer = .init(repo: detail.repository, state: snapshot, kind: .repair(detail)) }
                     .buttonStyle(.pelorusPrimary).disabled(!matches)
             }.controlSize(.small)
+            if item.state == "open", item.mergeable == false {
+                Text("这个 PR 与目标分支有冲突。请先在“更改”中合并或变基，再推送。")
+                    .font(.caption).foregroundStyle(PelorusTheme.amber)
+            }
             if !matches {
                 Text("本地提交与 GitHub 不同。切换到对应提交后可隔离修复。")
                     .font(.caption).foregroundStyle(PelorusTheme.amber)
             }
+        }
+    }
+
+    /// Opens a chat with the failed checks and their logs. The user reads and sends it.
+    private func repairHere(_ provider: NativeAgent, head: String) {
+        Task {
+            do {
+                let prompt = try await GitHubClient(repo: detail.repository).withLogs(detail).prompt(repair: true, base: head)
+                guard workbench.selectedWorktreeId == tree.id else { return }
+                workbench.openAgent(provider, inLeaf: leaf, draft: prompt)
+            } catch { workbench.lastError = error.localizedDescription }
         }
     }
 
@@ -170,7 +201,7 @@ struct GitHubReader: View {
 
 struct GitHubComposer: View {
     struct Context: Identifiable {
-        enum Kind { case draft, comment(GitHubDetail), repair(GitHubDetail) }
+        enum Kind { case draft, comment(GitHubDetail), repair(GitHubDetail), merge(GitHubDetail), ready(GitHubDetail) }
         let id = UUID()
         let repo: GitHubRepository
         let state: GitSnapshot
@@ -189,11 +220,17 @@ struct GitHubComposer: View {
     @State private var busy = false
     @State private var error: String?
     @State private var confirm = false
+    @State private var asDraft = true
+    @State private var writing = false
+    @State private var methods: [GitHubClient.MergeMethod] = []
+    @State private var method: GitHubClient.MergeMethod?
 
     private var disabled: Bool {
         switch context.kind {
         case .repair: return provider.executable == nil
-        case .draft: return account == nil || branch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || branch == context.state.branch || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .merge: return account == nil || method == nil
+        case .ready: return account == nil
+        case .draft: return account == nil || writing || branch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || branch == context.state.branch || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .comment: return account == nil || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
@@ -206,8 +243,15 @@ struct GitHubComposer: View {
                 Text(verbatim: "\(context.state.branch ?? "")  ·  \(context.state.head?.prefix(10) ?? "")").font(.callout.monospaced())
                 TextField("目标分支", text: $branch)
                 TextField("PR 标题", text: $title)
+                HStack {
+                    Toggle("先作为草稿", isOn: $asDraft).toggleStyle(.checkbox)
+                    Spacer()
+                    if writing { ProgressView().controlSize(.small) }
+                    Button { write() } label: { Label("让 Claude 写", systemImage: "sparkles") }
+                        .disabled(writing || branch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
                 Text("只发布已推送的提交，本地未提交的修改不会上传。").font(.caption)
-            case .comment(let detail), .repair(let detail):
+            case .comment(let detail), .repair(let detail), .merge(let detail), .ready(let detail):
                 Text(verbatim: "\(detail.item.reference)  \(detail.item.heading)").lineLimit(3)
             }
             if case .repair = context.kind {
@@ -221,8 +265,13 @@ struct GitHubComposer: View {
                 Text(verbatim: String(context.state.head?.prefix(12) ?? "")).font(.caption.monospaced())
                 if provider.executable == nil { Text("请先安装编程助手。").foregroundStyle(PelorusTheme.amber) }
             } else {
-                TextEditor(text: $message).font(.body).frame(height: 145).padding(6)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(PelorusTheme.borderStrong))
+                switch context.kind {
+                case .merge(let detail): mergeOptions(detail)
+                case .ready: Text("审查者会收到通知，之后可以合并。").font(.callout)
+                default:
+                    TextEditor(text: $message).font(.body).frame(height: 145).padding(6)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(PelorusTheme.borderStrong))
+                }
                 if let account {
                     Label { Text(verbatim: "@" + account + "  →  " + context.repo.name) }
                         icon: { Image(systemName: "person.crop.circle") }
@@ -237,20 +286,82 @@ struct GitHubComposer: View {
                 if case .repair = context.kind {
                     Button("创建修复任务") { submit() }.disabled(disabled)
                 } else {
-                    Button("发布到 GitHub") { confirm = true }.disabled(disabled)
+                    Button(verb) { confirm = true }.disabled(disabled)
                 }
             }
         }
         .textFieldStyle(.roundedBorder).padding(24).frame(width: 460).disabled(busy).interactiveDismissDisabled(busy)
         .task {
             if case .repair = context.kind { return }
-            do { account = try await GitHubClient(repo: context.repo).login() }
-            catch { self.error = error.localizedDescription }
+            do {
+                let client = GitHubClient(repo: context.repo)
+                if case .merge = context.kind {
+                    methods = try await client.mergeMethods()
+                    method = methods.first
+                    if methods.isEmpty { throw GitHubIssue.inaccessible }
+                }
+                if case .draft = context.kind, branch.isEmpty {
+                    let state = context.state
+                    let base = try? await Task.detached { try GitWorkbench(root: state.root).refs(state).base }.value
+                    if let base, branch.isEmpty { branch = String(base.name.dropFirst(base.remote.count + 1)) }
+                }
+                account = try await client.login()
+            } catch { self.error = error.localizedDescription }
         }
-        .alert("确认发布到 GitHub？", isPresented: $confirm) {
+        .alert(question, isPresented: $confirm) {
             Button("取消", role: .cancel) {}
-            Button("发布") { submit() }
+            Button(verb) { submit() }
         } message: { Text(verbatim: confirmation) }
+    }
+
+    private var verb: LocalizedStringKey {
+        switch context.kind {
+        case .merge: return "合并"
+        case .ready: return "标为可审查"
+        default: return "发布到 GitHub"
+        }
+    }
+    private var question: LocalizedStringKey {
+        switch context.kind {
+        case .merge: return "合并这个 PR？"
+        case .ready: return "标为可审查？"
+        default: return "确认发布到 GitHub？"
+        }
+    }
+
+    private func name(_ method: GitHubClient.MergeMethod) -> String {
+        switch method {
+        case .squash: return String(localized: "压缩成一个提交")
+        case .merge: return String(localized: "保留全部提交，并加一个合并提交")
+        case .rebase: return String(localized: "把提交逐个接在目标分支后面")
+        }
+    }
+
+    @ViewBuilder private func mergeOptions(_ detail: GitHubDetail) -> some View {
+        Text(verbatim: "\(detail.item.head?.ref ?? "")  →  \(detail.item.base?.ref ?? "")").font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+        Picker("合并方式", selection: $method) {
+            ForEach(methods, id: \.self) { Text(verbatim: name($0)).tag(Optional($0)) }
+        }.pickerStyle(.radioGroup)
+        let failed = detail.checks.filter { !["success", "neutral", "skipped"].contains($0.result) }
+        if !failed.isEmpty {
+            Label { Text("还没有通过的检查：\(failed.prefix(5).map(\.name).joined(separator: ", "))") } icon: { Image(systemName: "exclamationmark.triangle") }
+                .font(.caption).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
+        }
+        Text("合并后分支会保留。").font(.caption).foregroundStyle(.secondary)
+    }
+
+    private func write() {
+        let state = context.state, base = branch.trimmingCharacters(in: .whitespacesAndNewlines), before = (title, message)
+        writing = true
+        error = nil
+        Task {
+            defer { writing = false }
+            do {
+                let draft = try await Task.detached { try GitDraft.pullRequest(state, base: base) }.value
+                if title == before.0 { title = draft.title }
+                if message == before.1 { message = draft.body }
+            } catch { self.error = error.localizedDescription }
+        }
     }
 
     private var confirmation: String {
@@ -258,6 +369,8 @@ struct GitHubComposer: View {
         switch context.kind {
         case .draft: return author + "\n" + (context.state.branch ?? "") + " → " + branch + "\n" + title
         case .comment(let detail): return author + " " + detail.item.reference + "\n" + String(message.prefix(160))
+        case .merge(let detail): return author + " " + detail.item.reference + " → " + (detail.item.base?.ref ?? "") + "\n" + (method.map(name) ?? "")
+        case .ready(let detail): return author + " " + detail.item.reference
         case .repair: return ""
         }
     }
@@ -274,10 +387,17 @@ struct GitHubComposer: View {
                 switch context.kind {
                 case .draft:
                     let item = try await client.draftPR(title: title, body: message, base: branch.trimmingCharacters(in: .whitespacesAndNewlines),
-                                                        snapshot: context.state, as: account ?? "")
+                                                        ready: !asDraft, snapshot: context.state, as: account ?? "")
                     published(item.url(in: context.repo))
                 case .comment(let detail):
                     try await client.comment(message, on: detail, tree: tree, head: head, as: account ?? "")
+                    published(detail.item.url(in: context.repo))
+                case .merge(let detail):
+                    guard let method else { return }
+                    try await client.merge(detail, method: method, as: account ?? "")
+                    published(detail.item.url(in: context.repo))
+                case .ready(let detail):
+                    try await client.markReady(detail, as: account ?? "")
                     published(detail.item.url(in: context.repo))
                 case .repair(let detail):
                     let session = try await client.prepareRepair(detail, tree: tree, head: head, provider: provider, manager: manager)

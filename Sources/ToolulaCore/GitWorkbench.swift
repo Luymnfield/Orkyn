@@ -22,12 +22,17 @@ public struct GitChange: Equatable, Sendable, Identifiable {
 public struct GitSnapshot: Equatable, Sendable {
     public let root: String
     public private(set) var head: String?
-    public private(set) var branch: String?
+    public fileprivate(set) var branch: String?
     public private(set) var upstream: String?
     public private(set) var divergence: String?
     public private(set) var changes: [GitChange] = []
     fileprivate var mergeHeads: Data?
+    /// The branch and the step of an unfinished rebase.
+    fileprivate var rebase: Data?
     public var merging: Bool { mergeHeads != nil }
+    public var rebasing: Bool { rebase != nil }
+    /// A merge or a rebase waits for the user.
+    public var paused: Bool { merging || rebasing }
     public var staged: [GitChange] { changes.filter(\.staged) }
     public var unstaged: [GitChange] { changes.filter(\.unstaged) }
     public var conflicts: [GitChange] { changes.filter(\.conflict) }
@@ -85,6 +90,7 @@ public struct GitSnapshot: Equatable, Sendable {
 
 public enum GitIssue: LocalizedError, Sendable {
     case unsupported, stale, busy, dirty, invalidBranch, unresolved, invalidMessage, tooLarge, remote, timeout, pushFailed
+    case fetchFailed, conflicts, paused, uncommitted, published, noSource, protected
     public var errorDescription: String? {
         switch self {
         case .unsupported: return String(localized: "无法读取此 Git 工作区。")
@@ -98,6 +104,13 @@ public enum GitIssue: LocalizedError, Sendable {
         case .remote: return String(localized: "推送目标不可用或已变更，请刷新。")
         case .timeout: return String(localized: "Git 操作超时，请核对仓库状态。")
         case .pushFailed: return String(localized: "推送未完成，请检查远端更新、网络和 Git 授权。")
+        case .fetchFailed: return String(localized: "拉取未完成，请检查网络和 Git 授权。")
+        case .conflicts: return String(localized: "两边的改动有冲突。请处理冲突后继续，或放弃这次操作。")
+        case .paused: return String(localized: "请先完成或放弃正在进行的合并或变基。")
+        case .uncommitted: return String(localized: "请先提交或放弃当前改动，再合并或变基。")
+        case .published: return String(localized: "上一次提交已经推送，不能再修改。")
+        case .noSource: return String(localized: "没有可以拉取的远端分支。")
+        case .protected: return String(localized: "不能强制推送主分支。")
         }
     }
 }
@@ -115,15 +128,19 @@ public struct GitRemote: Equatable, Sendable {
 }
 
 public enum GitAction: Sendable {
-    case switchTo(String), create(String), stage(String), unstage(String), resolve(String), commit(String), push(GitRemote)
+    case switchTo(String), create(String), stage(String), unstage(String), resolve(String), commit(String)
+    case push(GitRemote, force: Bool = false)
+    case stageAll, unstageAll, discard(String), amend(String), commitAll(String)
+    case update(GitSource, rebase: Bool), proceed, abort
 }
 
 public struct GitWorkbench: Sendable {
     public let root: String
+    var recycle: @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     public init(root: String) { self.root = root }
 
     /// Keep diagnostics off the output pipe. Hooks and remote transports can write both at once.
-    func git(_ args: [String], limit: Int = 8 * 1024 * 1024, push: Bool = false) throws -> Data {
+    func git(_ args: [String], limit: Int = 8 * 1024 * 1024, seconds: Int = 45, network: GitIssue? = nil) throws -> Data {
         guard FileManager.default.fileExists(atPath: (root as NSString).appendingPathComponent(".git")),
               !args.contains(where: { $0.utf8.contains(0) }) else { throw GitIssue.unsupported }
         let process = Process(), pipe = Pipe()
@@ -137,6 +154,9 @@ public struct GitWorkbench: Sendable {
                     "GIT_GLOB_PATHSPECS","GIT_NOGLOB_PATHSPECS","GIT_ICASE_PATHSPECS"] { env[key] = nil }
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_OPTIONAL_LOCKS"] = "0"
+        // Nobody can answer an editor here.
+        env["GIT_EDITOR"] = "true"
+        env["GIT_SEQUENCE_EDITOR"] = "true"
         process.environment = env
         process.standardOutput = pipe
         process.standardInput = FileHandle.nullDevice
@@ -145,7 +165,7 @@ public struct GitWorkbench: Sendable {
         let done = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in done.signal() }
         try process.run()
-        let deadline = DispatchTime.now() + .seconds(push ? 120 : 45)
+        let deadline = DispatchTime.now() + .seconds(network == nil ? seconds : 120)
         DispatchQueue.global().asyncAfter(deadline: deadline) { [weak process] in
             guard let process else { return }
             guard process.isRunning else { return }
@@ -184,7 +204,7 @@ public struct GitWorkbench: Sendable {
         }
         if DispatchTime.now() >= deadline { throw GitIssue.timeout }
         guard process.terminationStatus == 0 else {
-            if push { throw GitIssue.pushFailed }
+            if let network { throw network }
             try diagnostics.seek(toOffset: 0)
             let data = try diagnostics.read(upToCount: 2048) ?? Data()
             throw WorkspaceError.gitFailed(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines))
@@ -192,20 +212,27 @@ public struct GitWorkbench: Sendable {
         return result
     }
 
-    private func text(_ args: [String]) throws -> String {
+    func text(_ args: [String]) throws -> String {
         guard let value = String(data: try git(args), encoding: .utf8) else { throw GitIssue.unsupported }
         return value.trimmingCharacters(in: .newlines)
     }
 
     public func snapshot() throws -> GitSnapshot {
         var state = try GitSnapshot(root: root, data: git(["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--renames"]))
-        // Keeping our side in every conflict can leave an empty index diff but a pending merge.
+        // Keeping our side in every conflict can leave an empty index diff but a pending merge or rebase.
         let base = URL(fileURLWithPath: root, isDirectory: true)
         var directory: ObjCBool = false
         _ = FileManager.default.fileExists(atPath: base.appendingPathComponent(".git").path, isDirectory: &directory)
-        let path = directory.boolValue ? ".git/MERGE_HEAD" : try text(["rev-parse", "--git-path", "MERGE_HEAD"])
-        let url = URL(fileURLWithPath: path, relativeTo: base)
-        if FileManager.default.fileExists(atPath: url.path) { state.mergeHeads = try Data(contentsOf: url) }
+        let folder = URL(fileURLWithPath: directory.boolValue ? ".git" : try text(["rev-parse", "--git-dir"]), relativeTo: base)
+        func content(_ name: String) -> Data? { try? Data(contentsOf: folder.appendingPathComponent(name)) }
+        state.mergeHeads = content("MERGE_HEAD")
+        // "rebase-apply" without this name belongs to "git am".
+        for (kind, step) in [("rebase-merge", "msgnum"), ("rebase-apply", "next")] {
+            guard let name = content(kind + "/head-name") else { continue }
+            state.rebase = name + (content(kind + "/" + step) ?? Data())
+            let ref = String(decoding: name, as: UTF8.self).trimmingCharacters(in: .newlines)
+            if ref.hasPrefix("refs/heads/") { state.branch = String(ref.dropFirst(11)) }
+        }
         return state
     }
 
@@ -228,6 +255,11 @@ public struct GitWorkbench: Sendable {
         func file(_ path: String) throws -> GitChange {
             guard let result = expected.changes.first(where: { $0.path.utf8.elementsEqual(path.utf8) }) else { throw GitIssue.stale }
             return result
+        }
+        switch action {
+        case .stage, .unstage, .stageAll, .unstageAll, .resolve, .discard, .proceed, .abort: break
+        case .commit: if expected.rebasing { throw GitIssue.paused }
+        default: if expected.paused { throw GitIssue.paused }
         }
         switch action {
         case .switchTo(let branch), .create(let branch):
@@ -263,13 +295,26 @@ public struct GitWorkbench: Sendable {
         case .commit(let message):
             let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
             guard expected.conflicts.isEmpty else { throw GitIssue.unresolved }
+            // Git has already written a message for a merge.
+            if expected.merging, trimmed.isEmpty {
+                _ = try git(["commit", "--no-edit", "--cleanup=strip"], seconds: 300)
+                return
+            }
             guard expected.merging || !expected.staged.isEmpty, !trimmed.isEmpty, trimmed.utf8.count <= 8192 else { throw GitIssue.invalidMessage }
-            _ = try git(["commit", "-m", trimmed])
-        case .push(let remote):
+            _ = try git(["commit", "-m", trimmed], seconds: 300)
+        case .stageAll, .unstageAll, .discard, .amend, .commitAll, .update, .proceed, .abort:
+            try change(action, expected)
+        case .push(let remote, let force):
             guard let branch = expected.branch, let head = expected.head, expected.conflicts.isEmpty,
                   try remotes().contains(remote) else { throw GitIssue.remote }
-            _ = try git(["push", "--no-force", "--no-follow-tags", "--recurse-submodules=no", "--",
-                         remote.name, head + ":refs/heads/" + branch], push: true)
+            if force, try mainBranches(remote.name).contains(branch) { throw GitIssue.protected }
+            // The lease holds only while the remote branch is what this branch was built on, so nobody's commit is lost.
+            let mode = force ? ["--force-with-lease=refs/heads/" + branch, "--force-if-includes"] : ["--no-force"]
+            _ = try git(["push"] + mode + ["--no-follow-tags", "--recurse-submodules=no", "--",
+                         remote.name, head + ":refs/heads/" + branch], network: .pushFailed)
+            if expected.upstream == nil {
+                _ = try? git(["branch", "--set-upstream-to=refs/remotes/\(remote.name)/\(branch)", "--", branch])
+            }
         }
     }
 }
@@ -286,7 +331,9 @@ extension WorkspaceManager {
     }
 
     /// Keep the database free while Git runs hooks, signing or a network push.
-    public func applyGit(_ action: GitAction, treeID: String, expected: GitSnapshot) throws {
+    /// Returns whether the branch now points to another commit.
+    @discardableResult
+    public func applyGit(_ action: GitAction, treeID: String, expected: GitSnapshot) throws -> Bool {
         let token = UUID().uuidString
         let tree = try store.db.transaction {
             guard let tree = try store.worktree(id: treeID), tree.path == expected.root,
@@ -304,7 +351,7 @@ extension WorkspaceManager {
                 }
             }
             switch action {
-            case .switchTo, .create:
+            case .switchTo, .create, .amend, .update(_, rebase: true):
                 if try !store.db.query("SELECT 1 FROM fleet_workers WHERE worktree_id=? AND status NOT IN ('merged','discarded') LIMIT 1",
                                        [.text(treeID)]).isEmpty { throw GitIssue.busy }
             default: break
@@ -319,5 +366,7 @@ extension WorkspaceManager {
         case .switchTo, .create: _ = try gitSnapshot(tree)
         default: break
         }
+        // The work is done. Not being able to look again is no failure of it.
+        return (try? GitWorkbench(root: tree.path).snapshot())?.head != expected.head
     }
 }
