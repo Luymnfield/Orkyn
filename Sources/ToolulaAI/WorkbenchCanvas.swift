@@ -17,7 +17,9 @@ struct WorkbenchCanvas: View {
                     FleetBoardView(workbench: workbench)
                 } else if workbench.showBotsBoard {
                     centerTopHeader
-                    BotsBoardView(workbench: workbench)
+                    SoftTabs(items: [(true, "岗位"), (false, "Bots")], selection: $workbench.showPositions, fill: false)
+                        .padding(.vertical, 8).frame(maxWidth: .infinity).background(PelorusTheme.canvas)
+                    if workbench.showPositions { PositionsView(workbench: workbench) } else { BotsBoardView(workbench: workbench) }
                 } else {
                     centerTopHeader
                     Group {
@@ -163,7 +165,7 @@ struct WorkbenchCanvas: View {
             }
 
             if workbench.showFleetBoard || workbench.showBotsBoard {
-                Label(workbench.showFleetBoard ? "分配台" : "Bots", systemImage: workbench.showFleetBoard ? "square.stack.3d.up" : "cpu")
+                Label(workbench.showFleetBoard ? "分配台" : "岗位与 Bots", systemImage: workbench.showFleetBoard ? "square.stack.3d.up" : "person.text.rectangle")
                     .font(.callout.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
             } else if showTabStrip {
                 TabStrip(leafId: leaf.id, tabs: leaf.tabs, active: activeTab?.id, workbench: workbench)
@@ -418,9 +420,9 @@ struct ConversationLauncherFallback: View {
                 Text(verbatim: worktree.displayName ?? worktree.name)
                     .font(TypeScale.greeting).lineLimit(1).truncationMode(.middle)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(NativeAgent.allCases, id: \.self) { agent in
+                    ForEach(AgentPreferences.ordered, id: \.self) { agent in
                         Button {
-                            workbench.openAgent(agent, inLeaf: leafId)
+                            workbench.startAgent(agent, inLeaf: leafId)
                         } label: {
                             VStack(spacing: 10) {
                                 ProviderMark(name: agent.name, size: 26)

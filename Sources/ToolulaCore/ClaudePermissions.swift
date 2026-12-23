@@ -33,6 +33,10 @@ extension AgentPermissionChannel {
             try send(response(["behavior": "deny", "message": "Unsupported permission request."]))
             return
         }
+        guard !unattended else {
+            try send(response(["behavior": "deny", "message": "Not allowed in a shift. Use job_propose if the owner should do it."]))
+            return
+        }
         let presentation = ClaudePermissionPresentation(tool: name, request: request)
         guard !presentation.personOnly else {
             try send(response(["behavior": "deny", "message": "Requires an interactive answer. Continue in Terminal."]))

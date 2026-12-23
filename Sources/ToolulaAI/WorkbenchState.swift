@@ -50,6 +50,7 @@ final class WorkbenchState: ObservableObject {
     @Published var showFleetBoard: Bool = false {
         didSet { if showFleetBoard { showBotsBoard = false } }
     }
+    @Published var showPositions = true
     @Published var showBotsBoard: Bool = false {
         didSet { if showBotsBoard { showFleetBoard = false } }
     }

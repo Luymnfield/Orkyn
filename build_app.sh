@@ -2,12 +2,15 @@
 # 编译并打包成 "Orkyn.app"
 #   ./build_app.sh             正式版 -> build/Orkyn.app
 #   ./build_app.sh --selftest  自测版 (带 --snapshot 等自测开关) -> build/selftest/Orkyn.app
+#   ./build_app.sh --beta      测试版 (单独的数据、钥匙串和偏好设置, 不自动更新) -> build/beta/Orkyn Beta.app
 set -e
 cd "$(dirname "$0")"
 APP_VERSION=1.9
 BUILD_NUMBER=13
 SELFTEST=0
 [[ "$1" == "--selftest" ]] && SELFTEST=1
+BETA=0
+[[ "$1" == "--beta" ]] && BETA=1
 if (( SELFTEST )); then
   swift build -c release --scratch-path .build-selftest -Xswiftc -DTOOLULA_SELFTEST
   BIN=.build-selftest/release/ToolulaAI
@@ -16,6 +19,7 @@ else
   swift build -c release
   BIN=.build/release/ToolulaAI
   APP="build/Orkyn.app"
+  (( BETA )) && APP="build/beta/Orkyn Beta.app"
 fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -184,14 +188,23 @@ if [[ -n "$CV" ]]; then
 else
   echo "⚠️  没找到编译器导出的常量信息，快捷指令动作不可用"
 fi
+if (( BETA )); then
+  # 自己的名字和标识; 链接、文件类型、右键服务和自动更新都留给正式版
+  P="$APP/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string com.toolula.orkyn.beta "$P"
+  plutil -replace CFBundleName -string "Orkyn Beta" "$P"
+  plutil -replace CFBundleDisplayName -string "Orkyn Beta" "$P"
+  plutil -replace OrkynBeta -bool true "$P"
+  for K in SUFeedURL SUEnableAutomaticChecks SUAutomaticallyUpdate CFBundleURLTypes CFBundleDocumentTypes UTExportedTypeDeclarations NSServices; do plutil -remove $K "$P"; done
+fi
 SIGN_ID="-"
 if security find-certificate -c "Toolula Local Signing" >/dev/null 2>&1; then SIGN_ID="Toolula Local Signing"; fi
 codesign --force -s "$SIGN_ID" "$APP/Contents/MacOS/toolula"
-if (( SELFTEST )); then
-  # 自测版不带小组件 (避免和正式版的小组件重复注册)
+if (( SELFTEST || BETA )); then
+  # 自测版和测试版不带小组件 (避免和正式版的小组件重复注册)
   codesign --force -s "$SIGN_ID" "$APP"
   echo "signed with: $SIGN_ID"
-  echo "built (selftest): $APP"
+  echo "built: $APP"
   exit 0
 fi
 # 桌面小组件 (WidgetKit 扩展): 单独编译, 放进 PlugIns, 必须开沙盒

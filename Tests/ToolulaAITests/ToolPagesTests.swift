@@ -203,7 +203,7 @@ final class ToolPagesTests: XCTestCase {
         let tree = WorktreeRecord(projectId: "p", name: "demo", path: "/tmp")
         let views: [(String, AnyView)] = [
             ("general", AnyView(GeneralSettings().environmentObject(AutomationStore()))),
-            ("computer", AnyView(PreferenceList { SettingsPanel { ComputerControlPanel(inSettings: true) } })),
+            ("computer", AnyView(ComputerControlSettings())),
             ("canvas", AnyView(ConversationLauncherFallback(worktree: tree, leafId: UUID(), workbench: WorkbenchState.shared).environmentObject(ChatStore()))),
         ]
         for (name, view) in views {

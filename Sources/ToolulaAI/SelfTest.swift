@@ -182,6 +182,17 @@ extension AppDelegate {
                 wb.showInspector = false
                 wb.addProject(path: home + "/PhotoShelf", kind: .folder)
                 BotOrchestrator.shared.reload()
+                wb.showPositions = false
+                wb.showBotsBoard = true
+                try? await Task.sleep(for: .seconds(1))
+            }
+            if args.contains("--positions-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.showInspector = false
+                PositionCenter.shared.reload()
                 wb.showBotsBoard = true
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -394,6 +405,8 @@ extension AppDelegate {
                 }
                 app.showRequests = true
             }
+            if args.contains("--orchestration-test") { await OrchestrationSelfTest.run(out: out) }
+            if args.contains("--orchestration-shots") { await OrchestrationSelfTest.shots(out: out) }
             // README pictures: the newest saved session of an isolated test home.
             if args.contains("--open-latest-agent"),
                !(ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"] ?? "").isEmpty {
@@ -528,6 +541,7 @@ extension AppDelegate {
                             chat: chat,
                             launchExecution: false
                         )
+                        wb.showPositions = false
                         wb.showBotsBoard = true
                         wb.inspectorPanel = nil
                     } else if args.contains("--demo-usage") {

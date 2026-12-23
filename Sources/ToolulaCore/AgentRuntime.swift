@@ -155,6 +155,7 @@ public struct AgentRuntime: Sendable {
 
     public func cancel(_ id: UUID) throws {
         defer { AgentSignal.post(id) }
+        defer { try? Orchestration(store: store).cancelled(id) }
         try sql.transaction {
             if let pending = try sql.query("SELECT * FROM agent_reviews WHERE session_id=? AND provider_key IS NULL",
                                            [.text(id.uuidString)]).first {
@@ -203,6 +204,7 @@ public struct AgentRuntime: Sendable {
                 }
             }
         }
+        try Orchestration(store: store).reconcile()
     }
 
     public func resumeQueue() throws {
@@ -547,7 +549,8 @@ public struct AgentRuntime: Sendable {
             var relayed = false
             let quota = AgentRelay.exhausted(error)
                 || (session.provider.acp && AgentRelay.geminiExhausted(turn.failure ?? error.localizedDescription))
-            if quota, job.worker == nil, try !cancelled(job.key),
+            // Another CLI would not carry the limits of a shift.
+            if quota, job.worker == nil, session.duty == nil, try !cancelled(job.key),
                let target = AgentRelay.load(store.layout).next(after: session.provider, installed: { executable != nil || $0.executable != nil }) {
                 var relay = AgentSession(worktreeId: session.worktreeId, provider: target)
                 relay.requireApproval = session.requireApproval

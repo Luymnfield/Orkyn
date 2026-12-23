@@ -102,6 +102,8 @@ Conversations run Claude Code, Codex, Gemini CLI, Antigravity (`agy`), Kimi Code
 
 While Orkyn is open, these agents can use its tools: pictures, video, music, photo editing, browsers and computer control. Switch this off under **Settings > Computer control**. Orkyn asks once per conversation before an agent sees the screen or controls an app, and every time before it runs AppleScript or a shortcut. Press **Esc** to stop. Password managers, System Settings, macOS permission dialogs and Orkyn itself cannot be controlled. macOS must grant Orkyn Accessibility and Screen Recording. Terminal handoffs and background Bots do not get these tools.
 
+An agent in a conversation can also give work to other agents. Ask for it in plain words, for example "send two workers to fix these two problems, each in its own workspace". Workers appear above the composer with their state and result; click one to open its conversation. A worker can ask its coordinator, and the coordinator continues by itself when its workers have finished. Stopping the coordinator stops its workers. Workers have no more rights than the conversation that started them, and every worker uses your quota. **Settings > Orchestration** has the switch, the available agents, the limits and whether finished workers close automatically. **Settings > Agents** sets the default agent and whether new sessions open as a chat or in a terminal.
+
 ## Local Bot gateway
 
 Orkyn starts a local HTTP server on launch. Use the Bots board to copy its address, inspect recent connector events, or stop it. To run the gateway without the app, use `swift run toolula serve --port 0` in a separate terminal. Port zero selects a free port. Use one gateway per data directory.

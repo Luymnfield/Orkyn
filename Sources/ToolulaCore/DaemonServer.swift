@@ -107,7 +107,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
     private let requestedPort: UInt16
     public var onSSEClientCountChanged: (@Sendable (Int) -> Void)?
 
-    public static let defaultPort: UInt16 = 49210
+    public static let defaultPort: UInt16 = AppEdition.isBeta ? 49211 : 49210
 
     public init(
         db: ToolulaDatabase,

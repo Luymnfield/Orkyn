@@ -22,8 +22,7 @@ final class DaemonBridge: ObservableObject {
     }
 
     func startIfNeeded(port: UInt16 = PelorusDaemonServer.defaultPort) {
-        let isXCTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        if isXCTest || isRunning { return }
+        if TestProcess.isXCTest || isRunning { return }
         guard let db = CoreBridge.shared.database else { return }
 
         let targetPort: UInt16
