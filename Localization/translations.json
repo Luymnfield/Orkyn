@@ -10866,5 +10866,357 @@
  "让对话里的 Agent 使用 Orkyn 工具": [
   "Let agents in conversations use Orkyn’s tools",
   "Agents in Chats dürfen Orkyn-Werkzeuge verwenden"
+ ],
+ "%lld 个未完成，共 %lld 个": [
+  "%lld unfinished, %lld in total",
+  "%lld offen, %lld insgesamt"
+ ],
+ "共 %lld 个": [
+  "%lld in total",
+  "%lld insgesamt"
+ ],
+ "已关闭 %lld 个": [
+  "%lld closed",
+  "%lld geschlossen"
+ ],
+ "隐藏已关闭": [
+  "Hide closed",
+  "Geschlossene ausblenden"
+ ],
+ "Orkyn 工具已关闭": [
+  "Orkyn tools are off",
+  "Orkyn-Werkzeuge sind aus"
+ ],
+ "macOS 会撤销 Orkyn 的辅助功能和屏幕录制权限，各对话里已允许的程序也会重新询问。之后需要再次授权。": [
+  "macOS will revoke Orkyn’s Accessibility and Screen Recording permissions, and apps you allowed in conversations will ask again. You will need to grant access again afterwards.",
+  "macOS entzieht Orkyn die Rechte für Bedienungshilfen und Bildschirmaufnahme. Auch in Unterhaltungen erlaubte Programme fragen erneut. Danach musst du den Zugriff wieder erteilen."
+ ],
+ "不操作密码管理器、钥匙串和系统设置，也不往密码框里输入。操作时屏幕顶部会显示提示条，按 Esc 立即停止。": [
+  "Never operates password managers, Keychain or System Settings, and never types into password fields. A banner at the top of the screen shows when it is working; press Esc to stop at once.",
+  "Bedient niemals Passwortmanager, Schlüsselbund oder Systemeinstellungen und tippt nie in Passwortfelder. Während der Arbeit zeigt ein Banner oben den Vorgang an; Esc stoppt sofort."
+ ],
+ "不需要另外安装技能。Orkyn 启动智能体时会自动带上这些工具。": [
+  "No separate skill to install. Orkyn passes these tools along whenever it starts an agent.",
+  "Kein zusätzlicher Skill nötig. Orkyn gibt diese Werkzeuge beim Start eines Agenten automatisch mit."
+ ],
+ "停止全部工作者？": [
+  "Stop all workers?",
+  "Alle Worker stoppen?"
+ ],
+ "全部停止": [
+  "Stop all",
+  "Alle stoppen"
+ ],
+ "它们已经做的改动会留在各自的工作区。": [
+  "Changes they have made stay in their workspaces.",
+  "Bereits gemachte Änderungen bleiben in den jeweiligen Arbeitsbereichen."
+ ],
+ "先让一个工作者设计接口，完成后再让另一个工作者按它的结果写测试。": [
+  "Have one worker design the interface, then have another write tests from its result.",
+  "Lass einen Worker die Schnittstelle entwerfen und danach einen anderen anhand des Ergebnisses Tests schreiben."
+ ],
+ "协调者的批准：%@": [
+  "Coordinator’s decision: %@",
+  "Entscheidung des Koordinators: %@"
+ ],
+ "协调者的消息": [
+  "Message from the coordinator",
+  "Nachricht vom Koordinator"
+ ],
+ "协调者：%@": [
+  "Coordinator: %@",
+  "Koordinator: %@"
+ ],
+ "可用，上次连接 %@": [
+  "Available, last connected %@",
+  "Verfügbar, zuletzt verbunden %@"
+ ],
+ "同一个任务一天最多派出 %lld 个智能体。停止协调者时，它派出的工作者会一起停止。": [
+  "One task can start at most %lld agents a day. Stopping a coordinator also stops its workers.",
+  "Eine Aufgabe kann höchstens %lld Agenten pro Tag starten. Wird ein Koordinator gestoppt, stoppen auch seine Worker."
+ ],
+ "在对话里直接说就行。点一下可以复制。": [
+  "Just say it in a conversation. Click to copy.",
+  "Sag es einfach in einer Unterhaltung. Zum Kopieren klicken."
+ ],
+ "在这台 Mac 上新建编程会话时用哪种界面。对话收到第一条回复后，也可以随时在两者之间切换。": [
+  "The interface used for new coding sessions on this Mac. After the first reply you can switch between the two at any time.",
+  "Die Oberfläche für neue Coding-Sitzungen auf diesem Mac. Nach der ersten Antwort kannst du jederzeit wechseln."
+ ],
+ "富文本消息、审批和工作者": [
+  "Rich messages, approvals and workers",
+  "Formatierte Nachrichten, Freigaben und Worker"
+ ],
+ "就绪": [
+  "Ready",
+  "Bereit"
+ ],
+ "展开工作者": [
+  "Show workers",
+  "Worker einblenden"
+ ],
+ "收起工作者": [
+  "Hide workers",
+  "Worker ausblenden"
+ ],
+ "嵌套深度": [
+  "Nesting depth",
+  "Verschachtelungstiefe"
+ ],
+ "工作者": [
+  "Workers",
+  "Worker"
+ ],
+ "最多可以有几层工作者。设为 1 时，工作者不能再派工。": [
+  "How many levels of workers are allowed. At 1, workers cannot start workers of their own.",
+  "Wie viele Ebenen von Workern erlaubt sind. Bei 1 können Worker keine eigenen Worker starten."
+ ],
+ "已安装，还没有连接过": [
+  "Installed, not connected yet",
+  "Installiert, noch nicht verbunden"
+ ],
+ "已授予": [
+  "Granted",
+  "Erteilt"
+ ],
+ "未授予": [
+  "Not granted",
+  "Nicht erteilt"
+ ],
+ "已移交": [
+  "Handed off",
+  "Übergeben"
+ ],
+ "并行派工": [
+  "Parallel work",
+  "Parallele Arbeit"
+ ],
+ "截取程序窗口，让智能体看到画面": [
+  "Capture app windows so agents can see them",
+  "Programmfenster aufnehmen, damit Agenten sie sehen"
+ ],
+ "打开 Orkyn 工具": [
+  "Turn on Orkyn tools",
+  "Orkyn-Werkzeuge einschalten"
+ ],
+ "打开派出这个工作者的对话": [
+  "Open the conversation that started this worker",
+  "Unterhaltung öffnen, die diesen Worker gestartet hat"
+ ],
+ "打开这个工作者的对话": [
+  "Open this worker’s conversation",
+  "Unterhaltung dieses Workers öffnen"
+ ],
+ "把当前任务移交给 Kimi，让它接着做完。": [
+  "Hand the current task off to Kimi and let it finish.",
+  "Übergib die aktuelle Aufgabe an Kimi, damit es sie fertigstellt."
+ ],
+ "把这个任务移交给 Claude，在新的工作区里继续。": [
+  "Hand this task off to Claude to continue in a new workspace.",
+  "Übergib diese Aufgabe an Claude, das in einem neuen Arbeitsbereich weitermacht."
+ ],
+ "按整个任务计算，包括工作者派出的工作者。同时运行几个，由“通用”里的并行数量决定。": [
+  "Counted across the whole task, including workers started by workers. How many run at once is set by the parallel limit in General.",
+  "Gilt für die gesamte Aufgabe, auch für Worker von Workern. Wie viele gleichzeitig laufen, bestimmt das Parallel-Limit unter „Allgemein“."
+ ],
+ "按智能体选择": [
+  "Choose per agent",
+  "Pro Agent wählen"
+ ],
+ "按顺序派工": [
+  "Work in sequence",
+  "Arbeit nacheinander"
+ ],
+ "授权后如果状态没有变化，请重新打开 Orkyn。": [
+  "If the status does not change after you grant access, reopen Orkyn.",
+  "Wenn sich der Status nach der Freigabe nicht ändert, öffne Orkyn erneut."
+ ],
+ "新建编程会话时排在最前面。": [
+  "Listed first when you start a coding session.",
+  "Steht beim Start einer Coding-Sitzung an erster Stelle."
+ ],
+ "智能体": [
+  "Agents",
+  "Agenten"
+ ],
+ "智能体自己的命令行界面": [
+  "The agent’s own command-line interface",
+  "Die eigene Befehlszeile des Agenten"
+ ],
+ "有问题要问": [
+  "Has a question",
+  "Hat eine Frage"
+ ],
+ "未完成的工作者上限": [
+  "Unfinished worker limit",
+  "Limit offener Worker"
+ ],
+ "没有可用的智能体": [
+  "No agent available",
+  "Kein Agent verfügbar"
+ ],
+ "没有完成": [
+  "Not completed",
+  "Nicht abgeschlossen"
+ ],
+ "派两个工作者同时修这两个问题，各用独立工作区，做完后你来汇总。": [
+  "Send two workers to fix these two problems at the same time, each in its own workspace, then sum up the results.",
+  "Lass zwei Worker diese beiden Probleme gleichzeitig in eigenen Arbeitsbereichen beheben und fasse dann die Ergebnisse zusammen."
+ ],
+ "状态来自这台 Mac 上的实际连接记录。关闭某个智能体后，其他智能体不能再把任务派给它。": [
+  "Status comes from actual connections on this Mac. When an agent is turned off, others can no longer give it work.",
+  "Der Status stammt aus tatsächlichen Verbindungen auf diesem Mac. Ist ein Agent ausgeschaltet, können andere ihm keine Arbeit mehr geben."
+ ],
+ "独立工作区": [
+  "Own workspace",
+  "Eigener Arbeitsbereich"
+ ],
+ "登录是怎么工作的？": [
+  "How does sign-in work?",
+  "Wie funktioniert die Anmeldung?"
+ ],
+ "移交任务": [
+  "Hand off a task",
+  "Aufgabe übergeben"
+ ],
+ "移交到新工作区": [
+  "Hand off to a new workspace",
+  "An neuen Arbeitsbereich übergeben"
+ ],
+ "等你批准": [
+  "Needs your approval",
+  "Wartet auf deine Freigabe"
+ ],
+ "终端里的会话由命令行自己管理，不能派工，退出 Orkyn 时会结束。": [
+  "Terminal sessions are managed by the command line itself. They cannot start workers and end when you quit Orkyn.",
+  "Terminalsitzungen verwaltet die Befehlszeile selbst. Sie können keine Worker starten und enden, wenn du Orkyn beendest."
+ ],
+ "编排": [
+  "Orchestration",
+  "Orchestrierung"
+ ],
+ "编排工具": [
+  "Orchestration tools",
+  "Orchestrierungswerkzeuge"
+ ],
+ "编排设置": [
+  "Orchestration settings",
+  "Orchestrierung einstellen"
+ ],
+ "编排通过 Orkyn 工具工作，需要先打开它。": [
+  "Orchestration works through the Orkyn tools, which must be on.",
+  "Die Orchestrierung nutzt die Orkyn-Werkzeuge. Diese müssen eingeschaltet sein."
+ ],
+ "编程会话的打开方式、默认智能体和安装状态。": [
+  "How coding sessions open, the default agent and what is installed.",
+  "Wie Coding-Sitzungen geöffnet werden, Standard-Agent und Installationsstatus."
+ ],
+ "聊天": [
+  "Chat",
+  "Chat"
+ ],
+ "让对话里的智能体把工作派给其他智能体，并收回结果。": [
+  "Let agents in conversations give work to other agents and get the results back.",
+  "Agenten in Unterhaltungen können Arbeit an andere Agenten geben und die Ergebnisse zurückerhalten."
+ ],
+ "请求权限": [
+  "Asks for permission",
+  "Bittet um Erlaubnis"
+ ],
+ "跟随上面的选择": [
+  "Same as above",
+  "Wie oben"
+ ],
+ "部分可用": [
+  "Partly available",
+  "Teilweise verfügbar"
+ ],
+ "重置访问权限": [
+  "Reset access",
+  "Zugriff zurücksetzen"
+ ],
+ "重置访问权限？": [
+  "Reset access?",
+  "Zugriff zurücksetzen?"
+ ],
+ "需要授权": [
+  "Needs access",
+  "Zugriff nötig"
+ ],
+ "默认智能体": [
+  "Default agent",
+  "Standard-Agent"
+ ],
+ "让智能体互相派工": [
+  "Let agents give each other work",
+  "Agenten dürfen einander Arbeit geben"
+ ],
+ "对话里的智能体可以把任务交给其他智能体，并收回结果。不用安装技能，下一条消息起生效。每个工作者都会使用你的额度。": [
+  "Agents in conversations can give tasks to other agents and get the results back. No skill to install; applies from the next message. Every worker uses your quota.",
+  "Agenten in Unterhaltungen können Aufgaben an andere Agenten geben und die Ergebnisse zurückerhalten. Kein Skill nötig, gilt ab der nächsten Nachricht. Jeder Worker verbraucht dein Kontingent."
+ ],
+ "限制": [
+  "Limits",
+  "Limits"
+ ],
+ "自动关闭已完成的工作者": [
+  "Close finished workers automatically",
+  "Fertige Worker automatisch schließen"
+ ],
+ "完成 2 分钟后收起，并移除没有留下改动的独立工作区。有未提交或未合并的改动时，工作区会保留。你正在打开的对话不会关闭。": [
+  "Tidied away 2 minutes after finishing, along with its own workspace if nothing was changed there. Workspaces with uncommitted or unmerged changes are kept. Conversations you have open are not closed.",
+  "Wird 2 Minuten nach Abschluss aufgeräumt, samt eigenem Arbeitsbereich, wenn dort nichts geändert wurde. Arbeitsbereiche mit nicht committeten oder nicht gemergten Änderungen bleiben. Geöffnete Unterhaltungen werden nicht geschlossen."
+ ],
+ "允许协调者批准工作者的权限提示": [
+  "Let coordinators answer workers’ permission prompts",
+  "Koordinatoren dürfen Berechtigungsanfragen von Workern beantworten"
+ ],
+ "协调者可以代你允许或拒绝，并写明原因。你仍会看到提示，以最先给出的回答为准。查看屏幕、操作程序和执行前确认始终由你决定。": [
+  "A coordinator can allow or deny on your behalf and must give a reason. You still see the prompt, and the first answer counts. Viewing the screen, controlling apps and confirming a run are always up to you.",
+  "Ein Koordinator kann in deinem Namen erlauben oder ablehnen und muss einen Grund nennen. Du siehst die Anfrage weiterhin, die erste Antwort zählt. Bildschirmansicht, Programmsteuerung und Startbestätigung entscheidest immer du."
+ ],
+ "如何使用": [
+  "How to use it",
+  "So funktioniert es"
+ ],
+ "打开方式": [
+  "Open in",
+  "Öffnen als"
+ ],
+ "已安装的智能体": [
+  "Installed agents",
+  "Installierte Agenten"
+ ],
+ "打开下面的开关后，助手和智能体可以在你要求时操作程序。": [
+  "Turn on the switch below to let the assistant and agents operate apps when you ask.",
+  "Schalte die Option unten ein, damit der Assistent und Agenten auf deine Bitte Programme bedienen können."
+ ],
+ "还缺少“辅助功能”权限，现在不能点击和输入。": [
+  "The Accessibility permission is missing, so clicking and typing do not work yet.",
+  "Die Berechtigung „Bedienungshilfen“ fehlt. Klicken und Tippen funktionieren noch nicht."
+ ],
+ "可以读取窗口、点击和输入。允许屏幕录制后才能截图。": [
+  "Can read windows, click and type. Screenshots need Screen Recording.",
+  "Kann Fenster lesen, klicken und tippen. Für Bildschirmfotos ist die Bildschirmaufnahme nötig."
+ ],
+ "当你要求时，智能体可以查看并操作程序窗口。": [
+  "Agents can view and operate app windows when you ask.",
+  "Agenten können auf deine Bitte Programmfenster ansehen und bedienen."
+ ],
+ "可以运行快捷指令和 AppleScript，读取窗口，点击、输入和截图。每个程序第一次使用前都会问你。": [
+  "Can run Shortcuts and AppleScript, read windows, click, type and take screenshots. You are asked before each app is used for the first time.",
+  "Kann Kurzbefehle und AppleScript ausführen, Fenster lesen, klicken, tippen und Bildschirmfotos machen. Vor der ersten Nutzung jedes Programms wirst du gefragt."
+ ],
+ "智能体的 Orkyn 工具": [
+  "Orkyn tools for agents",
+  "Orkyn-Werkzeuge für Agenten"
+ ],
+ "安全规则": [
+  "Safety rules",
+  "Sicherheitsregeln"
+ ],
+ "这个工作者的工作区没有留下改动，已经关闭。在这里继续发消息会重新开始，不带之前的上下文。": [
+  "This worker’s workspace had no changes left and was closed. Sending a message here starts afresh, without the earlier context.",
+  "Der Arbeitsbereich dieses Workers enthielt keine Änderungen und wurde geschlossen. Eine neue Nachricht hier beginnt ohne den bisherigen Kontext."
  ]
 }

@@ -127,7 +127,7 @@ final class BotMemoryTests: XCTestCase {
         try db.db.exec("DROP TRIGGER track_bot_memory; DROP TRIGGER switch_bot_journal; DROP TABLE bot_memory_runs; DROP TABLE bot_journals")
         try db.db.setUserVersion(17)
         db = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try db.db.userVersion, 25)
+        XCTAssertEqual(try db.db.userVersion, 27)
         try runtime.approve(request.id)
         XCTAssertEqual(try runtime.runNext()?.id, request.id)
     }

@@ -418,9 +418,9 @@ struct ConversationLauncherFallback: View {
                 Text(verbatim: worktree.displayName ?? worktree.name)
                     .font(TypeScale.greeting).lineLimit(1).truncationMode(.middle)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(NativeAgent.allCases, id: \.self) { agent in
+                    ForEach(AgentPreferences.ordered, id: \.self) { agent in
                         Button {
-                            workbench.openAgent(agent, inLeaf: leafId)
+                            workbench.startAgent(agent, inLeaf: leafId)
                         } label: {
                             VStack(spacing: 10) {
                                 ProviderMark(name: agent.name, size: 26)

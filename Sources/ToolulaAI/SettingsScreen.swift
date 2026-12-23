@@ -3,7 +3,7 @@ import SwiftUI
 /// Every settings page, shown inside the main window (⌘,).
 enum SettingsPage: String, CaseIterable, Identifiable {
     case general, appearance, shortcuts, privacy
-    case cloud, acceleration, mcp, computer
+    case agents, cloud, acceleration, mcp, orchestration, computer
     case codex, claude, gemini, relay
     case diagnostics
 
@@ -27,7 +27,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var group: Group {
         switch self {
         case .general, .appearance, .shortcuts, .privacy: return .preferences
-        case .cloud, .acceleration, .mcp, .computer: return .ai
+        case .agents, .cloud, .acceleration, .mcp, .orchestration, .computer: return .ai
         case .codex, .claude, .gemini, .relay: return .accounts
         case .diagnostics: return .support
         }
@@ -42,6 +42,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .cloud: return String(localized: "云端 API")
         case .acceleration: return String(localized: "本机模型加速")
         case .mcp: return String(localized: "MCP 服务器")
+        case .agents: return String(localized: "智能体")
+        case .orchestration: return String(localized: "编排")
         case .computer: return String(localized: "操作电脑")
         case .codex: return "Codex"
         case .claude: return "Claude"
@@ -60,6 +62,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .cloud: return String(localized: "添加 OpenAI、Anthropic、Gemini 等 API 服务商，对话页就能直接选它们的模型。")
         case .acceleration: return String(localized: "本机模型的推测解码、快模型分流和上下文压缩。")
         case .mcp: return String(localized: "给助手接入外部工具。")
+        case .agents: return String(localized: "编程会话的打开方式、默认智能体和安装状态。")
+        case .orchestration: return String(localized: "让对话里的智能体把工作派给其他智能体，并收回结果。")
         case .computer: return String(localized: "让助手点击、输入和截图所需的系统权限。")
         case .codex: return String(localized: "Codex 的独立登录、Bot 执行账号和额度用完时的处理。")
         case .claude: return String(localized: "Claude Code 和 Anthropic API 使用的账号与密钥。")
@@ -78,6 +82,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .cloud: return "cloud"
         case .acceleration: return "bolt.horizontal"
         case .mcp: return "puzzlepiece.extension"
+        case .agents: return "person.crop.square"
+        case .orchestration: return "point.3.connected.trianglepath.dotted"
         case .computer: return "cursorarrow.click"
         case .codex: return "hexagon"
         case .claude: return "staroflife"
@@ -97,7 +103,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .cloud: return "api key 密钥 服务商 provider 模型 model " + Provider.presets.map(\.searchTerms).joined(separator: " ")
         case .acceleration: return "加速 推测解码 draft 快模型 fast 压缩 compress 上下文 context 本地 local"
         case .mcp: return "mcp 工具 tools server"
-        case .computer: return "辅助功能 accessibility 屏幕录制 screen 权限 permission"
+        case .agents: return "agent 默认 default 终端 terminal 聊天 chat 打开方式 安装 install 助手"
+        case .orchestration: return "orchestration 派工 工作者 worker 移交 handoff 协调者 coordinator 嵌套 子智能体 subagent 并行"
+        case .computer: return "计算机控制 computer use 截图 重置 辅助功能 accessibility 屏幕录制 screen 权限 permission"
         case .codex: return "codex openai chatgpt 账号 account 换号 switch 额度 quota"
         case .claude: return "claude anthropic api key 账号 account 余额 balance 密钥"
         case .gemini: return "gemini google 账号 account"
@@ -129,7 +137,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .cloud: CloudProviderSettings()
         case .acceleration: ScrollView { AccelerationBlock().padding(24) }
         case .mcp: MCPSettings()
-        case .computer: PreferenceList { SettingsPanel { ComputerControlPanel(inSettings: true) } }
+        case .agents: AgentSettingsPage()
+        case .orchestration: OrchestrationSettingsPage()
+        case .computer: ComputerControlSettings()
         case .codex, .claude, .gemini: AccountCenter(expanded: self)
         case .relay: RelaySettings()
         case .diagnostics: DiagnosticsSettings()

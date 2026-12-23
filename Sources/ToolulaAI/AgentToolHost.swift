@@ -33,6 +33,7 @@ final class AgentToolHost: ObservableObject {
     // MARK: Socket
 
     func start() {
+        if self === Self.shared { OrchestrationCenter.shared.start() }
         guard enabled, listener == nil else { return }
         // Another running copy of Orkyn already serves this data folder.
         if let fd = AgentTools.connect(socket.path) { close(fd); return }
@@ -141,7 +142,7 @@ final class AgentToolHost: ObservableObject {
             return reply(["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": [String: Any]()],
                           "serverInfo": ["name": AgentTools.server, "title": "Orkyn", "version": "1"], "instructions": Self.instructions])
         case "ping": return reply([:])
-        case "tools/list": return reply(["tools": tools()])
+        case "tools/list": return reply(["tools": tools() + OrchestrationCenter.shared.tools(session, database: database)])
         case "tools/call":
             let beat = Task { while !Task.isCancelled { try await Task.sleep(for: .seconds(10)); progress() } }
             defer { beat.cancel() }
@@ -159,6 +160,9 @@ final class AgentToolHost: ObservableObject {
 
     private func call(_ name: String, _ arguments: [String: Any], session: UUID) async throws -> [[String: Any]] {
         guard try runtime?.runningDirectory(session) != nil else { throw Failure("This conversation has no running turn in Orkyn.") }
+        if Orchestration.toolNames.contains(name), let database {
+            return Self.text(try await OrchestrationCenter.shared.call(name, arguments, session: session, database: database))
+        }
         guard Self.computerNames.contains(name) || tools().contains(where: { $0["name"] as? String == name }) else { throw Failure("Unknown tool: \(name)") }
         return try await perform(name, arguments, session: session)
     }
@@ -323,6 +327,8 @@ final class AgentToolHost: ObservableObject {
     }
 
     // MARK: Approval
+
+    func forgetApprovals() { grants = [:] }
 
     private func grant(_ session: UUID, _ key: String, _ title: String, _ detail: String) async throws {
         if grants[session]?.contains(key) == true { return }

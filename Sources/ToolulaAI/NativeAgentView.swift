@@ -6,8 +6,8 @@ struct AgentMenuItems: View {
     let leafId: UUID
 
     var body: some View {
-        ForEach(NativeAgent.allCases, id: \.self) { provider in
-            Button { workbench.openAgent(provider, inLeaf: leafId) } label: {
+        ForEach(AgentPreferences.ordered, id: \.self) { provider in
+            Button { workbench.startAgent(provider, inLeaf: leafId) } label: {
                 Label(provider.name, systemImage: "chevron.left.forwardslash.chevron.right")
             }
         }
@@ -155,6 +155,7 @@ private struct AgentConversation: View {
                 TerminalPaneView(handle: terminal.handle, worktree: worktree, workbench: workbench)
             } else {
                 transcript
+                WorkersPanel(session: model.session.id, workbench: workbench)
                 composer
             }
         }
@@ -328,7 +329,7 @@ private struct AgentConversation: View {
         VStack(alignment: .leading, spacing: 12) {
             if !model.session.busy, model.draft.isEmpty,
                let last = model.session.entries.last, last.kind == .failure || last.kind == .interrupted,
-               let previous = model.session.entries.last(where: { $0.kind == .user }) {
+               let previous = model.session.entries.last(where: { $0.kind == .user && !$0.text.hasPrefix(Orchestration.mark) }) {
                 HStack {
                     if last.detail != "declined" {
                         Text("重试前请检查工作区内已完成的更改。").foregroundStyle(PelorusTheme.subtle)
@@ -437,8 +438,10 @@ private struct AgentEntryView: View, Equatable {
 
     var body: some View {
         switch entry.kind {
+        case .user where entry.text.hasPrefix(Orchestration.mark):
+            WorkerNews(text: entry.text)
         case .user:
-            Text(verbatim: entry.text).textSelection(.enabled)
+            Text(verbatim: WorkerNews.task(entry.text)).textSelection(.enabled)
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 15))
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 32)

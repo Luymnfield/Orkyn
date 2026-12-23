@@ -597,23 +597,10 @@ struct ControlBanner: View {
 }
 
 struct ComputerControlPanel: View {
-    var inSettings = false
     @ObservedObject var cc = ComputerControl.shared
-    @ObservedObject private var tools = AgentToolHost.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if inSettings {
-                Toggle(isOn: $tools.enabled) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("让对话里的 Agent 使用 Orkyn 工具").bold()
-                        Text("Claude Code、Codex 等 Agent 可以直接画图、生成视频和音乐、修照片、操作电脑。操作每个程序前会在对话里问你一次。改动从下一条消息起生效。")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .toggleStyle(.switch)
-                FineRule()
-            }
             Toggle(isOn: $cc.enabled) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("允许 AI 操作电脑上的程序").bold()
@@ -632,8 +619,8 @@ struct ComputerControlPanel: View {
             Text("授权后如果仍显示未允许，请重新打开 Orkyn。安全规则：不操作密码管理器、钥匙串和系统设置；不往密码框里输入；操作时屏幕顶部会显示提示条，按 Esc 立即停止。")
                 .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(inSettings ? 0 : 16)
-        .frame(width: inSettings ? nil : 400)
+        .padding(16)
+        .frame(width: 400)
         .onAppear { cc.refreshPermissions() }
     }
 
