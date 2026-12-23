@@ -5,9 +5,13 @@ import ToolulaCore
 /// Members that work on this Mac only: nothing leaves it.
 struct LocalBadge: View {
     var body: some View {
-        Label("全程本地", systemImage: "lock.laptopcomputer")
+        HStack(spacing: 4) {
+            Image(systemName: "lock.laptopcomputer").accessibilityHidden(true)
+            Text("全程本地")
+        }
             .font(.caption2.weight(.medium))
-            .padding(.horizontal, 6).padding(.vertical, 2)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 7).padding(.vertical, 3)
             .foregroundStyle(PelorusTheme.live)
             .background(PelorusTheme.live.opacity(0.12), in: Capsule())
             .help(Text("不调用云端模型，文件不会离开这台 Mac"))

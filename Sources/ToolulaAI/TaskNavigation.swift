@@ -129,6 +129,7 @@ extension WorkbenchState {
             app.section = .workspace
             BotOrchestrator.shared.selectedBotId = run.botId
             BotOrchestrator.shared.focusedRunID = id
+            showPositions = false
             showBotsBoard = true
         }
     }

@@ -136,7 +136,7 @@ struct BotsBoardView: View {
                 showChat = true
             }
             if SelfTest.isActive, CommandLine.arguments.contains("--pod-picker") {
-                podStart = CommandLine.arguments.contains("--pod-orca") ? .orca : nil
+                podStart = PodMember.roster.first { CommandLine.arguments.contains("--pod-\($0.id)") }?.species
                 showPod = true
             }
             if SelfTest.isActive, CommandLine.arguments.contains("--pod-hired"), bots.bots.isEmpty,

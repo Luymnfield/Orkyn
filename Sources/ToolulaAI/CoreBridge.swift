@@ -12,15 +12,8 @@ final class CoreBridge {
     private let queue = DispatchQueue(label: "toolula.core.bridge", qos: .utility)
 
     private init() {
-        let env = ProcessInfo.processInfo.environment
-        let isXCTest = env["XCTestConfigurationFilePath"] != nil
-        let hasTestHome = !(env["TOOLULA_TEST_HOME"] ?? "").isEmpty
-        let resolvedLayout: CorePathLayout
-        if isXCTest && !hasTestHome {
-            resolvedLayout = CorePathLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent("toolula-xctest-\(UUID().uuidString)", isDirectory: true))
-        } else {
-            resolvedLayout = .default
-        }
+        // `.default` is a temporary folder in unit tests.
+        let resolvedLayout = CorePathLayout.default
         self.layout = resolvedLayout
         let db = try? ToolulaDatabase(layout: resolvedLayout)
         self.database = db

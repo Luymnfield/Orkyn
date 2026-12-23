@@ -33,6 +33,8 @@ final class AgentPermissionChannel {
     private var keepsWriter = false
     /// Claude starts another turn by itself when a background task ends.
     var hasBackgroundTasks = false
+    /// Nobody is there to answer, so everything that is not allowed in advance is refused.
+    var unattended = false
     private var lastDecisionCheck = ProcessInfo.processInfo.systemUptime
 
     init(sql: SQLiteDB, turn: String, directory: String, writer: FileHandle) {

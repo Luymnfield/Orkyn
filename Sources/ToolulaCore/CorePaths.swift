@@ -1,5 +1,24 @@
 import Foundation
 
+/// Unit tests must never open the user's real `~/Toolula`. `xcrun xctest` sets no environment variable,
+/// so the loaded XCTest framework is what identifies a test process.
+public enum TestProcess {
+    public static let isXCTest = NSClassFromString("XCTestCase") != nil
+        || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        || ProcessInfo.processInfo.processName == "xctest"
+    /// One temporary home per test process; nil in the app and the helper.
+    public static let home: URL? = isXCTest
+        ? FileManager.default.temporaryDirectory.appendingPathComponent("toolula-xctest-\(UUID().uuidString)", isDirectory: true) : nil
+}
+
+/// The private test app (`build_app.sh --beta`) runs next to the released one, so it has its own data folder,
+/// Keychain items and port. The `toolula` helper lives in the same bundle and reads the same key.
+public enum AppEdition {
+    public static let isBeta = Bundle.main.object(forInfoDictionaryKey: "OrkynBeta") as? Bool == true
+    public static let dataFolder = isBeta ? "Orkyn Beta" : "Toolula"
+    public static func keychain(_ service: String) -> String { isBeta ? service + ".beta" : service }
+}
+
 /// Pure-Foundation path layout for Orkyn (`~/Toolula` by default, overridable via `TOOLULA_TEST_HOME` or `CorePathLayout`).
 public struct CorePathLayout: Sendable, Hashable {
     public let root: URL
@@ -14,9 +33,9 @@ public struct CorePathLayout: Sendable, Hashable {
         if let testHome = env["TOOLULA_TEST_HOME"], !testHome.isEmpty {
             home = URL(fileURLWithPath: testHome, isDirectory: true)
         } else {
-            home = FileManager.default.homeDirectoryForCurrentUser
+            home = TestProcess.home ?? FileManager.default.homeDirectoryForCurrentUser
         }
-        return CorePathLayout(root: home.appendingPathComponent("Toolula", isDirectory: true))
+        return CorePathLayout(root: home.appendingPathComponent(AppEdition.dataFolder, isDirectory: true))
     }
 
     public var data: URL { root.appendingPathComponent("Data", isDirectory: true) }

@@ -74,7 +74,13 @@ public final class AgentProcess: @unchecked Sendable {
         if provider == .gemini, let home = launch.geminiHome { env = GeminiProfiles.environment(for: home, inheriting: env) }
         process.arguments = provider.arguments(resuming: launch.remoteID, interactive: interactive,
                                                model: launch.model, effort: launch.effort)
-        if interactive, let tools = AgentTools.command(launch.session) {
+        if let duty = launch.duty {
+            // Never start a shift without its limits.
+            guard provider == .claude, interactive, let tools = AgentTools.command(launch.session) else {
+                throw BotRuntime.Failure("A shift needs Claude Code and a running Orkyn with agent tools switched on.")
+            }
+            process.arguments! += duty.arguments(tools: tools)
+        } else if interactive, let tools = AgentTools.command(launch.session) {
             process.arguments! += AgentTools.arguments(provider, tools)
         }
         if provider == .gemini && interactive { env["NO_BROWSER"] = "true" }
@@ -97,6 +103,7 @@ public final class AgentProcess: @unchecked Sendable {
         try start(launch, interactive: true)
         queue.async { [self] in
             let channel = AgentPermissionChannel(sql: database, turn: "", directory: launch.directory, writer: input.fileHandleForWriting)
+            channel.unattended = launch.duty != nil
             self.channel = channel
             guard launch.provider != .claude else { return }
             do {

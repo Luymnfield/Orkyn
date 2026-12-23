@@ -23,6 +23,12 @@ struct PodMember: Identifiable {
 
     var id: String { species.rawValue }
 
+    var rhythmIcon: String {
+        if schedule == .cron { return "clock" }
+        if !connectors.isEmpty { return "bubble.left" }
+        return species == .manta ? "hand.tap" : "infinity"
+    }
+
     static func member(_ species: PodSpecies?) -> PodMember? {
         species.flatMap { s in roster.first { $0.species == s } }
     }
@@ -222,8 +228,8 @@ struct PodPickerSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("鲸群").font(TypeScale.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
                     Text(chosen == nil ? "选一位成员加入" : "安排 \(chosen!.nameText)").font(TypeScale.display)
@@ -232,7 +238,10 @@ struct PodPickerSheet: View {
                 SheetCloseButton()
             }
             if let chosen { setup(chosen) } else { roster }
-            if let issue { Text(verbatim: issue).font(.caption).foregroundStyle(PelorusTheme.danger) }
+            if let issue {
+                Label { Text(verbatim: issue).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                    .font(.callout).foregroundStyle(PelorusTheme.danger)
+            }
         }
         .padding(24).frame(width: 680)
         .background(PelorusTheme.canvas).tint(PelorusTheme.accent)
@@ -269,17 +278,55 @@ struct PodPickerSheet: View {
         folder = ""
     }
 
+    /// Who is joining: avatar, duty and the facts that do not change here.
     private func intro(_ member: PodMember) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            PodSeal(species: member.species, size: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(member.creature).font(.caption).foregroundStyle(PelorusTheme.subtle)
+        HStack(alignment: .center, spacing: 16) {
+            PodSeal(species: member.species, size: 64)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(member.duty).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    PodChip(text: Text(member.creature))
+                    PodChip(text: Text(member.rhythm), icon: member.rhythmIcon)
                     if member.local { LocalBadge() }
                 }
-                Text(member.duty).fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
         }
+        .padding(16)
+        .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: Radius.panel))
+    }
+
+    /// One setting: icon and name on the left, control on the right, an optional explanation below the name.
+    private func row<Control: View>(_ icon: String, _ title: LocalizedStringKey, note: LocalizedStringKey? = nil,
+                                    @ViewBuilder _ control: () -> Control) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(PelorusTheme.subtle).frame(width: 20).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let note {
+                    Text(note).font(.caption).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .layoutPriority(1)
+            Spacer(minLength: 12)
+            control()
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .frame(minHeight: 48)
+    }
+
+    private var line: some View { Rectangle().fill(PelorusTheme.border).frame(height: 1).padding(.leading, 48) }
+
+    private func footer(ready: Bool = true, _ add: @escaping () -> Void) -> some View {
+        HStack {
+            Button("返回") { chosen = nil; issue = nil }.buttonStyle(.studioSoft)
+            Spacer()
+            Button("加入鲸群", action: add)
+                .buttonStyle(.pelorusPrimary)
+                .disabled(!ready)
+                .keyboardShortcut(.return, modifiers: .command)
+        }
+        .controlSize(.large)
     }
 
     /// Local members need no project or runner. The manta needs a folder; the octopus starts with standard limits.
@@ -287,32 +334,27 @@ struct PodPickerSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             intro(member)
             if member.species == .manta {
-                HStack(spacing: 10) {
-                    Text("文件夹").foregroundStyle(PelorusTheme.subtle)
-                    Text(verbatim: folder.isEmpty ? String(localized: "稍后在卡片上选择") : (folder as NSString).abbreviatingWithTildeInPath)
-                        .lineLimit(1).truncationMode(.middle)
+                row("folder", "文件夹") {
+                    Text(verbatim: folder.isEmpty ? String(localized: "稍后在卡片上选择") : (folder as NSString).lastPathComponent)
+                        .lineLimit(1).truncationMode(.middle).frame(maxWidth: 320, alignment: .trailing)
                         .foregroundStyle(folder.isEmpty ? PelorusTheme.tertiary : PelorusTheme.ink)
-                    Spacer()
+                        .help(Text(verbatim: folder))
                     Button("选择…") {
                         let panel = NSOpenPanel()
                         panel.canChooseDirectories = true
                         panel.canChooseFiles = false
                         if panel.runModal() == .OK, let url = panel.url { folder = url.path }
                     }
+                    .buttonStyle(.studioSoft).fixedSize()
                 }
+                .pelorusCard()
                 Text("只读取这个文件夹。整理时把多余的照片移到其中的“\(AlbumSweep.holdingFolder)”，不会删除任何文件。")
-                    .font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                    .font(.caption).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("默认在 5 小时窗口用到 85%、每周窗口用到 95% 时让定时任务等待。加入后可以在卡片上调整。")
-                    .font(.caption).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Button("返回") { chosen = nil; issue = nil }
-                Spacer()
-                Button("加入鲸群") { hireLocal(member) }
-                    .buttonStyle(.pelorusPrimary)
-                    .keyboardShortcut(.return, modifiers: .command)
-            }
+            footer { hireLocal(member) }
         }
     }
 
@@ -334,64 +376,51 @@ struct PodPickerSheet: View {
     private func cliSetup(_ member: PodMember) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             intro(member)
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    Text("项目").foregroundStyle(PelorusTheme.subtle)
-                    Picker("", selection: $projectID) {
+            VStack(spacing: 0) {
+                row("folder", "所属项目") {
+                    Picker("所属项目", selection: $projectID) {
                         ForEach(projects) { Text(verbatim: $0.name).tag($0.id) }
-                    }.labelsHidden().frame(maxWidth: 320)
+                    }
+                    .labelsHidden().buttonStyle(.borderless).tint(PelorusTheme.ink).frame(maxWidth: 320, alignment: .trailing)
                 }
-                GridRow {
-                    Text("执行器").foregroundStyle(PelorusTheme.subtle)
-                    if installed.isEmpty {
-                        Text("没有找到 Claude Code、Codex、Gemini CLI 或 Aider。请先安装其中一个。")
-                            .font(.caption).foregroundStyle(PelorusTheme.amber)
-                    } else {
-                        Picker("", selection: $runner) {
+                line
+                row("terminal", "执行器", note: installed.isEmpty ? "没有找到 Claude Code、Codex、Gemini CLI 或 Aider。请先安装其中一个。" : nil) {
+                    if !installed.isEmpty {
+                        Picker("执行器", selection: $runner) {
                             ForEach(installed) { Text(verbatim: $0.displayName).tag($0) }
-                        }.labelsHidden().frame(maxWidth: 320)
+                        }
+                        .labelsHidden().buttonStyle(.borderless).tint(PelorusTheme.ink).fixedSize()
                     }
                 }
                 if !member.connectors.isEmpty {
-                    GridRow {
-                        Text(member.connectors.count > 1 ? "频道" : "仓库").foregroundStyle(PelorusTheme.subtle)
-                        HStack {
-                            if member.connectors.count > 1 {
-                                Picker("", selection: $connector) {
-                                    ForEach(member.connectors) { Text(verbatim: $0 == .slack ? "Slack" : $0 == .discord ? "Discord" : "Linear").tag($0) }
-                                }.labelsHidden().pickerStyle(.segmented).frame(width: 210)
+                    line
+                    row(connector == .github ? "arrow.triangle.branch" : "bubble.left.and.bubble.right", member.connectors.count > 1 ? "频道" : "所属仓库") {
+                        if member.connectors.count > 1 {
+                            Picker("频道", selection: $connector) {
+                                ForEach(member.connectors) { Text(verbatim: $0 == .slack ? "Slack" : $0 == .discord ? "Discord" : "Linear").tag($0) }
                             }
-                            TextField(connector == .github ? "owner/name" : connector == .linear ? "团队 key，如 ENG" : "频道 ID", text: $target)
-                                .textFieldStyle(.roundedBorder)
+                            .labelsHidden().pickerStyle(.segmented).fixedSize()
                         }
+                        TextField(connector == .github ? "owner/name" : connector == .linear ? "团队 key，如 ENG" : "频道 ID", text: $target)
+                            .studioField().frame(width: 200)
                     }
                 }
                 if member.schedule == .cron {
-                    GridRow {
-                        Text("节奏").foregroundStyle(PelorusTheme.subtle)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(member.rhythm)
-                            Toggle("到点自动运行，不用逐次确认", isOn: $autoApprove).toggleStyle(.checkbox)
-                            Text(autoApprove ? "运行结果仍会进入运行记录，由你决定是否采纳。" : "到点后会先放进“待处理”，你确认后才运行。")
-                                .font(.caption).foregroundStyle(PelorusTheme.tertiary)
-                        }
+                    line
+                    row("clock", "到点自动运行，不用逐次确认",
+                        note: autoApprove ? "运行结果仍会进入运行记录，由你决定是否采纳。" : "到点后会先放进“待处理”，你确认后才运行。") {
+                        Toggle("到点自动运行，不用逐次确认", isOn: $autoApprove).toggleStyle(.switch).controlSize(.small).labelsHidden()
                     }
                 }
             }
+            .pelorusCard()
             if !member.connectors.isEmpty {
                 Text(connector == .github
                      ? "还需要在 Bots 页的“GitHub 触发”里为这个仓库设置允许的账号。"
                      : "还需要在 Bots 页的“消息触发”里连接服务并添加这个频道或团队。")
                     .font(.caption).foregroundStyle(PelorusTheme.tertiary)
             }
-            HStack {
-                Button("返回") { chosen = nil; issue = nil }
-                Spacer()
-                Button("加入鲸群") { hire(member) }
-                    .buttonStyle(.pelorusPrimary)
-                    .disabled(projectID.isEmpty || installed.isEmpty)
-                    .keyboardShortcut(.return, modifiers: .command)
-            }
+            footer(ready: !projectID.isEmpty && !installed.isEmpty) { hire(member) }
         }
     }
 
@@ -415,6 +444,24 @@ struct PodPickerSheet: View {
     }
 }
 
+/// A short fact on one line.
+struct PodChip: View {
+    let text: Text
+    var icon: String?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon { Image(systemName: icon).accessibilityHidden(true) }
+            text
+        }
+        .font(.caption2.weight(.medium))
+        .lineLimit(1).fixedSize()
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .foregroundStyle(PelorusTheme.subtle)
+        .background(PelorusTheme.ink.opacity(0.06), in: Capsule())
+    }
+}
+
 struct PodMemberCard: View {
     let member: PodMember
     @State private var hover = false
@@ -423,24 +470,23 @@ struct PodMemberCard: View {
         HStack(alignment: .top, spacing: 12) {
             PodSeal(species: member.species, size: 44, muted: !member.ready)
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(member.name).font(.headline)
-                    Text(member.creature).font(.caption).foregroundStyle(PelorusTheme.tertiary)
-                    Spacer(minLength: 0)
-                    if member.local { LocalBadge() }
-                    Text(member.ready ? member.rhythm : "筹备中")
-                        .font(.caption2.weight(.medium))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .foregroundStyle(member.ready ? PelorusTheme.subtle : PelorusTheme.tertiary)
-                        .background(PelorusTheme.surfaceMuted, in: Capsule())
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(member.name).font(.headline).lineLimit(1).layoutPriority(1)
+                    Text(member.creature).font(.caption).foregroundStyle(PelorusTheme.tertiary).lineLimit(1)
                 }
                 Text(member.duty).font(.callout).foregroundStyle(member.ready ? PelorusTheme.subtle : PelorusTheme.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                // Their own line: beside the name they get too narrow in longer languages.
+                HStack(spacing: 6) {
+                    PodChip(text: Text(member.ready ? member.rhythm : "筹备中"), icon: member.ready ? member.rhythmIcon : nil)
+                    if member.local { LocalBadge() }
+                }
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)
         .background(hover && member.ready ? PelorusTheme.surfaceRaised : PelorusTheme.surface,
                     in: RoundedRectangle(cornerRadius: Radius.card))
         .overlay(RoundedRectangle(cornerRadius: Radius.card)

@@ -47,7 +47,8 @@ final class AgentAlerts {
         for job in ended where !looking(job.id) {
             Task {
                 let outcome = await Task.detached(priority: .utility) { () -> Outcome? in
-                    guard let session = try? database.agentSession(id: job.id, worktreeId: job.worktreeId), !session.busy else { return nil }
+                    guard let session = try? database.agentSession(id: job.id, worktreeId: job.worktreeId), !session.busy,
+                          session.duty == nil else { return nil }   // The job page tells about its shifts.
                     let team = Orchestration(store: database)
                     // A worker reports to its coordinator, and a coordinator is not done before its workers are.
                     let worker = (try? team.worker(session: job.id)).flatMap { $0 }.map { $0.state != .handedOff } ?? false

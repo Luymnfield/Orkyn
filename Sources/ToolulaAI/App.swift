@@ -62,6 +62,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "agent":
             if parts.count > 1, let id = UUID(uuidString: parts[1]) { AgentAlerts.shared.open(id, app: app) }
         case "models": app.section = .models
+        case "positions":
+            app.section = .workspace
+            if parts.count > 1 { PositionCenter.shared.selected = parts[1] }
+            WorkbenchState.shared.showPositions = true
+            WorkbenchState.shared.showBotsBoard = true
         default: app.section = .home
         }
     }
@@ -251,7 +256,7 @@ struct ToolulaAIApp: App {
                 }
                 Button("多 Agent 分配台") { app.section = .workspace; WorkbenchState.shared.showFleetBoard = true }
                     .keyboardShortcut("g", modifiers: [.command, .shift])
-                Button("数字员工 (Bots)") { app.section = .workspace; WorkbenchState.shared.showBotsBoard = true }
+                Button("岗位与 Bots") { app.section = .workspace; WorkbenchState.shared.showBotsBoard = true }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                 Button("更改") { app.section = .workspace; WorkbenchState.shared.openInspector(.changes) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
@@ -295,7 +300,7 @@ struct ToolulaAIApp: App {
         if !SelfTest.isActive || CommandLine.arguments.contains("--mcp-config") { MCPManager.shared.startAll() }
         automations.photoStore = store
         AgentToolHost.shared.photoStore = store
-        if !SelfTest.isActive { AgentToolHost.shared.start() }
+        if !SelfTest.isActive { AgentToolHost.shared.start(); PositionCenter.shared.start() }
         SystemInfo.shared.start()
         Task.detached(priority: .background) { StorageUsage.routineCleanup() }
         Task.detached { LightroomSetup.syncPlugin() }

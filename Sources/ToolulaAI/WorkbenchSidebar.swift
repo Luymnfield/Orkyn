@@ -241,7 +241,7 @@ struct WorkbenchSidebar: View {
                         workbench.showFleetBoard = true
                     }
                     SidebarNavRow(
-                        icon: "cpu", title: "Bots", badge: bots.activeBotCount > 0 ? String(bots.activeBotCount) : nil,
+                        icon: "person.text.rectangle", title: "岗位", badge: bots.activeBotCount > 0 ? String(bots.activeBotCount) : nil,
                         active: workbench.showBotsBoard
                     ) {
                         searchOpen = false
