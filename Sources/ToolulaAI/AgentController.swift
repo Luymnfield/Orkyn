@@ -385,6 +385,9 @@ final class AgentWorkspace {
         return controller
     }
 
+    /// For a workspace that is gone.
+    func close(in tree: String) { controllers.filter { $0.value.session.worktreeId == tree }.keys.forEach(close) }
+
     func close(_ id: UUID) {
         guard let controller = controllers[id] else { return }
         controller.detach()

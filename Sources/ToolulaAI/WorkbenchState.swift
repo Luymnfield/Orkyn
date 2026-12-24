@@ -428,22 +428,6 @@ final class WorkbenchState: ObservableObject {
         }
     }
 
-    func createChildWorktree(name: String, parent: WorktreeRecord) {
-        guard let mgr = CoreBridge.shared.workspaces else { return }
-        do {
-            let created = try mgr.createWorktree(
-                name: name,
-                projectSelector: "id:\(parent.projectId)",
-                parentSelector: "id:\(parent.id)"
-            )
-            reload()
-            selectedWorktreeId = created.id
-            lastError = nil
-        } catch {
-            lastError = error.localizedDescription
-        }
-    }
-
     func setWorktreeStatus(_ wt: WorktreeRecord, status: WorkspaceStatus) {
         guard let mgr = CoreBridge.shared.workspaces else { return }
         do {
@@ -474,22 +458,27 @@ final class WorkbenchState: ObservableObject {
         }
     }
 
-    func removeWorktree(_ wt: WorktreeRecord, force: Bool = false) {
+    /// The folder goes. Conversations move to the main workspace, and commits stay on the branch.
+    func removeWorktree(_ wt: WorktreeRecord) {
         guard let mgr = CoreBridge.shared.workspaces else { return }
-        guard EditorRegistry.shared.closeTree(wt.id) else {
-            lastError = String(localized: "工作区中有未保存的文件，请先保存或关闭文件。")
-            return
-        }
-        do {
-            TerminalManager.shared.closeAll(worktreeId: wt.id)
-            try mgr.removeWorktree(selector: "id:\(wt.id)", force: force)
-            layouts[wt.id] = nil
-            reload()
-            lastError = nil
-        } catch {
-            lastError = error.localizedDescription
+        Task {
+            do {
+                try await Task.detached { try mgr.mayClose(wt) }.value
+                guard EditorRegistry.shared.closeTree(wt.id) else {
+                    lastError = String(localized: "工作区中有未保存的文件，请先保存或关闭文件。")
+                    return
+                }
+                TerminalManager.shared.closeAll(worktreeId: wt.id)
+                try await Task.detached { try mgr.close(wt) }.value
+                AgentWorkspace.shared.close(in: wt.id)
+                forget(wt.id)
+                reload()
+                lastError = nil
+            } catch { lastError = error.localizedDescription }
         }
     }
+
+    func forget(_ tree: String) { layouts[tree] = nil }
 
     // MARK: - Search
 

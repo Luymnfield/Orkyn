@@ -12506,5 +12506,173 @@
  "Claude Code 里已经找不到这条消息之前的对话。": [
   "Claude Code no longer has the conversation before this message.",
   "Claude Code hat das Gespräch vor dieser Nachricht nicht mehr."
+ ],
+ "这个链接属于另一个仓库。": [
+  "This link belongs to another repository.",
+  "Dieser Link gehört zu einem anderen Repository."
+ ],
+ "在 GitHub 上没有找到这个编号。": [
+  "GitHub has nothing with this number.",
+  "Auf GitHub gibt es nichts mit dieser Nummer."
+ ],
+ "这个分支已经在另一个工作区里打开。": [
+  "This branch is already open in another workspace.",
+  "Dieser Branch ist schon in einem anderen Arbeitsbereich geöffnet."
+ ],
+ "起始分支不存在，请重新选择。": [
+  "The starting branch does not exist. Choose another one.",
+  "Den Start-Branch gibt es nicht. Wähle einen anderen."
+ ],
+ "这个工作区还有没提交的改动。请先提交或放弃改动，再移除。": [
+  "This workspace has uncommitted changes. Commit or discard them before you remove it.",
+  "Dieser Arbeitsbereich hat nicht committete Änderungen. Committe oder verwirf sie, bevor du ihn entfernst."
+ ],
+ "请先移除从它分出去的工作区。": [
+  "Remove the workspaces that were split off from it first.",
+  "Entferne zuerst die davon abgezweigten Arbeitsbereiche."
+ ],
+ "这个工作区还在使用，请先停止里面的任务。": [
+  "This workspace is still in use. Stop its tasks first.",
+  "Dieser Arbeitsbereich wird noch benutzt. Stoppe zuerst seine Aufgaben."
+ ],
+ "工作区刚刚有变化，这次没有移除。": [
+  "The workspace has just changed and was not removed.",
+  "Der Arbeitsbereich hat sich gerade geändert und wurde nicht entfernt."
+ ],
+ "原来的工作区已经移除，对话保留在这里。继续发消息会重新开始，不带之前的上下文。": [
+  "The original workspace was removed and the conversation was kept here. New messages start afresh, without the earlier context.",
+  "Der ursprüngliche Arbeitsbereich wurde entfernt, das Gespräch bleibt hier. Neue Nachrichten beginnen von vorn, ohne den früheren Kontext."
+ ],
+ "没有连上远端，已从本机已有的版本开始": [
+  "The remote could not be reached. Started from the version on this Mac",
+  "Das Remote war nicht erreichbar. Gestartet mit dem Stand auf diesem Mac"
+ ],
+ "这些设置文件没有带上：%@": [
+  "These settings files were not copied: %@",
+  "Diese Einstellungsdateien wurden nicht kopiert: %@"
+ ],
+ "准备": [
+  "Setup",
+  "Einrichtung"
+ ],
+ "新建工作区": [
+  "New workspace",
+  "Neuer Arbeitsbereich"
+ ],
+ "新建工作区…": [
+  "New workspace…",
+  "Neuer Arbeitsbereich…"
+ ],
+ "要做什么？也可以输入分支、#编号或 GitHub 链接": [
+  "What do you want to do? Or a branch, #number or GitHub link",
+  "Was hast du vor? Oder Branch, #Nummer oder GitHub-Link"
+ ],
+ "继续 PR %@ 的分支": [
+  "Continues the branch of PR %@",
+  "Setzt den Branch von PR %@ fort"
+ ],
+ "处理 %@，从 %@ 开始": [
+  "Works on %@, starting from %@",
+  "Bearbeitet %@, beginnt bei %@"
+ ],
+ "继续分支 %@": [
+  "Continues the branch %@",
+  "Setzt den Branch %@ fort"
+ ],
+ "打开 GitHub 上的 #%@": [
+  "Opens #%@ from GitHub",
+  "Öffnet #%@ von GitHub"
+ ],
+ "新的分支，从 %@ 开始": [
+  "A new branch, starting from %@",
+  "Ein neuer Branch, beginnt bei %@"
+ ],
+ "换一个起点": [
+  "Start elsewhere",
+  "Anderer Startpunkt"
+ ],
+ "这是别人仓库里的代码。不会带上本机设置，也不会自动运行命令。": [
+  "This code comes from somebody else’s repository. Local settings are not copied and no command runs by itself.",
+  "Dieser Code stammt aus einem fremden Repository. Lokale Einstellungen werden nicht kopiert und kein Befehl läuft von selbst."
+ ],
+ "带上本机设置": [
+  "Bring local settings",
+  "Lokale Einstellungen mitnehmen"
+ ],
+ "创建后运行命令": [
+  "Run a command afterwards",
+  "Danach einen Befehl ausführen"
+ ],
+ "例如 npm install": [
+  "For example npm install",
+  "Zum Beispiel npm install"
+ ],
+ "在新工作区的终端里运行。这个项目以后也会这样做。": [
+  "Runs in a terminal of the new workspace. This project will do the same from now on.",
+  "Läuft in einem Terminal des neuen Arbeitsbereichs. Dieses Projekt macht es künftig genauso."
+ ],
+ "去打开的工作区": [
+  "Go to its workspace",
+  "Zum Arbeitsbereich"
+ ],
+ "先不打开": [
+  "Do not open an agent",
+  "Keinen Agenten öffnen"
+ ],
+ "用 %@ 打开": [
+  "Open with %@",
+  "Mit %@ öffnen"
+ ],
+ "清理工作区": [
+  "Tidy up workspaces",
+  "Arbeitsbereiche aufräumen"
+ ],
+ "清理工作区…": [
+  "Tidy up workspaces…",
+  "Arbeitsbereiche aufräumen…"
+ ],
+ "这些工作区里的内容都已经在主分支里。对话会移到主工作区。": [
+  "Everything in these workspaces is already in the main branch. Conversations move to the main workspace.",
+  "Alles in diesen Arbeitsbereichen ist schon im Haupt-Branch. Gespräche ziehen in den Haupt-Arbeitsbereich um."
+ ],
+ "没有可以清理的工作区。有改动、没合并或正在使用的不会列出来。": [
+  "Nothing to tidy up. Workspaces with changes, unmerged work or running tasks are not listed.",
+  "Nichts aufzuräumen. Arbeitsbereiche mit Änderungen, nicht gemergter Arbeit oder laufenden Aufgaben stehen nicht hier."
+ ],
+ "正在查看…": [
+  "Looking…",
+  "Wird geprüft…"
+ ],
+ "以后自动清理": [
+  "Tidy up automatically",
+  "Künftig automatisch aufräumen"
+ ],
+ "分支合并一天后，移除它的工作区。": [
+  "Removes a workspace one day after its branch was merged.",
+  "Entfernt einen Arbeitsbereich einen Tag nach dem Merge seines Branches."
+ ],
+ "移除 %lld 个工作区": [
+  "Remove workspaces: %lld",
+  "Arbeitsbereiche entfernen: %lld"
+ ],
+ "PR #%@ 已合并": [
+  "PR #%@ merged",
+  "PR #%@ gemergt"
+ ],
+ "没有改动过": [
+  "Never changed",
+  "Nie geändert"
+ ],
+ "已移除 %lld 个工作区": [
+  "Workspaces removed: %lld",
+  "Entfernte Arbeitsbereiche: %lld"
+ ],
+ "已清理 %lld 个合并完的工作区": [
+  "Merged workspaces tidied up: %lld",
+  "Aufgeräumte gemergte Arbeitsbereiche: %lld"
+ ],
+ "有的工作区刚刚有变化，没有移除。": [
+  "Some workspaces have just changed and were not removed.",
+  "Einige Arbeitsbereiche haben sich gerade geändert und wurden nicht entfernt."
  ]
 }

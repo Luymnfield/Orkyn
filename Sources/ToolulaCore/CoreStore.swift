@@ -674,6 +674,12 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(29)
             }
         }
+        if version < 30 {
+            try db.transaction {
+                try db.exec(Self.setupSchema)
+                try db.setUserVersion(30)
+            }
+        }
     }
 
     // MARK: - Projects

@@ -13,7 +13,7 @@ struct WorkbenchSidebar: View {
     @EnvironmentObject var automations: AutomationStore
 
     @State private var newChildParent: WorktreeRecord?
-    @State private var newChildName = ""
+    @State private var tidying: ProjectRecord?
     @State private var choosingAgent = false
     @State private var searchOpen = false
 
@@ -45,15 +45,9 @@ struct WorkbenchSidebar: View {
         .background(PelorusTheme.sidebar)
         .onChange(of: app.section) { _, _ in searchOpen = false }
         .sheet(item: $newChildParent) { parent in
-            NewWorktreeSheet(parent: parent, name: $newChildName) { name in
-                workbench.createChildWorktree(name: name, parent: parent)
-                newChildName = ""
-                newChildParent = nil
-            } onCancel: {
-                newChildName = ""
-                newChildParent = nil
-            }
+            if let project = workbench.projects.first(where: { $0.id == parent.projectId }) { NewWorkspaceSheet(project: project, parent: parent) }
         }
+        .sheet(item: $tidying) { TidySheet(project: $0) }
     }
 
     // MARK: - Window controls
@@ -196,6 +190,12 @@ struct WorkbenchSidebar: View {
                                     }.buttonStyle(.plain)
                                 }
                                 Divider()
+                                if let tree = workbench.selectedWorktree {
+                                    SidebarNavRow(icon: "arrow.triangle.branch", title: "新建工作区…") {
+                                        choosingAgent = false
+                                        newChildParent = tree
+                                    }
+                                }
                                 SidebarNavRow(icon: "bubble.left", title: "新对话") {
                                     choosingAgent = false
                                     app.newChat(chat)
@@ -314,7 +314,8 @@ struct WorkbenchSidebar: View {
                         ProjectTreeSection(
                             project: project,
                             workbench: workbench,
-                            onNewChild: { wt in newChildParent = wt }
+                            onNewChild: { wt in newChildParent = wt },
+                            onTidy: { tidying = $0 }
                         )
                     }
                 }
@@ -444,9 +445,10 @@ private struct ProjectTreeSection: View {
     let project: ProjectRecord
     @ObservedObject var workbench: WorkbenchState
     let onNewChild: (WorktreeRecord) -> Void
+    let onTidy: (ProjectRecord) -> Void
     var body: some View {
         ForEach(workbench.rootWorktrees(in: project.id)) { wt in
-            WorktreeTreeRow(worktree: wt, project: project, depth: 0, workbench: workbench, onNewChild: onNewChild)
+            WorktreeTreeRow(worktree: wt, project: project, depth: 0, workbench: workbench, onNewChild: onNewChild, onTidy: onTidy)
         }
     }
 }
@@ -459,6 +461,7 @@ private struct WorktreeTreeRow: View {
     @EnvironmentObject var app: AppState
     @ObservedObject private var git = WorkspaceGitStatus.shared
     let onNewChild: (WorktreeRecord) -> Void
+    let onTidy: (ProjectRecord) -> Void
     @State private var hover = false
 
     @State private var expanded = true
@@ -581,7 +584,8 @@ private struct WorktreeTreeRow: View {
                         if project.kind == .git {
                             Button("刷新 Git 状态") { Task { await git.refresh(workbench, now: true) } }
                         }
-                        Button("新建子工作区…") { onNewChild(worktree) }
+                        Button("新建工作区…") { onNewChild(worktree) }
+                        if worktree.isMain, project.kind == .git { Button("清理工作区…") { onTidy(project) } }
                         Menu("状态") {
                             ForEach(WorkspaceStatus.allCases, id: \.self) { st in
                                 Button(st.displayTitle) { workbench.setWorktreeStatus(worktree, status: st) }
@@ -675,7 +679,7 @@ private struct WorktreeTreeRow: View {
                 }
 
                 ForEach(workbench.children(of: worktree.id, in: project.id)) { child in
-                    WorktreeTreeRow(worktree: child, project: project, depth: depth + 1, workbench: workbench, onNewChild: onNewChild)
+                    WorktreeTreeRow(worktree: child, project: project, depth: depth + 1, workbench: workbench, onNewChild: onNewChild, onTidy: onTidy)
                 }
             }
         }
@@ -836,39 +840,6 @@ private struct LocalSessionRow: View {
         .onHover { hover = $0 }
         .help(item.external == nil ? Text(verbatim: item.title) : Text("\(item.provider.name) 本机会话：\(item.title)。点一下导入并在代码页继续，原记录不会被修改。"))
         .accessibilityLabel(Text(verbatim: item.provider.name + " " + item.title))
-    }
-}
-
-private struct NewWorktreeSheet: View {
-    let parent: WorktreeRecord
-    @Binding var name: String
-    let onCreate: (String) -> Void
-    let onCancel: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("新建子工作区").font(.headline)
-            Text(verbatim: "Parent: \(parent.displayName ?? parent.name)")
-                .font(.caption)
-                .foregroundStyle(PelorusTheme.subtle)
-            TextField("名称（如 feat-login）", text: $name)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit {
-                    if !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        onCreate(name)
-                    }
-                }
-            HStack {
-                Spacer()
-                Button("取消", role: .cancel, action: onCancel)
-                Button("创建") { onCreate(name) }
-                    .buttonStyle(.pelorusPrimary)
-                    .tint(PelorusTheme.accent)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .padding(20)
-        .frame(width: 360)
     }
 }
 

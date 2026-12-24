@@ -16,7 +16,10 @@ final class WorkspaceGitStatus: ObservableObject {
     func observe(_ workbench: WorkbenchState) async {
         while !Task.isCancelled {
             let active = NSApplication.shared.isActive
-            if active || !workbench.activeAgents.isEmpty || facts.isEmpty { await refresh(workbench) }
+            if active || !workbench.activeAgents.isEmpty || facts.isEmpty {
+                await refresh(workbench)
+                await WorkspaceTidier.tick(workbench)
+            }
             try? await Task.sleep(for: .seconds(active ? 10 : 30))
         }
     }

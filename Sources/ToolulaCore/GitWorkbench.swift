@@ -26,9 +26,9 @@ public struct GitSnapshot: Equatable, Sendable {
     public private(set) var upstream: String?
     public private(set) var divergence: String?
     public private(set) var changes: [GitChange] = []
-    fileprivate var mergeHeads: Data?
+    var mergeHeads: Data?
     /// The branch and the step of an unfinished rebase.
-    fileprivate var rebase: Data?
+    var rebase: Data?
     public var merging: Bool { mergeHeads != nil }
     public var rebasing: Bool { rebase != nil }
     /// A merge or a rebase waits for the user.

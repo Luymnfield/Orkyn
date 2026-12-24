@@ -186,6 +186,15 @@ public struct GitHubClient: Sendable {
         return items
     }
 
+    /// An issue or a pull request, whichever has this number.
+    public func item(number: Int) async throws -> GitHubItem {
+        struct Kind: Decodable { struct Pull: Decodable {}; let pullRequest: Pull? }
+        let kind: Kind = try await request("\(root)/issues/\(number)")
+        let item: GitHubItem = try await request("\(root)/\(kind.pullRequest == nil ? "issues" : "pulls")/\(number)")
+        guard item.number == number else { throw GitHubIssue.invalid }
+        return item
+    }
+
     private func current(_ item: GitHubItem) async throws -> GitHubItem {
         let latest: GitHubItem = try await request("\(root)/\(item.path)")
         guard latest.id == item.id, latest.path == item.path else { throw GitHubIssue.stale }

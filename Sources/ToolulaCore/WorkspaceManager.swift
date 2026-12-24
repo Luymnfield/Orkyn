@@ -167,6 +167,9 @@ public final class WorkspaceManager: @unchecked Sendable {
         throw WorkspaceError.worktreeNotFound(selector)
     }
 
+    /// A branch that exists already.
+    public enum Checkout: Sendable { case local(String), remote(String, as: String) }
+
     @discardableResult
     public func createWorktree(
         name: String,
@@ -176,6 +179,7 @@ public final class WorkspaceManager: @unchecked Sendable {
         baseBranch: String? = nil,
         comment: String? = nil,
         customPath: String? = nil,
+        checkout: Checkout? = nil,
         cwd: String = FileManager.default.currentDirectoryPath
     ) throws -> WorktreeRecord {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -218,9 +222,18 @@ public final class WorkspaceManager: @unchecked Sendable {
             try FileManager.default.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             let baseRef = baseBranch ?? project.defaultBaseRef ?? Self.detectDefaultBaseRef(at: URL(fileURLWithPath: project.rootPath)) ?? "HEAD"
             resolvedBaseRef = baseRef
-            let candidateBranch = uniqueGitBranch(slug, repoPath: project.rootPath)
-            branchName = candidateBranch
-            _ = try Self.runGit(["worktree", "add", "-b", candidateBranch, targetURL.path, baseRef], cwd: project.rootPath)
+            switch checkout {
+            case .local(let branch):
+                branchName = branch
+                _ = try Self.runGit(["worktree", "add", targetURL.path, branch], cwd: project.rootPath)
+            case .remote(let remote, let branch):
+                branchName = branch
+                _ = try Self.runGit(["worktree", "add", "--track", "-b", branch, targetURL.path, remote], cwd: project.rootPath)
+            case nil:
+                let candidateBranch = uniqueGitBranch(slug, repoPath: project.rootPath)
+                branchName = candidateBranch
+                _ = try Self.runGit(["worktree", "add", "-b", candidateBranch, targetURL.path, baseRef], cwd: project.rootPath)
+            }
 
         case .folder:
             try FileManager.default.createDirectory(at: targetURL, withIntermediateDirectories: true)

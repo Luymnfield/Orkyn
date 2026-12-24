@@ -112,6 +112,12 @@ Type `/` in a Claude Code conversation to see its commands and skills with a sho
 
 Under each of your messages to Claude Code, **Go back to here** opens a new conversation from that point and can also restore the files to that moment. Orkyn lists the affected files first and puts copies of their present versions in the Trash. Only edits Claude made with its own file tools can be restored, not changes made by commands. **New conversation from here** leaves the files alone. The original conversation always stays.
 
+### Workspaces
+
+**New workspace…** gives a task its own folder and branch. Type what you want to do, or a branch, a `#number` or a GitHub link. Orkyn fetches the latest state first and opens your agent; for an issue it prepares an unsent message. **Bring local settings** copies the `.env` files Git ignores, plus the ignored files and folders listed in `.worktreeinclude`. **Advanced** has a command, such as `npm install`, that runs in a terminal of every new workspace of this project. Pull requests from other people's repositories get neither the settings nor the command.
+
+**Tidy up workspaces…** in the menu of the main workspace lists workspaces whose work is already in the main branch. Workspaces with changes, unmerged commits, their own version of a `.env` file or running tasks are never listed. **Tidy up automatically** removes them one day after the merge and is off at first. Removing a workspace moves its conversations to the main workspace.
+
 ## Local Bot gateway
 
 Orkyn starts a local HTTP server on launch. Use the Bots board to copy its address, inspect recent connector events, or stop it. To run the gateway without the app, use `swift run toolula serve --port 0` in a separate terminal. Port zero selects a free port. Use one gateway per data directory.

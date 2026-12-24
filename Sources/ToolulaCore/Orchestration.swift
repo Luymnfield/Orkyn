@@ -703,15 +703,7 @@ public struct Orchestration: Sendable {
 
     /// The conversation outlives its checkout and stays readable next to its coordinator.
     private func move(_ key: String, to tree: String) throws {
-        guard let json = try sql.query("SELECT transcript FROM agent_sessions WHERE id=?", [.text(key)]).first?.string("transcript"),
-              var fields = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? AgentJSON else { throw AgentRunError.wrongSession }
-        fields["worktreeId"] = tree
-        fields["remoteID"] = nil   // The CLI ties its session to the folder that is gone.
-        let text = String(decoding: try JSONSerialization.data(withJSONObject: fields), as: UTF8.self)
-        try sql.run("UPDATE agent_sessions SET worktree_id=?,transcript=? WHERE id=?", [.text(tree), .text(text), .text(key)])
-        guard var session = try session(key) else { throw AgentRunError.wrongSession }
-        session.entries.append(AgentEntry(.terminal, String(localized: "这个工作者的工作区没有留下改动，已经关闭。在这里继续发消息会重新开始，不带之前的上下文。"), succeeded: false))
-        try store.saveAgentSession(session)
+        try store.moveAgentSession(key, to: tree, note: String(localized: "这个工作者的工作区没有留下改动，已经关闭。在这里继续发消息会重新开始，不带之前的上下文。"))
     }
 
     // MARK: Text
