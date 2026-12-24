@@ -315,19 +315,16 @@ public final class TerminalManager: @unchecked Sendable {
         for s in matching { s.close() }
     }
 
-    /// Discovers listening TCP ports whose owning process is rooted in `worktreePath` or is a descendant of a terminal in `worktreeId`.
-    public func detectListeningPorts(worktreeId: String? = nil, worktreePath: String? = nil) -> [ListeningPort] {
-        guard let output = Self.runCommand("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"]) else {
-            return []
-        }
+    private struct OpenSocket {
+        var pid: Int32
+        var cmd: String
+        var endpoint: String
+        var cwd: String?
+    }
 
-        struct RawSocket {
-            var pid: Int32
-            var cmd: String
-            var endpoint: String
-        }
-
-        var sockets: [RawSocket] = []
+    private static func openSockets() -> [OpenSocket] {
+        guard let output = runCommand("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"]) else { return [] }
+        var sockets: [OpenSocket] = []
         var curPID: Int32 = 0
         var curCmd = ""
         for line in output.split(separator: "\n") {
@@ -340,32 +337,54 @@ public final class TerminalManager: @unchecked Sendable {
             case "c":
                 curCmd = val
             case "n":
-                if curPID > 0 { sockets.append(RawSocket(pid: curPID, cmd: curCmd, endpoint: val)) }
+                if curPID > 0 { sockets.append(OpenSocket(pid: curPID, cmd: curCmd, endpoint: val)) }
             default:
                 break
             }
         }
+        let cwds = processCWDs(pidsCSV: Set(sockets.map(\.pid)).map(String.init).joined(separator: ","))
+        for index in sockets.indices { sockets[index].cwd = cwds[sockets[index].pid] }
+        return sockets
+    }
+
+    /// Discovers listening TCP ports whose owning process is rooted in `worktreePath` or is a descendant of a terminal in `worktreeId`.
+    public func detectListeningPorts(worktreeId: String? = nil, worktreePath: String? = nil) -> [ListeningPort] {
+        let sockets = Self.openSockets()
         guard !sockets.isEmpty else { return [] }
+        return ports(sockets, worktreeId: worktreeId) { cwd in
+            guard let worktreePath else { return worktreeId == nil }
+            return cwd.map { Self.contains(worktreePath, $0) } ?? false
+        }
+    }
 
+    /// The same for many workspaces with a single look at the system. A folder inside another workspace belongs to the inner one.
+    public func detectListeningPorts(in worktrees: [WorktreeRecord]) -> [String: [ListeningPort]] {
+        let sockets = Self.openSockets()
+        guard !sockets.isEmpty else { return [:] }
+        var result: [String: [ListeningPort]] = [:]
+        for tree in worktrees {
+            let found = ports(sockets, worktreeId: tree.id) { cwd in
+                guard let cwd, Self.contains(tree.path, cwd) else { return false }
+                return !worktrees.contains { $0.path.count > tree.path.count && Self.contains($0.path, cwd) }
+            }
+            if !found.isEmpty { result[tree.id] = found }
+        }
+        return result
+    }
+
+    private static func contains(_ folder: String, _ path: String) -> Bool {
+        let folder = URL(fileURLWithPath: folder).standardizedFileURL.path
+        return path == folder || path.hasPrefix(folder + "/")
+    }
+
+    private func ports(_ sockets: [OpenSocket], worktreeId: String?, matches: (String?) -> Bool) -> [ListeningPort] {
         let terminalPIDs = Set(list(worktreeId: worktreeId).filter(\.running).map(\.pid))
-        let pidsArg = Array(Set(sockets.map(\.pid))).map(String.init).joined(separator: ",")
-        let cwds = Self.processCWDs(pidsCSV: pidsArg)
-        let normalizedTarget = worktreePath.map { URL(fileURLWithPath: $0).standardizedFileURL.path }
-
         var result: [ListeningPort] = []
         var seen = Set<String>()
         for s in sockets {
             guard let (addr, port) = Self.parseHostPort(s.endpoint) else { continue }
-            let matchesTerminal = terminalPIDs.contains(s.pid)
-            let matchesPath: Bool
-            if let normalizedTarget, let cwd = cwds[s.pid] {
-                matchesPath = cwd == normalizedTarget || cwd.hasPrefix(normalizedTarget + "/")
-            } else {
-                matchesPath = normalizedTarget == nil && worktreeId == nil
-            }
-            guard matchesTerminal || matchesPath else { continue }
-            let key = "\(s.pid):\(port)"
-            guard seen.insert(key).inserted else { continue }
+            guard terminalPIDs.contains(s.pid) || matches(s.cwd) else { continue }
+            guard seen.insert("\(s.pid):\(port)").inserted else { continue }
             result.append(ListeningPort(port: port, pid: s.pid, processName: s.cmd, address: addr, worktreeId: worktreeId))
         }
         return result.sorted { $0.port < $1.port }

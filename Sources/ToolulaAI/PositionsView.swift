@@ -228,13 +228,16 @@ struct PositionsView: View {
             } else {
                 CanvasEmpty(icon: "person.text.rectangle", title: "还没有岗位",
                             subtitle: "给 AI 一个岗位：目标、预算和上班时间。它按时上班、记录数字、准备内容，要对外发布的都先等你同意。") {
-                    Button("设一个市场部经理") { editing = .marketing(workbench) }.buttonStyle(.pelorusPrimary)
+                    HStack(spacing: 10) {
+                        Button("新建岗位") { editing = Position(name: "", mission: "") }.buttonStyle(.pelorusPrimary)
+                        Button("用市场部经理模板") { editing = .marketing(workbench) }
+                    }
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 60)
             }
         }
         .tint(PelorusTheme.accent)
-        .sheet(item: $editing) { position in PositionEditor(position: position, projects: workbench.projects) }
+        .sheet(item: $editing) { position in PositionEditor(position: position, projects: workbench.projects, open: workbench.selectedWorktree) }
         .sheet(isPresented: $connecting) { XConnectSheet() }
         .sheet(isPresented: $connectingGoogle) { GoogleConnectSheet() }
         .sheet(item: $connectingSocial) { SocialConnectSheet(service: $0) }
@@ -243,6 +246,7 @@ struct PositionsView: View {
         } message: { _ in Text("目标、任务、数字和待批内容会删除。对话和它写的文件保留。") }
         #if TOOLULA_SELFTEST
         .onAppear { if SelfTest.isActive, CommandLine.arguments.contains("--position-editor") { editing = center.current ?? .marketing(workbench) }
+            if SelfTest.isActive, CommandLine.arguments.contains("--position-new") { editing = Position(name: "", mission: "") }
             if SelfTest.isActive, CommandLine.arguments.contains("--position-connect") { connecting = true }
             if SelfTest.isActive, CommandLine.arguments.contains("--position-google") { connectingGoogle = true }
             if SelfTest.isActive { connectingSocial = SocialService.allCases.first { CommandLine.arguments.contains("--position-\($0.rawValue.lowercased())") } } }
@@ -626,11 +630,17 @@ private struct PositionEditor: View {
     private enum Source { case none, github, analytics }
     @State private var position: Position
     @State private var source: Source
+    /// A new position begins with one sentence.
+    @State private var asking: Bool
+    @State private var gaps = ""
     let projects: [ProjectRecord]
+    let open: WorktreeRecord?
     @ObservedObject private var center = PositionCenter.shared
     @Environment(\.dismiss) private var dismiss
 
-    init(position: Position, projects: [ProjectRecord]) {
+    init(position: Position, projects: [ProjectRecord], open: WorktreeRecord?) {
+        _asking = State(initialValue: position.name.isEmpty)
+        self.open = open
         _position = State(initialValue: position)
         _source = State(initialValue: !position.analytics.isEmpty ? .analytics : !position.repository.isEmpty ? .github : .none)
         self.projects = projects
@@ -648,8 +658,20 @@ private struct PositionEditor: View {
     }
 
     var body: some View {
+        if asking {
+            PositionWish(project: open.flatMap { tree in projects.first { $0.id == tree.projectId && !tree.path.contains("/Positions/") }.map { ($0.name, tree.path) } }) { draft in
+                if let draft { position = draft.position; gaps = draft.gaps }
+                asking = false
+            }
+        } else { form }
+    }
+
+    private var form: some View {
         VStack(spacing: 0) {
             Form {
+                if !gaps.isEmpty {
+                    Section { Label { Text(verbatim: gaps).textSelection(.enabled) } icon: { Image(systemName: "hand.raised").foregroundStyle(PelorusTheme.amber) }.font(.callout) }
+                }
                 Section {
                     TextField("岗位名称", text: $position.name)
                     LabeledContent("职责") {
@@ -697,21 +719,30 @@ private struct PositionEditor: View {
                     }
                     TextField("每班最多 (美元)", value: $position.shiftUSD, format: .number)
                     TextField("每月最多 (美元)", value: $position.monthUSD, format: .number)
-                    Toggle("可以上网搜索和读网页", isOn: $position.web)
-                } header: { Text("预算和权限") } footer: {
-                    Text("它没有命令行、鼠标键盘和你的账号，不能发邮件或付款。除了下面的自主发布，要对外的内容都会先交给你。电脑和 Orkyn 开着时才会上班。")
+                } header: { Text("预算") } footer: {
+                    Text("电脑和 Orkyn 开着时才会上班。")
                         .font(.caption).foregroundStyle(PelorusTheme.subtle).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Section {
+                    Toggle("上网搜索和读网页", isOn: $position.web)
+                    Toggle("写对外发布的内容和回复", isOn: $position.publishes)
+                    Toggle("制作图片和视频", isOn: $position.makesMedia)
+                    if position.publishes || position.makesMedia {
+                        TextField("允许的链接", text: $position.links, prompt: Text(verbatim: "example.com, github.com/me"))
+                    }
+                } header: { Text("能力") } footer: {
+                    Text("只打开这个岗位需要的。任何岗位都没有命令行、鼠标键盘和你的账号，不能付款、发邮件、改密码、删数据或签合同。除了自主发布，要对外的内容都会先交给你。")
+                        .font(.caption).foregroundStyle(PelorusTheme.subtle).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if position.publishes { Section {
                     Toggle("自主发布到已连接的平台", isOn: $position.autonomous)
                     if position.autonomous {
                         Stepper("每天最多 \(position.postsPerDay) 条", value: $position.postsPerDay, in: 1...10)
-                        TextField("允许的链接", text: $position.links, prompt: Text(verbatim: "example.com, github.com/me"))
                     }
                 } header: { Text("自主发布") } footer: {
                     Text("打开后不再逐条问你：另一个 AI 会独立核对事实，通过后原文直接发布。它只回复在它的帖子下留言的人，不会 @ 别人或私信，链接和网页截图只限上面的地址。暂停排班会同时停止发布。")
                         .font(.caption).foregroundStyle(PelorusTheme.subtle).frame(maxWidth: .infinity, alignment: .leading)
-                }
+                } }
             }
             .formStyle(.grouped)
             Divider()
@@ -730,6 +761,68 @@ private struct PositionEditor: View {
             .padding(16)
         }
         .frame(width: 580, height: 680)
+    }
+}
+
+/// The first step of a new position: say what is needed, the AI fills in the form.
+private struct PositionWish: View {
+    let project: (name: String, path: String)?
+    let done: (PositionDraft?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var wish = ""
+    @State private var error: String?
+    @State private var work: Task<Void, Never>?
+    @FocusState private var focused: Bool
+
+    private var examples: [String] {
+        [String(localized: "推广我的产品，让更多合适的人下载"), String(localized: "每周一整理竞品的新功能和价格"),
+         String(localized: "检查项目文档，找出过时和写错的地方"), String(localized: "每天早上汇总我这个行业的重要新闻")]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("你需要一个什么样的员工？").font(TypeScale.title)
+            Text("用一句话说明。AI 会写好职责、目标、上班时间和需要的能力，你检查后再保存。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+            TextEditor(text: $wish).font(.body).scrollContentBackground(.hidden).focused($focused)
+                .padding(10).frame(height: 96)
+                .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? PelorusTheme.accent : PelorusTheme.border))
+                .accessibilityLabel(Text("你需要一个什么样的员工？"))
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(examples, id: \.self) { text in
+                    Button { wish = text; focused = true } label: { Label { Text(verbatim: text) } icon: { Image(systemName: "arrow.up.left").font(.caption) } }
+                        .buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                }
+            }
+            if let error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
+            Spacer(minLength: 0)
+            HStack(spacing: 10) {
+                Button("自己填写") { done(nil) }.disabled(work != nil)
+                Spacer()
+                if work != nil { ProgressView().controlSize(.small); Text("正在起草…").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+                Button("取消", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("起草") { draft() }.buttonStyle(.pelorusPrimary).keyboardShortcut(.return, modifiers: .command)
+                    .disabled(work != nil || wish.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .buttonStyle(.studioSoft)
+        .padding(22).frame(width: 520, height: 400)
+        .onAppear { focused = true }
+        .onDisappear { work?.cancel() }
+    }
+
+    private func draft() {
+        error = nil
+        let text = wish, project = project
+        work = Task {
+            let result = await Task.detached { Result { try PositionDraft.make(text, project: project) } }.value
+            guard !Task.isCancelled else { return }
+            work = nil
+            switch result {
+            case .success(let draft): done(draft)
+            case .failure(let failure): error = failure.localizedDescription
+            }
+        }
     }
 }
 

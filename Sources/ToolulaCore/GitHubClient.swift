@@ -29,6 +29,9 @@ public struct GitHubItem: Decodable, Identifiable, Sendable {
     public let headSha: String?
     public let status: String?
     public let conclusion: String?
+    public let nodeId: String?
+    /// Unknown while GitHub is still working it out.
+    public let mergeable: Bool?
     public var sha: String? { head?.sha ?? headSha }
     public var heading: String { title ?? displayTitle ?? name ?? "CI" }
     public var section: GitHubSection { head != nil ? .pulls : number != nil ? .issues : .actions }
@@ -99,6 +102,8 @@ public struct GitHubDetail: Sendable {
     public var checks: [GitHubCheck] = []
     public var warnings: [String] = []
     public var truncated = false
+    /// The ends of the logs of failed checks.
+    public var logs = ""
     public var active: Bool {
         item.section == .actions && item.status != "completed" || checks.contains { $0.status != "completed" }
     }
@@ -111,6 +116,7 @@ public struct GitHubDetail: Sendable {
             "files": files.prefix(50).map(\.filename).joined(separator: "\n"),
             "discussion": comments.suffix(12).map { "\($0.location ?? "") \($0.state ?? "") \(($0.body ?? "").prefix(700))" }.joined(separator: "\n")
         ]
+        if !logs.isEmpty { evidence["logs"] = logs }
         for key in Array(evidence.keys) { evidence[key] = String((evidence[key] ?? "").prefix(8500)) }
         let json = try JSONSerialization.data(withJSONObject: evidence, options: [.sortedKeys, .withoutEscapingSlashes])
         let action = repair
@@ -130,7 +136,7 @@ public struct GitHubDetail: Sendable {
 public struct GitHubClient: Sendable {
     public let repo: GitHubRepository
     public static let pageSize = 25
-    private let cli: GitHubCLI
+    let cli: GitHubCLI
     private var root: String { "repos/" + repo.name }
 
     public init(repo: GitHubRepository) {
@@ -146,8 +152,8 @@ public struct GitHubClient: Sendable {
     }
     init(repo: GitHubRepository, binary: String) { self.repo = repo; cli = GitHubCLI(binary: binary) }
 
-    private func request<T: Decodable>(_ path: String, payload: [String: Any]? = nil) async throws -> T {
-        let data = try await cli.request(path, try payload.map { try JSONSerialization.data(withJSONObject: $0) })
+    private func request<T: Decodable>(_ path: String, payload: [String: Any]? = nil, method: String = "POST") async throws -> T {
+        let data = try await cli.request(path, try payload.map { try JSONSerialization.data(withJSONObject: $0) }, method: method)
         if payload == nil { try Task.checkCancellation() }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -254,11 +260,11 @@ public struct GitHubClient: Sendable {
         }
     }
 
-    public func draftPR(title: String, body: String, base: String, snapshot: GitSnapshot, as account: String) async throws -> GitHubItem {
+    public func draftPR(title: String, body: String, base: String, ready: Bool = false, snapshot: GitSnapshot, as account: String) async throws -> GitHubItem {
         let git = GitWorkbench(root: snapshot.root)
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let branch = snapshot.branch, let head = snapshot.head, !trimmed.isEmpty, trimmed.count <= 256,
-              body.utf8.count <= 60000, branch != base, !base.isEmpty, !snapshot.merging,
+              body.utf8.count <= 60000, branch != base, !base.isEmpty, !snapshot.paused,
               try git.githubRepositories().contains(repo), try git.snapshot() == snapshot,
               let escaped = branch.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { throw GitHubIssue.stale }
         let remote: Branch
@@ -267,9 +273,71 @@ public struct GitHubClient: Sendable {
         guard remote.commit.sha == head else { throw GitHubIssue.notPushed }
         guard try await login() == account else { throw GitHubIssue.auth }
         let result: GitHubItem = try await request("\(root)/pulls",
-            payload: ["title": trimmed, "body": body, "base": base, "head": branch, "draft": true])
+            payload: ["title": trimmed, "body": body, "base": base, "head": branch, "draft": !ready])
         guard result.head?.sha == head, result.number != nil else { throw GitHubIssue.uncertain }
         return result
+    }
+
+    public enum MergeMethod: String, CaseIterable, Sendable { case squash, merge, rebase }
+    private struct Settings: Decodable { let allowSquashMerge: Bool?, allowMergeCommit: Bool?, allowRebaseMerge: Bool? }
+    private struct Merged: Decodable { let merged: Bool }
+    private struct Ready: Decodable {
+        struct Body: Decodable { let markPullRequestReadyForReview: Change }
+        struct Change: Decodable { let pullRequest: Pull }
+        struct Pull: Decodable { let isDraft: Bool }
+        let data: Body
+    }
+
+    /// The ways of merging that the repository allows. GitHub only tells people who may merge.
+    public func mergeMethods() async throws -> [MergeMethod] {
+        let settings: Settings = try await request(root)
+        return MergeMethod.allCases.filter {
+            switch $0 {
+            case .squash: return settings.allowSquashMerge ?? false
+            case .merge: return settings.allowMergeCommit ?? false
+            case .rebase: return settings.allowRebaseMerge ?? false
+            }
+        }
+    }
+
+    /// The pull request must still be the one the user has looked at.
+    private func unchanged(_ detail: GitHubDetail, draft: Bool, as account: String) async throws -> (item: GitHubItem, sha: String) {
+        guard detail.repository == repo, detail.item.section == .pulls else { throw GitHubIssue.invalid }
+        let item = try await current(detail.item)
+        guard let sha = item.head?.sha, Self.validSHA(sha), sha == detail.item.sha, item.base?.ref == detail.item.base?.ref,
+              item.state == "open", (item.draft == true) == draft else { throw GitHubIssue.stale }
+        guard try await login() == account else { throw GitHubIssue.auth }
+        return (item, sha)
+    }
+
+    /// GitHub itself refuses when a required check or review is missing. The branch stays.
+    public func merge(_ detail: GitHubDetail, method: MergeMethod, as account: String) async throws {
+        let (item, sha) = try await unchanged(detail, draft: false, as: account)
+        if item.mergeable == false { throw GitHubIssue.rejected }
+        let result: Merged = try await request("\(root)/\(item.path)/merge", payload: ["sha": sha, "merge_method": method.rawValue], method: "PUT")
+        guard result.merged else { throw GitHubIssue.uncertain }
+    }
+
+    public func markReady(_ detail: GitHubDetail, as account: String) async throws {
+        let (item, _) = try await unchanged(detail, draft: true, as: account)
+        guard let id = item.nodeId else { throw GitHubIssue.invalid }
+        let query = "mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){pullRequest{isDraft}}}"
+        let result: Ready = try await request("graphql", payload: ["query": query, "variables": ["id": id]])
+        guard !result.data.markPullRequestReadyForReview.pullRequest.isDraft else { throw GitHubIssue.uncertain }
+    }
+
+    /// Adds the ends of the logs of up to three failed checks. Checks of other services have none here.
+    public func withLogs(_ detail: GitHubDetail) async -> GitHubDetail {
+        var detail = detail
+        var parts: [String] = []
+        for check in detail.checks.filter({ $0.result == "failure" }).prefix(3) {
+            guard let data = try? await cli.request("\(root)/actions/jobs/\(check.id)/logs", nil) else { continue }
+            let lines = String(decoding: data.suffix(40000), as: UTF8.self).split(separator: "\n").suffix(120)
+                .map { $0.replacingOccurrences(of: #"^\d{4}-\d\d-\d\dT[\d:.]+Z "#, with: "", options: .regularExpression) }
+            parts.append("== \(check.name)\n" + String(lines.joined(separator: "\n").suffix(2700)))
+        }
+        detail.logs = parts.joined(separator: "\n\n")
+        return detail
     }
 }
 
@@ -281,7 +349,7 @@ extension GitHubClient {
               let source = try manager.store.worktree(id: tree.id), source.path == tree.path,
               source.projectId == tree.projectId, try manager.store.project(id: tree.projectId)?.kind == .git
         else { throw GitHubIssue.stale }
-        let prompt = try detail.prompt(repair: true, base: head)
+        let prompt = try await withLogs(detail).prompt(repair: true, base: head)
         try await validate(detail, tree: tree, head: head)
         try Task.checkCancellation()
         let child = try manager.createWorktree(name: "github-\(detail.item.section.rawValue)-\(detail.item.number ?? detail.item.id)",

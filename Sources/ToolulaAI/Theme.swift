@@ -42,6 +42,8 @@ enum PelorusTheme {
     static let amber = adaptive(0x8C5A10, 0xE0B46C)
     static let danger = adaptive(0xB23A32, 0xEE8A80)
     static let removedLine = danger
+    /// Merged pull requests, as on GitHub.
+    static let merged = adaptive(0x7647B8, 0xB99AF0)
     static var sendFill: Color { accent }
     static var sendForeground: Color { onAccent }
 

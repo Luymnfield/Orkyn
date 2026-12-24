@@ -133,6 +133,7 @@ struct RootView: View {
         .ignoresSafeArea(.container, edges: .top)
         .onAppear { workbench.reload(chat: chat) }
         .task { await workbench.observeAgents() }
+        .task { await WorkspaceGitStatus.shared.observe(workbench) }
         .onChange(of: app.section) { _, target in
             app.closeSettings()
             if target != .workspace { workbench.revealInspector = false }

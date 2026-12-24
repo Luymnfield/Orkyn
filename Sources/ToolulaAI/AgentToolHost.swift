@@ -138,7 +138,11 @@ final class AgentToolHost: ObservableObject {
     func tools(for session: UUID) -> [[String: Any]] {
         guard isShift(session) else { return tools() }
         if let database, (try? Positions(store: database).kind(session)) == .check { return Positions.tools(.check) }
-        return Positions.tools() + PositionStudio.tools() + tools().filter { Self.shiftTools.contains($0["name"] as? String ?? "") }
+        // Without a running position only the plain tools remain.
+        let position = database.flatMap { try? Positions(store: $0).working(session) }
+        let media = position?.makesMedia ?? false
+        return Positions.tools(publishes: position?.publishes ?? false, media: media)
+            + (media ? PositionStudio.tools() + tools().filter { Self.shiftTools.contains($0["name"] as? String ?? "") } : [])
     }
 
     /// Any doubt counts as a shift, which has fewer rights.
