@@ -632,7 +632,7 @@ struct ComputerControlPanel: View {
                 Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if !ok { Button("去允许") { open() }.controlSize(.small) } else { Text("已允许").font(.caption).foregroundStyle(PelorusTheme.live) }
+            if !ok { Button("去允许") { open() }.buttonStyle(.studioSoft).controlSize(.small) } else { Text("已允许").font(.caption).foregroundStyle(PelorusTheme.live) }
         }
     }
 }

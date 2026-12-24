@@ -188,10 +188,10 @@ struct WorkbenchInspector: View {
 
                 if wt.parentWorktreeId != nil {
                     HStack(spacing: 6) {
-                        Button("查看 Diff") {
+                        Button("查看改动") {
                             workbench.openInspector(.changes)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.studioSoft)
                         .controlSize(.mini)
 
                         Button("采纳合并") {
@@ -312,7 +312,7 @@ struct WorkbenchInspector: View {
             Button("打开总面板") {
                 workbench.showFleetBoard = true
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.studioSoft)
             .controlSize(.small)
         }
 
@@ -336,7 +336,7 @@ struct WorkbenchInspector: View {
                                 .tint(PelorusTheme.accent)
                                 .controlSize(.mini)
                             Button("拒绝") { fleet.resolveMailbox(msg, approve: false, chat: chat) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.studioSoft)
                                 .controlSize(.mini)
                         }
                     }
@@ -348,7 +348,7 @@ struct WorkbenchInspector: View {
         }
 
         VStack(alignment: .leading, spacing: 6) {
-            Text("并行 Workers (\(fleet.workers.count))")
+            Text("并行任务 (\(fleet.workers.count))")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             if fleet.workers.isEmpty {
@@ -367,12 +367,12 @@ struct WorkbenchInspector: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: "\(w.role) · \(w.runner.displayName)")
                                     .font(.caption.weight(.medium))
-                                Text(verbatim: "+\(w.additions) -\(w.deletions) · \(w.changedFileCount) files")
+                                Text(verbatim: "+\(w.additions) -\(w.deletions) · \(String(localized: "\(String(w.changedFileCount)) 个文件"))")
                                     .font(.caption2.monospaced())
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(verbatim: w.status.rawValue)
+                            Text(w.statusTitle)
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -458,7 +458,7 @@ struct WorkbenchInspector: View {
             Button("新建标签打开") {
                 workbench.openBrowserTab()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.studioSoft)
             .controlSize(.small)
         }
 
@@ -539,7 +539,7 @@ struct WorkbenchInspector: View {
                 Label("新建终端", systemImage: "plus")
                     .font(.caption)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.studioSoft)
             .controlSize(.small)
         }
 
@@ -567,7 +567,7 @@ struct WorkbenchInspector: View {
         // Header: Clean full-width title row + controls row so badges/interval never clip at 240pt
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("Orkyn model usage")
+                Text("模型用量")
                     .font(PelorusTheme.editorialFont(size: 15, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 4)
@@ -575,7 +575,7 @@ struct WorkbenchInspector: View {
                     Circle()
                         .fill(hasActiveLimit ? PelorusTheme.danger : (usageBridge.isScanning ? PelorusTheme.accent : PelorusTheme.live))
                         .frame(width: 6, height: 6)
-                    Text(hasActiveLimit ? "Rate Limited" : (usageBridge.isScanning ? "Scanning" : "Live"))
+                    Text(hasActiveLimit ? "已达限额" : (usageBridge.isScanning ? "正在扫描" : "最新"))
                         .font(.caption2.weight(.semibold))
                         .fixedSize()
                 }
@@ -587,7 +587,7 @@ struct WorkbenchInspector: View {
 
             HStack(spacing: 6) {
                 if let data {
-                    Text(verbatim: "\(ModelUsageBridge.formatRelative(epochMs: data.scannedAt)) · \(data.scanDurationMs)ms")
+                    Text(verbatim: "\(ModelUsageBridge.formatRelative(epochMs: data.scannedAt))")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -610,15 +610,15 @@ struct WorkbenchInspector: View {
                         .fixedSize()
                 }
                 .buttonStyle(.plain)
-                .help(Text("切换是否将 Cache Read / Cache Creation 计入总 Token"))
+                .help(Text("切换是否把缓存计入总 Token"))
 
                 Menu {
-                    ForEach([(0, "Manual"), (15, "15s"), (30, "30s"), (60, "60s"), (300, "5m")], id: \.0) { sec, label in
+                    ForEach([0, 15, 30, 60, 300], id: \.self) { sec in
                         Button {
                             usageBridge.setRefreshInterval(sec)
                         } label: {
                             HStack {
-                                Text(label)
+                                Text(verbatim: usageIntervalLabel(sec))
                                 if usageBridge.refreshIntervalSec == sec {
                                     Image(systemName: "checkmark")
                                 }
@@ -627,10 +627,8 @@ struct WorkbenchInspector: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(usageIntervalLabel(usageBridge.refreshIntervalSec))
+                        Text(verbatim: usageIntervalLabel(usageBridge.refreshIntervalSec))
                             .font(.caption2.monospacedDigit())
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 10))
                     }
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)
@@ -681,7 +679,7 @@ struct WorkbenchInspector: View {
                         .font(.caption.weight(.semibold))
                     Spacer()
                     if let resets = activeLimit.resetsAt {
-                        Text(verbatim: "Resets \(ModelUsageBridge.formatClock(epochMs: resets))")
+                        Text("\(ModelUsageBridge.formatClock(epochMs: resets)) 恢复")
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -702,14 +700,14 @@ struct WorkbenchInspector: View {
             let withCache = usageBridge.includeCacheInTotal
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 MetricCard(
-                    title: "Last 5h",
+                    title: "近 5 小时",
                     value: ModelUsageBridge.formatCompact(data.totals.last5h.tokens.total(includingCache: withCache)),
-                    subtitle: "\(data.totals.last5h.requests) req · \(data.totals.last5h.sessions) sess"
+                    subtitle: String(localized: "\(String(data.totals.last5h.requests)) 次请求\n\(String(data.totals.last5h.sessions)) 个会话")
                 )
                 MetricCard(
-                    title: "Today",
+                    title: "今天",
                     value: ModelUsageBridge.formatCompact(data.totals.today.tokens.total(includingCache: withCache)),
-                    subtitle: "\(data.totals.today.requests) req · \(data.totals.today.sessions) sess"
+                    subtitle: String(localized: "\(String(data.totals.today.requests)) 次请求\n\(String(data.totals.today.sessions)) 个会话")
                 )
             }
 
@@ -720,7 +718,7 @@ struct WorkbenchInspector: View {
                     Button {
                         usageBridge.activeSubTab = tab
                     } label: {
-                        Text(verbatim: tab.rawValue)
+                        Text(tab.title)
                             .font(.caption2.weight(active ? .semibold : .regular))
                             .foregroundStyle(active ? .primary : .secondary)
                             .frame(maxWidth: .infinity)
@@ -766,12 +764,12 @@ struct WorkbenchInspector: View {
                 MetricCard(
                     title: "统一内存",
                     value: "\(Int(sysInfo.usedGB.rounded())) GB",
-                    subtitle: "共 \(Int(sysInfo.totalGB.rounded())) GB"
+                    subtitle: String(localized: "共 \(String(Int(sysInfo.totalGB.rounded()))) GB")
                 )
                 MetricCard(
                     title: "常驻模型",
                     value: "\(broker.residents.count)",
-                    subtitle: models.online ? "引擎在线" : "引擎待机"
+                    subtitle: models.online ? String(localized: "引擎在线") : String(localized: "引擎待机")
                 )
             }
 
@@ -811,9 +809,8 @@ struct WorkbenchInspector: View {
 
     private func usageIntervalLabel(_ sec: Int) -> String {
         switch sec {
-        case 0: return "Manual"
-        case 300: return "5m"
-        default: return "\(sec)s"
+        case 0: return String(localized: "手动")
+        default: return Duration.seconds(sec).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
         }
     }
 
@@ -836,14 +833,14 @@ struct WorkbenchInspector: View {
         } else {
             // Sort strip
             HStack(spacing: 6) {
-                Text("Model")
+                Text("模型")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 ForEach([
-                    (ModelUsageBridge.ModelSortField.tokens5h, "5h"),
-                    (.tokensToday, "Today"),
-                    (.model, "A-Z")
+                    (ModelUsageBridge.ModelSortField.tokens5h, String(localized: "近 5 小时")),
+                    (.tokensToday, String(localized: "今天")),
+                    (.model, String(localized: "名称"))
                 ], id: \.0) { field, label in
                     let active = usageBridge.sortField == field
                     Button {
@@ -889,7 +886,7 @@ struct WorkbenchInspector: View {
                                 VStack(alignment: .trailing, spacing: 2) {
                                     Text(verbatim: ModelUsageBridge.formatCompact(entry.last5h.tokens.total(includingCache: withCache)))
                                         .font(.caption.monospacedDigit().weight(.medium))
-                                    Text(verbatim: "Today \(ModelUsageBridge.formatCompact(entry.today.tokens.total(includingCache: withCache)))")
+                                    Text("今天 \(ModelUsageBridge.formatCompact(entry.today.tokens.total(includingCache: withCache)))")
                                         .font(.caption2.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                 }
@@ -901,10 +898,10 @@ struct WorkbenchInspector: View {
                             Divider().hidden().overlay(PelorusTheme.border)
                             let t = entry.today.tokens
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
-                                tokenDetailRow("Input", t.input)
-                                tokenDetailRow("Output", t.output)
-                                tokenDetailRow("Cache Read", t.cacheRead)
-                                tokenDetailRow("Cache Create", t.cacheCreation)
+                                tokenDetailRow(String(localized: "输入"), t.input)
+                                tokenDetailRow(String(localized: "输出"), t.output)
+                                tokenDetailRow(String(localized: "读取缓存"), t.cacheRead)
+                                tokenDetailRow(String(localized: "写入缓存"), t.cacheCreation)
                             }
                         }
                     }
@@ -946,10 +943,10 @@ struct WorkbenchInspector: View {
                             .background(badge.color.opacity(0.12), in: Capsule())
                     }
                     HStack(spacing: 8) {
-                        Text(verbatim: "5h \(ModelUsageBridge.formatCompact(agent.last5h.tokens.total(includingCache: withCache)))")
-                        Text(verbatim: "Today \(ModelUsageBridge.formatCompact(agent.today.tokens.total(includingCache: withCache)))")
+                        Text("近 5 小时 \(ModelUsageBridge.formatCompact(agent.last5h.tokens.total(includingCache: withCache)))")
+                        Text("今天 \(ModelUsageBridge.formatCompact(agent.today.tokens.total(includingCache: withCache)))")
                         Spacer()
-                        Text(verbatim: "\(agent.totalSessionsSeen) sess")
+                        Text("\(String(agent.totalSessionsSeen)) 个会话")
                     }
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -968,11 +965,11 @@ struct WorkbenchInspector: View {
     }
 
     private func agentStatusBadge(_ agent: AgentSourceSummary) -> (text: String, color: Color) {
-        if agent.activeRateLimit != nil { return ("Rate Limited", PelorusTheme.danger) }
-        if !agent.available { return ("Not found", .secondary) }
-        if agent.activeSessions > 0 || agent.last5h.requests > 0 { return ("Active", PelorusTheme.live) }
-        if agent.today.requests > 0 { return ("Today", PelorusTheme.accentText) }
-        return ("Idle", .secondary)
+        if agent.activeRateLimit != nil { return (String(localized: "已达限额"), PelorusTheme.danger) }
+        if !agent.available { return (String(localized: "未安装"), .secondary) }
+        if agent.activeSessions > 0 || agent.last5h.requests > 0 { return (String(localized: "进行中"), PelorusTheme.live) }
+        if agent.today.requests > 0 { return (String(localized: "今天用过"), PelorusTheme.accentText) }
+        return (String(localized: "空闲"), .secondary)
     }
 
     @ViewBuilder
@@ -980,7 +977,7 @@ struct WorkbenchInspector: View {
         // Quota Readings
         if !data.quotaReadings.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Quota Readings")
+                Text("已用额度")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 ForEach(data.quotaReadings) { q in
@@ -1002,7 +999,7 @@ struct WorkbenchInspector: View {
                         }
                         .frame(height: 4)
                         if let resets = q.resetsAt {
-                            Text(verbatim: "Resets \(ModelUsageBridge.formatClock(epochMs: resets))")
+                            Text("\(ModelUsageBridge.formatClock(epochMs: resets)) 恢复")
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
                         }
@@ -1016,17 +1013,17 @@ struct WorkbenchInspector: View {
         // Orkyn Session Stats
         if let stats = data.runtimeStats {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Orkyn Session Stats")
+                Text("Orkyn 累计")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 HStack {
-                    Text("Agents Spawned").font(.caption2).foregroundStyle(.secondary)
+                    Text("启动智能体次数").font(.caption2).foregroundStyle(.secondary)
                     Spacer()
                     Text(verbatim: ModelUsageBridge.formatExact(stats.totalAgentsSpawned))
                         .font(.caption2.monospacedDigit().weight(.medium))
                 }
                 HStack {
-                    Text("Agent Runtime").font(.caption2).foregroundStyle(.secondary)
+                    Text("智能体运行时间").font(.caption2).foregroundStyle(.secondary)
                     Spacer()
                     Text(verbatim: ModelUsageBridge.formatDurationMs(stats.totalAgentTimeMs))
                         .font(.caption2.monospacedDigit().weight(.medium))
@@ -1038,7 +1035,7 @@ struct WorkbenchInspector: View {
 
         // Official Usage Links
         VStack(alignment: .leading, spacing: 6) {
-            Text("Official Usage Pages")
+            Text("官方用量页面")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             FlowUsageLinksRow()
@@ -1056,10 +1053,10 @@ struct WorkbenchInspector: View {
                 Image(systemName: "puzzlepiece.extension")
                     .font(.caption)
                     .foregroundStyle(PelorusTheme.accentText)
-                Text("Orkyn Plugin · model-usage")
+                Text("用量统计插件")
                     .font(.caption.weight(.semibold))
                 Spacer()
-                Text(usageBridge.usingPluginWorker ? "Worker" : (usageBridge.installedPlugin == nil ? "Built-in" : "Paused"))
+                Text(usageBridge.usingPluginWorker ? "运行中" : (usageBridge.installedPlugin == nil ? "内置" : "已停用"))
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(usageBridge.usingPluginWorker ? PelorusTheme.live : .secondary)
                     .padding(.horizontal, 6)
@@ -1068,20 +1065,20 @@ struct WorkbenchInspector: View {
             }
 
             if let plugin = usageBridge.installedPlugin {
-                Text(verbatim: "v\(plugin.manifest.version) · \(usageBridge.hasNodeRuntime ? "Node Worker Ready" : "Native Fallback")")
+                Text(verbatim: "v\(plugin.manifest.version)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     Button(plugin.enabled ? "停用插件" : "启用插件") {
                         usageBridge.togglePluginEnabled()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.studioSoft)
                     .controlSize(.mini)
 
                     Button("移除") {
                         usageBridge.removeInstalledPlugin()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.studioSoft)
                     .controlSize(.mini)
                 }
             } else {
@@ -1098,14 +1095,14 @@ struct WorkbenchInspector: View {
     private func runtimeSection(_ wt: WorktreeRecord) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("本地守护进程 (Daemon)")
+                Text("后台服务")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Circle()
                     .fill(daemon.isRunning ? PelorusTheme.live : .secondary)
                     .frame(width: 6, height: 6)
-                Text(daemon.isRunning ? "Live" : "Offline")
+                Text(daemon.isRunning ? "运行中" : "未运行")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -1113,25 +1110,25 @@ struct WorkbenchInspector: View {
                 if let desc = daemon.descriptor {
                     Text(verbatim: desc.baseURLString)
                         .font(.caption.monospaced().weight(.medium))
-                    Text(verbatim: "SSE clients: \(daemon.sseClientCount) · Events: \(daemon.recentEvents.count)")
+                    Text("\(String(daemon.sseClientCount)) 个连接 · \(String(daemon.recentEvents.count)) 条事件")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("HTTP/SSE 服务未运行")
+                    Text("启动后，其他程序才能连接 Orkyn。")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 HStack(spacing: 6) {
                     if daemon.isRunning {
                         Button("复制地址") { daemon.copyEndpointURL() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.studioSoft)
                             .controlSize(.mini)
                         Button("停止") { daemon.stop() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.studioSoft)
                             .controlSize(.mini)
                     } else {
                         Button("启动") { daemon.startIfNeeded() }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.studioSoft)
                             .controlSize(.mini)
                     }
                 }
@@ -1153,7 +1150,7 @@ struct WorkbenchInspector: View {
                         Circle().fill(term.running ? PelorusTheme.live : .secondary).frame(width: 6, height: 6)
                         Text(verbatim: term.title).font(.caption.monospaced())
                         Spacer()
-                        Text(verbatim: "pid \(term.pid)").font(.caption2).foregroundStyle(.tertiary)
+                        Text(term.running ? "运行中" : "已结束").font(.caption2).foregroundStyle(.tertiary)
                     }
                     .padding(8)
                     .pelorusCard(elevated: true, cornerRadius: 10)
@@ -1270,7 +1267,7 @@ private struct MetricCard: View {
             Text(verbatim: subtitle)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(2, reservesSpace: subtitle.contains("\n"))
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

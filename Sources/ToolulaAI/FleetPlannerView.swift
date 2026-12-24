@@ -83,11 +83,11 @@ struct FleetPlannerView: View {
                         Button { generate(parent.id) } label: {
                             Label(draft == nil ? "生成计划" : "重新规划", systemImage: "list.bullet.indent")
                         }
-                        .buttonStyle(.bordered).disabled(goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || fleet.dispatching)
+                        .buttonStyle(.studioSoft).disabled(goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || fleet.dispatching)
                     }
                 }
                 if let draft, generation == nil {
-                    Divider()
+                    PaneLine()
                     HStack {
                         Text(verbatim: draft.proposal.title).font(.headline)
                         Spacer()
@@ -297,7 +297,7 @@ private struct FleetHandoffLog: View {
 
     var body: some View {
         if let latest = items.first {
-            Divider()
+            PaneLine()
             DisclosureGroup(isExpanded: $expanded) {
                 ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 4) {

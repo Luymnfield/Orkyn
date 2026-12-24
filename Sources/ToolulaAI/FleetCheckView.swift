@@ -116,7 +116,7 @@ struct FleetCheckRow: View {
                     ScrollView { Text(verbatim: check.log).monospaced().frame(maxWidth: .infinity, alignment: .leading) }
                         .frame(maxHeight: 140)
                 }
-                if let retry, !busy { Button("重新检查", action: retry).controlSize(.small) }
+                if let retry, !busy { Button("重新检查", action: retry).buttonStyle(.studioSoft).controlSize(.small) }
             }
             .font(.caption).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8)
             .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))

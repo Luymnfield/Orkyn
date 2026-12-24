@@ -22,10 +22,14 @@ struct EmbeddedBrowserView: View {
     @State private var annotations: [BrowserAnnotation] = []
     @State private var snapshotLines: [String] = []
 
+    #if TOOLULA_SELFTEST
+    static let testNotes = Notification.Name("EmbeddedBrowserView.testNotes")
+    #endif
+
     var body: some View {
         VStack(spacing: 0) {
             toolbar
-            Divider()
+            PaneLine()
             GeometryReader { proxy in
                 let compact = proxy.size.width < 630
                 let columns = compact ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
@@ -33,7 +37,7 @@ struct EmbeddedBrowserView: View {
                     EmbeddedWebViewRepresentable(webView: controller.webView)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if design.active || showSnapshot || showAnnotations {
-                        Divider()
+                        PaneLine()
                         Group {
                             if design.active {
                                 DesignPanel(inspector: design) { agent, draft in
@@ -52,6 +56,7 @@ struct EmbeddedBrowserView: View {
             else if showSnapshot { captureSnapshot() }
         }
         #if TOOLULA_SELFTEST
+        .onReceive(NotificationCenter.default.publisher(for: Self.testNotes)) { _ in showAnnotations = true }
         .task {
             guard SelfTest.isActive, CommandLine.arguments.contains("--design-test") else { return }
             for _ in 0..<40 {
@@ -111,7 +116,7 @@ struct EmbeddedBrowserView: View {
             .accessibilityLabel(Text("刷新网页"))
 
             TextField("输入网址…", text: $urlInput)
-                .textFieldStyle(.roundedBorder)
+                .softField()
                 .font(.caption)
                 .onSubmit { controller.navigate(to: urlInput) }
 
@@ -228,11 +233,11 @@ struct EmbeddedBrowserView: View {
             }
             HStack(spacing: 6) {
                 TextField("记下页面问题或修改意见…", text: $newNote)
-                    .textFieldStyle(.roundedBorder)
+                    .softField()
                     .font(.caption)
                     .onSubmit(saveAnnotation)
                 Button("添加", action: saveAnnotation)
-                    .controlSize(.small)
+                    .buttonStyle(.studioSoft).controlSize(.small)
                     .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }

@@ -120,6 +120,23 @@ extension ButtonStyle where Self == StudioSoftButtonStyle {
     static var studioSoft: StudioSoftButtonStyle { StudioSoftButtonStyle() }
 }
 
+/// A calm one-line input instead of the system bezel. The border shows where the keyboard is.
+private struct SoftField: ViewModifier {
+    @FocusState private var focused: Bool
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content.textFieldStyle(.plain).focused($focused)
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(enabled ? PelorusTheme.surface : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(focused ? PelorusTheme.accent : PelorusTheme.border))
+    }
+}
+
+extension View {
+    func softField() -> some View { modifier(SoftField()) }
+}
+
 /// Label on the left, small switch on the right.
 struct StudioToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {

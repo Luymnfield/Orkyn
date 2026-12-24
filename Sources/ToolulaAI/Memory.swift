@@ -88,7 +88,7 @@ struct MemoryView: View {
                     Image(systemName: "text.badge.checkmark").foregroundStyle(PelorusTheme.accentText).frame(width: 18)
                     Text("记住的内容（\(memory.items.count) 条）").font(TypeScale.section).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    if !memory.items.isEmpty { Button("全部清空…", role: .destructive) { confirmClear = true }.controlSize(.small) }
+                    if !memory.items.isEmpty { Button("全部清空…", role: .destructive) { confirmClear = true }.buttonStyle(.studioSoft).controlSize(.small) }
                 }
                 HStack(spacing: 8) {
                     TextField("手动添加，例如：我住在德国，常用 Lightroom 修图", text: $newText)

@@ -48,6 +48,11 @@ struct PreferenceGroup<Content: View>: View {
     }
 }
 
+/// The same light line between two panes, in the direction the stack needs.
+struct PaneLine: View {
+    var body: some View { Divider().hidden().overlay(PelorusTheme.border) }
+}
+
 struct FineRule: View {
     var body: some View { PelorusTheme.border.frame(height: 1).accessibilityHidden(true) }
 }

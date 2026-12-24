@@ -203,7 +203,7 @@ struct GitChangesView: View {
             let empty = message.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             HStack(alignment: .top, spacing: 6) {
                 TextField(state.merging ? "提交说明（可留空）" : "提交说明", text: message, axis: .vertical)
-                    .lineLimit(1...8).textFieldStyle(.roundedBorder)
+                    .lineLimit(1...8).softField()
                 Button { write(state) } label: {
                     if writing { ProgressView().controlSize(.mini).frame(width: 16, height: 16) }
                     else { Image(systemName: "sparkles").frame(width: 16, height: 16) }

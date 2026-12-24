@@ -60,10 +60,10 @@ struct PluginMarketView: View {
                     Image(systemName: "arrow.clockwise")
                 }.accessibilityLabel(Text("刷新目录")).help("刷新目录").disabled(busy)
             }.padding()
-            Divider()
+            PaneLine()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    TextField("搜索名称、类别或 ID", text: $query).textFieldStyle(.roundedBorder).padding(12)
+                    TextField("搜索名称、类别或 ID", text: $query).softField().padding(12)
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 3) {
@@ -77,7 +77,7 @@ struct PluginMarketView: View {
                         }
                     }
                 }.frame(width: 255).background(PelorusTheme.sidebar)
-                Divider()
+                PaneLine()
                 if let id = selection, ids.contains(id) {
                     ScrollView { detail(id).padding(24).frame(maxWidth: .infinity, alignment: .leading) }
                         .id(id).frame(maxWidth: .infinity)
@@ -86,7 +86,7 @@ struct PluginMarketView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            Divider()
+            PaneLine()
             HStack {
                 if busy { ProgressView().controlSize(.small) }
                 if let error {
@@ -179,7 +179,7 @@ struct PluginMarketView: View {
                 }
             }
             if let item {
-                Divider()
+                PaneLine()
                 HStack {
                     Text("已安装 \(item.manifest.version)").font(.headline)
                     Spacer()

@@ -62,6 +62,36 @@ enum ConversationSelfTest {
         window.orderOut(nil)
     }
 
+    /// Tool rows of several agents, the browser panel and the side pages, without a model.
+    static func polish(out: URL) async {
+        guard let (db, tree) = open() else { return }
+        let workbench = WorkbenchState.shared
+        var session = AgentSession(worktreeId: tree.id, provider: .claude)
+        session.entries = [AgentEntry(.user, "Skip damaged photos during import."),
+                           AgentEntry(.tool, "Read", detail: tree.path + "/Sources/Importer.swift", succeeded: true),
+                           AgentEntry(.tool, "Grep", detail: "func importPhotos", succeeded: true),
+                           AgentEntry(.tool, "Diff", detail: "#1  UPDATE  \"Sources/Importer.swift\"", succeeded: true),
+                           AgentEntry(.tool, "/bin/zsh -lc 'swift test --filter ImporterTests'", detail: "ok", succeeded: false),
+                           AgentEntry(.tool, "TodoWrite", succeeded: true),
+                           AgentEntry(.tool, "Orkyn · computer", succeeded: true),
+                           AgentEntry(.tool, "mcp__linear__get_issue", detail: "ABC-1", succeeded: true),
+                           AgentEntry(.assistant, "Damaged photos are now skipped and listed in a report.")]
+        try? db.saveAgentSession(session)
+        workbench.openAgent(.claude, id: session.id)
+        workbench.showInspector = true
+        for tab in [WorkbenchState.InspectorTab.usage, .runtime, .fleet] {
+            workbench.openInspector(tab)
+            try? await Task.sleep(for: .seconds(1.5))
+            OrchestrationSelfTest.shoot(out, tab == .usage ? "usage" : tab == .runtime ? "runtime" : "fleet")
+        }
+        workbench.showInspector = false
+        workbench.openBrowserTab(url: "about:blank")
+        try? await Task.sleep(for: .seconds(1))
+        NotificationCenter.default.post(name: EmbeddedBrowserView.testNotes, object: nil)
+        try? await Task.sleep(for: .seconds(1))
+        OrchestrationSelfTest.shoot(out, "browser")
+    }
+
     /// One real conversation with Claude Code on its cheapest model.
     static func run(out: URL) async {
         guard let (db, tree) = open() else { return }

@@ -236,7 +236,7 @@ struct ShortcutRow: View {
             case .fixed?: Text("\(asked?.text ?? "") 是固定用途的组合，请换一个。")
             case .used(let other)?:
                 Text("\(asked?.text ?? "") 已用于“\(other.title)”。")
-                Button("改用到这里") { if let asked { give(asked.text) } }.controlSize(.small)
+                Button("改用到这里") { if let asked { give(asked.text) } }.buttonStyle(.studioSoft).controlSize(.small)
             case nil: Text("按 Esc 取消，按 ⌫ 去掉快捷键。")
             }
         }.fixedSize(horizontal: false, vertical: true)

@@ -311,7 +311,7 @@ struct MemoryUsageView: View {
                     Spacer()
                     Text("约 \(Int(r.gb.rounded())) GB").monospacedDigit().foregroundStyle(.secondary)
                     Button("释放") { Task { await broker.evict(r.tenant); await broker.refresh() } }
-                        .controlSize(.small).disabled(r.busy)
+                        .buttonStyle(.studioSoft).controlSize(.small).disabled(r.busy)
                         .accessibilityLabel(Text("释放 \(r.name)"))
                 }
             }

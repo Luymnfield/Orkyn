@@ -151,7 +151,7 @@ struct VideoView: View {
                                 let p = NSOpenPanel(); p.allowedContentTypes = [.image]
                                 if p.runModal() == .OK { store.firstFrame = p.url }
                             }.controlSize(.small)
-                            if store.firstFrame != nil { Button("清除") { store.firstFrame = nil }.controlSize(.small) }
+                            if store.firstFrame != nil { Button("清除") { store.firstFrame = nil }.buttonStyle(.studioSoft).controlSize(.small) }
                         }
                     }
                 }
@@ -233,7 +233,7 @@ struct VideoView: View {
             if !ComfyEngine.installed {
                 HStack {
                     Text("还没有视频引擎。设置向导可以一键安装（不需要另外装 ComfyUI）。").font(.caption).foregroundStyle(PelorusTheme.amber)
-                    Button("打开设置向导") { SetupWizardState.shared.show = true }.controlSize(.small)
+                    Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.studioSoft).controlSize(.small)
                 }
             }
             if let m = engine.message { Text(m).font(.caption).foregroundStyle(PelorusTheme.amber) }

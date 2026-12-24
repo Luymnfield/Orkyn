@@ -258,36 +258,36 @@ struct BotsBoardView: View {
             Spacer(minLength: 8)
 
             Button("GitHub 触发") { showGitHub = true }
-                .buttonStyle(.bordered)
+                .buttonStyle(.studioSoft)
                 .controlSize(.mini)
             Button("消息触发") { showChat = true }.help(Text("Slack、Discord 与 Linear"))
-                .buttonStyle(.bordered)
+                .buttonStyle(.studioSoft)
                 .controlSize(.mini)
 
             if daemon.isRunning {
                 Button("复制端点") {
                     daemon.copyEndpointURL()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.studioSoft)
                 .controlSize(.mini)
 
                 Button("发送测试事件") {
                     let binding = bots.selectedBot?.connectors.first { $0.enabled && !$0.isOutbound }
                     daemon.sendTestConnectorEvent(kind: binding?.kind ?? .webhook, target: binding?.target ?? "", summary: "Test trigger from Bots board")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.studioSoft)
                 .controlSize(.mini)
 
                 Button("停止") {
                     daemon.stop()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.studioSoft)
                 .controlSize(.mini)
             } else {
                 Button("启动网关") {
                     daemon.startIfNeeded()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.studioSoft)
                 .controlSize(.mini)
             }
         }
@@ -590,7 +590,7 @@ private struct BotCard: View {
             if let member, member.local {
                 HStack(spacing: 6) {
                     Button(member.species == .octopus ? "额度与日志" : "整理相册", action: onOpenPod)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.studioSoft)
                         .foregroundStyle(PelorusTheme.accentText)
                         .controlSize(.small)
                     Spacer()
@@ -606,24 +606,24 @@ private struct BotCard: View {
             } else {
             HStack(spacing: 6) {
                 Button("立即运行", action: onRunNow)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.studioSoft)
                     .foregroundStyle(PelorusTheme.accentText)
                     .controlSize(.small)
 
                 if bot.runner.executableName != nil && bot.projectId != nil {
                     Button("后台运行", action: onBackground)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.studioSoft)
                         .controlSize(.small)
                         .disabled(!bot.enabled)
                         .help("退出 Orkyn 后仍会继续执行")
                 } else {
                     Button("心跳", action: onHeartbeat)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.studioSoft)
                         .controlSize(.small)
                 }
 
                 Button("记忆", action: onViewJournal)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.studioSoft)
                     .controlSize(.small)
 
                 Spacer()
@@ -737,15 +737,15 @@ private struct BotRunRow: View {
 
             HStack(spacing: 8) {
                 if hasReport {
-                    Button("委派汇总", action: onReport).controlSize(.small)
+                    Button("委派汇总", action: onReport).buttonStyle(.studioSoft).controlSize(.small)
                 }
                 if isBackground && (run.status == .queued || run.status == .running) {
-                    Button("取消任务", role: .destructive, action: onCancel).controlSize(.small)
+                    Button("取消任务", role: .destructive, action: onCancel).buttonStyle(.studioSoft).controlSize(.small)
                 } else if isBackground && link?.superseded != true && (run.status == .failed || run.status == .cancelled) {
-                    Button("重试", action: onRetry).controlSize(.small).disabled(!canStart)
+                    Button("重试", action: onRetry).buttonStyle(.studioSoft).controlSize(.small).disabled(!canStart)
                 } else if run.status == .queued {
                     if supportsBackground {
-                        Button("后台运行", action: onBackground).controlSize(.small).disabled(!canStart)
+                        Button("后台运行", action: onBackground).buttonStyle(.studioSoft).controlSize(.small).disabled(!canStart)
                     }
                     if link == nil {
                         Button("立即运行", action: onStart)
@@ -756,7 +756,7 @@ private struct BotRunRow: View {
                 }
                 if run.worktreeId != nil {
                     Button("打开工作区", action: onOpenWorkspace)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.studioSoft)
                         .controlSize(.mini)
                     if run.changedFileCount > 0 && run.status == .completed {
                         Button("采纳合并", action: onAdopt)
@@ -875,7 +875,7 @@ private struct BotEditorSheet: View {
                 TextField(connectorKind == .slack || connectorKind == .discord ? "频道 ID 或 Webhook URL"
                           : connectorKind == .github ? "owner/name 或 Webhook URL" : "频道 / 仓库或 Webhook URL",
                           text: $connectorTarget)
-                    .textFieldStyle(.roundedBorder)
+                    .softField()
             }
 
             HStack {

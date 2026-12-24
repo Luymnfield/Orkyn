@@ -667,7 +667,7 @@ struct ImageView: View {
                     HStack {
                         Text("还没有图片引擎（ComfyUI）。设置向导可以一键安装。").font(.caption).foregroundStyle(PelorusTheme.amber)
                         Spacer()
-                        Button("打开设置向导") { SetupWizardState.shared.show = true }.controlSize(.small)
+                        Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.studioSoft).controlSize(.small)
                     }
                 }
             }
@@ -798,13 +798,13 @@ struct ImageModelPicker: View {
                     Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(PelorusTheme.live)
                 } else if let job = im.downloading[s.id], !job.done && !job.failed {
                     DownloadMini(job: job)
-                    Button("取消") { im.cancel(s) }.controlSize(.mini)
+                    Button("取消") { im.cancel(s) }.buttonStyle(.studioSoft).controlSize(.mini)
                 } else {
                     if im.missingGB(s) < s.downloadGB - 0.05 {
                         Text("还需下载 \(String(format: "%.1f", im.missingGB(s))) GB").font(.caption).foregroundStyle(.secondary)
                     }
                     Button((im.downloading[s.id]?.failed == true ? "继续下载" : "下载").locKey) { im.download(s) }
-                        .controlSize(.small)
+                        .buttonStyle(.studioSoft).controlSize(.small)
                         .disabled(im.fit(s) == .unsupported || VideoModels.downloadRoot == nil)
                 }
                 if let job = im.downloading[s.id], job.failed { Text(job.state).font(.caption2).foregroundStyle(PelorusTheme.amber).lineLimit(2) }

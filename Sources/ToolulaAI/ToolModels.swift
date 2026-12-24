@@ -232,7 +232,7 @@ struct CloudImagePicker: View {
             if list.isEmpty {
                 Text("连接 OpenAI、SiliconFlow 等有图片模型的服务商并获取模型列表后，可以在这里选用。")
                     .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
-                Button("管理云端 API") { AppDelegate.current?.app?.openSettings(.cloud) }.controlSize(.small)
+                Button("管理云端 API") { AppDelegate.current?.app?.openSettings(.cloud) }.buttonStyle(.studioSoft).controlSize(.small)
             }
             ForEach(list) { model in
                 let on = images.selectedId == model.id

@@ -22,7 +22,7 @@ struct SidebarSearch: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                TextField("搜索会话", text: $query).textFieldStyle(.roundedBorder).focused($focused)
+                TextField("搜索会话", text: $query).softField().focused($focused)
                 Button { open = false } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain).accessibilityLabel(Text("关闭搜索"))
             }

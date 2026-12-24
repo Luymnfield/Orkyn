@@ -52,7 +52,7 @@ struct InspectorView: View {
                     ProgressView().controlSize(.small)
                     Text(store.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
-                    Button("停止") { store.cancel() }.controlSize(.small)
+                    Button("停止") { store.cancel() }.buttonStyle(.studioSoft).controlSize(.small)
                 }
                 .frame(height: 30)
             } else {
@@ -112,7 +112,7 @@ struct InspectorView: View {
                         HStack(alignment: .top) {
                             Text(store.tasteSummary).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             Spacer()
-                            Button("清空") { store.resetTaste() }.controlSize(.mini)
+                            Button("清空") { store.resetTaste() }.buttonStyle(.studioSoft).controlSize(.mini)
                         }
                     }
                 }
@@ -221,7 +221,7 @@ struct StylePicker: View {
                     HStack {
                         Text("写下你想要的效果，越具体越好").font(.caption2).foregroundStyle(.secondary)
                         Spacer()
-                        Button("存为常用") { store.saveCustomStyle(); group = Self.mine }.controlSize(.small)
+                        Button("存为常用") { store.saveCustomStyle(); group = Self.mine }.buttonStyle(.studioSoft).controlSize(.small)
                             .disabled(!isCustom)
                     }
                     ReferenceBox()
@@ -274,7 +274,7 @@ struct ReferenceBox: View {
                         if p.runModal() == .OK { store.setReference(p.url) }
                     }.controlSize(.small)
                     if store.referenceURL != nil {
-                        Button("清除") { store.setReference(nil) }.controlSize(.small)
+                        Button("清除") { store.setReference(nil) }.buttonStyle(.studioSoft).controlSize(.small)
                     }
                 }
             }
@@ -373,7 +373,7 @@ struct ItemPanels: View {
                 Spacer()
                 Button("重置") { item.resetAll() }
             }
-            .controlSize(.small)
+            .buttonStyle(.studioSoft).controlSize(.small)
 
             StepCard(title: "构图", icon: "level") {
                 Button {
@@ -595,7 +595,7 @@ struct PlanCard: View {
                 .controlSize(.small)
                 Text("也可以直接在下面的滑块里继续微调。").font(.caption2).foregroundStyle(.tertiary)
             } else {
-                Button("用这个方案预览") { store.applyPlan(plan, to: item) }.controlSize(.small).disabled(!plan.complete)
+                Button("用这个方案预览") { store.applyPlan(plan, to: item) }.buttonStyle(.studioSoft).controlSize(.small).disabled(!plan.complete)
             }
         }
         .padding(12)
@@ -730,7 +730,7 @@ struct LocalPanel: View {
                     if MaskKind.lightroomOnly.contains(l.area) {
                         Text("只在发送到 Lightroom 后生效（由 Lightroom 的 AI 风景蒙版做），Orkyn 的预览里看不到").font(.caption2).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
                         Button("下载语义分割模型（85 MB），Orkyn 里也能用") { store.downloadSegmenter() }
-                            .controlSize(.small).disabled(store.working)
+                            .buttonStyle(.studioSoft).controlSize(.small).disabled(store.working)
                     }
                 }
                 Spacer()
