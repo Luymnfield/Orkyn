@@ -73,7 +73,7 @@ struct UsageHistoryPage: View {
         let readings = (usage.snapshot?.quotaReadings ?? []).filter { ($0.resetsAt ?? .max) > now }
         if !readings.isEmpty {
             PreferenceGroup("订阅额度", "drop") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
                     ForEach(readings) { reading in
                         let level = min(1, max(0, reading.usedPercent / 100))
                         VStack(alignment: .leading, spacing: 4) {
@@ -81,7 +81,7 @@ struct UsageHistoryPage: View {
                                 Text(verbatim: reading.label.replacingOccurrences(of: "Weekly", with: String(localized: "每周"))
                                     .replacingOccurrences(of: "5h", with: String(localized: "5 小时"))).font(.callout)
                                 Spacer(minLength: 6)
-                                Text(verbatim: "\(Int(reading.usedPercent.rounded()))%").font(.title3.monospacedDigit().weight(.semibold))
+                                Text("已用 \("\(Int(reading.usedPercent.rounded()))%")").font(.title3.monospacedDigit().weight(.semibold))
                             }
                             Spacer(minLength: 0)
                             if let resets = reading.resetsAt {
@@ -104,7 +104,8 @@ struct UsageHistoryPage: View {
     private var today: Date { Calendar.current.startOfDay(for: Date()) }
     private var first: Date { Calendar.current.date(byAdding: .day, value: 1 - days, to: today) ?? today }
     private func count(_ cell: UsageCell) -> Int { cell.tokens.total(includingCache: usage.includeCacheInTotal) }
-    private func short(_ value: Int) -> String { ModelUsageBridge.formatCompact(value) }
+    /// 3012万, 30.1 Mio. or 30.1M, as the language of the app writes it.
+    private func short(_ value: Int) -> String { value.formatted(.number.notation(.compactName).precision(.significantDigits(1...3))) }
 
     private struct Bar: Identifiable { let day: Date, maker: UsageMaker, tokens: Int; var id: String { "\(day.timeIntervalSince1970)\(maker.rawValue)" } }
 
@@ -129,6 +130,8 @@ struct UsageHistoryPage: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(verbatim: short(named.map(\.tokens).reduce(0, +))).font(.system(size: 28, weight: .semibold)).monospacedDigit()
                 Text(verbatim: "Token").foregroundStyle(PelorusTheme.subtle)
+                Image(systemName: "questionmark.circle").foregroundStyle(PelorusTheme.tertiary)
+                    .help(Text("Token 是模型计算文字量的单位。一个汉字大约是一个 Token，一个英文单词通常是一到两个。"))
                 Spacer(minLength: 12)
                 if let pointed { Text(pointed, format: .dateTime.weekday(.wide).month().day()).foregroundStyle(PelorusTheme.subtle) }
                 else { Text("\(String(cells.map(\.answers).reduce(0, +))) 次回答").foregroundStyle(PelorusTheme.subtle) }
@@ -164,7 +167,7 @@ struct UsageHistoryPage: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(PelorusTheme.border)
-                AxisValueLabel { if let number = value.as(Int.self) { Text(verbatim: Self.tick(number)).foregroundStyle(PelorusTheme.subtle) } }
+                AxisValueLabel { if let number = value.as(Int.self) { Text(verbatim: short(number)).foregroundStyle(PelorusTheme.subtle) } }
             }
         }
         .chartOverlay { proxy in
@@ -238,9 +241,6 @@ struct UsageHistoryPage: View {
     static func percent(_ part: Int, of sum: Int) -> String {
         let value = Double(part) / Double(sum) * 100
         return value > 0 && value < 1 ? "<1%" : "\(Int(value.rounded()))%"
-    }
-    static func tick(_ number: Int) -> String {
-        number == 0 ? "0" : number.formatted(.number.notation(.compactName).locale(Locale(identifier: "en_US")))
     }
     /// The hour within a day, with the day otherwise.
     static func moment(_ epoch: Int64) -> String {

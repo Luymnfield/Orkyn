@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         AppUpdates.shared.start()
+        AgentUpdates.shared.start()
         // Left behind if the app was killed before a warmed-up conversation was used.
         try? CoreBridge.shared.database?.discardPreparedAgentSessions()
         // 后台常驻: 主窗口关掉后隐藏 Dock 图标, 留在菜单栏

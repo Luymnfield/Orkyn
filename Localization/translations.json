@@ -8971,6 +8971,162 @@
   "Where it went",
   "Wofür"
  ],
+ "你的智能体": [
+  "Your agents",
+  "Deine Agenten"
+ ],
+ "正在检查新版本…": [
+  "Looking for new versions…",
+  "Neue Versionen werden gesucht…"
+ ],
+ "还没有检查新版本。": [
+  "Not checked for new versions yet.",
+  "Noch nicht nach neuen Versionen gesucht."
+ ],
+ "都是最新的。": [
+  "Everything is up to date.",
+  "Alles ist aktuell."
+ ],
+ "先装一个。推荐 Claude Code 或 Codex。": [
+  "Install one first. Claude Code or Codex are good choices.",
+  "Installiere zuerst einen. Claude Code oder Codex sind eine gute Wahl."
+ ],
+ "没能检查新版本。请检查网络后再试。": [
+  "New versions could not be checked. Check the network and try again.",
+  "Neue Versionen ließen sich nicht prüfen. Bitte Netzwerk prüfen und erneut versuchen."
+ ],
+ "%@ 个有新版本。": [
+  "New versions: %@",
+  "Neue Versionen: %@"
+ ],
+ "全部更新": [
+  "Update all",
+  "Alle aktualisieren"
+ ],
+ "添加智能体（%@）": [
+  "Add agents (%@)",
+  "Agenten hinzufügen (%@)"
+ ],
+ "自动更新智能体": [
+  "Update agents automatically",
+  "Agenten automatisch aktualisieren"
+ ],
+ "每天检查一次，等智能体没有在使用时再更新。用 npm 安装的，如果新版本打不开，会恢复原来的版本。": [
+  "Checks once a day and updates while an agent is not in use. If a new version installed with npm does not start, the old one comes back.",
+  "Prüft einmal am Tag und aktualisiert, wenn ein Agent nicht benutzt wird. Startet eine mit npm installierte neue Version nicht, kommt die alte zurück."
+ ],
+ "版本 %@": [
+  "Version %@",
+  "Version %@"
+ ],
+ "它正在使用中。用完后会自动更新，你不用等。": [
+  "It is in use. The update follows by itself afterwards.",
+  "Er wird gerade benutzt. Die Aktualisierung folgt danach von selbst."
+ ],
+ "现在就更新": [
+  "Update now",
+  "Jetzt aktualisieren"
+ ],
+ "正在进行的任务可能会中断。": [
+  "Running tasks may be interrupted.",
+  "Laufende Aufgaben können abbrechen."
+ ],
+ "正在更新…": [
+  "Updating…",
+  "Wird aktualisiert…"
+ ],
+ "正在安装…": [
+  "Installing…",
+  "Wird installiert…"
+ ],
+ "等它用完": [
+  "Waiting",
+  "Wartet"
+ ],
+ "它会自己查找并安装新版本。": [
+  "It finds and installs new versions itself.",
+  "Er sucht und installiert neue Versionen selbst."
+ ],
+ "随 %@ 一起更新": [
+  "Updates with %@",
+  "Aktualisiert sich mit %@"
+ ],
+ "%@ 有新版本": [
+  "%@ has a new version",
+  "Neue Version von %@"
+ ],
+ "%@ 个智能体有新版本": [
+  "%@ agents have new versions",
+  "Neue Versionen für %@ Agenten"
+ ],
+ "打开智能体设置来更新": [
+  "Open the agent settings to update",
+  "Agenteneinstellungen öffnen, um zu aktualisieren"
+ ],
+ "找不到 npm。": [
+  "npm was not found.",
+  "npm wurde nicht gefunden."
+ ],
+ "新版本打不开，已经恢复原来的版本。": [
+  "The new version does not start. The old one is back.",
+  "Die neue Version startet nicht. Die alte ist wieder da."
+ ],
+ "新版本打不开，恢复原来的版本也没有成功。请按安装说明重新安装。": [
+  "The new version does not start, and the old one could not be restored. Install it again as the instructions say.",
+  "Die neue Version startet nicht, und die alte ließ sich nicht wiederherstellen. Bitte nach der Anleitung neu installieren."
+ ],
+ "这个智能体不能在这里更新。": [
+  "This agent cannot be updated here.",
+  "Dieser Agent lässt sich hier nicht aktualisieren."
+ ],
+ "更新后打不开。请按安装说明重新安装。": [
+  "It does not start after the update. Install it again as the instructions say.",
+  "Er startet nach der Aktualisierung nicht. Bitte nach der Anleitung neu installieren."
+ ],
+ "没有权限写入安装文件夹。请按安装说明在终端里更新。": [
+  "No permission to write to the installation folder. Update in the terminal as the instructions say.",
+  "Keine Schreibrechte für den Installationsordner. Bitte nach der Anleitung im Terminal aktualisieren."
+ ],
+ "连不上下载服务器。请检查网络后再试。": [
+  "The download server cannot be reached. Check the network and try again.",
+  "Der Download-Server ist nicht erreichbar. Bitte Netzwerk prüfen und erneut versuchen."
+ ],
+ "磁盘空间不够。清理一些空间后再试。": [
+  "Not enough disk space. Free some and try again.",
+  "Zu wenig Speicherplatz. Bitte Platz schaffen und erneut versuchen."
+ ],
+ "这个版本需要更新的 Node.js。": [
+  "This version needs a newer Node.js.",
+  "Diese Version braucht ein neueres Node.js."
+ ],
+ "没有成功：%@": [
+  "It did not work: %@",
+  "Hat nicht geklappt: %@"
+ ],
+ "没有成功，请稍后再试。": [
+  "It did not work. Try again later.",
+  "Hat nicht geklappt. Bitte später erneut versuchen."
+ ],
+ "回车": [
+  "Return",
+  "Eingabetaste"
+ ],
+ "Shift + 回车": [
+  "Shift + Return",
+  "Umschalt + Eingabe"
+ ],
+ "Command + 回车": [
+  "Command + Return",
+  "Command + Eingabe"
+ ],
+ "已用 %@": [
+  "%@ used",
+  "%@ genutzt"
+ ],
+ "Token 是模型计算文字量的单位。一个汉字大约是一个 Token，一个英文单词通常是一到两个。": [
+  "Models count text in tokens. An English word is usually one or two.",
+  "Modelle zählen Text in Token. Ein Wort sind meist ein bis drei."
+ ],
  "分类": [
   "Group by",
   "Gruppieren"
@@ -11942,10 +12098,6 @@
  "打开方式": [
   "Open in",
   "Öffnen als"
- ],
- "已安装的智能体": [
-  "Installed agents",
-  "Installierte Agenten"
  ],
  "打开下面的开关后，助手和智能体可以在你要求时操作程序。": [
   "Turn on the switch below to let the assistant and agents operate apps when you ask.",
