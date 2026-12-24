@@ -5935,6 +5935,46 @@
   "Source",
   "Quelltext"
  ],
+ "这个文件的内容不完整，请切换到源码查看。": [
+  "This file is incomplete. Switch to the source to see it.",
+  "Diese Datei ist unvollständig. Wechsle zum Quelltext."
+ ],
+ "这个表格是空的。": [
+  "This table is empty.",
+  "Diese Tabelle ist leer."
+ ],
+ "%@ 行 · %@ 列": [
+  "%@ rows · %@ columns",
+  "%@ Zeilen · %@ Spalten"
+ ],
+ "只显示前 %@ 行和 %@ 列": [
+  "Only the first %@ rows and %@ columns are shown",
+  "Nur die ersten %@ Zeilen und %@ Spalten werden gezeigt"
+ ],
+ "这个笔记本是空的。": [
+  "This notebook is empty.",
+  "Dieses Notebook ist leer."
+ ],
+ "运行结果的图片": [
+  "Picture from the output",
+  "Bild aus der Ausgabe"
+ ],
+ "这项结果只能在 Jupyter 里查看。": [
+  "This output can only be viewed in Jupyter.",
+  "Diese Ausgabe ist nur in Jupyter sichtbar."
+ ],
+ "跳转到定义": [
+  "Go to definition",
+  "Zur Definition"
+ ],
+ "按住 ⌘ 点名称，或把光标放在名称上按 F12": [
+  "⌘-click a name, or put the cursor on it and press F12",
+  "⌘-Klick auf einen Namen, oder Cursor darauf setzen und F12 drücken"
+ ],
+ "没有找到 %@ 的其他定义": [
+  "No other definition of %@ found",
+  "Keine weitere Definition von %@ gefunden"
+ ],
  "点一下切换": [
   "Click to switch",
   "Zum Wechseln klicken"

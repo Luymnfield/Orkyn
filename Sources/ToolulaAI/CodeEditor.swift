@@ -43,6 +43,27 @@ private final class CodeTextView: NSTextView {
         return super.performKeyEquivalent(with: event)
     }
 
+    override func mouseDown(with event: NSEvent) {
+        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.clickCount == 1, let editor = delegate as? CodeEditor, CodeEditor.finds(editor.language) else {
+            return super.mouseDown(with: event)
+        }
+        editor.openDefinition(at: characterIndexForInsertion(at: convert(event.locationInWindow, from: nil)))
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.specialKey == .f12, let editor = delegate as? CodeEditor, CodeEditor.finds(editor.language) { return editor.openDefinition() }
+        super.keyDown(with: event)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event)
+        guard let menu, let editor = delegate as? CodeEditor, CodeEditor.finds(editor.language) else { return menu }
+        let place = characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
+        menu.insertItem(MenuItem(String(localized: "跳转到定义")) { [weak editor] in editor?.openDefinition(at: place) }, at: 0)
+        menu.insertItem(.separator(), at: 1)
+        return menu
+    }
+
     override func insertNewline(_ sender: Any?) {
         guard isEditable, !hasMarkedText() else { super.insertNewline(sender); return }
         let source = string as NSString
@@ -51,6 +72,18 @@ private final class CodeTextView: NSTextView {
         let prefix = source.substring(with: NSRange(location: start, length: location - start))
         insertText("\n" + prefix.prefix { $0 == " " || $0 == "\t" }, replacementRange: selectedRange())
     }
+}
+
+/// A menu entry that calls a closure.
+private final class MenuItem: NSMenuItem {
+    private let work: () -> Void
+    init(_ title: String, _ work: @escaping () -> Void) {
+        self.work = work
+        super.init(title: title, action: #selector(run), keyEquivalent: "")
+        target = self
+    }
+    required init(coder: NSCoder) { fatalError() }
+    @objc private func run() { work() }
 }
 
 private final class LineRuler: NSRulerView {
@@ -281,6 +314,48 @@ final class CodeEditor: NSObject, ObservableObject, NSTextViewDelegate {
         let item = NSMenuItem()
         item.tag = (replace ? NSTextFinder.Action.showReplaceInterface : .showFindInterface).rawValue
         view.performFindPanelAction(item)
+    }
+
+    // MARK: Definitions
+
+    private var looking: Task<Void, Never>?
+    static func finds(_ language: String) -> Bool { !SyntaxHighlighter.family(language).isEmpty && !["json", "jsonc", "json5"].contains(language) || ["mm", "m", "kt", "rb", "php", "dart", "lua", "cc"].contains(language) }
+
+    /// Goes to the declaration of the name at this place, or asks when there are several.
+    func openDefinition(at place: Int? = nil) {
+        let place = place ?? view.selectedRange().location, text = view.string
+        guard file != nil, let name = CodeDefinitions.name(in: text, at: place) else { return NSSound.beep() }
+        let line = lines.index(place) + 1
+        looking?.cancel()
+        looking = Task { [weak self, root, path] in
+            let search = Task.detached(priority: .userInitiated) {
+                try CodeDefinitions.find(name, from: path, line: line, text: text, in: try await WorktreeFiles(root: root))
+            }
+            let found = await withTaskCancellationHandler { try? await search.value } onCancel: { search.cancel() }
+            guard !Task.isCancelled, let self else { return }
+            let others = (found ?? []).filter { $0.path != path || $0.line != line }
+            if others.count == 1 { return self.show(others[0]) }
+            let menu = NSMenu()
+            for item in others {
+                let place = "\(item.path):\(item.line)"
+                let entry = MenuItem({ if #available(macOS 14.4, *) { return item.text } else { return "\(item.text)  \(place)" } }()) { [weak self] in self?.show(item) }
+                if #available(macOS 14.4, *) { entry.subtitle = place }
+                menu.addItem(entry)
+            }
+            if others.isEmpty {
+                menu.autoenablesItems = false
+                let none = NSMenuItem(title: String(localized: "没有找到 \(name) 的其他定义"), action: nil, keyEquivalent: "")
+                none.isEnabled = false
+                menu.addItem(none)
+            }
+            guard self.view.window != nil, place <= self.view.string.utf16.count else { return }
+            let box = self.view.firstRect(forCharacterRange: NSRange(location: place, length: 0), actualRange: nil)
+            menu.popUp(positioning: nil, at: NSPoint(x: box.minX, y: box.minY - 4), in: nil)
+        }
+    }
+
+    private func show(_ item: CodeDefinitions.Place) {
+        WorkbenchState.shared.openFileTab(path: item.path, line: item.line)
     }
 
     private static let conflict = String(localized: "磁盘文件已变化。已保留草稿，请先复制改动或重新载入。")

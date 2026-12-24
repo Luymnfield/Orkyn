@@ -628,6 +628,7 @@ struct CodeBlockView: View {
                 Text(SyntaxHighlighter.highlight(code, lang: lang))
                     .font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled)
+                    .fixedSize()
                     .padding(12)
             }
         }

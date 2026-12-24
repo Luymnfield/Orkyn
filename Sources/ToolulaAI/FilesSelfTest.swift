@@ -120,6 +120,31 @@ enum FilesSelfTest {
         try? await Task.sleep(for: .seconds(1))
         OrchestrationSelfTest.shoot(out, "sides")
 
+        // Tables, notebooks and definitions. Kept outside Git, so that the steps below see the same changes.
+        write(".git/info/exclude", "sales.csv\nstudy.ipynb\n")
+        write("sales.csv", "City,Month,Photos,Note\n" + (1...60).map { "\($0 % 2 == 0 ? "Berlin" : "Lisbon"),2026-\($0 % 12 + 1),\($0 * 137),\"Trip \($0), with \"\"friends\"\"\"" }.joined(separator: "\n"))
+        let chart = NSImage(size: NSSize(width: 320, height: 160), flipped: false) { rect in
+            NSColor.white.setFill(); rect.fill(); NSColor.systemTeal.setFill()
+            for i in 0..<8 { NSRect(x: 20 + i * 36, y: 10, width: 24, height: 30 + (i * 37) % 100).fill() }
+            return true
+        }
+        let png = chart.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])?.base64EncodedString() ?? ""
+        write("study.ipynb", ##"{"metadata":{"language_info":{"name":"python"}},"cells":[{"cell_type":"markdown","source":["# Photos per city\n","How many photos were taken in **2026**?"]},{"cell_type":"code","execution_count":1,"source":["import pandas as pd\n","sales = pd.read_csv('sales.csv')\n","sales.groupby('City').Photos.sum()"],"outputs":[{"output_type":"execute_result","data":{"text/plain":["City\n","Berlin    127410\n","Lisbon    123300"]}}]},{"cell_type":"code","execution_count":2,"source":"sales.plot()","outputs":[{"output_type":"display_data","data":{"image/png":""## + png + ##""}}]},{"cell_type":"code","execution_count":3,"source":"sales.Price","outputs":[{"output_type":"error","traceback":["AttributeError: 'DataFrame' object has no attribute 'Price'"]}]}]}"##)
+        for (path, name) in [("sales.csv", "table"), ("study.ipynb", "notebook")] {
+            workbench.openFileTab(path: path)
+            try? await Task.sleep(for: .seconds(1.5))
+            OrchestrationSelfTest.shoot(out, name)
+        }
+        workbench.openFileTab(path: "Sources/PhotoIndex.swift")
+        if let tab = workbench.focusedLeaf.activeTabId {
+            let editor = EditorRegistry.shared.editor(tab: tab, tree: tree.id, root: URL(fileURLWithPath: root), path: "Sources/PhotoIndex.swift")
+            _ = await wait { editor.file != nil }
+            editor.openDefinition(at: (editor.view.string as NSString).range(of: "Photo]").location)
+            check("definition opens", await wait { if case .file("Sources/Photo.swift", 2)? = workbench.focusedLeaf.tabs.first(where: { $0.id == workbench.focusedLeaf.activeTabId })?.kind { return true }; return false })
+            try? await Task.sleep(for: .seconds(1))
+            OrchestrationSelfTest.shoot(out, "definition")
+        }
+
         // History, a commit alone, a line's author and changes put aside.
         shell("git branch side && git commit -q --allow-empty -m 'Speed up the import' && git switch -q side && git commit -q --allow-empty -m 'Read the rotation of HEIC photos' && git switch -q search && git merge -q --no-ff -m 'Merge side' side && git tag v1.2")
         workbench.gitRevision = UUID()
