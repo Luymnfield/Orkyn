@@ -11987,10 +11987,6 @@
   "Every Monday, sum up competitors’ new features and prices",
   "Jeden Montag neue Funktionen und Preise der Konkurrenz zusammenfassen"
  ],
- "检查项目文档，找出过时和写错的地方": [
-  "Check the project’s documentation for outdated or wrong parts",
-  "Projektdokumentation auf Veraltetes und Fehler prüfen"
- ],
  "每天早上汇总我这个行业的重要新闻": [
   "Every morning, sum up the important news in my industry",
   "Jeden Morgen wichtige Nachrichten meiner Branche zusammenfassen"
@@ -13186,5 +13182,109 @@
  "选中文字快捷键": [
   "Shortcut for selected text",
   "Kurzbefehl für markierten Text"
+ ],
+ "用工程师模板": [
+  "Use the engineer template",
+  "Vorlage „Ingenieur“ verwenden"
+ ],
+ "正在准备工作区": [
+  "Preparing the workspace",
+  "Arbeitsbereich wird vorbereitet"
+ ],
+ "看代码": [
+  "View code",
+  "Code ansehen"
+ ],
+ "推送并开 PR": [
+  "Push and open PR",
+  "Pushen und PR öffnen"
+ ],
+ "检查没有通过，它下一班会修": [
+  "Checks failed, fixed next shift",
+  "Prüfungen fehlgeschlagen, wird in der nächsten Schicht behoben"
+ ],
+ "有冲突，它下一班会修": [
+  "Has conflicts, fixed next shift",
+  "Hat Konflikte, wird in der nächsten Schicht behoben"
+ ],
+ "正在检查": [
+  "Checks running",
+  "Prüfungen laufen"
+ ],
+ "检查通过，等你合并": [
+  "Checks passed, ready for you to merge",
+  "Prüfungen bestanden, du kannst mergen"
+ ],
+ "等你查看和合并": [
+  "Ready for you to review and merge",
+  "Bereit zum Ansehen und Mergen"
+ ],
+ "工程师": [
+  "Engineer",
+  "Ingenieur"
+ ],
+ "写代码并开 PR": [
+  "Write code and open PRs",
+  "Code schreiben und PRs öffnen"
+ ],
+ "测试命令": [
+  "Test command",
+  "Testbefehl"
+ ],
+ "测试时可以上网": [
+  "Tests may use the internet",
+  "Tests dürfen ins Internet"
+ ],
+ "开 PR 前先问我": [
+  "Ask me before opening a PR",
+  "Vor dem Öffnen eines PR fragen"
+ ],
+ "测试通过才会提交和开 PR，合并永远由你来。测试在隔离环境里运行，读不到你的个人文件；只有下载依赖时才需要上网。在 GitHub 给 Issue 加上 orkyn 标签，它就会处理。": [
+  "It commits and opens a PR only after the tests pass. Merging is always up to you. Tests run in isolation and cannot read your personal files; they need the internet only to download dependencies. Label an issue \"orkyn\" on GitHub and it takes care of it.",
+  "Erst wenn die Tests bestehen, wird committet und ein PR geöffnet. Gemergt wird immer von dir. Tests laufen isoliert und können deine persönlichen Dateien nicht lesen; Internet brauchen sie nur zum Laden von Abhängigkeiten. Gib einem Issue auf GitHub das Label „orkyn“, dann kümmert er sich darum."
+ ],
+ "修复项目里的 Bug，每次开一个 PR": [
+  "Fix bugs in my project, one PR at a time",
+  "Bugs in meinem Projekt beheben, ein PR nach dem anderen"
+ ],
+ "先选一个使用 Git 的项目": [
+  "First choose a project that uses Git",
+  "Wähle zuerst ein Projekt, das Git verwendet"
+ ],
+ "打开 PR": [
+  "Open PR",
+  "PR öffnen"
+ ],
+ "分支：%@": [
+  "Branch: %@",
+  "Branch: %@"
+ ],
+ "它在自己的工作区改代码，你的文件夹保持不变。密钥和 .env 文件读不到。": [
+  "It changes code in its own workspace, so your folder stays as it is. It cannot read keys and .env files.",
+  "Er ändert Code in seinem eigenen Arbeitsbereich, dein Ordner bleibt unverändert. Schlüssel und .env-Dateien kann er nicht lesen."
+ ],
+ "在自己的分支上写代码。还没有测试命令，PR 会是草稿。": [
+  "Writes code on its own branch. Without a test command, PRs are drafts.",
+  "Schreibt Code auf eigenen Branches. Ohne Testbefehl sind PRs nur Entwürfe."
+ ],
+ "在自己的分支上写代码，测试通过后开 PR，由你合并。": [
+  "Writes code on its own branch and opens a PR once the tests pass. You merge.",
+  "Schreibt Code auf eigenen Branches und öffnet einen PR, wenn die Tests bestehen. Du mergst."
+ ],
+ "在自己的分支上写代码，测试通过后先问你，再开 PR。": [
+  "Writes code on its own branch and asks you before opening a PR once the tests pass.",
+  "Schreibt Code auf eigenen Branches und fragt dich nach bestandenen Tests, bevor ein PR geöffnet wird."
+ ],
+ "负责修复这个项目的问题，让它更稳定。\n先处理自己 PR 上的意见和失败的检查，再处理带 orkyn 标签的 Issue。没有任务时，找一个真实的小问题来修。\n每次只改一件事，改动要小、容易审查，并配上测试。\n不确定用户想要什么时先问，不要猜着做大改动。": [
+  "Fix problems in this project and make it more reliable.\nFirst handle review comments and failed checks on your own PRs, then issues with the orkyn label. Without a task, find and fix one real small problem.\nChange one thing at a time. Keep it small, easy to review and covered by a test.\nIf it is unclear what the user wants, ask first instead of guessing at a large change.",
+  "Behebe Probleme in diesem Projekt und mache es stabiler.\nZuerst kommen Anmerkungen und fehlgeschlagene Prüfungen in deinen eigenen PRs, dann Issues mit dem Label orkyn. Ohne Aufgabe suche und behebe ein echtes kleines Problem.\nÄndere immer nur eine Sache. Klein, leicht zu prüfen und mit Test.\nIst unklar, was gewünscht ist, frage zuerst, statt eine große Änderung zu raten."
+ ],
+ "所在项目": [
+  "Project",
+  "Projekt"
+ ],
+ "它在处理的 PR": [
+  "PRs it is working on",
+  "PRs in Bearbeitung"
  ]
 }

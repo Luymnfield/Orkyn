@@ -449,6 +449,17 @@ public final class WorkspaceManager: @unchecked Sendable {
 
     // MARK: - Helpers
 
+    /// A folder that began to use Git after it was added can have worktrees from now on.
+    func adoptGit(_ id: String) throws {
+        guard var project = try store.project(id: id), project.kind == .folder, FileManager.default.fileExists(atPath: project.rootPath + "/.git") else { return }
+        let url = URL(fileURLWithPath: project.rootPath)
+        (project.kind, project.defaultBaseRef, project.updatedAt) = (.git, Self.detectDefaultBaseRef(at: url), Date())
+        try store.upsertProject(project)
+        guard var main = try store.worktree(path: project.rootPath) else { return }
+        (main.branch, main.baseRef) = (Self.currentBranch(at: url), project.defaultBaseRef)
+        try store.upsertWorktree(main)
+    }
+
     private func ensureMainWorktree(for project: ProjectRecord) throws {
         if try store.worktree(path: project.rootPath) != nil { return }
         let branch = project.kind == .git ? Self.currentBranch(at: URL(fileURLWithPath: project.rootPath)) : nil

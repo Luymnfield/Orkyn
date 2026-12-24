@@ -27,6 +27,9 @@ final class AgentToolHost: ObservableObject {
     private var holder: (session: UUID, used: Date)?
     private var computerLine: Task<Void, Never>?
     private var mediaLine: Task<Void, Never>?
+    /// Tests of two engineers at once would slow each other down.
+    private var codeLine: Task<Void, Never>?
+    private struct Frozen: @unchecked Sendable { let value: [String: Any] }
 
     private var runtime: AgentRuntime? { database.map { AgentRuntime(store: $0) } }
 
@@ -141,7 +144,7 @@ final class AgentToolHost: ObservableObject {
         // Without a running position only the plain tools remain.
         let position = database.flatMap { try? Positions(store: $0).working(session) }
         let media = position?.makesMedia ?? false
-        return Positions.tools(publishes: position?.publishes ?? false, media: media)
+        return Positions.tools(publishes: position?.publishes ?? false, media: media, codes: position?.codes ?? false)
             + (media ? PositionStudio.tools() + tools().filter { Self.shiftTools.contains($0["name"] as? String ?? "") } : [])
     }
 
@@ -187,6 +190,11 @@ final class AgentToolHost: ObservableObject {
                 let core = Positions(store: database)
                 guard let position = try core.working(session) else { throw Failure("This conversation is not a running shift.") }
                 return try await inLine(\.mediaLine) { try await PositionStudio.run(name, arguments, position: position, folder: core.folder(position)) }
+            }
+            if Positions.codeToolNames.contains(name) {
+                defer { PositionCenter.shared.reload() }
+                let core = Positions(store: database), given = Frozen(value: arguments)
+                return Self.text(try await inLine(\.codeLine) { try await Task.detached { try await core.code(name, given.value, session: session) }.value })
             }
             if Positions.toolNames.contains(name) {
                 defer { PositionCenter.shared.reload() }

@@ -62,6 +62,49 @@ enum ConversationSelfTest {
         window.orderOut(nil)
     }
 
+    /// An engineer with pull requests in several states, and its form. Without a model or GitHub.
+    static func engineer(out: URL) async {
+        guard let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty else { return }
+        let folder = home + "/PhotoShelf"
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try? "// swift-tools-version:5.9\n".write(toFile: folder + "/Package.swift", atomically: true, encoding: .utf8)
+        _ = Exporter.shell("/bin/zsh", ["-fc", "cd \"$1\" && git init -qb main && git add . && git -c user.name=Test -c user.email=test@example.invalid commit -qm Start", "zsh", folder])
+        guard let (db, _) = open() else { return }
+        let workbench = WorkbenchState.shared, core = Positions(store: db)
+        do {
+            let position = try core.save(.engineer(workbench))
+            let shift = try core.start(position.id, launch: {})
+            _ = try? AgentRuntime(store: db).cancel(shift.session)
+            let pulls = [("Skip damaged photos during import", "pending", ""), ("Keep the album order after a restart", "published", "passed"),
+                         ("Read the HEIC rotation", "published", "failed"), ("Save large albums faster", "published", "conflict"),
+                         ("Close the export file after an error", "published", "merged"), ("Remove the old cache", "published", "closed")]
+            for (index, pull) in pulls.enumerated() {
+                try db.db.run("INSERT INTO position_proposals(position_id,channel,title,body,reason,file_hash,status,url,stats,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                              [.text(position.id), .text(Positions.pullRequest), .text(pull.0), .text("The import stopped at the first damaged file. It now skips the file and lists it in the report. A new test covers a truncated JPEG."),
+                               .text("orkyn/fix-\(index + 1)"), .text(position.testCommand), .text(pull.1), .text(pull.1 == "published" ? "https://example.invalid/pull/\(index + 1)" : ""), .text(pull.2), .double(Date().timeIntervalSince1970)])
+            }
+            let saved = try core.position(position.id)
+            print("engineer workspace:", try saved.flatMap { try core.workspace($0)?.path } ?? "missing")
+            _ = try core.sync()
+            PositionCenter.shared.reload()
+            workbench.reload()
+            workbench.showBotsBoard = true
+            try? await Task.sleep(for: .seconds(2))
+            OrchestrationSelfTest.shoot(out, "engineer")
+            let host = NSHostingView(rootView: PositionEditor(position: position, projects: workbench.projects, open: workbench.selectedWorktree).background(PelorusTheme.canvas))
+            let window = NSWindow(contentRect: CGRect(x: -5200, y: -5200, width: 640, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.orderFrontRegardless()
+            try? await Task.sleep(for: .seconds(1.5))
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("editor.png"))
+            }
+            window.orderOut(nil)
+        } catch { print("engineer shots:", error.localizedDescription) }
+    }
+
     /// Tool rows of several agents, the browser panel and the side pages, without a model.
     static func polish(out: URL) async {
         guard let (db, tree) = open() else { return }

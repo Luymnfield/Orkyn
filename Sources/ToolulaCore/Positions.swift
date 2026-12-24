@@ -10,8 +10,10 @@ public struct AgentDuty: Codable, Sendable, Equatable {
     public let web: Bool
     /// Claude Code ends the turn at this estimated cost.
     public let usd: Double
+    /// The workspace of a position that changes code. Missing in all others.
+    public var workspace: String?
 
-    /// No shell, no user settings or hooks, no other MCP servers. Files are written in the position's own folder only.
+    /// No shell, no user settings or hooks, no other MCP servers. Files are written in the position's own folder and its workspace only.
     func arguments(tools: (path: String, arguments: [String])) -> [String] {
         let online = web ? ["WebSearch", "WebFetch"] : []
         var allowed = ["mcp__\(AgentTools.server)"] + online
@@ -20,10 +22,16 @@ public struct AgentDuty: Codable, Sendable, Equatable {
             allowed.append("Read(/\(path)/**)")
             denied.append("Edit(/\(path)/**)")
         }
+        var folders: [String] = []
+        for path in workspace.map({ Set([$0, URL(fileURLWithPath: $0).resolvingSymlinksInPath().path]).sorted() }) ?? [] {
+            folders += ["--add-dir", path]
+            allowed += ["Read(/\(path)/**)", "Edit(/\(path)/**)"]
+            denied += [".git", ".git/**", ".github/workflows/**", ".github/actions/**", ".husky/**", ".githooks/**", ".claude/**", ".vscode/**", "**/.env*"].map { "Edit(/\(path)/\($0))" }
+        }
         let entry: AgentJSON = ["type": "stdio", "command": tools.path, "args": tools.arguments]
         let config = (try? JSONSerialization.data(withJSONObject: ["mcpServers": [AgentTools.server: entry]], options: [.withoutEscapingSlashes, .sortedKeys]))
             .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        return ["--setting-sources", "", "--strict-mcp-config", "--mcp-config", config, "--permission-mode", "acceptEdits",
+        return ["--setting-sources", "", "--strict-mcp-config", "--mcp-config", config, "--permission-mode", "acceptEdits"] + folders + [
                 "--tools", (["Read", "Glob", "Grep", "Write", "Edit"] + online).joined(separator: ","),
                 "--allowedTools"] + allowed + ["--disallowedTools"] + denied + ["--max-budget-usd", String(format: "%.2f", usd)]
     }
@@ -58,6 +66,19 @@ public struct Position: Codable, Identifiable, Hashable, Sendable {
     public var publishes: Bool { get { publishing ?? true } set { publishing = newValue } }
     /// Makes pictures and videos.
     public var makesMedia: Bool { get { media ?? true } set { media = newValue } }
+    private var coding: Bool?
+    private var tests: String?
+    private var testing: Bool?
+    private var asksFirst: Bool?
+    /// Changes the project on branches of its own and opens pull requests.
+    public var codes: Bool { get { coding ?? false } set { coding = newValue } }
+    /// Runs in a sandbox before every commit. Only the owner sets it.
+    public var testCommand: String { get { tests ?? "" } set { tests = newValue } }
+    public var testsOnline: Bool { get { testing ?? false } set { testing = newValue } }
+    /// Without asking the owner first. Merging always stays with the owner.
+    public var opensPulls: Bool { get { !(asksFirst ?? false) } set { asksFirst = !newValue } }
+    /// Its workspace. Orkyn creates it before the first shift.
+    var codeTree: String?
     public var shiftUSD = 2.0
     public var monthUSD = 30.0
     /// Posts for connected channels go out after an independent check, without the owner.
@@ -136,13 +157,15 @@ public struct PositionProposal: Identifiable, Hashable, Sendable {
 
 public struct Positions: Sendable {
     public typealias Failure = BotRuntime.Failure
-    private let store: ToolulaDatabase
+    let store: ToolulaDatabase
     var sql: SQLiteDB { store.db }
     /// Services that are connected, so that drafts for them can go out automatically.
     public var channels = Positions.automatic
+    /// Tests replace GitHub.
+    var github: (@Sendable (GitHubRepository) -> GitHubClient)?
     public init(store: ToolulaDatabase, channels: [String] = Positions.automatic) { self.store = store; self.channels = channels }
 
-    static let shiftLimit: TimeInterval = 45 * 60
+    static let shiftLimit: TimeInterval = 45 * 60, codeLimit: TimeInterval = 2 * 3600
     static let failuresBeforePause = 3
     static let schema = """
         CREATE TABLE IF NOT EXISTS positions(id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at REAL NOT NULL);
@@ -214,6 +237,14 @@ public struct Positions: Sendable {
         }
         if let path = next.projectPath, (folder(next).path + "/").hasPrefix(path + "/") {
             throw Failure("Choose the project's own folder, not one that contains Orkyn's data.")
+        }
+        next.testCommand = next.testCommand.trimmingCharacters(in: .whitespacesAndNewlines)
+        if next.codes {
+            guard let path = next.projectPath, FileManager.default.fileExists(atPath: path + "/.git") else { throw Failure("To change code, choose a project that uses Git.") }
+            guard next.testCommand.count <= 500, !next.testCommand.contains(where: \.isNewline) else { throw Failure("The test command must be one line.") }
+            // Another project needs another workspace. The old one stays for the owner.
+            // A form opened before the first shift does not know the workspace yet.
+            if let old = try self.position(next.id) { next.codeTree = old.projectPath != path ? nil : next.codeTree ?? old.codeTree }
         }
         if next.worktreeId.isEmpty {
             let folder = folder(next)
@@ -341,6 +372,7 @@ public struct Positions: Sendable {
 
     @discardableResult
     public func start(_ id: String, _ kind: PositionShift.Kind = .work, now: Date = Date(), launch: (() throws -> Void)? = nil) throws -> PositionShift {
+        if kind == .work, try running(id) == nil { try prepareCode(id) }
         let session = try sql.transaction { () -> AgentSession in
             guard let position = try position(id) else { throw Failure("This position no longer exists.") }
             guard try running(id) == nil else { throw Failure("\(position.name) is already working.") }
@@ -348,7 +380,8 @@ public struct Positions: Sendable {
             var session = AgentSession(worktreeId: position.worktreeId, provider: .claude)
             session.model = position.model
             session.effort = position.effort
-            session.duty = AgentDuty(position: id, title: "\(position.name) · \(now.formatted(.iso8601.year().month().day()))", readable: position.projectPath, web: position.web, usd: position.shiftUSD)
+            session.duty = AgentDuty(position: id, title: "\(position.name) · \(now.formatted(.iso8601.year().month().day()))", readable: position.projectPath, web: position.web, usd: position.shiftUSD,
+                                      workspace: kind == .work ? try workspace(position)?.path : nil)
             let prompt = try kind == .work ? brief(position, now: now) : checkBrief(position)
             if kind == .check {
                 try sql.run("UPDATE position_proposals SET checks=checks+1 WHERE position_id=? AND status='pending' AND channel IN \(Self.automaticSQL) AND checks<2", [.text(id)])
@@ -371,7 +404,7 @@ public struct Positions: Sendable {
             guard let position = try position(shift.position) else { continue }
             let session = try store.agentSession(id: shift.session, worktreeId: position.worktreeId)
             if let session, session.busy {
-                if now.timeIntervalSince(shift.startedAt) > Self.shiftLimit { try AgentRuntime(store: store).cancel(shift.session) }
+                if now.timeIntervalSince(shift.startedAt) > (position.codes ? Self.codeLimit : Self.shiftLimit) { try AgentRuntime(store: store).cancel(shift.session) }
                 continue
             }
             let last = session?.entries.last?.kind
@@ -423,6 +456,7 @@ public struct Positions: Sendable {
         if !position.repository.isEmpty { goal += "\nOrkyn reads this number from github.com/\(position.repository) itself. Do not record it." }
         if !position.analytics.isEmpty { goal += "\nOrkyn reads this number from Google Analytics itself. Do not record it. It counts only visitors who allowed measuring, so compare trends and not absolute numbers." }
         parts.append(goal)
+        if let tree = try workspace(position) { parts.append(Self.codeBrief(position, tree: tree.path)) }
         let messages = try messages(position.id)
         if !messages.isEmpty {
             parts.append("# Messages from the owner, newest first\nThese come from the owner and count more than your own plans. Limits above still apply. Answer them in the report.\n"
@@ -480,7 +514,7 @@ public struct Positions: Sendable {
     public static let toolNames: Set<String> = ["job_task", "job_metric", "job_propose", "job_note", "job_report", "job_verdict"]
 
     /// `publishes` and `media` are the switches of the position. What is off is not offered.
-    public static func tools(_ kind: PositionShift.Kind = .work, publishes: Bool = true, media: Bool = true) -> [[String: Any]] {
+    public static func tools(_ kind: PositionShift.Kind = .work, publishes: Bool = true, media: Bool = true, codes: Bool = false) -> [[String: Any]] {
         if kind == .check { return checkTools }
         func tool(_ name: String, _ text: String, _ properties: [String: Any], _ required: [String]) -> [String: Any] {
             ["name": name, "description": text, "inputSchema": ["type": "object", "properties": properties, "required": required] as [String: Any]]
@@ -504,7 +538,7 @@ public struct Positions: Sendable {
                  proposal, ["channel", "title", "body", "reason"]),
             tool("job_note", "Save one lesson for later shifts.", ["text": string], ["text"]),
             tool("job_report", "Finish the shift with a short report for the owner.", ["report": string], ["report"]),
-        ]
+        ] + (codes ? codeTools : [])
     }
 
     /// Runs a tool for the shift this conversation belongs to. It can only touch its own position.
@@ -571,6 +605,7 @@ public struct Positions: Sendable {
                 (channel, reply) = (comment.channel, key)
             } else {
                 channel = Self.channel(try needed("channel", limit: 80))
+                guard channel.caseInsensitiveCompare(Self.pullRequest) != .orderedSame else { throw Failure("Use code_ship for a pull request.") }
                 guard position.publishes || !Self.automatic.contains(channel) && HandoffSite(rawValue: channel) == nil else { throw Failure("This job does not write for the public. Use the channel \"Owner\".") }
                 guard film.isEmpty || image.isEmpty else { throw Failure("Submit either a picture or a video.") }
                 guard film.isEmpty || PostMedia.of(film) == .video, image.isEmpty || PostMedia.of(image) == .picture else { throw Failure("video takes an .mp4 file, image a .png or .jpg file.") }

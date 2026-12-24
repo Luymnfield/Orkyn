@@ -25,6 +25,8 @@ final class PositionCenter: ObservableObject {
     var connected: Bool { !channels.isEmpty }
     private var clock: Task<Void, Never>?
     private var measuring = false
+    private var followAgain = Date.distantPast
+    @Published private(set) var starting = Set<String>()
     private var measureAgain = Date.distantPast
     private var core: Positions? { CoreBridge.shared.database.map { Positions(store: $0, channels: channels) } }
 
@@ -48,14 +50,14 @@ final class PositionCenter: ObservableObject {
             for shift in ended {
                 guard let position = try core.position(shift.position) else { continue }
                 if shift.kind == .check, shift.status != .failed { continue }
-                let waiting = try core.proposals(position.id).filter { $0.status == .pending }.count
+                let waiting = try core.proposals(position.id).filter { $0.status == .pending || $0.status == .published && $0.waits && !$0.repairs }.count
                 Notifier.send(title: position.name, body: shift.status == .failed ? (position.active ? "" : String(localized: "连续失败，已暂停排班。") + " ") + String(localized: "这一班没有完成：\(shift.report)")
                               : waiting > 0 ? String(localized: "下班了，有 \(waiting) 条内容等你决定。") : String(localized: "下班了，可以看报告。"),
                               link: "toolula://positions/\(position.id)")
             }
             let due = try core.due()
-            for position in due { begin { try core.start(position.id) } }
-            var started = !due.isEmpty
+            for position in due { launch(position.id) }
+            var started = false
             if connected {
                 for position in try core.toCheck() { begin { try core.start(position.id, .check) }; started = true }
                 if let next = try core.toPublish().first { publish(next) }
@@ -63,6 +65,7 @@ final class PositionCenter: ObservableObject {
             if !ended.isEmpty || started { reload() }
         } catch { self.error = error.localizedDescription }
         measure()
+        follow()
     }
 
     /// One position that cannot start must not keep the others from working.
@@ -177,7 +180,47 @@ final class PositionCenter: ObservableObject {
     func disconnect() { act { _ in try ChatCredentials().setX(nil) }; refreshChannels() }
     func disconnectGoogle() { act { _ in try ChatCredentials().setGoogle(nil) }; refreshChannels() }
 
-    func work(_ id: String) { act { try $0.start(id) } }
+    func work(_ id: String) { launch(id) }
+
+    /// The first shift of an engineer checks out the project, which can take a while.
+    private func launch(_ id: String) {
+        guard let core, starting.insert(id).inserted else { return }
+        error = nil
+        Task {
+            let failure = await Task.detached { () -> String? in
+                do { try core.start(id); return nil } catch { return error.localizedDescription }
+            }.value
+            starting.remove(id)
+            if let failure { error = failure }
+            WorkbenchState.shared.reload()
+            reload()
+        }
+    }
+
+    /// Pushes an engineer's branch and opens the pull request that the owner agreed to.
+    func openPull(_ id: Int64) {
+        guard !publishing, let core else { return }
+        publishing = true
+        error = nil
+        Task {
+            do { try await Task.detached { try await core.openPull(id) }.value } catch { self.error = error.localizedDescription }
+            publishing = false
+            reload()
+        }
+    }
+
+    /// Whether the owner has merged a pull request, every five minutes and when the page opens.
+    func follow(now: Bool = false) {
+        guard now || Date() > followAgain, let core, let pulls = try? core.openPulls(), !pulls.isEmpty else { return }
+        followAgain = Date().addingTimeInterval(300)
+        Task {
+            // Being offline is no news here. The next look follows in five minutes.
+            try? await Task.detached { try await core.follow(pulls) }.value
+            reload()
+        }
+    }
+
+    func workspace(_ position: Position) -> WorktreeRecord? { try? core?.workspace(position) }
 
     func stop(_ id: String) {
         act { core in
@@ -231,6 +274,7 @@ struct PositionsView: View {
                     HStack(spacing: 10) {
                         Button("新建岗位") { editing = Position(name: "", mission: "") }.buttonStyle(.pelorusPrimary)
                         Button("用市场部经理模板") { editing = .marketing(workbench) }
+                        Button("用工程师模板") { editing = .engineer(workbench) }
                     }
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 60)
@@ -252,6 +296,7 @@ struct PositionsView: View {
             if SelfTest.isActive { connectingSocial = SocialService.allCases.first { CommandLine.arguments.contains("--position-\($0.rawValue.lowercased())") } } }
         #endif
         .task {
+            center.follow(now: true)
             while !Task.isCancelled {
                 center.reload()
                 try? await Task.sleep(for: .seconds(center.working.isEmpty ? 15 : 4))
@@ -289,14 +334,15 @@ struct PositionsView: View {
                 Circle().fill(working ? PelorusTheme.live : position.active ? PelorusTheme.accent : PelorusTheme.disabledText).frame(width: 8, height: 8)
                 Text(verbatim: position.name).font(TypeScale.title)
                 Group {
-                    if working { Text("正在上班") }
+                    if center.starting.contains(position.id) { Text("正在准备工作区") }
+                    else if working { Text("正在上班") }
                     else if let next = position.next() { Text("下次上班 \(next.formatted(.dateTime.weekday().hour().minute()))") }
                     else { Text("没有排班") }
                 }
                 .font(.callout).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
                 if working { Button("停止这一班", role: .destructive) { center.stop(position.id) } }
-                else { Button("现在上班") { center.work(position.id) }.buttonStyle(.pelorusPrimary) }
+                else { Button("现在上班") { center.work(position.id) }.buttonStyle(.pelorusPrimary).disabled(center.starting.contains(position.id)) }
                 Button(position.active ? "暂停排班" : "开始排班") {
                     var next = position
                     next.active.toggle()
@@ -315,6 +361,18 @@ struct PositionsView: View {
                 Label(!center.connected ? "自主发布已打开，但还没有连接平台" : position.active ? "自主发布到 \(center.channels.joined(separator: "、"))：核对通过后自动发出，每个平台每天最多 \(position.postsPerDay) 条" : "自主发布在排班开始后生效",
                       systemImage: center.connected && position.active ? "paperplane.fill" : "paperplane")
                     .font(.callout).foregroundStyle(center.connected && position.active ? PelorusTheme.live : PelorusTheme.amber)
+            }
+            if let tree = center.workspace(position) {
+                HStack(spacing: 8) {
+                    Label(position.testCommand.isEmpty ? "在自己的分支上写代码。还没有测试命令，PR 会是草稿。" : position.opensPulls ? "在自己的分支上写代码，测试通过后开 PR，由你合并。" : "在自己的分支上写代码，测试通过后先问你，再开 PR。",
+                          systemImage: "chevron.left.forwardslash.chevron.right").font(.callout).foregroundStyle(position.testCommand.isEmpty ? PelorusTheme.amber : PelorusTheme.subtle)
+                    Button("看代码") {
+                        workbench.reload()
+                        workbench.selectedWorktreeId = tree.id
+                        app.section = .workspace
+                        workbench.openInspector(.changes)
+                    }.buttonStyle(.studioSoft).controlSize(.small)
+                }
             }
             if center.detail.broke {
                 Label("本月预算不够再上一班了。下个月会自动继续，或者在“编辑”里提高预算。", systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(PelorusTheme.amber)
@@ -371,12 +429,14 @@ struct PositionsView: View {
     // MARK: Decisions
 
     @ViewBuilder private func proposals(_ position: Position) -> some View {
-        let open = center.detail.proposals.filter { [.pending, .approved, .publishing, .failed].contains($0.status) }
-        let decided = center.detail.proposals.filter { $0.status == .rejected || $0.status == .published }
+        let open = center.detail.proposals.filter { [.pending, .approved, .publishing, .failed].contains($0.status) || $0.status == .published && $0.waits && !$0.repairs }
+        let repairs = center.detail.proposals.filter(\.repairs)
+        let decided = center.detail.proposals.filter { $0.status == .rejected || $0.status == .published && !$0.waits }
         section("等你决定", open.count) {
             if open.isEmpty { empty("没有等你决定的内容。") }
             ForEach(open) { ProposalCard(proposal: $0) }
         }
+        if !repairs.isEmpty { section("它在处理的 PR", repairs.count) { ForEach(repairs) { ProposalCard(proposal: $0) } } }
         if !decided.isEmpty {
             DisclosureGroup {
                 VStack(spacing: 10) { ForEach(decided.prefix(20)) { ProposalCard(proposal: $0) } }.padding(.top, 8)
@@ -508,14 +568,14 @@ private struct ProposalCard: View {
                     .padding(.horizontal, 8).padding(.vertical, 3).background(PelorusTheme.navSelected, in: Capsule())
                 Text(verbatim: proposal.title).font(.callout.weight(.semibold)).lineLimit(2)
                 Spacer()
-                switch proposal.status {
+                if proposal.branch != nil, proposal.status == .published { pullState } else { switch proposal.status {
                 case .pending: EmptyView()
                 case .approved: Text(proposal.byChecker ? "核对通过，排队发布" : "已同意，等你发布").foregroundStyle(PelorusTheme.live)
                 case .publishing: Text("正在发布").foregroundStyle(PelorusTheme.accentText)
                 case .failed: Text("没有发布成功").foregroundStyle(PelorusTheme.danger)
                 case .rejected: Text("已退回").foregroundStyle(PelorusTheme.amber)
                 case .published: Text("已发布").foregroundStyle(PelorusTheme.live)
-                }
+                } }
             }
             .font(.caption)
             if let comment = center.detail.quoted[proposal.replyTo] {
@@ -547,11 +607,11 @@ private struct ProposalCard: View {
                 if !proposal.isPicture { Button { NSWorkspace.shared.open(video) } label: { Label("播放视频", systemImage: "play.fill") }.controlSize(.small) }
                 else if open { Text("图片说明：\(proposal.alt)").font(.caption).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled) }
             }
-            if !proposal.stats.isEmpty { Label { Text(verbatim: proposal.stats) } icon: { Image(systemName: "chart.bar") }.font(.caption).foregroundStyle(PelorusTheme.subtle) }
+            if !proposal.stats.isEmpty, proposal.branch == nil { Label { Text(verbatim: proposal.stats) } icon: { Image(systemName: "chart.bar") }.font(.caption).foregroundStyle(PelorusTheme.subtle) }
             if open {
-                Text("理由：\(proposal.reason)").font(.caption).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled)
+                Text(proposal.branch == nil ? "理由：\(proposal.reason)" : "分支：\(proposal.reason)").font(.caption).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled)
             }
-            if !proposal.feedback.isEmpty { Text(proposal.byChecker ? "核对意见：\(proposal.feedback)" : proposal.status == .failed ? "原因：\(proposal.feedback)" : "你的意见：\(proposal.feedback)").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+            if !proposal.feedback.isEmpty { Text(proposal.byChecker ? "核对意见：\(proposal.feedback)" : proposal.status == .failed || proposal.branch != nil && proposal.status == .pending ? "原因：\(proposal.feedback)" : "你的意见：\(proposal.feedback)").font(.caption).foregroundStyle(PelorusTheme.subtle) }
             if returning {
                 HStack {
                     TextField("哪里要改？它下一班会看到", text: $feedback, axis: .vertical).studioField().onSubmit(sendBack)
@@ -567,9 +627,10 @@ private struct ProposalCard: View {
                     Button("保存并同意") { if center.act({ try $0.approve(proposal.id, body: draft ?? "") }) { draft = nil } }.buttonStyle(.pelorusPrimary)
                 case .pending:
                     Button("退回修改") { returning.toggle() }
-                    if open { Button("我来改") { returning = false; draft = proposal.body } }
+                    if open, proposal.branch == nil { Button("我来改") { returning = false; draft = proposal.body } }
                     // The whole text must have been on screen before it can be approved.
-                    if open { Button("同意") { center.act { try $0.decide(proposal.id, .approved) } }.buttonStyle(.pelorusPrimary) }
+                    if open, proposal.branch != nil { Button("推送并开 PR") { center.openPull(proposal.id) }.buttonStyle(.pelorusPrimary).disabled(center.publishing) }
+                    else if open { Button("同意") { center.act { try $0.decide(proposal.id, .approved) } }.buttonStyle(.pelorusPrimary) }
                 case .failed:
                     Button("再发一次") { center.act { try $0.retry(proposal.id) }; center.publish(proposal.id) }.disabled(center.publishing || !center.channels.contains(proposal.channel))
                     Button("我已发布") { center.act { try $0.decide(proposal.id, .published) } }
@@ -583,13 +644,26 @@ private struct ProposalCard: View {
                     }
                     Button("我已发布") { center.act { try $0.decide(proposal.id, .published) } }
                 case .published:
-                    if let url = URL(string: proposal.url), !proposal.url.isEmpty { Link("打开帖子", destination: url) }
+                    if let url = URL(string: proposal.url), !proposal.url.isEmpty { Link(proposal.branch == nil ? "打开帖子" : "打开 PR", destination: url) }
                 case .rejected, .publishing: EmptyView()
                 }
             }
             .controlSize(.small)
         }
         .padding(14).pelorusCard()
+    }
+
+    /// What GitHub says about the pull request. The next step is the owner's.
+    @ViewBuilder private var pullState: some View {
+        switch proposal.stats {
+        case "merged": Text("已合并").foregroundStyle(PelorusTheme.live)
+        case "closed": Text("PR 已关闭").foregroundStyle(PelorusTheme.subtle)
+        case "failed": Text("检查没有通过，它下一班会修").foregroundStyle(PelorusTheme.amber)
+        case "conflict": Text("有冲突，它下一班会修").foregroundStyle(PelorusTheme.amber)
+        case "running": Text("正在检查").foregroundStyle(PelorusTheme.subtle)
+        case "passed": Text("检查通过，等你合并").foregroundStyle(PelorusTheme.accentText)
+        default: Text("等你查看和合并").foregroundStyle(PelorusTheme.accentText)
+        }
     }
 
     private func copy() {
@@ -626,7 +700,25 @@ extension Position {
     }
 }
 
-private struct PositionEditor: View {
+extension Position {
+    @MainActor static func engineer(_ workbench: WorkbenchState) -> Position {
+        var position = Position(name: String(localized: "工程师"), mission: String(localized: """
+            负责修复这个项目的问题，让它更稳定。
+            先处理自己 PR 上的意见和失败的检查，再处理带 orkyn 标签的 Issue。没有任务时，找一个真实的小问题来修。
+            每次只改一件事，改动要小、容易审查，并配上测试。
+            不确定用户想要什么时先问，不要猜着做大改动。
+            """))
+        (position.codes, position.publishes, position.makesMedia) = (true, false, false)
+        (position.shiftUSD, position.monthUSD) = (5, 100)
+        if let tree = workbench.selectedWorktree, !tree.path.contains("/Positions/"), FileManager.default.fileExists(atPath: tree.path + "/.git") {
+            position.projectPath = tree.path
+            position.testCommand = Position.testCommand(in: tree.path)
+        }
+        return position
+    }
+}
+
+struct PositionEditor: View {
     private enum Source { case none, github, analytics }
     @State private var position: Position
     @State private var source: Source
@@ -650,6 +742,8 @@ private struct PositionEditor: View {
         Binding { Calendar.current.date(bySettingHour: position.minute / 60, minute: position.minute % 60, second: 0, of: Date()) ?? Date() }
         set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); position.minute = (c.hour ?? 9) * 60 + (c.minute ?? 0) }
     }
+
+    private var usesGit: Bool { position.projectPath.map { FileManager.default.fileExists(atPath: $0 + "/.git") } ?? false }
 
     private var paths: [(name: String, path: String)] {
         var out = projects.map { ($0.name, $0.rootPath) }.filter { !$0.1.contains("/Positions/") }
@@ -677,13 +771,21 @@ private struct PositionEditor: View {
                     LabeledContent("职责") {
                         TextEditor(text: $position.mission).font(.callout).multilineTextAlignment(.leading).frame(height: 120).scrollContentBackground(.hidden)
                     }
-                    Picker("可以读的项目", selection: $position.projectPath) {
+                    Picker(position.codes ? "所在项目" : "可以读的项目", selection: $position.projectPath) {
                         Text("无").tag(String?.none)
                         ForEach(paths, id: \.path) { Text(verbatim: $0.name).tag(String?.some($0.path)) }
                     }
                 } footer: {
-                    Text("它只能读这个项目，不能修改。密钥和 .env 文件读不到。").font(.caption).foregroundStyle(PelorusTheme.subtle).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(position.codes ? "它在自己的工作区改代码，你的文件夹保持不变。密钥和 .env 文件读不到。" : "它只能读这个项目，不能修改。密钥和 .env 文件读不到。").font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if position.codes { Section {
+                    TextField("测试命令", text: $position.testCommand, prompt: Text(verbatim: "npm test"))
+                    Toggle("测试时可以上网", isOn: $position.testsOnline)
+                    Toggle("开 PR 前先问我", isOn: Binding { !position.opensPulls } set: { position.opensPulls = !$0 })
+                } header: { Text("写代码") } footer: {
+                    Text("测试通过才会提交和开 PR，合并永远由你来。测试在隔离环境里运行，读不到你的个人文件；只有下载依赖时才需要上网。在 GitHub 给 Issue 加上 orkyn 标签，它就会处理。")
+                        .font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                } }
                 Section("目标") {
                     TextField("看哪个数字", text: $position.metric)
                     Picker("数字从哪里来", selection: $source) {
@@ -721,9 +823,10 @@ private struct PositionEditor: View {
                     TextField("每月最多 (美元)", value: $position.monthUSD, format: .number)
                 } header: { Text("预算") } footer: {
                     Text("电脑和 Orkyn 开着时才会上班。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Section {
+                    Toggle("写代码并开 PR", isOn: $position.codes).disabled(!usesGit && !position.codes).help(Text("先选一个使用 Git 的项目"))
                     Toggle("上网搜索和读网页", isOn: $position.web)
                     Toggle("写对外发布的内容和回复", isOn: $position.publishes)
                     Toggle("制作图片和视频", isOn: $position.makesMedia)
@@ -732,7 +835,7 @@ private struct PositionEditor: View {
                     }
                 } header: { Text("能力") } footer: {
                     Text("只打开这个岗位需要的。任何岗位都没有命令行、鼠标键盘和你的账号，不能付款、发邮件、改密码、删数据或签合同。除了自主发布，要对外的内容都会先交给你。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if position.publishes { Section {
                     Toggle("自主发布到已连接的平台", isOn: $position.autonomous)
@@ -741,10 +844,12 @@ private struct PositionEditor: View {
                     }
                 } header: { Text("自主发布") } footer: {
                     Text("打开后不再逐条问你：另一个 AI 会独立核对事实，通过后原文直接发布。它只回复在它的帖子下留言的人，不会 @ 别人或私信，链接和网页截图只限上面的地址。暂停排班会同时停止发布。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 } }
             }
             .formStyle(.grouped)
+            .onChange(of: position.projectPath) { _, path in position.testCommand = path.map(Position.testCommand) ?? "" }
+            .onChange(of: position.codes) { _, on in if on, position.testCommand.isEmpty { position.testCommand = position.projectPath.map(Position.testCommand) ?? "" } }
             PaneLine()
             HStack {
                 if let error = center.error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).lineLimit(2) }
@@ -756,7 +861,7 @@ private struct PositionEditor: View {
                     if source != .analytics { next.analytics = "" }
                     if center.save(next) { dismiss() }
                 }.buttonStyle(.pelorusPrimary)
-                    .disabled(position.name.trimmingCharacters(in: .whitespaces).isEmpty || position.mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(position.name.trimmingCharacters(in: .whitespaces).isEmpty || position.mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || position.codes && !usesGit)
             }
             .padding(16)
         }
@@ -776,7 +881,7 @@ private struct PositionWish: View {
 
     private var examples: [String] {
         [String(localized: "推广我的产品，让更多合适的人下载"), String(localized: "每周一整理竞品的新功能和价格"),
-         String(localized: "检查项目文档，找出过时和写错的地方"), String(localized: "每天早上汇总我这个行业的重要新闻")]
+         String(localized: "修复项目里的 Bug，每次开一个 PR"), String(localized: "每天早上汇总我这个行业的重要新闻")]
     }
 
     var body: some View {
