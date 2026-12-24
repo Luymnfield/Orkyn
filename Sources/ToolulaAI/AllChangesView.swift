@@ -33,7 +33,7 @@ final class AllChangesModel: ObservableObject {
             guard !Task.isCancelled else { return }
             noMainBranch = fresh == nil
             issue = nil
-            let otherBase = fresh?.base != comparison?.base || style != self.style
+            let otherBase = fresh?.key != comparison?.key || style != self.style
             // Keep what is still true, so that nothing flickers.
             let old = comparison?.files ?? []
             if force || otherBase { loaded = loaded.filter { $0.key == file } }
@@ -47,7 +47,7 @@ final class AllChangesModel: ObservableObject {
             comparison = fresh ?? GitComparison(base: "", name: nil, files: [])
             stamps = current
             seenSignature = known == fresh?.files.map(\.path) ? signature : nil
-            for (path, stamp) in seen where stamp != current[path].map({ $0 + (fresh?.base ?? "") }) { seen[path] = nil; closed.remove(path) }
+            for (path, stamp) in seen where stamp != current[path].map({ $0 + (fresh?.key ?? "") }) { seen[path] = nil; closed.remove(path) }
             for file in fresh?.files ?? [] where (file.added ?? 0) + (file.removed ?? 0) > 1500 && !old.contains(where: { $0.path == file.path }) { closed.insert(file.path) }
         } catch {
             if !Task.isCancelled { issue = error.localizedDescription }
@@ -56,10 +56,10 @@ final class AllChangesModel: ObservableObject {
 
     private func reload(_ path: String, _ comparison: GitComparison?, _ style: GitDiffStyle) async {
         guard let comparison, let file = comparison.files.first(where: { $0.path == path }) else { loaded[path] = nil; return }
-        let git = git, base = comparison.base
+        let git = git, base = comparison.base, tip = comparison.tip
         do {
-            let drawn = try await DrawnPatch.read({ try git.patch(file, since: base, style: style) },
-                                                  versions: { try git.versions(file.path, original: file.original, since: base) })
+            let drawn = try await DrawnPatch.read({ try git.patch(file, since: base, until: tip, style: style) },
+                                                  versions: { try git.versions(file.path, original: file.original, since: base, until: tip) })
             loaded[path] = .success(drawn)
         } catch { if !Task.isCancelled { loaded[path] = .failure(error) } }
     }
@@ -68,9 +68,9 @@ final class AllChangesModel: ObservableObject {
         guard loaded[file.path] == nil else { return }
         // Another range may be chosen while Git is still reading.
         while !Task.isCancelled {
-            let (base, style) = (comparison?.base, self.style)
+            let (key, style) = (comparison?.key, self.style)
             await reload(file.path, comparison, style)
-            if base == comparison?.base, style == self.style { return }
+            if key == comparison?.key, style == self.style { return }
             loaded[file.path] = nil
         }
     }
@@ -80,7 +80,7 @@ final class AllChangesModel: ObservableObject {
     func toggleSeen(_ file: GitDelta) {
         if seen.removeValue(forKey: file.path) != nil { closed.remove(file.path) }
         else {
-            seen[file.path] = (stamps[file.path] ?? "") + (comparison?.base ?? "")
+            seen[file.path] = (stamps[file.path] ?? "") + (comparison?.key ?? "")
             closed.insert(file.path)
         }
     }
@@ -132,7 +132,7 @@ struct AllChangesView: View {
     private var empty: some View {
         VStack(spacing: 8) {
             Image(systemName: "checkmark.circle").font(.title2).foregroundStyle(PelorusTheme.subtle)
-            Text(model.noMainBranch ? "没有可以对比的主分支。" : model.scope == .branch ? "这个分支和主分支没有差别。" : "没有未提交的改动。")
+            Text(model.noMainBranch ? "没有可以对比的主分支。" : model.scope == .branch ? "这个分支和主分支没有差别。" : model.scope == .uncommitted ? "没有未提交的改动。" : "这个提交没有改动文件。")
                 .foregroundStyle(PelorusTheme.subtle)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -145,7 +145,11 @@ struct AllChangesView: View {
                 Text("未提交").tag(GitScope.uncommitted)
                 Text("整个分支").tag(GitScope.branch)
             }.labelsHidden().pickerStyle(.segmented).fixedSize().controlSize(.small)
-                .help(model.comparison?.name.map { Text("和 \($0) 相比的全部改动，包括没提交的") } ?? Text("上次提交以后的改动"))
+                .help(model.scope == .branch ? model.comparison?.name.map { Text("和 \($0) 相比的全部改动，包括没提交的") } ?? Text("整个分支") : Text("上次提交以后的改动"))
+            if case .commit(let id)? = model.scope {
+                Text(verbatim: "\(id.prefix(7))  \(model.comparison?.tip == id ? model.comparison?.name ?? "" : "")").font(.callout).lineLimit(1).truncationMode(.tail)
+                    .help(Text(verbatim: model.comparison?.name ?? ""))
+            }
             if !files.isEmpty {
                 Menu {
                     ForEach(files) { file in

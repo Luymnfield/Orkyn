@@ -13286,5 +13286,129 @@
  "它在处理的 PR": [
   "PRs it is working on",
   "PRs in Bearbeitung"
+ ],
+ "历史": [
+  "History",
+  "Verlauf"
+ ],
+ "复制提交编号": [
+  "Copy commit ID",
+  "Commit-ID kopieren"
+ ],
+ "显示更多": [
+  "Show more",
+  "Mehr anzeigen"
+ ],
+ "未推送": [
+  "Not pushed",
+  "Nicht gepusht"
+ ],
+ "放在一边的改动": [
+  "Set-aside changes",
+  "Zurückgelegte Änderungen"
+ ],
+ "放回来": [
+  "Bring back",
+  "Zurückholen"
+ ],
+ "删除这份改动": [
+  "Delete these changes",
+  "Diese Änderungen löschen"
+ ],
+ "这一行还没提交": [
+  "This line is not committed yet",
+  "Diese Zeile ist noch nicht committet"
+ ],
+ "查看这一行所在的提交": [
+  "Show the commit of this line",
+  "Commit dieser Zeile anzeigen"
+ ],
+ "先放一边": [
+  "Set aside for now",
+  "Vorerst zurücklegen"
+ ],
+ "收起全部改动，工作区回到上次提交的样子。之后可以放回来。": [
+  "Puts all changes away and returns the workspace to the last commit. You can bring them back later.",
+  "Legt alle Änderungen zurück und stellt den letzten Commit wieder her. Du kannst sie später zurückholen."
+ ],
+ "已放到一边": [
+  "Set aside",
+  "Zurückgelegt"
+ ],
+ "已放回来": [
+  "Brought back",
+  "Zurückgeholt"
+ ],
+ "删除放在一边的改动？": [
+  "Delete the set-aside changes?",
+  "Zurückgelegte Änderungen löschen?"
+ ],
+ "删除后不能恢复。": [
+  "This cannot be undone.",
+  "Das kann nicht rückgängig gemacht werden."
+ ],
+ "放在一边的改动里有新文件，而这里已经有同名文件。请先移走它们。": [
+  "The set-aside changes contain new files, but files with the same names already exist here. Move those away first.",
+  "Die zurückgelegten Änderungen enthalten neue Dateien, aber hier gibt es schon Dateien mit diesen Namen. Verschiebe sie zuerst."
+ ],
+ "放回来的改动和现在的代码有冲突。处理好冲突后，再删掉放在一边的那一份。": [
+  "The changes conflict with the current code. Solve the conflicts, then delete the set-aside copy.",
+  "Die Änderungen stehen im Konflikt mit dem aktuellen Code. Löse die Konflikte und lösche danach die zurückgelegte Kopie."
+ ],
+ "这个提交没有改动文件。": [
+  "This commit changed no files.",
+  "Dieser Commit hat keine Dateien geändert."
+ ],
+ "关闭了": [
+  "Closed",
+  "Geschlossen"
+ ],
+ "现在合并…": [
+  "Merge now…",
+  "Jetzt mergen …"
+ ],
+ "检查和审查都通过后，GitHub 会自动合并。": [
+  "GitHub merges by itself once checks and reviews pass.",
+  "GitHub mergt von selbst, sobald Prüfungen und Reviews bestanden sind."
+ ],
+ "取消自动合并": [
+  "Cancel auto-merge",
+  "Automatisches Mergen abbrechen"
+ ],
+ "已解决": [
+  "Resolved",
+  "Gelöst"
+ ],
+ "回复": [
+  "Reply",
+  "Antworten"
+ ],
+ "重新打开讨论": [
+  "Reopen",
+  "Wieder öffnen"
+ ],
+ "标为已解决": [
+  "Mark as resolved",
+  "Als gelöst markieren"
+ ],
+ "这里的代码之后改过": [
+  "This code has changed since",
+  "Dieser Code wurde seitdem geändert"
+ ],
+ "通过后自动合并": [
+  "Merge when ready",
+  "Mergen, sobald bereit"
+ ],
+ "通过后自动合并这个 PR？": [
+  "Merge this PR when it is ready?",
+  "Diesen PR mergen, sobald er bereit ist?"
+ ],
+ "等检查和审查都通过后自动合并": [
+  "Merge by itself once checks and reviews pass",
+  "Automatisch mergen, sobald Prüfungen und Reviews bestanden sind"
+ ],
+ "没有说明的改动": [
+  "Changes without a note",
+  "Änderungen ohne Notiz"
  ]
 }

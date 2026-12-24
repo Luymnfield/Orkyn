@@ -132,6 +132,8 @@ struct GitHubCLI: Sendable {
             if message.contains("http 403") || message.contains("http 404") { throw GitHubIssue.inaccessible }
             if body != nil, message.contains("http 409") { throw GitHubIssue.stale }
             if body != nil, message.contains("http 405") || message.contains("http 422") { throw GitHubIssue.rejected }
+            // GraphQL answers a refusal without an HTTP error, and has changed nothing then.
+            if body != nil, endpoint == "graphql", message.hasPrefix("gh: ") { throw GitHubIssue.rejected }
             throw body == nil ? GitHubIssue.failed : GitHubIssue.uncertain
         }
         guard try output.seekToEnd() <= 12 * 1024 * 1024 else { throw GitHubIssue.invalid }

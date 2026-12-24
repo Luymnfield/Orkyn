@@ -32,6 +32,11 @@ public struct GitHubItem: Decodable, Identifiable, Sendable {
     public let nodeId: String?
     /// Unknown while GitHub is still working it out.
     public let mergeable: Bool?
+    /// "blocked" while a required check or review is missing.
+    public let mergeableState: String?
+    /// GitHub merges by itself as soon as it may.
+    public let autoMerge: AutoMerge?
+    public struct AutoMerge: Decodable, Sendable { public let mergeMethod: String? }
     public var sha: String? { head?.sha ?? headSha }
     public var heading: String { title ?? displayTitle ?? name ?? "CI" }
     public var section: GitHubSection { head != nil ? .pulls : number != nil ? .issues : .actions }
@@ -61,12 +66,21 @@ public struct GitHubComment: Decodable, Identifiable, Sendable {
     public let createdAt: String?
     public let submittedAt: String?
     public let authorAssociation: String?
+    public let inReplyToId: Int?
     /// Written by somebody with access to the repository.
     public var fromTeam: Bool { ["OWNER", "MEMBER", "COLLABORATOR"].contains(authorAssociation ?? "") }
     public var location: String? {
         guard let path else { return nil }
         return path + (line.map { (side == "LEFT" ? " −L" : " L") + String($0) } ?? "")
     }
+}
+
+/// A discussion about one place in the code.
+public struct GitHubReviewThread: Sendable, Identifiable {
+    public let id: String
+    public let resolved: Bool
+    /// The code there has changed since.
+    public let outdated: Bool
 }
 
 public struct GitHubCheck: Decodable, Identifiable, Sendable {
@@ -101,6 +115,8 @@ public struct GitHubDetail: Sendable {
     public let repository: GitHubRepository
     public let item: GitHubItem
     public var comments: [GitHubComment] = []
+    /// By the number of the first comment.
+    public var threads: [Int: GitHubReviewThread] = [:]
     public var files: [GitHubFile] = []
     public var checks: [GitHubCheck] = []
     public var warnings: [String] = []
@@ -233,6 +249,11 @@ public struct GitHubClient: Sendable {
             detail.files = try await list(path + "/files", "Files")
             detail.comments += try await list(path + "/reviews", "Reviews")
             detail.comments += try await list(path + "/comments", "Comments")
+            if detail.comments.contains(where: { $0.path != nil }) {
+                do { detail.threads = try await threads(item.number ?? 0) }
+                catch is CancellationError { throw CancellationError() }
+                catch { detail.warnings.append("Threads · " + GitHubIssue.invalid.localizedDescription) }
+            }
             detail.comments.sort { ($0.createdAt ?? $0.submittedAt ?? "") < ($1.createdAt ?? $1.submittedAt ?? "") }
         }
         do {
@@ -247,6 +268,44 @@ public struct GitHubClient: Sendable {
         catch { detail.warnings.append("CI · " + error.localizedDescription) }
         if detail.checks.count == 100 { detail.truncated = true }
         return detail
+    }
+
+    private func threads(_ number: Int) async throws -> [Int: GitHubReviewThread] {
+        struct Reply: Decodable {
+            struct Body: Decodable { let repository: Repo }
+            struct Repo: Decodable { let pullRequest: Pull }
+            struct Pull: Decodable { let reviewThreads: Page<Thread> }
+            struct Page<T: Decodable>: Decodable { let nodes: [T] }
+            struct Thread: Decodable { let id: String, isResolved: Bool, isOutdated: Bool, comments: Page<First> }
+            struct First: Decodable { let databaseId: Int? }
+            let data: Body
+        }
+        let query = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(last:100){nodes{id isResolved isOutdated comments(first:1){nodes{databaseId}}}}}}}"
+        let parts = repo.name.split(separator: "/").map(String.init)
+        let reply: Reply = try await request("graphql", payload: ["query": query, "variables": ["owner": parts[0], "name": parts[1], "number": number]])
+        return Dictionary(reply.data.repository.pullRequest.reviewThreads.nodes.compactMap { thread in
+            thread.comments.nodes.first?.databaseId.map { ($0, GitHubReviewThread(id: thread.id, resolved: thread.isResolved, outdated: thread.isOutdated)) }
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Answers a comment about the code. New commits do not matter here: often they are the reason for the answer.
+    public func reply(_ body: String, to comment: GitHubComment, on detail: GitHubDetail, as account: String) async throws {
+        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.utf8.count <= 60000, detail.repository == repo, detail.item.section == .pulls, comment.path != nil,
+              detail.comments.contains(where: { $0.id == comment.id && $0.path != nil }) else { throw GitHubIssue.invalid }
+        let item = try await current(detail.item)
+        guard try await login() == account else { throw GitHubIssue.auth }
+        let _: Receipt = try await request("\(root)/\(item.path)/comments/\(comment.inReplyToId ?? comment.id)/replies", payload: ["body": text])
+    }
+
+    public func setResolved(_ thread: GitHubReviewThread, _ resolved: Bool) async throws {
+        struct Reply: Decodable {
+            struct Change: Decodable { struct Thread: Decodable { let isResolved: Bool }; let thread: Thread }
+            let data: [String: Change]
+        }
+        let name = resolved ? "resolveReviewThread" : "unresolveReviewThread"
+        let reply: Reply = try await request("graphql", payload: ["query": "mutation($id:ID!){\(name)(input:{threadId:$id}){thread{isResolved}}}", "variables": ["id": thread.id]])
+        guard reply.data[name]?.thread.isResolved == resolved else { throw GitHubIssue.uncertain }
     }
 
     private static func validSHA(_ value: String) -> Bool {
@@ -305,7 +364,7 @@ public struct GitHubClient: Sendable {
     }
 
     public enum MergeMethod: String, CaseIterable, Sendable { case squash, merge, rebase }
-    private struct Settings: Decodable { let allowSquashMerge: Bool?, allowMergeCommit: Bool?, allowRebaseMerge: Bool? }
+    private struct Settings: Decodable { let allowSquashMerge: Bool?, allowMergeCommit: Bool?, allowRebaseMerge: Bool?, allowAutoMerge: Bool? }
     private struct Merged: Decodable { let merged: Bool }
     private struct Ready: Decodable {
         struct Body: Decodable { let markPullRequestReadyForReview: Change }
@@ -315,15 +374,17 @@ public struct GitHubClient: Sendable {
     }
 
     /// The ways of merging that the repository allows. GitHub only tells people who may merge.
-    public func mergeMethods() async throws -> [MergeMethod] {
+    /// `automatic` says whether GitHub may be asked to merge later by itself.
+    public func mergeOptions() async throws -> (methods: [MergeMethod], automatic: Bool) {
         let settings: Settings = try await request(root)
-        return MergeMethod.allCases.filter {
+        let methods = MergeMethod.allCases.filter {
             switch $0 {
             case .squash: return settings.allowSquashMerge ?? false
             case .merge: return settings.allowMergeCommit ?? false
             case .rebase: return settings.allowRebaseMerge ?? false
             }
         }
+        return (methods, settings.allowAutoMerge ?? false)
     }
 
     /// The pull request must still be the one the user has looked at.
@@ -342,6 +403,29 @@ public struct GitHubClient: Sendable {
         if item.mergeable == false { throw GitHubIssue.rejected }
         let result: Merged = try await request("\(root)/\(item.path)/merge", payload: ["sha": sha, "merge_method": method.rawValue], method: "PUT")
         guard result.merged else { throw GitHubIssue.uncertain }
+    }
+
+    private struct Automatic: Decodable {
+        struct Change: Decodable { let pullRequest: Pull }
+        struct Pull: Decodable { struct Wish: Decodable { let enabledAt: String? }; let autoMergeRequest: Wish? }
+        let data: [String: Change]
+    }
+
+    /// GitHub merges once every required check and review is there. New commits by others end it.
+    public func mergeLater(_ detail: GitHubDetail, method: MergeMethod, as account: String) async throws {
+        let (item, sha) = try await unchanged(detail, draft: false, as: account)
+        guard let id = item.nodeId else { throw GitHubIssue.invalid }
+        let query = "mutation($id:ID!,$sha:GitObjectID!,$method:PullRequestMergeMethod!){enablePullRequestAutoMerge(input:{pullRequestId:$id,expectedHeadOid:$sha,mergeMethod:$method}){pullRequest{autoMergeRequest{enabledAt}}}}"
+        let result: Automatic = try await request("graphql", payload: ["query": query, "variables": ["id": id, "sha": sha, "method": method.rawValue.uppercased()]])
+        guard result.data["enablePullRequestAutoMerge"]?.pullRequest.autoMergeRequest != nil else { throw GitHubIssue.uncertain }
+    }
+
+    public func stopMergingLater(_ detail: GitHubDetail) async throws {
+        let item = try await current(detail.item)
+        guard let id = item.nodeId else { throw GitHubIssue.invalid }
+        let query = "mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){pullRequest{autoMergeRequest{enabledAt}}}}"
+        let result: Automatic = try await request("graphql", payload: ["query": query, "variables": ["id": id]])
+        guard let change = result.data["disablePullRequestAutoMerge"], change.pullRequest.autoMergeRequest == nil else { throw GitHubIssue.uncertain }
     }
 
     public func markReady(_ detail: GitHubDetail, as account: String) async throws {

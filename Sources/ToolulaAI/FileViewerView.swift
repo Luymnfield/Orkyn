@@ -92,6 +92,10 @@ struct FileViewerView: View {
                     } else if editor.dirty {
                         Label("未保存", systemImage: "circle.fill").foregroundStyle(PelorusTheme.amber)
                     }
+                    if !rendered, editor.selection.length == 0, !editor.dirty {
+                        LineAuthor(root: editor.root.path, path: editor.path, line: editor.lines.index(editor.selection.location) + 1,
+                                   text: file.text, revision: workbench.gitRevision) { workbench.openAllChanges(.commit($0)) }
+                    }
                     Spacer(minLength: 0)
                     Text(verbatim: editor.language.uppercased())
                     Text(verbatim: "UTF-8")

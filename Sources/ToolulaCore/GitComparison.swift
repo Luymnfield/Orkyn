@@ -1,11 +1,13 @@
 import Foundation
 
 /// What to look at in one go.
-public enum GitScope: String, Codable, Sendable, Hashable, CaseIterable {
+public enum GitScope: Sendable, Hashable {
     /// Everything since the last commit.
     case uncommitted
     /// Everything since this branch left the main branch, committed or not.
     case branch
+    /// What one commit changed.
+    case commit(String)
 }
 
 public struct GitDelta: Equatable, Sendable, Identifiable {
@@ -23,11 +25,15 @@ public struct GitDelta: Equatable, Sendable, Identifiable {
 public struct GitComparison: Equatable, Sendable {
     /// The commit that the files are compared with.
     public let base: String
-    /// The name of the main branch, for the branch scope.
+    /// The name of the main branch, or the first line of the commit message.
     public let name: String?
     public let files: [GitDelta]
+    /// The later commit. Nil means the files on the disk.
+    public let tip: String?
+    /// Two comparisons with the same key show the same range.
+    public var key: String { base + (tip ?? "") }
 
-    public init(base: String, name: String?, files: [GitDelta]) { self.base = base; self.name = name; self.files = files }
+    public init(base: String, name: String?, files: [GitDelta], tip: String? = nil) { self.base = base; self.name = name; self.files = files; self.tip = tip }
 }
 
 public struct GitDiffStyle: Equatable, Sendable {
@@ -44,7 +50,7 @@ extension GitWorkbench {
     /// Nil if there is no main branch to compare with.
     public func compare(_ scope: GitScope) throws -> GitComparison? {
         let state = try snapshot()
-        var name: String?, base: String
+        var name: String?, base: String, tip: String?
         switch scope {
         case .uncommitted:
             base = try state.head ?? text(["hash-object", "-t", "tree", "/dev/null"])
@@ -52,10 +58,15 @@ extension GitWorkbench {
             guard state.head != nil, let main = try mainBranch(state),
                   let common = try? text(["merge-base", "HEAD", main.ref]) else { return nil }
             (name, base) = (main.name, common)
+        case .commit(let id):
+            guard id.count >= 40, id.allSatisfy(\.isHexDigit) else { throw GitIssue.unsupported }
+            let parent = try? text(["rev-parse", "--verify", "--quiet", id + "^1"])
+            base = try parent ?? text(["hash-object", "-t", "tree", "/dev/null"])
+            (name, tip) = (try text(["show", "--no-patch", "--no-show-signature", "--format=%s", id]), id)
         }
-        let list = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", "-z"]
+        let list = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", "-z"], range = [base] + [tip].compactMap { $0 }
         var counts: [String: (Int?, Int?)] = [:]
-        var fields = try records(list + ["--numstat", base, "--"])
+        var fields = try records(list + ["--numstat"] + range + ["--"])
         while let field = fields.next() {
             let parts = field.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
             guard parts.count == 3 else { throw GitIssue.unsupported }
@@ -68,7 +79,7 @@ extension GitWorkbench {
             counts[path] = (Int(parts[0]), Int(parts[1]))
         }
         var files: [String: GitDelta] = [:]
-        fields = try records(list + ["--name-status", base, "--"])
+        fields = try records(list + ["--name-status"] + range + ["--"])
         while let status = fields.next() {
             guard let first = fields.next() else { throw GitIssue.unsupported }
             let letter = status.prefix(1)
@@ -84,25 +95,25 @@ extension GitWorkbench {
                                    added: counts[path]?.0, removed: counts[path]?.1, untracked: false)
         }
         // Taken out of Git but still on the disk: Git already lists it as removed, and that is what a commit does.
-        for change in state.changes where change.untracked && files[change.path] == nil {
+        for change in state.changes where tip == nil && change.untracked && files[change.path] == nil {
             files[change.path] = GitDelta(path: change.path, original: nil, kind: .added, added: nil, removed: nil, untracked: true)
         }
-        return GitComparison(base: base, name: name, files: files.values.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending })
+        return GitComparison(base: base, name: name, files: files.values.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }, tip: tip)
     }
 
-    public func patch(_ file: GitDelta, since base: String, style: GitDiffStyle = GitDiffStyle()) throws -> GitPatch {
+    public func patch(_ file: GitDelta, since base: String, until tip: String? = nil, style: GitDiffStyle = GitDiffStyle()) throws -> GitPatch {
         let head = try? text(["rev-parse", "--verify", "--quiet", "HEAD"])
         if file.untracked { return try untracked(file.path, head: head) }
-        let data = try git(style.arguments + [base, "--"] + [file.original, file.path].compactMap { $0 }, limit: 2 * 1024 * 1024)
+        let data = try git(style.arguments + [base] + [tip].compactMap { $0 } + ["--"] + [file.original, file.path].compactMap { $0 }, limit: 2 * 1024 * 1024)
         return try GitPatch(path: file.path, original: file.original, staged: false, head: head,
                             diff: String(decoding: data, as: UTF8.self), base: String(base.prefix(10)))
     }
 
     /// The bytes before and after, for pictures. `base` is a commit, or "" for the index.
-    public func versions(_ path: String, original: String? = nil, since base: String, staged: Bool = false) throws -> (old: Data?, new: Data?) {
+    public func versions(_ path: String, original: String? = nil, since base: String, until tip: String? = nil, staged: Bool = false) throws -> (old: Data?, new: Data?) {
         let limit = 32 * 1024 * 1024
         let old = try? git(["cat-file", "blob", base + ":" + (original ?? path)], limit: limit)
-        let new = staged ? try? git(["cat-file", "blob", ":" + path], limit: limit)
+        let new = staged || tip != nil ? try? git(["cat-file", "blob", (tip ?? "") + ":" + path], limit: limit)
             : try? WorktreeFiles.readBytes(root: URL(fileURLWithPath: root), path: path, limit: limit)
         return (old, new)
     }

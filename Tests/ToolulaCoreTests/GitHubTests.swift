@@ -55,19 +55,28 @@ final class GitHubTests: XCTestCase {
         pr="{\"id\":9,\"number\":42,\"head\":{\"ref\":\"feature/index\",\"sha\":\"$sha\"},\"updated_at\":\"yesterday\",\"title\":\"Fix duplicates\"}"
         if [ -f pull ]; then pr=$(sed "s/SHA/$sha/" pull); fi
         case "$8" in
-          repos/demo/photos) echo '{"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":true}' ;;
+          repos/demo/photos) echo '{"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":true,"allow_auto_merge":true}' ;;
           repos/demo/photos/pulls/42/merge)
             [ "$5" = PUT ] || exit 3
             if [ -f protected ]; then echo "gh: Required status check is failing (HTTP 405)" >&2; exit 1; fi
             echo '{"merged":true,"sha":"x"}' ;;
-          graphql) echo '{"data":{"markPullRequestReadyForReview":{"pullRequest":{"isDraft":false}}}}' ;;
+          graphql)
+            if grep -q reviewThreads posted; then echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[{"id":"RT_1","isResolved":false,"isOutdated":true,"comments":{"nodes":[{"databaseId":11}]}}]}}}}}'
+            elif grep -q unresolveReviewThread posted; then echo '{"data":{"unresolveReviewThread":{"thread":{"isResolved":false}}}}'
+            elif grep -q resolveReviewThread posted; then echo '{"data":{"resolveReviewThread":{"thread":{"isResolved":true}}}}'
+            elif grep -q enablePullRequestAutoMerge posted; then
+              if [ -f clean ]; then echo "gh: Pull request is in clean status" >&2; exit 1; fi
+              echo '{"data":{"enablePullRequestAutoMerge":{"pullRequest":{"autoMergeRequest":{"enabledAt":"today"}}}}}'
+            elif grep -q disablePullRequestAutoMerge posted; then echo '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"autoMergeRequest":null}}}}'
+            else echo '{"data":{"markPullRequestReadyForReview":{"pullRequest":{"isDraft":false}}}}'; fi ;;
+          repos/demo/photos/pulls/42/comments/11/replies) echo '{"id":13}' ;;
           repos/demo/photos/actions/jobs/99/logs) printf '2026-01-02T03:04:05.123Z compiling\n2026-01-02T03:04:06.123Z error: photo is nil\n' ;;
           user) echo '{"login":"demo"}' ;;
           repos/demo/photos/pulls\?*) echo "[$pr]" ;;
           repos/demo/photos/pulls/42|repos/demo/photos/pulls) echo "$pr" ;;
           repos/demo/photos/pulls/42/reviews) echo '{"id":5}' ;;
           repos/demo/photos/pulls/42/reviews\?*) echo '[{"id":10,"state":"CHANGES_REQUESTED"}]' ;;
-          repos/demo/photos/pulls/42/comments\?*) echo '[{"id":11,"path":"A.swift","line":3,"body":"Please test this."}]' ;;
+          repos/demo/photos/pulls/42/comments\?*) echo '[{"id":11,"path":"A.swift","line":3,"body":"Please test this."},{"id":12,"in_reply_to_id":11,"path":"A.swift","line":3,"body":"Yes."}]' ;;
           repos/demo/photos/pulls/42/files\?*) echo '[{"filename":"A.swift","status":"modified","additions":1,"deletions":1}]' ;;
           repos/demo/photos/issues/*/comments\?*) echo '[]' ;;
           repos/demo/photos/commits/*/check-runs\?*) echo '{"check_runs":[{"id":77,"name":"Build","status":"completed","conclusion":"failure"}]}' ;;
@@ -102,9 +111,11 @@ final class GitHubTests: XCTestCase {
         let prs = try await client.list(.pulls)
         let detail = try await client.detail(XCTUnwrap(prs.first))
         XCTAssertEqual(detail.files.first?.filename, "A.swift")
-        XCTAssertEqual(detail.comments.compactMap(\.location), ["A.swift L3"])
+        XCTAssertEqual(detail.comments.compactMap(\.location), ["A.swift L3", "A.swift L3"])
         XCTAssertEqual(detail.checks.first?.result, "failure")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("posted").path))
+        XCTAssertEqual(detail.threads[11]?.id, "RT_1")
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("writes")), "graphql\n", "reading only asks for the threads")
+        try data("writes", "")
         let message = "Line 1\n'$(false)' --input local"
         try await client.comment(message, on: detail, tree: tree, head: sha, as: "demo")
         let review = try response("posted")
@@ -130,8 +141,9 @@ final class GitHubTests: XCTestCase {
     }
 
     func testMergeOnlyWhatTheUserHasSeen() async throws {
-        let methods = try await client.mergeMethods()
-        XCTAssertEqual(methods, [.squash, .rebase])
+        let options = try await client.mergeOptions()
+        XCTAssertEqual(options.methods, [.squash, .rebase])
+        XCTAssertTrue(options.automatic)
         let draft = try await pull(#""draft":true"#)
         do { try await client.merge(draft, method: .squash, as: "demo"); XCTFail() } catch GitHubIssue.stale {}
         do { try await client.markReady(draft, as: "someone-else"); XCTFail() } catch GitHubIssue.auth {}
@@ -156,6 +168,32 @@ final class GitHubTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("writes")), writes)
     }
 
+    func testAnswersAndSettlesReviewThreads() async throws {
+        let detail = try await pull(#""draft":false"#), answer = try XCTUnwrap(detail.comments.last { $0.inReplyToId != nil })
+        do { try await client.reply("Done", to: answer, on: detail, as: "someone-else"); XCTFail() } catch GitHubIssue.auth {}
+        try await client.reply(" Done ", to: answer, on: detail, as: "demo")
+        XCTAssertEqual(try response("posted")["body"] as? String, "Done")
+        let thread = try XCTUnwrap(detail.threads[11])
+        try await client.setResolved(thread, true)
+        XCTAssertEqual((try response("posted")["variables"] as? [String: Any])?["id"] as? String, "RT_1")
+        try await client.setResolved(thread, false)
+    }
+
+    func testMergesLater() async throws {
+        let open = try await pull(#""draft":false,"mergeable":true,"mergeable_state":"blocked""#)
+        XCTAssertEqual(open.item.mergeableState, "blocked")
+        do { try await client.mergeLater(open, method: .squash, as: "someone-else"); XCTFail() } catch GitHubIssue.auth {}
+        try await client.mergeLater(open, method: .squash, as: "demo")
+        let sent = try XCTUnwrap(response("posted")["variables"] as? [String: Any])
+        XCTAssertEqual(sent["sha"] as? String, sha)
+        XCTAssertEqual(sent["method"] as? String, "SQUASH")
+        try await client.stopMergingLater(open)
+        try data("clean", "")
+        do { try await client.mergeLater(open, method: .squash, as: "demo"); XCTFail() } catch GitHubIssue.rejected {}
+        try data("sha", String(repeating: "a", count: 40))
+        do { try await client.mergeLater(open, method: .squash, as: "demo"); XCTFail() } catch GitHubIssue.stale {}
+    }
+
     func testChangedRevisionNeverPostsOrSchedules() async throws {
         let prs = try await client.list(.pulls)
         let detail = try await client.detail(XCTUnwrap(prs.first))
@@ -168,7 +206,7 @@ final class GitHubTests: XCTestCase {
         catch GitHubIssue.notPushed {}
         do { _ = try await client.prepareRepair(detail, tree: tree, head: sha, provider: .claude, manager: manager); XCTFail() }
         catch GitHubIssue.stale {}
-        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("posted").path))
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("writes")), "graphql\n")
         XCTAssertEqual(try manager.store.listWorktrees().count, 1)
     }
 
