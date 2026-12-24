@@ -119,6 +119,8 @@ struct ConversationView: View {
     var inWorkbench: Bool = false
     var branchName: String? = nil
     @State private var input = ""
+    @StateObject private var keys = ComposerKeys()
+    @FocusState private var typing: Bool
     @State private var images: [String] = []
     @State private var docs: [DocAttachment] = []
     @State private var reading: [String] = []       // 正在取文字的文件名
@@ -492,6 +494,9 @@ struct ConversationView: View {
                         .onChange(of: input.isEmpty) { _, empty in if !empty { prepareCLI() } }
                         .font(.system(size: 14))
                         .scrollContentBackground(.hidden)
+                        .focused($typing)
+                        .background { ComposerKeyView(keys: keys) }
+                        .onAppear { keys.press = press }
                         .frame(minHeight: 50, maxHeight: 140)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -666,6 +671,17 @@ struct ConversationView: View {
     private func prepareCLI() {
         guard let conv, CLIChatModel.parse(conv.model) != nil else { return }
         CLIChatModel.prepare(conv.model, effort: conv.effort, directory: conv.workDir)
+    }
+
+    /// True when the key was used here. Input methods come first.
+    private func press(_ event: NSEvent) -> Bool {
+        guard typing, SendKey.isReturn(event), let editor = keys.editor, !editor.hasMarkedText() else { return false }
+        switch SendKey.current.action(event.modifierFlags) {
+        case .send, .steer: if !isRunning { sendNow() }
+        case .newline: editor.insertNewline(nil)
+        case nil: return false
+        }
+        return true
     }
 
     func sendNow() {

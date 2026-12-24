@@ -146,6 +146,7 @@ private struct AgentConversation: View {
     @State private var dropping = false
     @State private var returning: AgentEntry?
     @StateObject private var keys = ComposerKeys()
+    @AppStorage(SendKey.key) private var sendKey = SendKey.enter
     @ObservedObject private var agents = AgentModels.shared
     @FocusState private var focused: Bool
     private var provider: NativeAgent { model.session.provider }
@@ -451,9 +452,9 @@ private struct AgentConversation: View {
                         .help("此会话的新任务会先进入待处理，批准后才会启动。")
                 }
                 if model.session.busy, model.terminal == nil, !model.message.isEmpty {
-                    if model.canSteer { Button("立即插话 ⌘↩") { model.enqueue(now: true) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
+                    if model.canSteer { Button { model.enqueue(now: true) } label: { Text("立即插话") + Text(verbatim: " " + sendKey.steer) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
                         .help(Text("不等这一轮结束，在下一步之前告诉智能体。")) }
-                    Button("排队 ↩") { model.enqueue() }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
+                    Button { model.enqueue() } label: { Text("排队") + Text(verbatim: " " + sendKey.symbol) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
                         .help(Text("这一轮结束后自动发送。"))
                 }
                 if model.terminal == nil, let context = model.session.context, let level = context.level {

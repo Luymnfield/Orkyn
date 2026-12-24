@@ -808,10 +808,10 @@ public struct LocalUsageScanOptions: Sendable {
 }
 
 public enum LocalUsageScanner {
-    private static let fiveHoursMs: Int64 = 5 * 60 * 60 * 1000
+    static let fiveHoursMs: Int64 = 5 * 60 * 60 * 1000
     private static let maxWalkDepth = 6
 
-    private struct RawRecord {
+    struct RawRecord {
         let dedupeKey: String
         let agent: UsageAgentKind
         let model: String
@@ -821,6 +821,9 @@ public enum LocalUsageScanner {
         let output: Int
         let cacheCreation: Int
         let cacheRead: Int
+        var project: String?
+
+        var total: Int { input + output + cacheCreation + cacheRead }
     }
 
     private struct MutableTokens {
@@ -877,7 +880,7 @@ public enum LocalUsageScanner {
         let claudeActiveSessions = countActiveClaudeSessions(in: claudeSessions)
 
         for (file, mtimeMs) in claudeFiles where mtimeMs >= earliestCutoffMs {
-            let parsed = parseClaudeFile(file, fallbackMtimeMs: mtimeMs, nowMs: nowMs)
+            let parsed = UsageFiles.shared.read(file, mtimeMs) { parseClaudeFile(file, fallbackMtimeMs: mtimeMs, nowMs: nowMs) }
             for rec in parsed.records {
                 claudeRecordsByDedupe[rec.dedupeKey] = rec
                 if rec.timestampMs > latestClaudeSuccessAt { latestClaudeSuccessAt = rec.timestampMs }
@@ -886,10 +889,8 @@ public enum LocalUsageScanner {
         }
 
         for idx in allRateLimits.indices {
-            if allRateLimits[idx].agent == .claude && allRateLimits[idx].resetsAt == nil {
-                let occ = allRateLimits[idx].occurredAt
-                allRateLimits[idx].active = (nowMs - occ < fiveHoursMs) && (latestClaudeSuccessAt <= occ)
-            }
+            let limit = allRateLimits[idx]
+            allRateLimits[idx].active = limit.resetsAt.map { $0 > nowMs } ?? (nowMs - limit.occurredAt < fiveHoursMs && latestClaudeSuccessAt <= limit.occurredAt)
         }
 
         // 2. Antigravity
@@ -901,7 +902,7 @@ public enum LocalUsageScanner {
         }
         var agyRecords: [RawRecord] = []
         for (file, mtimeMs) in agyFiles where mtimeMs >= earliestCutoffMs {
-            let parsed = parseAntigravityTranscript(file, fallbackMtimeMs: mtimeMs, nowMs: nowMs)
+            let parsed = UsageFiles.shared.read(file, mtimeMs) { parseAntigravityTranscript(file, fallbackMtimeMs: mtimeMs, nowMs: nowMs) }
             agyRecords.append(contentsOf: parsed.records)
             allRateLimits.append(contentsOf: parsed.rateLimits)
         }
@@ -921,7 +922,7 @@ public enum LocalUsageScanner {
         let geminiAvailable = !geminiFiles.isEmpty
         var geminiRecords: [RawRecord] = []
         for (file, mtimeMs) in geminiFiles where mtimeMs >= earliestCutoffMs {
-            geminiRecords.append(contentsOf: parseGeminiChatFile(file, fallbackMtimeMs: mtimeMs))
+            geminiRecords.append(contentsOf: UsageFiles.shared.read(file, mtimeMs) { (parseGeminiChatFile(file, fallbackMtimeMs: mtimeMs), []) }.records)
         }
 
         // 4. Codex CLI
@@ -929,7 +930,7 @@ public enum LocalUsageScanner {
         let codexAvailable = !codexFiles.isEmpty || !codexDirs.isEmpty
         var codexRecords: [RawRecord] = []
         for (file, mtimeMs) in codexFiles where mtimeMs >= earliestCutoffMs {
-            let parsed = parseCodexFile(file, fallbackMtimeMs: mtimeMs, nowMs: nowMs)
+            let parsed = UsageFiles.shared.read(file, mtimeMs) { parseCodexFile(file, fallbackMtimeMs: mtimeMs, nowMs: nowMs) }
             codexRecords.append(contentsOf: parsed.records)
             allRateLimits.append(contentsOf: parsed.rateLimits)
         }
@@ -973,6 +974,11 @@ public enum LocalUsageScanner {
                 modelToday[mKey, default: MutableWindow()].add(rec)
                 totalToday.add(rec)
             }
+        }
+
+        // A limit read earlier from an unchanged file may have run out since.
+        for idx in allRateLimits.indices where allRateLimits[idx].agent != .claude {
+            allRateLimits[idx].active = nowMs - allRateLimits[idx].occurredAt < fiveHoursMs
         }
 
         let quotaReadings = mergedQuota(options, codexFiles: codexFiles)
@@ -1063,12 +1069,12 @@ public enum LocalUsageScanner {
 
     // MARK: - File Parsers
 
-    private static func isDirectory(_ url: URL) -> Bool {
+    static func isDirectory(_ url: URL) -> Bool {
         var isDir: ObjCBool = false
         return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
     }
 
-    private static func collectFiles(under root: URL, where predicate: (URL) -> Bool) -> [(URL, Int64)] {
+    static func collectFiles(under root: URL, where predicate: (URL) -> Bool) -> [(URL, Int64)] {
         let fm = FileManager.default
         var results: [(URL, Int64)] = []
         var stack: [(URL, Int)] = [(root, 0)]
@@ -1111,55 +1117,34 @@ public enum LocalUsageScanner {
         return count
     }
 
-    private static let assistantNeedle = Data("\"assistant\"".utf8)
-    private static let rateLimitNeedle = Data("rate_limit".utf8)
-    private static let usageLimitNeedle = Data("usage_limit_reached".utf8)
-    private static let plannerNeedle = Data("PLANNER_RESPONSE".utf8)
-
-    private static func forEachLine(in url: URL, _ body: (Data, Int) -> Void) {
+    /// Calls back for the lines that contain one of the words. Most lines of a log are skipped without a copy.
+    private static func forEachLine(in url: URL, containing words: [String], _ body: (Data, Int) -> Void) {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return }
-        var lineIdx = 0
-        let start = data.startIndex
-        let end = data.endIndex
+        let words = words.map { Array($0.utf8) }
         data.withUnsafeBytes { raw in
-            guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return }
-            let count = raw.count
-            var i = 0
-            var lineStart = 0
-            while i < count {
-                if base[i] == 0x0A {
-                    var lineEnd = i
-                    if lineEnd > lineStart && base[lineEnd - 1] == 0x0D { lineEnd -= 1 }
-                    if lineEnd > lineStart {
-                        lineIdx += 1
-                        body(data.subdata(in: (start + lineStart)..<(start + lineEnd)), lineIdx)
+            guard var line = raw.baseAddress else { return }
+            let end = line + raw.count
+            var number = 0
+            while line < end {
+                let stop = memchr(line, 0x0A, end - line).map { UnsafeRawPointer($0) } ?? end
+                let length = stop - line
+                if length > 0 {
+                    number += 1
+                    if words.contains(where: { memmem(line, length, $0, $0.count) != nil }) {
+                        autoreleasepool { body(Data(bytes: line, count: length), number) }
                     }
-                    lineStart = i + 1
                 }
-                i += 1
-            }
-            if lineStart < end - start {
-                var lineEnd = count
-                if lineEnd > lineStart && base[lineEnd - 1] == 0x0D { lineEnd -= 1 }
-                if lineEnd > lineStart {
-                    lineIdx += 1
-                    body(data.subdata(in: (start + lineStart)..<(start + lineEnd)), lineIdx)
-                }
+                line = stop + 1
             }
         }
     }
 
-    private static func parseClaudeFile(_ url: URL, fallbackMtimeMs: Int64, nowMs: Int64) -> (records: [RawRecord], rateLimits: [RateLimitWarning]) {
+    static func parseClaudeFile(_ url: URL, fallbackMtimeMs: Int64, nowMs: Int64) -> (records: [RawRecord], rateLimits: [RateLimitWarning]) {
         var byDedupe: [String: RawRecord] = [:]
         var limits: [RateLimitWarning] = []
         let fallbackSession = url.deletingPathExtension().lastPathComponent
 
-        forEachLine(in: url) { data, lineIdx in
-            if data.range(of: assistantNeedle) == nil
-                && data.range(of: rateLimitNeedle) == nil
-                && data.range(of: usageLimitNeedle) == nil {
-                return
-            }
+        forEachLine(in: url, containing: ["\"assistant\"", "rate_limit", "usage_limit_reached"]) { data, lineIdx in
             guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
 
             let ts = toEpochMs(obj["timestamp"]) ?? fallbackMtimeMs
@@ -1215,20 +1200,20 @@ public enum LocalUsageScanner {
                 input: input,
                 output: output,
                 cacheCreation: cacheCreate,
-                cacheRead: cacheRead
+                cacheRead: cacheRead,
+                project: obj["cwd"] as? String
             )
         }
         return (Array(byDedupe.values), limits)
     }
 
-    private static func parseAntigravityTranscript(_ url: URL, fallbackMtimeMs: Int64, nowMs: Int64) -> (records: [RawRecord], rateLimits: [RateLimitWarning]) {
+    static func parseAntigravityTranscript(_ url: URL, fallbackMtimeMs: Int64, nowMs: Int64) -> (records: [RawRecord], rateLimits: [RateLimitWarning]) {
         var byStep: [String: RawRecord] = [:]
         var limits: [RateLimitWarning] = []
         let brainConvDir = url.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let sessionId = brainConvDir.lastPathComponent.isEmpty ? url.path : brainConvDir.lastPathComponent
 
-        forEachLine(in: url) { data, lineIdx in
-            if data.range(of: plannerNeedle) == nil && data.range(of: rateLimitNeedle) == nil { return }
+        forEachLine(in: url, containing: ["PLANNER_RESPONSE", "rate_limit"]) { data, lineIdx in
             guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             let ts = toEpochMs(obj["created_at"] ?? obj["timestamp"]) ?? fallbackMtimeMs
             guard (obj["type"] as? String) == "PLANNER_RESPONSE",
@@ -1276,7 +1261,7 @@ public enum LocalUsageScanner {
         return (Array(byStep.values), limits)
     }
 
-    private static func parseGeminiChatFile(_ url: URL, fallbackMtimeMs: Int64) -> [RawRecord] {
+    static func parseGeminiChatFile(_ url: URL, fallbackMtimeMs: Int64) -> [RawRecord] {
         guard let data = try? Data(contentsOf: url),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
         let sessionId = (root["sessionId"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? url.deletingPathExtension().lastPathComponent
@@ -1306,8 +1291,7 @@ public enum LocalUsageScanner {
         return records
     }
 
-    private static func parseCodexFile(_ url: URL, fallbackMtimeMs: Int64, nowMs: Int64) -> (records: [RawRecord], rateLimits: [RateLimitWarning]) {
-        guard let content = try? String(contentsOf: url, encoding: .utf8) else { return ([], []) }
+    static func parseCodexFile(_ url: URL, fallbackMtimeMs: Int64, nowMs: Int64) -> (records: [RawRecord], rateLimits: [RateLimitWarning]) {
         var records: [RawRecord] = []
         var limits: [RateLimitWarning] = []
         var sessionId = url.deletingPathExtension().lastPathComponent
@@ -1315,23 +1299,25 @@ public enum LocalUsageScanner {
         var prevIn = 0
         var prevCached = 0
         var prevOut = 0
+        var project: String?
+        var previousTotal: NSDictionary?
 
-        var lineIdx = 0
-        for rawLine in content.split(separator: "\n", omittingEmptySubsequences: true) {
-            lineIdx += 1
-            guard let data = rawLine.data(using: .utf8),
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+        // Every limit message has "limit" in it, in upper or lower case.
+        forEachLine(in: url, containing: ["\"session_meta\"", "\"turn_context\"", "\"token_count\"", "limit", "Limit", "LIMIT"]) { data, lineIdx in
+            guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             let ts = toEpochMs(obj["timestamp"]) ?? fallbackMtimeMs
             let payload = obj["payload"] as? [String: Any]
             let type = obj["type"] as? String
 
             if type == "session_meta", let sid = payload?["id"] as? String, !sid.isEmpty {
                 sessionId = sid
-                continue
+                project = payload?["cwd"] as? String
+                return
             }
             if type == "turn_context", let model = payload?["model"] as? String, !model.isEmpty {
                 currentModel = model
-                continue
+                project = payload?["cwd"] as? String ?? project
+                return
             }
 
             if type == "event_msg", (payload?["type"] as? String) == "token_count" {
@@ -1339,22 +1325,32 @@ public enum LocalUsageScanner {
                 let lastUsage = info?["last_token_usage"] as? [String: Any]
                 let totalUsage = info?["total_token_usage"] as? [String: Any]
 
+                // Codex reports the same numbers again when only the quota changed.
+                if let totalUsage {
+                    let total = totalUsage as NSDictionary
+                    if total == previousTotal { return }
+                    previousTotal = total
+                }
+
                 var input = 0
                 var cacheRead = 0
                 var output = 0
                 if let lastUsage {
                     input = toInt(lastUsage["input_tokens"]) ?? 0
                     cacheRead = toInt(lastUsage["cached_input_tokens"]) ?? 0
-                    output = (toInt(lastUsage["output_tokens"]) ?? 0) + (toInt(lastUsage["reasoning_output_tokens"]) ?? 0)
+                    output = toInt(lastUsage["output_tokens"]) ?? 0
                 } else if let totalUsage {
                     let tIn = toInt(totalUsage["input_tokens"]) ?? 0
                     let tCached = toInt(totalUsage["cached_input_tokens"]) ?? 0
-                    let tOut = (toInt(totalUsage["output_tokens"]) ?? 0) + (toInt(totalUsage["reasoning_output_tokens"]) ?? 0)
+                    let tOut = toInt(totalUsage["output_tokens"]) ?? 0
                     input = max(0, tIn - prevIn)
                     cacheRead = max(0, tCached - prevCached)
                     output = max(0, tOut - prevOut)
                     prevIn = tIn; prevCached = tCached; prevOut = tOut
                 }
+                // Codex counts cached tokens as part of the input, and reasoning as part of the output.
+                cacheRead = min(cacheRead, input)
+                input -= cacheRead
 
                 let model = (info?["model"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? currentModel
                 if input + cacheRead + output > 0 {
@@ -1367,10 +1363,11 @@ public enum LocalUsageScanner {
                         input: input,
                         output: output,
                         cacheCreation: 0,
-                        cacheRead: cacheRead
+                        cacheRead: cacheRead,
+                        project: project
                     ))
                 }
-                continue
+                return
             }
 
             if let payload,
@@ -1393,7 +1390,7 @@ public enum LocalUsageScanner {
         return (records, limits)
     }
 
-    private static func codexSessionFiles(_ options: LocalUsageScanOptions) -> ([URL], [(URL, Int64)]) {
+    static func codexSessionFiles(_ options: LocalUsageScanOptions) -> ([URL], [(URL, Int64)]) {
         let dirs = [
             options.codexHomeDirectory.appendingPathComponent("sessions", isDirectory: true),
         ].filter { isDirectory($0) }
@@ -1494,11 +1491,34 @@ public enum LocalUsageScanner {
         return f
     }()
 
+    /// `2027-01-15T08:00:00.123Z`, the form in nearly every log line. The formatters are slow and take turns.
+    static func utcMs(_ text: String) -> Int64? {
+        let bytes = Array(text.utf8)
+        guard bytes.count == 20 || bytes.count == 24, bytes.last == 0x5A, bytes[4] == 0x2D, bytes[7] == 0x2D, bytes[10] == 0x54,
+              bytes[13] == 0x3A, bytes[16] == 0x3A, bytes.count == 20 || bytes[19] == 0x2E else { return nil }
+        func number(_ from: Int, _ length: Int) -> Int? {
+            var value = 0
+            for byte in bytes[from..<from + length] {
+                guard (0x30...0x39).contains(byte) else { return nil }
+                value = value * 10 + Int(byte - 0x30)
+            }
+            return value
+        }
+        guard let year = number(0, 4), let month = number(5, 2), let day = number(8, 2), let hour = number(11, 2), let minute = number(14, 2),
+              let second = number(17, 2), let fraction = bytes.count == 24 ? number(20, 3) : 0,
+              (1970...9999).contains(year), (1...12).contains(month), (1...31).contains(day), hour < 24, minute < 60, second < 60 else { return nil }
+        var parts = tm()
+        parts.tm_year = Int32(year - 1900); parts.tm_mon = Int32(month - 1); parts.tm_mday = Int32(day)
+        parts.tm_hour = Int32(hour); parts.tm_min = Int32(minute); parts.tm_sec = Int32(second)
+        return Int64(timegm(&parts)) * 1000 + Int64(fraction)
+    }
+
     private static func toEpochMs(_ value: Any?) -> Int64? {
         if let num = toDouble(value), num > 0 {
             return num < 1e12 ? Int64((num * 1000.0).rounded()) : Int64(num.rounded())
         }
         if let str = value as? String, !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let quick = utcMs(str) { return quick }
             isoLock.lock()
             let d = isoFracFormatter.date(from: str) ?? isoPlainFormatter.date(from: str)
             isoLock.unlock()

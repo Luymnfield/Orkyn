@@ -127,6 +127,7 @@ struct ShortcutSettings: View {
 
     var body: some View {
         PreferenceList {
+            SendKeySettings()
             PreferenceGroup("快速提问小窗（全局）", "bubble.left") {
                 PreferenceSwitch("在任何程序里用快捷键唤出", isOn: $hk.enabled)
                 HotKeyRecorder()
@@ -152,7 +153,6 @@ struct ShortcutSettings: View {
                 }
             }
             PreferenceGroup("固定的快捷键", "lock") {
-                row("发送消息", "⌘↩")
                 row("切换页面", "⌘1 … ⌘9")
                 row("设置", "⌘,")
                 row("快速提问：在助手中继续", "⌘↩")

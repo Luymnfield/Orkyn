@@ -2311,6 +2311,14 @@
   "Send message",
   "Nachricht senden"
  ],
+ "换行": [
+  "New line",
+  "Neue Zeile"
+ ],
+ "用于助手和编程会话。用输入法选字时，回车只确认文字，不会发送。": [
+  "For the assistant and coding conversations. While an input method is composing, Return only confirms the text.",
+  "Für den Assistenten und Code-Unterhaltungen. Während eine Eingabemethode Text bildet, bestätigt die Eingabetaste nur."
+ ],
  "发送给助手": [
   "Send to Assistant",
   "An Assistent senden"
@@ -8819,6 +8827,94 @@
   "Tokens today",
   "Tokens heute"
  ],
+ "用量": [
+  "Usage",
+  "Verbrauch"
+ ],
+ "最近每天用了多少，用在哪个模型和项目上。": [
+  "What you used each day, and for which model and project.",
+  "Was du jeden Tag verbraucht hast, nach Modell und Projekt."
+ ],
+ "最近 30 天的用量": [
+  "Usage of the last 30 days",
+  "Verbrauch der letzten 30 Tage"
+ ],
+ "正在读取本机记录…": [
+  "Reading the logs on this Mac…",
+  "Protokolle auf diesem Mac werden gelesen…"
+ ],
+ "只统计 Claude Code、Codex、Antigravity 和 Gemini CLI 在这台 Mac 上的记录，不会上传。Claude Code 默认只保留最近 30 天。": [
+  "Counts only the logs of Claude Code, Codex, Antigravity and Gemini CLI on this Mac. Nothing is uploaded. Claude Code keeps 30 days unless you change it.",
+  "Gezählt werden nur die Protokolle von Claude Code, Codex, Antigravity und Gemini CLI auf diesem Mac. Nichts wird hochgeladen. Claude Code behält ohne andere Einstellung 30 Tage."
+ ],
+ "订阅额度": [
+  "Plan limits",
+  "Limits deines Abos"
+ ],
+ "恢复时间：%@": [
+  "Resets: %@",
+  "Neu ab: %@"
+ ],
+ "时间范围": [
+  "Period",
+  "Zeitraum"
+ ],
+ "7 天": [
+  "7 days",
+  "7 Tage"
+ ],
+ "30 天": [
+  "30 days",
+  "30 Tage"
+ ],
+ "算上缓存": [
+  "Include cache",
+  "Mit Cache"
+ ],
+ "缓存是每次回答都会重复读取的内容，通常占大部分。": [
+  "The cache is what is read again for every answer. It is usually the largest part.",
+  "Der Cache ist das, was für jede Antwort erneut gelesen wird. Meist ist er der größte Teil."
+ ],
+ "%@ 次回答": [
+  "%@ answers",
+  "%@ Antworten"
+ ],
+ "没有记录项目": [
+  "No project recorded",
+  "Kein Projekt erfasst"
+ ],
+ "用在哪里": [
+  "Where it went",
+  "Wofür"
+ ],
+ "分类": [
+  "Group by",
+  "Gruppieren"
+ ],
+ "按模型": [
+  "By model",
+  "Nach Modell"
+ ],
+ "按项目": [
+  "By project",
+  "Nach Projekt"
+ ],
+ "这段时间没有用量。": [
+  "Nothing used in this period.",
+  "In diesem Zeitraum gab es keinen Verbrauch."
+ ],
+ "显示全部 %@ 项": [
+  "Show all %@",
+  "Alle %@ anzeigen"
+ ],
+ "还没有用量": [
+  "No usage yet",
+  "Noch kein Verbrauch"
+ ],
+ "用 Claude Code、Codex 或 Gemini 完成一次对话后，这里会显示每天用了多少。": [
+  "After a conversation with Claude Code, Codex or Gemini, you see here what you used each day.",
+  "Nach einer Unterhaltung mit Claude Code, Codex oder Gemini siehst du hier den Verbrauch pro Tag."
+ ],
  "重置于 %@": [
   "Resets at %@",
   "Zurückgesetzt um %@"
@@ -11871,10 +11967,6 @@
   "Approve and start",
   "Genehmigen und starten"
  ],
- "排队 ↩": [
-  "Queue ↩",
-  "Einreihen ↩"
- ],
  "改一改再发": [
   "Edit before sending",
   "Vor dem Senden bearbeiten"
@@ -11887,9 +11979,9 @@
   "Add now",
   "Jetzt ergänzen"
  ],
- "立即插话 ⌘↩": [
-  "Add now ⌘↩",
-  "Jetzt ergänzen ⌘↩"
+ "排队": [
+  "Queue",
+  "Einreihen"
  ],
  "继续发送": [
   "Send now",

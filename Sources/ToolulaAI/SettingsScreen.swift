@@ -4,7 +4,7 @@ import SwiftUI
 enum SettingsPage: String, CaseIterable, Identifiable {
     case general, appearance, shortcuts, privacy
     case agents, cloud, acceleration, mcp, orchestration, computer
-    case codex, claude, gemini, relay
+    case usage, codex, claude, gemini, relay
     case diagnostics
 
     var id: String { rawValue }
@@ -28,7 +28,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .general, .appearance, .shortcuts, .privacy: return .preferences
         case .agents, .cloud, .acceleration, .mcp, .orchestration, .computer: return .ai
-        case .codex, .claude, .gemini, .relay: return .accounts
+        case .usage, .codex, .claude, .gemini, .relay: return .accounts
         case .diagnostics: return .support
         }
     }
@@ -45,6 +45,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: return String(localized: "智能体")
         case .orchestration: return String(localized: "编排")
         case .computer: return String(localized: "操作电脑")
+        case .usage: return String(localized: "用量")
         case .codex: return "Codex"
         case .claude: return "Claude"
         case .gemini: return "Gemini"
@@ -65,6 +66,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: return String(localized: "编程会话的打开方式、默认智能体和安装状态。")
         case .orchestration: return String(localized: "让对话里的智能体把工作派给其他智能体，并收回结果。")
         case .computer: return String(localized: "让助手点击、输入和截图所需的系统权限。")
+        case .usage: return String(localized: "最近每天用了多少，用在哪个模型和项目上。")
         case .codex: return String(localized: "Codex 的独立登录、Bot 执行账号和额度用完时的处理。")
         case .claude: return String(localized: "Claude Code 和 Anthropic API 使用的账号与密钥。")
         case .gemini: return String(localized: "Gemini CLI 的多个 Google 登录。")
@@ -85,6 +87,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: return "person.crop.square"
         case .orchestration: return "point.3.connected.trianglepath.dotted"
         case .computer: return "cursorarrow.click"
+        case .usage: return "chart.bar"
         case .codex: return "hexagon"
         case .claude: return "staroflife"
         case .gemini: return "sparkle"
@@ -98,7 +101,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "语言 language 启动 登录 login 后台 background 向导 wizard 核查 verify 更新 版本 update version upgrade sparkle"
         case .appearance: return "主题 theme 深色 dark 浅色 light 插件 plugin 市场 market 资源"
-        case .shortcuts: return "快捷键 hotkey shortcut 小窗 翻译 改写"
+        case .shortcuts: return "快捷键 hotkey shortcut 小窗 翻译 改写 发送 send 回车 enter 换行"
         case .privacy: return "存储 storage 备份 backup 缓存 cache 删除 delete 聚焦 spotlight"
         case .cloud: return "api key 密钥 服务商 provider 模型 model " + Provider.presets.map(\.searchTerms).joined(separator: " ")
         case .acceleration: return "加速 推测解码 draft 快模型 fast 压缩 compress 上下文 context 本地 local"
@@ -106,6 +109,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: return "agent 默认 default 终端 terminal 聊天 chat 打开方式 安装 install 助手 通知 notification 睡眠 sleep awake"
         case .orchestration: return "orchestration 派工 工作者 worker 移交 handoff 协调者 coordinator 嵌套 子智能体 subagent 并行"
         case .computer: return "计算机控制 computer use 截图 重置 辅助功能 accessibility 屏幕录制 screen 权限 permission"
+        case .usage: return "usage token 统计 stats 历史 history 额度 quota 限额 limit 花费 cost"
         case .codex: return "codex openai chatgpt 账号 account 换号 switch 额度 quota"
         case .claude: return "claude anthropic api key 账号 account 余额 balance 密钥"
         case .gemini: return "gemini google 账号 account"
@@ -140,6 +144,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: AgentSettingsPage()
         case .orchestration: OrchestrationSettingsPage()
         case .computer: ComputerControlSettings()
+        case .usage: UsageHistoryPage()
         case .codex, .claude, .gemini: AccountCenter(expanded: self)
         case .relay: RelaySettings()
         case .diagnostics: DiagnosticsSettings()
