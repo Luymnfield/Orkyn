@@ -94,3 +94,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Sparkle (https://sparkle-project.org/) provides macOS software updates.
 See Sparkle-LICENSE.txt in the application resources for copyright and license terms.
+
+Mermaid 13.0.0 (https://github.com/mermaid-js/mermaid, MIT) draws diagrams.
+Resources/mermaid.min.js is the unchanged file dist/mermaid.min.js of the npm
+package. See Mermaid-LICENSE.txt in the application resources for its license;
+the notices of the libraries inside it are at the top of the file.
