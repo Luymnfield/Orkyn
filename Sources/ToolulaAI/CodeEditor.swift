@@ -173,7 +173,7 @@ final class CodeEditor: NSObject, ObservableObject, NSTextViewDelegate {
         EditorRegistry.shared.mark(tab, dirty: changed)
     }
 
-    private static let palette: [SyntaxHighlighter.Token: NSColor] = [
+    static let palette: [SyntaxHighlighter.Token: NSColor] = [
         .keyword: NSColor(PelorusTheme.adaptive(0x894174, 0xDFA3D4)),
         .type: NSColor(PelorusTheme.accentText),
         .number: NSColor(PelorusTheme.adaptive(0x315EA2, 0x91BBF4)),
@@ -316,6 +316,11 @@ final class EditorRegistry: ObservableObject {
     }
 
     func hasDraft(in tree: String) -> Bool { dirty.contains { sessions[$0]?.tree == tree } }
+
+    /// A file, or anything inside a folder.
+    func hasDraft(in tree: String, at path: String) -> Bool {
+        dirty.contains { sessions[$0].map { $0.tree == tree && ($0.path == path || $0.path.hasPrefix(path + "/")) } ?? false }
+    }
 
     func closeTree(_ tree: String) -> Bool {
         guard !hasDraft(in: tree) else { return false }

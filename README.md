@@ -84,7 +84,7 @@ The build is signed with a local certificate called "Toolula Local Signing", whi
 
 ## Workbench files
 
-Select a project and worktree in the Workbench. With no project selected, the search shortcuts open the Add Project dialog. **⇧⌘F** opens the Files inspector. Expand a folder to browse it, or use the context menu on an item to copy its relative path or reveal it in Finder. Use the refresh button to pick up external additions and deletions.
+Select a project and worktree in the Workbench. With no project selected, the search shortcuts open the Add Project dialog. **⇧⌘F** opens the Files inspector. Expand a folder to browse it. **+** or the context menu creates files and folders; a name such as `pages/home/index.ts` creates the folders too. The context menu also renames, duplicates, moves to the Trash, copies paths and opens a terminal in a folder. Drag an item to another folder to move it, or drop files from Finder to copy them in. Nothing is ever overwritten. **Undo** appears for a few seconds after each change. Open tabs follow a renamed file; save drafts first. A green dot marks a new file, a grey one a changed file.
 
 - **⌘P** opens a file by name or path. Type a line number after a colon, for example `Sources/ToolulaAI/App.swift:42`.
 - **⌥⌘F** searches the current worktree for literal text. Toggle **Aa** to match case. Each matching line has its own result.
@@ -178,7 +178,9 @@ Open **+ → Terminal** for a shell rooted in the worktree. The terminal support
 Open a Git project and select **Changes** in the inspector. Use the branch menu to create a branch from the current checkout or switch to an existing local branch. Save editor drafts first. Switching to an existing branch requires a clean checkout.
 
 - **+** stages the file on disk. **−** removes it from the index and preserves working edits. A file can appear in both groups. Commit uses the staged content only.
-- Select a file to compare HEAD with the index or the index with the working copy. The two gutters show original and new file line numbers. Select the comment icon beside a line, write a note and choose a new agent draft, the current chat, or the clipboard. Review the draft before sending it. If the patch changes, copy your note and cancel the outdated comment before selecting the new line.
+- Select a file to see its differences. **Side by side** shows before on the left and now on the right, with the changed words marked; **One column** suits narrow windows. The arrows jump between changes. The **…** menu shows the whole file or ignores changes in spaces. Pictures appear as before and now.
+- **Read through all changes** lists every changed file in one tab, either since the last commit or for the **whole branch** compared with the main branch. Tick **Read** to fold a file; the water level shows how far you are. A file that changes afterwards opens again.
+- Point at a line and select the comment icon to write a note. Notes collect at the bottom of the tab. **Hand to AI** puts them, with file, line and quoted code, into the message field of an open or new conversation. You check and send them. Notes are kept until you hand them over or quit.
 - Open a conflicted file in the editor, resolve the markers, save and select **Mark resolved**. Complete the merge with a commit, even if keeping the current branch left the staged diff empty.
 - Choose **Push**, select an existing remote and verify the branch and commit. This sends the selected commit to the same branch name without force. Local Git hooks, signing and existing Git authentication still apply.
 

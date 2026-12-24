@@ -12,9 +12,18 @@ enum WorkspacePreview {
             .contains((path as NSString).pathExtension.lowercased())
     }
 
+    static func thumbnail(_ bytes: Data) -> NSImage? {
+        guard case .image(let image, let width, let height)? = try? picture(bytes) else { return nil }
+        return NSImage(cgImage: image, size: NSSize(width: width, height: height))
+    }
+
     static func read(root: URL, path: String) throws -> WorkspacePreview {
         let bytes = try WorktreeFiles.previewBytes(root: root, path: path)
         if (path as NSString).pathExtension.lowercased() == "pdf" { return .pdf(bytes) }
+        return try picture(bytes)
+    }
+
+    private static func picture(_ bytes: Data) throws -> WorkspacePreview {
         guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,

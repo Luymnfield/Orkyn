@@ -8,6 +8,7 @@ public struct WorktreeFiles: Sendable {
         public let name: String
         public let isFolder: Bool
         public var id: String { path }
+        public init(path: String, name: String, isFolder: Bool) { self.path = path; self.name = name; self.isFolder = isFolder }
     }
 
     public enum ReadError: Error { case invalidPath, tooLarge, notText }
@@ -17,11 +18,12 @@ public struct WorktreeFiles: Sendable {
 
     public func children(of path: String = "") -> [Item] { folders[path] ?? [] }
 
-    public init(root: URL, includeIgnored: Bool = false) async throws {
+    /// Git knows no empty folders. `folders` asks for them too, for a view of everything that is there.
+    public init(root: URL, includeIgnored: Bool = false, folders wantsFolders: Bool = false) async throws {
         let root = root.resolvingSymlinksInPath()
         self.root = root
         let fm = FileManager.default
-        var files: [String] = []
+        var files: [String] = [], empty = Set<String>()
         if fm.fileExists(atPath: root.appendingPathComponent(".git").path) {
             let listing = try WorkspaceManager.runGit(
                 ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"], cwd: root.path)
@@ -33,6 +35,13 @@ public struct WorktreeFiles: Sendable {
                       info.st_mode & S_IFMT == S_IFREG else { continue }
                 files.append(path)
             }
+            if wantsFolders {
+                let listing = try WorkspaceManager.runGit(
+                    ["ls-files", "-z", "--others", "--exclude-standard", "--directory"], cwd: root.path)
+                for name in listing.split(separator: "\0") where name.hasSuffix("/") {
+                    try Self.addFolders(String(name.dropLast()), root: root, to: &empty)
+                }
+            }
         }
         if includeIgnored || !fm.fileExists(atPath: root.appendingPathComponent(".git").path) {
             _ = try root.checkResourceIsReachable()
@@ -43,6 +52,7 @@ public struct WorktreeFiles: Sendable {
                 let type = iterator.fileAttributes?[.type] as? FileAttributeType
                 if type == .typeDirectory {
                     if name.hasPrefix(".") || name == "node_modules" { iterator.skipDescendants() }
+                    else if wantsFolders { empty.insert(path) }
                 } else if type == .typeRegular && !name.hasPrefix(".") {
                     files.append(path)
                 }
@@ -64,10 +74,37 @@ public struct WorktreeFiles: Sendable {
                 parent = child
             }
         }
+        for path in empty.sorted() {
+            var parent = ""
+            for part in path.split(separator: "/") {
+                let child = parent.isEmpty ? String(part) : parent + "/" + part
+                if groups[child] == nil {
+                    groups[parent, default: []].append(Item(path: child, name: String(part), isFolder: true))
+                    groups[child] = []
+                }
+                parent = child
+            }
+        }
         folders = groups.mapValues { items in
             items.sorted { a, b in
                 a.isFolder == b.isFolder ? a.name.localizedStandardCompare(b.name) == .orderedAscending : a.isFolder
             }
+        }
+    }
+
+    /// Git names only the topmost folder that is not followed yet.
+    private static func addFolders(_ path: String, root: URL, to folders: inout Set<String>) throws {
+        try Task.checkCancellation()
+        guard folders.count < 5000 else { return }
+        let url = root.appendingPathComponent(path)
+        var info = stat()
+        // A folder with its own .git is another repository.
+        guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,
+              lstat(url.appendingPathComponent(".git").path, &info) != 0 else { return }
+        folders.insert(path)
+        let children = try FileManager.default.contentsOfDirectory(atPath: url.path)
+        for name in children where !name.hasPrefix(".") && name != "node_modules" {
+            try addFolders(path + "/" + name, root: root, to: &folders)
         }
     }
 
