@@ -105,6 +105,41 @@ enum ConversationSelfTest {
         } catch { print("engineer shots:", error.localizedDescription) }
     }
 
+    /// Support with questions, drafts and a handover, next to an engineer. Without a model or GitHub.
+    static func support(out: URL) async {
+        guard let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty else { return }
+        let folder = home + "/PhotoShelf"
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        _ = Exporter.shell("/bin/zsh", ["-fc", "cd \"$1\" && git init -qb main && git -c user.name=Test -c user.email=test@example.invalid commit -q --allow-empty -m Start", "zsh", folder])
+        guard let (db, _) = open() else { return }
+        let workbench = WorkbenchState.shared, core = Positions(store: db)
+        do {
+            let engineer = try core.save(.engineer(workbench)), position = try core.save(.support(workbench))
+            let asked = [("mira-k", "Import stops at photo 212\n\nThe import stops without a message when I add my old camera folder. Version 2.1, macOS 14.6."), ("jonas", "Can I move the library to an external disk?\n\nMy MacBook is nearly full."),
+                         ("lee", "Dark mode for the export window\n\nIt is very bright at night."), ("ana_p", "Where are the keyboard shortcuts?\n\nI could not find a list.")]
+            for (index, item) in asked.enumerated() {
+                try db.db.run("INSERT INTO position_comments(position_id,proposal_id,channel,remote,author,text,url,at) VALUES (?,0,?,?,?,?,?,?)",
+                              [.text(position.id), .text(Positions.issueAnswer), .text("\(index + 1)/a"), .text(item.0), .text(item.1), .text("https://example.invalid/issues/\(index + 1)"), .double(Date().timeIntervalSince1970 - Double(index + 1) * 7000)])
+            }
+            func add(_ channel: String, _ title: String, _ body: String, _ reason: String, _ reply: Int64, _ status: String, _ by: String = "", _ feedback: String = "") throws {
+                try db.db.run("INSERT INTO position_proposals(position_id,channel,title,body,reason,reply_to,status,decided_by,feedback,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                              [.text(position.id), .text(channel), .text(title), .text(body), .text(reason), .int(reply), .text(status), .text(by), .text(feedback), .double(Date().timeIntervalSince1970)])
+            }
+            try add(Positions.issueAnswer, "Import stops at photo 212", "Thanks for the report. Version 2.1 stops at the first damaged photo instead of skipping it.\n\nUntil this is fixed: choose Import, then Check files. The list shows the damaged photo; move it out of the folder and import again.", "Found in Import.swift: the loop ends at the first file that cannot be read.", 1, "pending")
+            try add(Positions.issueAnswer, "Library on an external disk", "Yes. Open Settings, Library and choose Move. The photos stay where they are until the copy is complete.", "Described in docs/library.md.", 2, "failed", "user", "The network connection was lost.")
+            try add(Positions.handover, "Skip damaged photos during import", "Issue 1: the import ends at the first unreadable file. To see it, put an empty file called a.jpg into a folder and import that folder. Import.swift returns from the loop instead of continuing.", engineer.id, 0, "pending")
+            try db.db.run("INSERT INTO position_tasks(position_id,title,detail,status,sender,updated_at) VALUES (?,'Keep the album order after a restart','Issue 9: two users lose the order they set.','todo',?,1)", [.text(engineer.id), .text(position.id)])
+            workbench.reload()
+            workbench.showBotsBoard = true
+            for (item, name) in [(position, "support"), (engineer, "colleague")] {
+                PositionCenter.shared.selected = item.id
+                PositionCenter.shared.reload()
+                try? await Task.sleep(for: .seconds(2))
+                OrchestrationSelfTest.shoot(out, name)
+            }
+        } catch { print("support shots:", error.localizedDescription) }
+    }
+
     /// Tool rows of several agents, the browser panel and the side pages, without a model.
     static func polish(out: URL) async {
         guard let (db, tree) = open() else { return }

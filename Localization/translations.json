@@ -13410,5 +13410,89 @@
  "没有说明的改动": [
   "Changes without a note",
   "Änderungen ohne Notiz"
+ ],
+ "用客服模板": [
+  "Use the support template",
+  "Support-Vorlage nutzen"
+ ],
+ "用一句话说明…": [
+  "Describe it in one sentence…",
+  "In einem Satz beschreiben…"
+ ],
+ "客服": [
+  "Support",
+  "Support"
+ ],
+ "读 GitHub 上还没人回答的问题并起草回复，你点了才会发出。": [
+  "Reads unanswered questions on GitHub and drafts replies. Nothing is sent until you click.",
+  "Liest unbeantwortete Fragen auf GitHub und entwirft Antworten. Gesendet wird erst, wenn du klickst."
+ ],
+ "再试一次": [
+  "Try again",
+  "Erneut versuchen"
+ ],
+ "还没起草回复的问题": [
+  "Questions without a draft",
+  "Fragen ohne Entwurf"
+ ],
+ "GitHub 上没有等回复的新问题。": [
+  "No new questions are waiting on GitHub.",
+  "Auf GitHub warten keine neuen Fragen."
+ ],
+ "%@ 交来的": [
+  "From %@",
+  "Von %@"
+ ],
+ "交给 %@": [
+  "Give to %@",
+  "An %@ geben"
+ ],
+ "回答 GitHub 上的用户问题": [
+  "Answer users' questions on GitHub",
+  "Nutzerfragen auf GitHub beantworten"
+ ],
+ "回答用户在 GitHub 上提的问题": [
+  "Answer the questions users ask on GitHub",
+  "Fragen beantworten, die Nutzer auf GitHub stellen"
+ ],
+ "已同意，还没发送": [
+  "Approved, not sent yet",
+  "Genehmigt, noch nicht gesendet"
+ ],
+ "正在发送": [
+  "Sending",
+  "Wird gesendet"
+ ],
+ "没有发送成功": [
+  "Not sent",
+  "Nicht gesendet"
+ ],
+ "已不需要": [
+  "No longer needed",
+  "Nicht mehr nötig"
+ ],
+ "已发送": [
+  "Sent",
+  "Gesendet"
+ ],
+ "已交接": [
+  "Handed over",
+  "Übergeben"
+ ],
+ "保存并发送": [
+  "Save and send",
+  "Speichern und senden"
+ ],
+ "保存并交给它": [
+  "Save and hand over",
+  "Speichern und übergeben"
+ ],
+ "同意并发送": [
+  "Approve and send",
+  "Genehmigen und senden"
+ ],
+ "负责回答用户在 GitHub 上提的问题，让他们尽快解决问题。\n先在项目的代码和文档里查清楚再回答，不猜。缺少信息时，一次问全。\n确认是 Bug 时，写清楚怎么重现，交给工程师。很多人问同一件事时，建议补充文档。\n语气友好、简短，用提问者的语言。": [
+  "Answer the questions users ask on GitHub and help them solve their problem quickly.\nLook things up in the project's code and documents before answering, never guess. If something is missing, ask for all of it at once.\nWhen it is a bug, describe how to reproduce it and hand it to the engineer. When many people ask the same thing, suggest an addition to the documents.\nBe friendly and brief, and use the language of the person asking.",
+  "Beantworte die Fragen, die Nutzer auf GitHub stellen, und hilf ihnen, ihr Problem schnell zu lösen.\nSieh vor jeder Antwort im Code und in den Dokumenten des Projekts nach, rate nie. Fehlt etwas, frage alles auf einmal.\nIst es ein Fehler, beschreibe, wie man ihn auslöst, und gib ihn an den Ingenieur weiter. Fragen viele dasselbe, schlage eine Ergänzung der Dokumente vor.\nSchreibe freundlich und kurz, in der Sprache der fragenden Person."
  ]
 }
