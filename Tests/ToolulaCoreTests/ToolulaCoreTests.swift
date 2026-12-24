@@ -555,10 +555,10 @@ final class ToolulaCoreTests: XCTestCase {
         ))
 
         XCTAssertEqual(snap.models.count, 4)
-        // Total direct = (100+50) + (400+120) + (200+50) + (300+100) = 1320
-        XCTAssertEqual(snap.totals.last5h.tokens.directTotal, 1320)
-        // Total all = 1320 + (20+30) + 80 + 50 + 100 = 1600
-        XCTAssertEqual(snap.totals.last5h.tokens.allTotal, 1600)
+        // Total direct = (100+50) + (400+120) + (200+50) + (300-100+60) = 1180; Codex counts the cache as input and reasoning as output
+        XCTAssertEqual(snap.totals.last5h.tokens.directTotal, 1180)
+        // Total all = 1180 + (20+30) + 80 + 50 + 100 = 1460
+        XCTAssertEqual(snap.totals.last5h.tokens.allTotal, 1460)
         XCTAssertEqual(snap.totals.last5h.requests, 4)
         XCTAssertEqual(snap.quotaReadings.first?.label, "Claude 5h Session")
         XCTAssertEqual(snap.quotaReadings.first?.usedPercent, 42)

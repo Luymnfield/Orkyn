@@ -639,6 +639,9 @@ struct WorkbenchInspector: View {
                 .fixedSize()
                 .accessibilityLabel(Text("自动刷新周期"))
 
+                Button { AppDelegate.current?.app?.openSettings(.usage) } label: { Image(systemName: "chart.bar").font(.caption) }
+                    .buttonStyle(.plain).focusEffectDisabled().help(Text("最近 30 天的用量")).accessibilityLabel(Text("最近 30 天的用量"))
+
                 Button {
                     usageBridge.refresh(force: true)
                     workbench.refreshRuntimeMetrics()

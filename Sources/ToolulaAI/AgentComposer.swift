@@ -44,12 +44,8 @@ struct AgentComposerField: View {
             TextField(model.session.busy ? "继续写，会在这一轮结束后发送…" : "描述你想完成的任务…", text: $model.draft, axis: .vertical)
                 .lineLimit(2...8).textFieldStyle(.plain).font(.system(size: 15)).focused(focused)
                 .disabled(!model.installed)
-                .onSubmit { model.send() }
-                .background {
-                    Button("") { model.enqueue(now: true) }.keyboardShortcut(.return, modifiers: .command).opacity(0)
-                        .disabled(!focused.wrappedValue || !model.canSteer).accessibilityHidden(true)
-                    ComposerKeyView(keys: keys)
-                }
+                .onSubmit { if SendKey.current == .enter { model.send() } }
+                .background { ComposerKeyView(keys: keys) }
         }
         .onAppear { keys.press = press }
         .onChange(of: model.draft) { _, _ in follow() }
@@ -157,9 +153,18 @@ struct AgentComposerField: View {
             model.setPlanning(model.session.planning != true)
             return true
         }
-        guard modifiers.isEmpty, let query, !choices.isEmpty else { return false }
         // A command that is typed out is sent, not chosen again.
-        if query.command, event.keyCode == 36 || event.keyCode == 76, case .command(let command) = choices[index], command.name == query.text { return false }
+        let typed = if let query, query.command, choices.indices.contains(index), case .command(let command) = choices[index] { command.name == query.text } else { false }
+        if SendKey.isReturn(event), !modifiers.isEmpty || query == nil || choices.isEmpty || typed {
+            switch SendKey.current.action(modifiers) {
+            case .send: model.send()
+            case .steer: if model.canSteer { model.enqueue(now: true) } else { model.send() }
+            case .newline: editor.insertNewlineIgnoringFieldEditor(nil)
+            case nil: return false
+            }
+            return true
+        }
+        guard modifiers.isEmpty, query != nil, !choices.isEmpty else { return false }
         switch event.keyCode {
         case 125: index = (index + 1) % choices.count
         case 126: index = (index + choices.count - 1) % choices.count
@@ -196,7 +201,7 @@ final class ComposerKeys: ObservableObject {
     }
 }
 
-private struct ComposerKeyView: NSViewRepresentable {
+struct ComposerKeyView: NSViewRepresentable {
     let keys: ComposerKeys
 
     final class View: NSView {
