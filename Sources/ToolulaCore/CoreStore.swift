@@ -680,6 +680,14 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(30)
             }
         }
+        if version < 31 {
+            try db.transaction {
+                if try db.query("SELECT 1 FROM pragma_table_info('position_tasks') WHERE name='sender'").isEmpty {
+                    try db.exec("ALTER TABLE position_tasks ADD COLUMN sender TEXT NOT NULL DEFAULT ''")
+                }
+                try db.setUserVersion(31)
+            }
+        }
     }
 
     // MARK: - Projects

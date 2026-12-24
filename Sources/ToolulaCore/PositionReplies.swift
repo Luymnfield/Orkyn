@@ -44,7 +44,7 @@ extension Positions {
         }
     }
 
-    private static func comment(_ row: SQLRow) -> PositionComment? {
+    static func comment(_ row: SQLRow) -> PositionComment? {
         guard let id = row.int("id") else { return nil }
         return PositionComment(id: id, proposal: row.int("proposal_id") ?? 0, channel: row.string("channel") ?? "", remote: row.string("remote") ?? "", author: row.string("author") ?? "",
                                text: row.string("text") ?? "", url: row.string("url") ?? "", at: Date(timeIntervalSince1970: row.double("at") ?? 0))
@@ -63,7 +63,7 @@ extension Positions {
     /// Comments of the last week without an answer. A rejected draft may be improved once, and one person gets at most two answers under a post.
     public func open(_ id: String, now: Date = Date()) throws -> [PositionComment] {
         try sql.query("""
-            SELECT * FROM position_comments c WHERE position_id=?1 AND answered=0 AND at>?2
+            SELECT * FROM position_comments c WHERE position_id=?1 AND proposal_id!=0 AND answered=0 AND at>?2
                 AND NOT EXISTS (SELECT 1 FROM position_proposals p WHERE p.reply_to=c.id AND p.status!='rejected')
                 AND (SELECT COUNT(*) FROM position_proposals p WHERE p.reply_to=c.id)<2
                 AND (SELECT COUNT(*) FROM position_proposals p JOIN position_comments o ON o.id=p.reply_to

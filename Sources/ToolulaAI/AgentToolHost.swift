@@ -144,7 +144,8 @@ final class AgentToolHost: ObservableObject {
         // Without a running position only the plain tools remain.
         let position = database.flatMap { try? Positions(store: $0).working(session) }
         let media = position?.makesMedia ?? false
-        return Positions.tools(publishes: position?.publishes ?? false, media: media, codes: position?.codes ?? false)
+        return Positions.tools(publishes: position?.publishes ?? false, media: media, codes: position?.codes ?? false, answers: position?.answers ?? false,
+                               team: (position.flatMap { own in database.flatMap { try? Positions(store: $0).colleagues(own.id) } } ?? []).isEmpty == false)
             + (media ? PositionStudio.tools() + tools().filter { Self.shiftTools.contains($0["name"] as? String ?? "") } : [])
     }
 
@@ -195,6 +196,11 @@ final class AgentToolHost: ObservableObject {
                 defer { PositionCenter.shared.reload() }
                 let core = Positions(store: database), given = Frozen(value: arguments)
                 return Self.text(try await inLine(\.codeLine) { try await Task.detached { try await core.code(name, given.value, session: session) }.value })
+            }
+            if Positions.supportToolNames.contains(name) {
+                defer { PositionCenter.shared.reload() }
+                let core = Positions(store: database)
+                return Self.text(try await Task.detached { try await core.support(session: session) }.value)
             }
             if Positions.toolNames.contains(name) {
                 defer { PositionCenter.shared.reload() }

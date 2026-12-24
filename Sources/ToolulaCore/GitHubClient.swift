@@ -156,7 +156,7 @@ public struct GitHubClient: Sendable {
     public let repo: GitHubRepository
     public static let pageSize = 25
     let cli: GitHubCLI
-    private var root: String { "repos/" + repo.name }
+    var root: String { "repos/" + repo.name }
 
     public init(repo: GitHubRepository) {
         self.repo = repo
@@ -171,13 +171,16 @@ public struct GitHubClient: Sendable {
     }
     init(repo: GitHubRepository, binary: String) { self.repo = repo; cli = GitHubCLI(binary: binary) }
 
-    private func request<T: Decodable>(_ path: String, payload: [String: Any]? = nil, method: String = "POST") async throws -> T {
-        let data = try await cli.request(path, try payload.map { try JSONSerialization.data(withJSONObject: $0) }, method: method)
-        if payload == nil { try Task.checkCancellation() }
+    /// `reads`: a GraphQL query, which has a payload but changes nothing.
+    func request<T: Decodable>(_ path: String, payload: [String: Any]? = nil, method: String = "POST", reads: Bool = false) async throws -> T {
+        let data: Data
+        do { data = try await cli.request(path, try payload.map { try JSONSerialization.data(withJSONObject: $0) }, method: method) }
+        catch GitHubIssue.uncertain where reads { throw GitHubIssue.failed }
+        if payload == nil || reads { try Task.checkCancellation() }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         do { return try decoder.decode(T.self, from: data) }
-        catch { throw payload == nil ? GitHubIssue.invalid : GitHubIssue.uncertain }
+        catch { throw payload == nil || reads ? GitHubIssue.invalid : GitHubIssue.uncertain }
     }
 
     private struct Issues: Decodable { let items: [GitHubItem] }

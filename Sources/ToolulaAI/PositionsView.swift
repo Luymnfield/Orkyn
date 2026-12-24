@@ -8,7 +8,7 @@ final class PositionCenter: ObservableObject {
     static let shared = PositionCenter()
 
     struct Detail {
-        var tasks: [PositionTask] = [], metrics: [PositionMetric] = [], proposals: [PositionProposal] = [], shifts: [PositionShift] = [], messages: [PositionMessage] = [], quoted: [Int64: PositionComment] = [:]
+        var tasks: [PositionTask] = [], metrics: [PositionMetric] = [], proposals: [PositionProposal] = [], shifts: [PositionShift] = [], messages: [PositionMessage] = [], questions: [PositionComment] = [], quoted: [Int64: PositionComment] = [:]
         var spent = 0.0, broke = false
     }
 
@@ -26,6 +26,9 @@ final class PositionCenter: ObservableObject {
     private var clock: Task<Void, Never>?
     private var measuring = false
     private var followAgain = Date.distantPast
+    private var hearAgain = Date.distantPast
+    /// Why the questions on GitHub could not be read, by position.
+    @Published private(set) var deaf: [String: String] = [:]
     @Published private(set) var starting = Set<String>()
     private var measureAgain = Date.distantPast
     private var core: Positions? { CoreBridge.shared.database.map { Positions(store: $0, channels: channels) } }
@@ -47,6 +50,7 @@ final class PositionCenter: ObservableObject {
         guard let core else { return }
         do {
             let ended = try core.sync()
+            try core.settleAnswers()
             for shift in ended {
                 guard let position = try core.position(shift.position) else { continue }
                 if shift.kind == .check, shift.status != .failed { continue }
@@ -66,6 +70,7 @@ final class PositionCenter: ObservableObject {
         } catch { self.error = error.localizedDescription }
         measure()
         follow()
+        hear()
     }
 
     /// One position that cannot start must not keep the others from working.
@@ -108,7 +113,7 @@ final class PositionCenter: ObservableObject {
             working = Set(try positions.filter { try core.running($0.id) != nil }.map(\.id))
             guard let current else { detail = Detail(); return }
             detail = Detail(tasks: try core.tasks(current.id), metrics: try core.metrics(current.id), proposals: try core.proposals(current.id),
-                            shifts: try core.shifts(current.id), messages: try core.messages(current.id), quoted: try core.quoted(current.id), spent: try core.spent(current.id),
+                            shifts: try core.shifts(current.id), messages: try core.messages(current.id), questions: current.answers ? try core.questions(current.id) : [], quoted: try core.quoted(current.id), spent: try core.spent(current.id),
                             broke: try core.outOfBudget(current))
         } catch { self.error = error.localizedDescription }
     }
@@ -122,7 +127,7 @@ final class PositionCenter: ObservableObject {
 
     func save(_ position: Position) -> Bool {
         let done = act { try $0.save(position) }
-        if done { selected = position.id; WorkbenchState.shared.reload(); measureAgain = .distantPast; if clock != nil { measure() } }
+        if done { selected = position.id; WorkbenchState.shared.reload(); measureAgain = .distantPast; if clock != nil { measure(); if position.answers { hear(position.id) } } }
         return done
     }
 
@@ -220,6 +225,31 @@ final class PositionCenter: ObservableObject {
         }
     }
 
+    /// New questions on GitHub, every ten minutes and for the open position when its page appears.
+    func hear(_ id: String? = nil) {
+        guard id != nil || Date() > hearAgain, let core else { return }
+        if id == nil { hearAgain = Date().addingTimeInterval(600) }
+        guard let ids = id.map({ [$0] }) ?? (try? core.toHear()), !ids.isEmpty else { return }
+        Task {
+            for id in ids {
+                do { _ = try await Task.detached { try await core.hear(id) }.value; deaf[id] = nil } catch { deaf[id] = error.localizedDescription }
+            }
+            reload()
+        }
+    }
+
+    /// Sends an answer that the owner has agreed to.
+    func sendAnswer(_ id: Int64) {
+        guard !publishing, let core else { return }
+        publishing = true
+        error = nil
+        Task {
+            do { try await Task.detached { try await core.sendAnswer(id) }.value } catch { self.error = error.localizedDescription }
+            publishing = false
+            reload()
+        }
+    }
+
     func workspace(_ position: Position) -> WorktreeRecord? { try? core?.workspace(position) }
 
     func stop(_ id: String) {
@@ -265,6 +295,7 @@ struct PositionsView: View {
                 }
                 summary(position)
                 proposals(position)
+                if position.answers { questions(position) }
                 messages(position)
                 tasks
                 shifts(position)
@@ -275,6 +306,7 @@ struct PositionsView: View {
                         Button("新建岗位") { editing = Position(name: "", mission: "") }.buttonStyle(.pelorusPrimary)
                         Button("用市场部经理模板") { editing = .marketing(workbench) }
                         Button("用工程师模板") { editing = .engineer(workbench) }
+                        Button("用客服模板") { editing = .support(workbench) }
                     }
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 60)
@@ -297,6 +329,7 @@ struct PositionsView: View {
         #endif
         .task {
             center.follow(now: true)
+            if let position = center.current, position.answers { center.hear(position.id) }
             while !Task.isCancelled {
                 center.reload()
                 try? await Task.sleep(for: .seconds(center.working.isEmpty ? 15 : 4))
@@ -318,7 +351,14 @@ struct PositionsView: View {
             }
             .menuStyle(.button).fixedSize()
             if !center.positions.isEmpty {
-                Button { editing = Position(name: "", mission: "") } label: { Label("新建岗位", systemImage: "plus") }
+                Menu {
+                    Button("用一句话说明…") { editing = Position(name: "", mission: "") }
+                    Divider()
+                    Button("市场部经理") { editing = .marketing(workbench) }
+                    Button("工程师") { editing = .engineer(workbench) }
+                    Button("客服") { editing = .support(workbench) }
+                } label: { Label("新建岗位", systemImage: "plus") }
+                .menuStyle(.button).fixedSize()
             }
         }
     }
@@ -373,6 +413,9 @@ struct PositionsView: View {
                         workbench.openInspector(.changes)
                     }.buttonStyle(.studioSoft).controlSize(.small)
                 }
+            }
+            if position.answers {
+                Label("读 GitHub 上还没人回答的问题并起草回复，你点了才会发出。", systemImage: "bubble.left.and.text.bubble.right").font(.callout).foregroundStyle(PelorusTheme.subtle)
             }
             if center.detail.broke {
                 Label("本月预算不够再上一班了。下个月会自动继续，或者在“编辑”里提高预算。", systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(PelorusTheme.amber)
@@ -444,6 +487,33 @@ struct PositionsView: View {
         }
     }
 
+    private func questions(_ position: Position) -> some View {
+        section("还没起草回复的问题", center.detail.questions.count) {
+            if let problem = center.deaf[position.id] {
+                HStack(spacing: 8) {
+                    Label { Text(verbatim: problem).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle.fill") }.font(.callout).foregroundStyle(PelorusTheme.amber)
+                    Button("再试一次") { center.hear(position.id) }.buttonStyle(.studioSoft).controlSize(.small)
+                }
+            } else if center.detail.questions.isEmpty { empty("GitHub 上没有等回复的新问题。") }
+            if !center.detail.questions.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(center.detail.questions.prefix(8)) { item in
+                        HStack(alignment: .firstTextBaseline, spacing: 9) {
+                            Image(systemName: "bubble.left").foregroundStyle(PelorusTheme.subtle).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: item.text.components(separatedBy: "\n").first ?? "").font(.callout).lineLimit(1)
+                                (Text(verbatim: item.author + " · ") + Text(item.at, format: .relative(presentation: .named))).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                            }
+                            Spacer(minLength: 0)
+                            if let url = URL(string: item.url), !item.url.isEmpty { Link("在 GitHub 打开", destination: url).font(.caption) }
+                        }
+                    }
+                }
+                .padding(14).pelorusCard()
+            }
+        }
+    }
+
     private func messages(_ position: Position) -> some View {
         section("给它留言", nil) {
             HStack(alignment: .bottom) {
@@ -476,6 +546,7 @@ struct PositionsView: View {
                                 .accessibilityLabel(Text(task.status == .done ? "完成" : task.status == .doing ? "进行中" : "待办"))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: task.title).font(.callout)
+                                if let sender = center.positions.first(where: { $0.id == task.sender }) { Text("\(sender.name) 交来的").font(.caption).foregroundStyle(PelorusTheme.accentText) }
                                 let more = task.result.isEmpty ? task.detail : task.result
                                 if !more.isEmpty { Text(verbatim: more).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(2) }
                             }
@@ -561,20 +632,33 @@ private struct ProposalCard: View {
         return Positions(store: db).folder(position)
     }
 
+    /// Who gets the work of a handover.
+    private var colleague: String { center.positions.first { $0.id == proposal.target }?.name ?? "" }
+
+    /// The owner's yes. For answers and handovers it is also the last step.
+    private func agree(_ text: String? = nil) {
+        let done: Bool
+        if proposal.target != nil { done = center.act { try $0.accept(proposal.id, body: text) } }
+        else { done = center.act { core in if let text { try core.approve(proposal.id, body: text) } else { try core.decide(proposal.id, .approved) } } }
+        guard done else { return }
+        draft = nil
+        if proposal.isAnswer { center.sendAnswer(proposal.id) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text(verbatim: proposal.channel).font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
+                (proposal.target == nil ? Text(verbatim: proposal.channel) : Text("交给 \(colleague)")).font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
                     .padding(.horizontal, 8).padding(.vertical, 3).background(PelorusTheme.navSelected, in: Capsule())
                 Text(verbatim: proposal.title).font(.callout.weight(.semibold)).lineLimit(2)
                 Spacer()
                 if proposal.branch != nil, proposal.status == .published { pullState } else { switch proposal.status {
                 case .pending: EmptyView()
-                case .approved: Text(proposal.byChecker ? "核对通过，排队发布" : "已同意，等你发布").foregroundStyle(PelorusTheme.live)
-                case .publishing: Text("正在发布").foregroundStyle(PelorusTheme.accentText)
-                case .failed: Text("没有发布成功").foregroundStyle(PelorusTheme.danger)
-                case .rejected: Text("已退回").foregroundStyle(PelorusTheme.amber)
-                case .published: Text("已发布").foregroundStyle(PelorusTheme.live)
+                case .approved: Text(proposal.isAnswer ? "已同意，还没发送" : proposal.byChecker ? "核对通过，排队发布" : "已同意，等你发布").foregroundStyle(PelorusTheme.live)
+                case .publishing: Text(proposal.isAnswer ? "正在发送" : "正在发布").foregroundStyle(PelorusTheme.accentText)
+                case .failed: Text(proposal.isAnswer ? "没有发送成功" : "没有发布成功").foregroundStyle(PelorusTheme.danger)
+                case .rejected: Text(proposal.byOrkyn ? "已不需要" : "已退回").foregroundStyle(PelorusTheme.amber)
+                case .published: Text(proposal.isAnswer ? "已发送" : proposal.target != nil ? "已交接" : "已发布").foregroundStyle(PelorusTheme.live)
                 } }
             }
             .font(.caption)
@@ -609,9 +693,9 @@ private struct ProposalCard: View {
             }
             if !proposal.stats.isEmpty, proposal.branch == nil { Label { Text(verbatim: proposal.stats) } icon: { Image(systemName: "chart.bar") }.font(.caption).foregroundStyle(PelorusTheme.subtle) }
             if open {
-                Text(proposal.branch == nil ? "理由：\(proposal.reason)" : "分支：\(proposal.reason)").font(.caption).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled)
+                if proposal.target == nil { Text(proposal.branch == nil ? "理由：\(proposal.reason)" : "分支：\(proposal.reason)").font(.caption).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled) }
             }
-            if !proposal.feedback.isEmpty { Text(proposal.byChecker ? "核对意见：\(proposal.feedback)" : proposal.status == .failed || proposal.branch != nil && proposal.status == .pending ? "原因：\(proposal.feedback)" : "你的意见：\(proposal.feedback)").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+            if !proposal.feedback.isEmpty { Text(proposal.byChecker ? "核对意见：\(proposal.feedback)" : proposal.byOrkyn || proposal.status == .failed || proposal.branch != nil && proposal.status == .pending ? "原因：\(proposal.feedback)" : "你的意见：\(proposal.feedback)").font(.caption).foregroundStyle(PelorusTheme.subtle) }
             if returning {
                 HStack {
                     TextField("哪里要改？它下一班会看到", text: $feedback, axis: .vertical).studioField().onSubmit(sendBack)
@@ -624,13 +708,19 @@ private struct ProposalCard: View {
                 switch proposal.status {
                 case .pending where draft != nil:
                     Button("取消") { draft = nil }
-                    Button("保存并同意") { if center.act({ try $0.approve(proposal.id, body: draft ?? "") }) { draft = nil } }.buttonStyle(.pelorusPrimary)
+                    Button(proposal.isAnswer ? "保存并发送" : proposal.target != nil ? "保存并交给它" : "保存并同意") { agree(draft ?? "") }.buttonStyle(.pelorusPrimary).disabled(proposal.isAnswer && center.publishing)
                 case .pending:
                     Button("退回修改") { returning.toggle() }
                     if open, proposal.branch == nil { Button("我来改") { returning = false; draft = proposal.body } }
                     // The whole text must have been on screen before it can be approved.
                     if open, proposal.branch != nil { Button("推送并开 PR") { center.openPull(proposal.id) }.buttonStyle(.pelorusPrimary).disabled(center.publishing) }
-                    else if open { Button("同意") { center.act { try $0.decide(proposal.id, .approved) } }.buttonStyle(.pelorusPrimary) }
+                    else if open { Button(proposal.isAnswer ? "同意并发送" : proposal.target != nil ? "交给 \(colleague)" : "同意") { agree() }.buttonStyle(.pelorusPrimary).disabled(proposal.isAnswer && center.publishing) }
+                case .failed where proposal.isAnswer:
+                    if let comment = center.detail.quoted[proposal.replyTo], let url = URL(string: comment.url), !comment.url.isEmpty { Link("在 GitHub 打开", destination: url) }
+                    Button("再发一次") { if center.act({ try $0.retry(proposal.id) }) { center.sendAnswer(proposal.id) } }.disabled(center.publishing)
+                    Button("我已发布") { center.act { try $0.decide(proposal.id, .published) } }
+                case .approved where proposal.isAnswer:
+                    Button("发送") { center.sendAnswer(proposal.id) }.buttonStyle(.pelorusPrimary).disabled(center.publishing)
                 case .failed:
                     Button("再发一次") { center.act { try $0.retry(proposal.id) }; center.publish(proposal.id) }.disabled(center.publishing || !center.channels.contains(proposal.channel))
                     Button("我已发布") { center.act { try $0.decide(proposal.id, .published) } }
@@ -644,7 +734,7 @@ private struct ProposalCard: View {
                     }
                     Button("我已发布") { center.act { try $0.decide(proposal.id, .published) } }
                 case .published:
-                    if let url = URL(string: proposal.url), !proposal.url.isEmpty { Link(proposal.branch == nil ? "打开帖子" : "打开 PR", destination: url) }
+                    if let url = URL(string: proposal.url), !proposal.url.isEmpty { Link(proposal.isAnswer ? "在 GitHub 打开" : proposal.branch == nil ? "打开帖子" : "打开 PR", destination: url) }
                 case .rejected, .publishing: EmptyView()
                 }
             }
@@ -714,6 +804,22 @@ extension Position {
             position.projectPath = tree.path
             position.testCommand = Position.testCommand(in: tree.path)
         }
+        return position
+    }
+}
+
+extension Position {
+    @MainActor static func support(_ workbench: WorkbenchState) -> Position {
+        var position = Position(name: String(localized: "客服"), mission: String(localized: """
+            负责回答用户在 GitHub 上提的问题，让他们尽快解决问题。
+            先在项目的代码和文档里查清楚再回答，不猜。缺少信息时，一次问全。
+            确认是 Bug 时，写清楚怎么重现，交给工程师。很多人问同一件事时，建议补充文档。
+            语气友好、简短，用提问者的语言。
+            """))
+        (position.answers, position.publishes, position.makesMedia, position.web) = (true, false, false, false)
+        position.shiftUSD = 1
+        position.model = "sonnet"
+        if let tree = workbench.selectedWorktree, !tree.path.contains("/Positions/"), FileManager.default.fileExists(atPath: tree.path + "/.git") { position.projectPath = tree.path }
         return position
     }
 }
@@ -827,6 +933,7 @@ struct PositionEditor: View {
                 }
                 Section {
                     Toggle("写代码并开 PR", isOn: $position.codes).disabled(!usesGit && !position.codes).help(Text("先选一个使用 Git 的项目"))
+                    Toggle("回答 GitHub 上的用户问题", isOn: $position.answers).disabled(!usesGit && !position.answers).help(Text("先选一个使用 Git 的项目"))
                     Toggle("上网搜索和读网页", isOn: $position.web)
                     Toggle("写对外发布的内容和回复", isOn: $position.publishes)
                     Toggle("制作图片和视频", isOn: $position.makesMedia)
@@ -861,7 +968,7 @@ struct PositionEditor: View {
                     if source != .analytics { next.analytics = "" }
                     if center.save(next) { dismiss() }
                 }.buttonStyle(.pelorusPrimary)
-                    .disabled(position.name.trimmingCharacters(in: .whitespaces).isEmpty || position.mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || position.codes && !usesGit)
+                    .disabled(position.name.trimmingCharacters(in: .whitespaces).isEmpty || position.mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (position.codes || position.answers) && !usesGit)
             }
             .padding(16)
         }
@@ -881,7 +988,7 @@ private struct PositionWish: View {
 
     private var examples: [String] {
         [String(localized: "推广我的产品，让更多合适的人下载"), String(localized: "每周一整理竞品的新功能和价格"),
-         String(localized: "修复项目里的 Bug，每次开一个 PR"), String(localized: "每天早上汇总我这个行业的重要新闻")]
+         String(localized: "修复项目里的 Bug，每次开一个 PR"), String(localized: "回答用户在 GitHub 上提的问题"), String(localized: "每天早上汇总我这个行业的重要新闻")]
     }
 
     var body: some View {
