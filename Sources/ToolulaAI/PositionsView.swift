@@ -824,160 +824,8 @@ extension Position {
     }
 }
 
-struct PositionEditor: View {
-    private enum Source { case none, github, analytics }
-    @State private var position: Position
-    @State private var source: Source
-    /// A new position begins with one sentence.
-    @State private var asking: Bool
-    @State private var gaps = ""
-    let projects: [ProjectRecord]
-    let open: WorktreeRecord?
-    @ObservedObject private var center = PositionCenter.shared
-    @Environment(\.dismiss) private var dismiss
-
-    init(position: Position, projects: [ProjectRecord], open: WorktreeRecord?) {
-        _asking = State(initialValue: position.name.isEmpty)
-        self.open = open
-        _position = State(initialValue: position)
-        _source = State(initialValue: !position.analytics.isEmpty ? .analytics : !position.repository.isEmpty ? .github : .none)
-        self.projects = projects
-    }
-
-    private var time: Binding<Date> {
-        Binding { Calendar.current.date(bySettingHour: position.minute / 60, minute: position.minute % 60, second: 0, of: Date()) ?? Date() }
-        set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); position.minute = (c.hour ?? 9) * 60 + (c.minute ?? 0) }
-    }
-
-    private var usesGit: Bool { position.projectPath.map { FileManager.default.fileExists(atPath: $0 + "/.git") } ?? false }
-
-    private var paths: [(name: String, path: String)] {
-        var out = projects.map { ($0.name, $0.rootPath) }.filter { !$0.1.contains("/Positions/") }
-        if let path = position.projectPath, !out.contains(where: { $0.1 == path }) { out.append(((path as NSString).lastPathComponent, path)) }
-        return out
-    }
-
-    var body: some View {
-        if asking {
-            PositionWish(project: open.flatMap { tree in projects.first { $0.id == tree.projectId && !tree.path.contains("/Positions/") }.map { ($0.name, tree.path) } }) { draft in
-                if let draft { position = draft.position; gaps = draft.gaps }
-                asking = false
-            }
-        } else { form }
-    }
-
-    private var form: some View {
-        VStack(spacing: 0) {
-            Form {
-                if !gaps.isEmpty {
-                    Section { Label { Text(verbatim: gaps).textSelection(.enabled) } icon: { Image(systemName: "hand.raised").foregroundStyle(PelorusTheme.amber) }.font(.callout) }
-                }
-                Section {
-                    TextField("岗位名称", text: $position.name)
-                    LabeledContent("职责") {
-                        TextEditor(text: $position.mission).font(.callout).multilineTextAlignment(.leading).frame(height: 120).scrollContentBackground(.hidden)
-                    }
-                    Picker(position.codes ? "所在项目" : "可以读的项目", selection: $position.projectPath) {
-                        Text("无").tag(String?.none)
-                        ForEach(paths, id: \.path) { Text(verbatim: $0.name).tag(String?.some($0.path)) }
-                    }
-                } footer: {
-                    Text(position.codes ? "它在自己的工作区改代码，你的文件夹保持不变。密钥和 .env 文件读不到。" : "它只能读这个项目，不能修改。密钥和 .env 文件读不到。").font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if position.codes { Section {
-                    TextField("测试命令", text: $position.testCommand, prompt: Text(verbatim: "npm test"))
-                    Toggle("测试时可以上网", isOn: $position.testsOnline)
-                    Toggle("开 PR 前先问我", isOn: Binding { !position.opensPulls } set: { position.opensPulls = !$0 })
-                } header: { Text("写代码") } footer: {
-                    Text("测试通过才会提交和开 PR，合并永远由你来。测试在隔离环境里运行，读不到你的个人文件；只有下载依赖时才需要上网。在 GitHub 给 Issue 加上 orkyn 标签，它就会处理。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                } }
-                Section("目标") {
-                    TextField("看哪个数字", text: $position.metric)
-                    Picker("数字从哪里来", selection: $source) {
-                        Text("它自己查，注明来源").tag(Source.none)
-                        Text("GitHub 下载量").tag(Source.github)
-                        Text("Google Analytics 使用人数").tag(Source.analytics)
-                    }
-                    if source == .github { TextField("GitHub 仓库", text: $position.repository, prompt: Text(verbatim: "owner/name")) }
-                    if source == .analytics { TextField("媒体资源编号或网址", text: $position.analytics, prompt: Text(verbatim: "123456789")) }
-                    TextField("要达到多少", value: $position.target, format: .number)
-                    Toggle("有截止日期", isOn: Binding { position.deadline != nil } set: { position.deadline = $0 ? Date().addingTimeInterval(30 * 86400) : nil })
-                    if position.deadline != nil {
-                        DatePicker("截止", selection: Binding { position.deadline ?? Date() } set: { position.deadline = $0 }, displayedComponents: .date)
-                    }
-                }
-                Section("上班时间") {
-                    DatePicker("几点", selection: time, displayedComponents: .hourAndMinute)
-                    LabeledContent("星期") {
-                        HStack(spacing: 4) {
-                            ForEach(0..<7, id: \.self) { offset in
-                                let day = (Calendar.current.firstWeekday - 1 + offset) % 7 + 1
-                                Toggle(isOn: Binding { position.weekdays.contains(day) } set: { on in
-                                    if on { position.weekdays.insert(day) } else { position.weekdays.remove(day) }
-                                }) { Text(verbatim: Calendar.current.shortStandaloneWeekdaySymbols[day - 1]) }
-                                .toggleStyle(.button).controlSize(.small)
-                            }
-                        }
-                    }
-                }
-                Section {
-                    Picker("模型", selection: $position.model) {
-                        ForEach(["opus", "sonnet", "haiku", "fable"], id: \.self) { Text(verbatim: "Claude \($0.capitalized)").tag(String?.some($0)) }
-                    }
-                    TextField("每班最多 (美元)", value: $position.shiftUSD, format: .number)
-                    TextField("每月最多 (美元)", value: $position.monthUSD, format: .number)
-                } header: { Text("预算") } footer: {
-                    Text("电脑和 Orkyn 开着时才会上班。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Section {
-                    Toggle("写代码并开 PR", isOn: $position.codes).disabled(!usesGit && !position.codes).help(Text("先选一个使用 Git 的项目"))
-                    Toggle("回答 GitHub 上的用户问题", isOn: $position.answers).disabled(!usesGit && !position.answers).help(Text("先选一个使用 Git 的项目"))
-                    Toggle("上网搜索和读网页", isOn: $position.web)
-                    Toggle("写对外发布的内容和回复", isOn: $position.publishes)
-                    Toggle("制作图片和视频", isOn: $position.makesMedia)
-                    if position.publishes || position.makesMedia {
-                        TextField("允许的链接", text: $position.links, prompt: Text(verbatim: "example.com, github.com/me"))
-                    }
-                } header: { Text("能力") } footer: {
-                    Text("只打开这个岗位需要的。任何岗位都没有命令行、鼠标键盘和你的账号，不能付款、发邮件、改密码、删数据或签合同。除了自主发布，要对外的内容都会先交给你。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if position.publishes { Section {
-                    Toggle("自主发布到已连接的平台", isOn: $position.autonomous)
-                    if position.autonomous {
-                        Stepper("每天最多 \(position.postsPerDay) 条", value: $position.postsPerDay, in: 1...10)
-                    }
-                } header: { Text("自主发布") } footer: {
-                    Text("打开后不再逐条问你：另一个 AI 会独立核对事实，通过后原文直接发布。它只回复在它的帖子下留言的人，不会 @ 别人或私信，链接和网页截图只限上面的地址。暂停排班会同时停止发布。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                } }
-            }
-            .formStyle(.grouped)
-            .onChange(of: position.projectPath) { _, path in position.testCommand = path.map(Position.testCommand) ?? "" }
-            .onChange(of: position.codes) { _, on in if on, position.testCommand.isEmpty { position.testCommand = position.projectPath.map(Position.testCommand) ?? "" } }
-            PaneLine()
-            HStack {
-                if let error = center.error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).lineLimit(2) }
-                Spacer()
-                Button("取消", role: .cancel) { center.error = nil; dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.studioSoft)
-                Button("保存") {
-                    var next = position
-                    if source != .github { next.repository = "" }
-                    if source != .analytics { next.analytics = "" }
-                    if center.save(next) { dismiss() }
-                }.buttonStyle(.pelorusPrimary)
-                    .disabled(position.name.trimmingCharacters(in: .whitespaces).isEmpty || position.mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (position.codes || position.answers) && !usesGit)
-            }
-            .padding(16)
-        }
-        .frame(width: 580, height: 680)
-    }
-}
-
 /// The first step of a new position: say what is needed, the AI fills in the form.
-private struct PositionWish: View {
+struct PositionWish: View {
     let project: (name: String, path: String)?
     let done: (PositionDraft?) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -1002,8 +850,10 @@ private struct PositionWish: View {
                 .accessibilityLabel(Text("你需要一个什么样的员工？"))
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(examples, id: \.self) { text in
-                    Button { wish = text; focused = true } label: { Label { Text(verbatim: text) } icon: { Image(systemName: "arrow.up.left").font(.caption) } }
-                        .buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Button { wish = text; focused = true } label: {
+                        Text(verbatim: text).padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(wish == text ? PelorusTheme.navSelected : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9)).contentShape(Rectangle())
+                    }.buttonStyle(.plain).font(.callout)
                 }
             }
             if let error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
@@ -1018,7 +868,7 @@ private struct PositionWish: View {
             }
         }
         .buttonStyle(.studioSoft)
-        .padding(22).frame(width: 520, height: 400)
+        .padding(24).frame(width: 560, height: 470).background(PelorusTheme.canvas)
         .onAppear { focused = true }
         .onDisappear { work?.cancel() }
     }

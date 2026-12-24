@@ -11419,6 +11419,158 @@
   "Job title",
   "Stellenbezeichnung"
  ],
+ "给它一个名字": [
+  "Give it a name",
+  "Gib ihr einen Namen"
+ ],
+ "没有固定的上班时间": [
+  "No fixed working hours",
+  "Keine festen Arbeitszeiten"
+ ],
+ "%@ %@ 上班": [
+  "Works %@ at %@",
+  "Arbeitet %@ um %@"
+ ],
+ "每班最多 %@，每月最多 %@": [
+  "at most %@ per shift and %@ per month",
+  "höchstens %@ pro Schicht und %@ im Monat"
+ ],
+ "它会自己发布到已连接的平台。": [
+  "It publishes to connected platforms by itself.",
+  "Veröffentlicht selbst auf verbundenen Plattformen."
+ ],
+ "对外的内容都先给你看。": [
+  "You see everything public first.",
+  "Alles Öffentliche siehst du zuerst."
+ ],
+ "测试通过后它会自己开 PR，合并由你来。": [
+  "It opens PRs by itself when the tests pass. You merge them.",
+  "Öffnet selbst PRs, wenn die Tests bestehen. Zusammenführen bleibt bei dir."
+ ],
+ "%@，%@。%@": [
+  "%@, %@. %@",
+  "%@, %@. %@"
+ ],
+ "工作日": [
+  "on weekdays",
+  "werktags"
+ ],
+ "还缺一个名字": [
+  "It still needs a name",
+  "Es fehlt noch ein Name"
+ ],
+ "还没写它负责什么": [
+  "The responsibilities are missing",
+  "Die Zuständigkeit fehlt noch"
+ ],
+ "写代码和回答问题需要一个使用 Git 的项目": [
+  "Writing code and answering questions need a project that uses Git",
+  "Code schreiben und Fragen beantworten braucht ein Projekt mit Git"
+ ],
+ "它负责什么": [
+  "Responsibilities",
+  "Zuständigkeit"
+ ],
+ "什么时候上班": [
+  "Working hours",
+  "Arbeitszeiten"
+ ],
+ "它可以做什么": [
+  "What it may do",
+  "Was erlaubt ist"
+ ],
+ "查资料、看新闻、了解竞品": [
+  "Look things up, follow news and competitors",
+  "Recherchieren, Nachrichten und Mitbewerber verfolgen"
+ ],
+ "帖子、公告和回复的草稿": [
+  "Drafts of posts, announcements and replies",
+  "Entwürfe für Beiträge, Ankündigungen und Antworten"
+ ],
+ "发布前": [
+  "Before publishing",
+  "Vor dem Veröffentlichen"
+ ],
+ "先给我看": [
+  "Show me first",
+  "Erst mir zeigen"
+ ],
+ "让它自己发": [
+  "Publish by itself",
+  "Selbst veröffentlichen"
+ ],
+ "每天最多": [
+  "At most per day",
+  "Höchstens am Tag"
+ ],
+ "%@ 条": [
+  "Posts: %@",
+  "Beiträge: %@"
+ ],
+ "打开后不再逐条问你：另一个 AI 会独立核对事实，通过后原文直接发布。它只回复在它的帖子下留言的人，不会 @ 别人或私信，链接和网页截图只限允许的链接。暂停排班会同时停止发布。": [
+  "You are no longer asked about each post. Another AI checks the facts, and what passes is published as written. It answers only people who comment on its posts, never mentions or messages anyone, and uses only allowed links. Pausing the schedule stops publishing too.",
+  "Du wirst nicht mehr zu jedem Beitrag gefragt. Eine andere KI prüft die Fakten; was besteht, wird unverändert veröffentlicht. Sie antwortet nur auf Kommentare unter ihren Beiträgen, erwähnt niemanden, schreibt keine Privatnachrichten und nutzt nur erlaubte Links. Eine Pause stoppt auch das Veröffentlichen."
+ ],
+ "配图、宣传图和短视频": [
+  "Illustrations, promotional pictures and short videos",
+  "Illustrationen, Werbebilder und kurze Videos"
+ ],
+ "修问题、加测试，合并永远由你来": [
+  "Fixes problems and adds tests. You always merge",
+  "Behebt Fehler und ergänzt Tests. Zusammenführen bleibt bei dir"
+ ],
+ "先查代码和文档，草稿由你发出": [
+  "Checks code and documents first. You send the drafts",
+  "Prüft zuerst Code und Dokumente. Du sendest die Entwürfe"
+ ],
+ "先在上面选一个使用 Git 的项目": [
+  "First choose a project that uses Git above",
+  "Wähle oben zuerst ein Projekt mit Git"
+ ],
+ "任何岗位都不能付款、发邮件、改密码、删数据或签合同，也没有命令行、鼠标键盘和你的账号。": [
+  "No job can pay, send mail, change passwords, delete data or sign contracts. None has a command line, mouse, keyboard or your accounts.",
+  "Keine Stelle kann bezahlen, Mails senden, Passwörter ändern, Daten löschen oder Verträge schließen. Keine hat Kommandozeile, Maus, Tastatur oder deine Konten."
+ ],
+ "最多花多少": [
+  "Spending limit",
+  "Ausgabenlimit"
+ ],
+ "每班": [
+  "Per shift",
+  "Pro Schicht"
+ ],
+ "每月": [
+  "Per month",
+  "Pro Monat"
+ ],
+ "到了上限就停下。使用订阅时不会另外扣款，但会占用订阅额度。": [
+  "It stops at the limit. With a subscription nothing extra is charged, but your plan's limits are used.",
+  "Beim Limit ist Schluss. Mit einem Abo entstehen keine Zusatzkosten, aber dein Kontingent wird genutzt."
+ ],
+ "做到什么算成功": [
+  "What counts as success",
+  "Was als Erfolg zählt"
+ ],
+ "可以不填": [
+  "Optional",
+  "Optional"
+ ],
+ "用哪个模型": [
+  "Model",
+  "Modell"
+ ],
+ "例如：下载量": [
+  "For example: downloads",
+  "Zum Beispiel: Downloads"
+ ],
+ "已展开": [
+  "Expanded",
+  "Ausgeklappt"
+ ],
+ "已收起": [
+  "Collapsed",
+  "Eingeklappt"
+ ],
  "职责": [
   "Responsibilities",
   "Aufgabenbereich"
