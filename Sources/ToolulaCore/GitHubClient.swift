@@ -60,6 +60,9 @@ public struct GitHubComment: Decodable, Identifiable, Sendable {
     public let commitId: String?
     public let createdAt: String?
     public let submittedAt: String?
+    public let authorAssociation: String?
+    /// Written by somebody with access to the repository.
+    public var fromTeam: Bool { ["OWNER", "MEMBER", "COLLABORATOR"].contains(authorAssociation ?? "") }
     public var location: String? {
         guard let path else { return nil }
         return path + (line.map { (side == "LEFT" ? " −L" : " L") + String($0) } ?? "")
@@ -186,6 +189,15 @@ public struct GitHubClient: Sendable {
         return items
     }
 
+    /// Open issues with this label, oldest first.
+    func issues(label: String) async throws -> [GitHubItem] {
+        struct Row: Decodable { struct Pull: Decodable {}; let number: Int, pullRequest: Pull? }
+        let path = "\(root)/issues?state=open&labels=\(label)&sort=created&direction=asc&per_page=30"
+        let rows: [Row] = try await request(path), items: [GitHubItem] = try await request(path)
+        let real = Set(rows.filter { $0.pullRequest == nil }.map(\.number))
+        return items.filter { real.contains($0.number ?? 0) }
+    }
+
     /// An issue or a pull request, whichever has this number.
     public func item(number: Int) async throws -> GitHubItem {
         struct Kind: Decodable { struct Pull: Decodable {}; let pullRequest: Pull? }
@@ -274,15 +286,20 @@ public struct GitHubClient: Sendable {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let branch = snapshot.branch, let head = snapshot.head, !trimmed.isEmpty, trimmed.count <= 256,
               body.utf8.count <= 60000, branch != base, !base.isEmpty, !snapshot.paused,
-              try git.githubRepositories().contains(repo), try git.snapshot() == snapshot,
-              let escaped = branch.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { throw GitHubIssue.stale }
+              try git.githubRepositories().contains(repo), try git.snapshot() == snapshot else { throw GitHubIssue.stale }
+        guard try await login() == account else { throw GitHubIssue.auth }
+        return try await openPR(title: trimmed, body: body, base: base, branch: branch, head: head, ready: ready)
+    }
+
+    /// The branch must already be on GitHub with exactly this commit.
+    func openPR(title: String, body: String, base: String, branch: String, head: String, ready: Bool) async throws -> GitHubItem {
+        guard let escaped = branch.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { throw GitHubIssue.stale }
         let remote: Branch
         do { remote = try await request("\(root)/branches/\(escaped)") }
         catch GitHubIssue.inaccessible { throw GitHubIssue.notPushed }
         guard remote.commit.sha == head else { throw GitHubIssue.notPushed }
-        guard try await login() == account else { throw GitHubIssue.auth }
         let result: GitHubItem = try await request("\(root)/pulls",
-            payload: ["title": trimmed, "body": body, "base": base, "head": branch, "draft": !ready])
+            payload: ["title": title, "body": body, "base": base, "head": branch, "draft": !ready])
         guard result.head?.sha == head, result.number != nil else { throw GitHubIssue.uncertain }
         return result
     }

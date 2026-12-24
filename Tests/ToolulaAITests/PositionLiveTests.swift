@@ -60,6 +60,35 @@ final class PositionLiveTests: XCTestCase {
         print("LIVE spent", try core.spent(position.id))
     }
 
+    /// One real shift of an engineer in a repository without GitHub. ORKYN_SHIFT_CODE=1, ORKYN_SHIFT_PROJECT is a throw-away repository.
+    func testEngineer() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["ORKYN_SHIFT_CODE"] == "1", let helper = env["ORKYN_HELPER"], let project = env["ORKYN_SHIFT_PROJECT"], env["TOOLULA_TEST_HOME"]?.isEmpty == false else { return }
+        let db = try XCTUnwrap(CoreBridge.shared.database), core = Positions(store: db)
+        AgentToolHost.shared.start()
+        defer { AgentToolHost.shared.stop() }
+        var position = Position(name: "Engineer", mission: "Fix bugs in this project. Change one thing at a time and add a test.")
+        (position.codes, position.opensPulls, position.publishes, position.makesMedia, position.web) = (true, false, false, false, false)
+        (position.projectPath, position.testCommand) = (project, env["ORKYN_SHIFT_TESTS"] ?? "")
+        (position.model, position.shiftUSD) = (env["ORKYN_TOOL_MODEL"] ?? "sonnet", 1)
+        position = try core.save(position)
+        let shift = try core.start(position.id, launch: {})
+        let worker = Process()
+        worker.executableURL = URL(fileURLWithPath: helper)
+        worker.arguments = ["runtime", "agent-drain"]
+        try worker.run()
+        defer { if worker.isRunning { worker.terminate() } }
+        var ended: PositionShift?
+        for _ in 0..<800 where ended == nil {
+            ended = try core.sync().first
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        for entry in try XCTUnwrap(db.agentSession(id: shift.session, worktreeId: position.worktreeId)).entries.dropFirst() { print("LIVE", entry.kind.rawValue, entry.text.prefix(300), "|", entry.detail.prefix(300).replacingOccurrences(of: "\n", with: " ")) }
+        print("LIVE shift", ended as Any, "\nLIVE proposals", try core.proposals(position.id))
+        XCTAssertEqual(ended?.status, .done)
+        XCTAssertEqual(try core.proposals(position.id).first?.channel, Positions.pullRequest)
+    }
+
     /// Two shifts: the second must act on what the owner said after the first. ORKYN_SHIFT_MEMORY=1.
     func testNextShiftListens() async throws {
         let env = ProcessInfo.processInfo.environment
