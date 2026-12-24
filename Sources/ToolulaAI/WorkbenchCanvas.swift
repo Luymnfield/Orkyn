@@ -379,6 +379,9 @@ private struct LeafPaneView: View {
             case .diff(let path, let staged):
                 DiffViewerView(worktree: worktree, filePath: path, staged: staged, leaf: leafId, workbench: workbench)
                     .id(tab.id)
+            case .changes:
+                AllChangesView(tree: worktree, leaf: leafId, workbench: workbench,
+                               model: workbench.changesModel(tab.id, root: worktree.path)).id(tab.id)
             case .file(let path, let line):
                 if WorkspacePreview.handles(path) {
                     WorkspacePreviewView(root: URL(fileURLWithPath: worktree.path), path: path, workbench: workbench)
@@ -513,6 +516,7 @@ struct TabChip: View {
         case .linear: return "circle.hexagongrid"
         case .github: return "point.3.connected.trianglepath.dotted"
         case .diff: return "doc.text.magnifyingglass"
+        case .changes: return "rectangle.split.2x1"
         case .file: return "doc.text"
         case .studio(let kind):
             switch kind {

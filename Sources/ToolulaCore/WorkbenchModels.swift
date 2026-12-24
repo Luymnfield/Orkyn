@@ -22,6 +22,7 @@ public enum WorkspaceTabKind: Codable, Sendable, Hashable {
     case linear
     case github
     case diff(path: String, staged: Bool)
+    case changes
     case file(path: String, line: Int?)
     case studio(StudioEmbedKind)
 }

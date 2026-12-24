@@ -22,10 +22,13 @@ public struct GitPatch: Equatable, Sendable {
     public let binary: Bool
     private let theirs: Bool
     public let head: String?
+    /// The commit on the old side, if it is neither HEAD nor the index.
+    private let base: String?
     public private(set) var rows: [Row] = []
 
     init(path: String, original: String? = nil, staged: Bool, conflict: Bool = false,
-         head: String? = nil, diff: String, binary: Bool = false, theirs: Bool = false) throws {
+         head: String? = nil, diff: String, binary: Bool = false, theirs: Bool = false, base: String? = nil) throws {
+        self.base = base
         self.theirs = theirs
         self.path = path
         self.original = original
@@ -79,7 +82,7 @@ public struct GitPatch: Equatable, Sendable {
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !note.isEmpty else { return nil }
         let file = row.new == nil ? original ?? path : path
-        let side = row.new == nil ? (staged ? "HEAD" : conflict ? (theirs ? "theirs" : "ours") : "index") : (staged ? "index" : "worktree")
+        let side = row.new == nil ? base ?? (staged ? "HEAD" : conflict ? (theirs ? "theirs" : "ours") : "index") : (staged ? "index" : "worktree")
         let prefix = row.kind == .removed ? "-" : row.kind == .added ? "+" : " "
         let revision = head.map { String($0.prefix(10)) } ?? "unborn"
         return "[\(file)#L\(line) · \(side) · HEAD \(revision)]\n\(prefix)\(row.text)\n\n\(note)\n"
@@ -95,25 +98,13 @@ public struct GitPatch: Equatable, Sendable {
 }
 
 extension GitWorkbench {
-    public func patch(path: String, staged: Bool) throws -> GitPatch {
+    public func patch(path: String, staged: Bool, style: GitDiffStyle = GitDiffStyle()) throws -> GitPatch {
         let state = try snapshot()
         guard let change = state.changes.first(where: { $0.path.utf8.elementsEqual(path.utf8) }),
               staged ? change.staged : (change.unstaged || change.conflict)
         else { return try GitPatch(path: path, staged: staged, head: state.head, diff: "") }
-        if change.untracked {
-            do {
-                let bytes = try WorktreeFiles.readBytes(root: URL(fileURLWithPath: root), path: path, limit: 2 * 1024 * 1024)
-                guard !bytes.contains(0), let file = String(data: bytes, encoding: .utf8) else {
-                    return try GitPatch(path: path, staged: false, head: state.head, diff: "", binary: true)
-                }
-                var lines = file.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
-                if lines.last == "" { lines.removeLast() }
-                guard lines.count <= 49_998 else { throw GitIssue.tooLarge }
-                let diff = "@@ -0,0 +1,\(lines.count) @@\n" + lines.map { "+" + $0 }.joined(separator: "\n")
-                return try GitPatch(path: path, staged: false, head: state.head, diff: diff)
-            } catch WorktreeFiles.ReadError.tooLarge { throw GitIssue.tooLarge }
-        }
-        var args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", "--unified=3"]
+        if change.untracked { return try untracked(path, head: state.head) }
+        var args = style.arguments
         if staged { args.append("--cached") }
         if change.conflict {
             // Compare a conflicted working file with stage 2, or stage 3 if deleted on our side.
@@ -125,5 +116,26 @@ extension GitWorkbench {
         return try GitPatch(path: path, original: staged ? change.original : nil, staged: staged,
                             conflict: change.conflict, head: state.head, diff: String(decoding: data, as: UTF8.self),
                             theirs: change.conflict && args.prefix(while: { $0 != "--" }).contains("--theirs"))
+    }
+
+    func untracked(_ path: String, head: String?) throws -> GitPatch {
+        let bytes: Data
+        do { bytes = try WorktreeFiles.readBytes(root: URL(fileURLWithPath: root), path: path, limit: 2 * 1024 * 1024) }
+        catch WorktreeFiles.ReadError.tooLarge {
+            // A big picture is no reason to complain.
+            if let start = try? FileHandle(forReadingFrom: URL(fileURLWithPath: root).appendingPathComponent(path)).read(upToCount: 8192), start.contains(0) {
+                return try GitPatch(path: path, staged: false, head: head, diff: "", binary: true)
+            }
+            throw GitIssue.tooLarge
+        }
+        guard !bytes.contains(0), let file = String(data: bytes, encoding: .utf8) else {
+            return try GitPatch(path: path, staged: false, head: head, diff: "", binary: true)
+        }
+        var lines = file.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        guard lines.count <= 49_998 else { throw GitIssue.tooLarge }
+        guard !lines.isEmpty else { return try GitPatch(path: path, staged: false, head: head, diff: "") }
+        let diff = "@@ -0,0 +1,\(lines.count) @@\n" + lines.map { "+" + $0 }.joined(separator: "\n")
+        return try GitPatch(path: path, staged: false, head: head, diff: diff)
     }
 }

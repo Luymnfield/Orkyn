@@ -179,6 +179,8 @@ final class WorkbenchState: ObservableObject {
     @Published var gitRevision = UUID()
     @Published var gitBusy = false
     @Published var gitMessages: [String: String] = [:]
+    /// Notes on changed lines that no agent has been given yet, by workspace.
+    @Published var reviewNotes: [String: [ReviewNote]] = [:]
     private var metricsRequest = UUID()
     @Published var changedFiles: [ChangedFile] = []
     @Published var listeningPorts: [ListeningPort] = []
@@ -655,12 +657,12 @@ final class WorkbenchState: ObservableObject {
         openTab(WorkspaceTab(title: title, kind: .terminal(handle: session.handle)))
     }
 
-    func openNewTerminal(command: String? = nil, title: String = "zsh", inLeaf preferredLeaf: UUID? = nil) {
+    func openNewTerminal(command: String? = nil, title: String = "zsh", folder: String = "", inLeaf preferredLeaf: UUID? = nil) {
         guard let wt = selectedWorktree else { return }
         do {
             let session = try TerminalManager.shared.createSession(
                 worktreeId: wt.id,
-                workDir: wt.path,
+                workDir: folder.isEmpty ? wt.path : wt.path + "/" + folder,
                 title: title,
                 command: command
             )
@@ -684,6 +686,29 @@ final class WorkbenchState: ObservableObject {
         let model = GitHubWorkspaceModel()
         githubModels[tab] = model
         return model
+    }
+
+    private var changesModels: [UUID: AllChangesModel] = [:]
+    func changesModel(_ tab: UUID, root: String) -> AllChangesModel {
+        if let model = changesModels[tab] { return model }
+        let model = AllChangesModel(root: root)
+        changesModels[tab] = model
+        return model
+    }
+
+    func openAllChanges(_ scope: GitScope? = nil) {
+        guard let tree = selectedWorktree else { return }
+        showFleetBoard = false
+        showBotsBoard = false
+        openTab(WorkspaceTab(title: String(localized: "全部改动"), kind: .changes))
+        if let scope, let tab = focusedLeaf.activeTabId { changesModel(tab, root: tree.path).scope = scope }
+    }
+
+    /// Open tabs follow a file that was renamed or moved, and close when it is gone. The caller has made sure that nothing is unsaved.
+    func filesMoved(_ path: String, to target: String?) {
+        let gone = activeLayout.tabs(at: path)
+        guard !gone.isEmpty, EditorRegistry.shared.close(gone) else { return }
+        updateActiveLayout { $0.moving(path, to: target) }
     }
 
     func openLinear(inLeaf preferredLeaf: UUID? = nil) {
@@ -760,6 +785,7 @@ final class WorkbenchState: ObservableObject {
     func closeTab(_ tabId: UUID, inLeaf leafId: UUID) {
         guard EditorRegistry.shared.close([tabId]) else { return }
         githubModels[tabId] = nil
+        changesModels[tabId] = nil
         updateActiveLayout { node in
             node.updatingLeaf(leafId) { id, tabs, active in
                 if let closing = tabs.first(where: { $0.id == tabId }),
@@ -805,6 +831,7 @@ final class WorkbenchState: ObservableObject {
         guard EditorRegistry.shared.close(tabs.map(\.id)) else { return }
         for tab in tabs {
             githubModels[tab.id] = nil
+            changesModels[tab.id] = nil
             if case .agent(let id) = tab.kind { AgentWorkspace.shared.close(id) }
         }
         updateActiveLayout { node in
@@ -869,6 +896,43 @@ extension WorkspacePaneNode {
             }
             let tab = WorkspaceTab(title: (path as NSString).lastPathComponent, kind: kind)
             return .leaf(id: id, tabs: tabs + [tab], activeTabId: tab.id)
+        }
+    }
+}
+
+extension WorkspacePaneNode {
+    private static func inside(_ kind: WorkspaceTabKind, _ path: String) -> String? {
+        let file: String
+        switch kind {
+        case .file(let path, _), .diff(let path, _): file = path
+        default: return nil
+        }
+        return file == path || file.hasPrefix(path + "/") ? String(file.dropFirst(path.count)) : nil
+    }
+
+    func tabs(at path: String) -> [UUID] {
+        switch self {
+        case .leaf(_, let tabs, _): return tabs.filter { Self.inside($0.kind, path) != nil }.map(\.id)
+        case .split(_, _, _, let first, let second): return first.tabs(at: path) + second.tabs(at: path)
+        }
+    }
+
+    func moving(_ path: String, to target: String?) -> WorkspacePaneNode {
+        switch self {
+        case .split(let id, let axis, let ratio, let first, let second):
+            return .split(id: id, axis: axis, ratio: ratio, first: first.moving(path, to: target), second: second.moving(path, to: target))
+        case .leaf(let id, let tabs, let active):
+            var active = active
+            let moved = tabs.compactMap { tab -> WorkspaceTab? in
+                guard let rest = Self.inside(tab.kind, path) else { return tab }
+                // Differences belong to the old place.
+                guard let target, case .file(_, let line) = tab.kind else { return nil }
+                // A new tab, because an editor belongs to one file.
+                let new = WorkspaceTab(title: ((target + rest) as NSString).lastPathComponent, kind: .file(path: target + rest, line: line))
+                if active == tab.id { active = new.id }
+                return new
+            }
+            return .leaf(id: id, tabs: moved, activeTabId: moved.contains { $0.id == active } ? active : moved.last?.id)
         }
     }
 }

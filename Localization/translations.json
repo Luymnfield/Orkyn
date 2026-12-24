@@ -12674,5 +12674,245 @@
  "有的工作区刚刚有变化，没有移除。": [
   "Some workspaces have just changed and were not removed.",
   "Einige Arbeitsbereiche haben sich gerade geändert und wurden nicht entfernt."
+ ],
+ "范围": [
+  "Range",
+  "Umfang"
+ ],
+ "未提交": [
+  "Not committed",
+  "Nicht committet"
+ ],
+ "整个分支": [
+  "Whole branch",
+  "Ganzer Branch"
+ ],
+ "和 %@ 相比的全部改动，包括没提交的": [
+  "Everything that differs from %@, committed or not",
+  "Alles, was von %@ abweicht, committet oder nicht"
+ ],
+ "上次提交以后的改动": [
+  "Changes since the last commit",
+  "Änderungen seit dem letzten Commit"
+ ],
+ "跳到一个文件": [
+  "Jump to a file",
+  "Zu einer Datei springen"
+ ],
+ "看过了": [
+  "Read",
+  "Gelesen"
+ ],
+ "收起这个文件。它再有改动时会重新出现。": [
+  "Folds this file. It opens again when it changes.",
+  "Klappt die Datei zu. Sie öffnet sich wieder, wenn sie sich ändert."
+ ],
+ "给这一行写批注": [
+  "Write a note on this line",
+  "Notiz zu dieser Zeile schreiben"
+ ],
+ "这里要改什么？": [
+  "What should change here?",
+  "Was soll sich hier ändern?"
+ ],
+ "加入批注": [
+  "Add note",
+  "Notiz hinzufügen"
+ ],
+ "之前": [
+  "Before",
+  "Vorher"
+ ],
+ "之前没有这张图": [
+  "This picture did not exist before",
+  "Dieses Bild gab es vorher nicht"
+ ],
+ "现在": [
+  "Now",
+  "Jetzt"
+ ],
+ "这张图已删除": [
+  "This picture was removed",
+  "Dieses Bild wurde entfernt"
+ ],
+ "左右对照": [
+  "Side by side",
+  "Nebeneinander"
+ ],
+ "上下显示": [
+  "One column",
+  "Eine Spalte"
+ ],
+ "左边是之前，右边是现在": [
+  "Before on the left, now on the right",
+  "Links vorher, rechts jetzt"
+ ],
+ "窗口太窄，放不下两列": [
+  "The window is too narrow for two columns",
+  "Das Fenster ist zu schmal für zwei Spalten"
+ ],
+ "显示整个文件": [
+  "Show the whole file",
+  "Ganze Datei zeigen"
+ ],
+ "忽略只改了空格的行": [
+  "Ignore changes in spaces",
+  "Änderungen an Leerzeichen ignorieren"
+ ],
+ "%lld 条批注": [
+  "Notes: %lld",
+  "Notizen: %lld"
+ ],
+ "放进正在进行的对话": [
+  "Into an open conversation",
+  "In ein offenes Gespräch"
+ ],
+ "新开对话": [
+  "New conversation",
+  "Neues Gespräch"
+ ],
+ "发送至当前聊天": [
+  "Send to the current chat",
+  "An den aktuellen Chat senden"
+ ],
+ "交给 AI 修改": [
+  "Hand to AI",
+  "An KI geben"
+ ],
+ "批注会放进输入框，由你检查后发送": [
+  "The notes go into the message field. You check and send them.",
+  "Die Notizen kommen ins Eingabefeld. Du prüfst und sendest sie."
+ ],
+ "删除批注": [
+  "Delete note",
+  "Notiz löschen"
+ ],
+ "这不是文本文件，无法逐行显示。": [
+  "This is not a text file, so there are no lines to show.",
+  "Das ist keine Textdatei, daher gibt es keine Zeilen zu zeigen."
+ ],
+ "上一处改动": [
+  "Previous change",
+  "Vorherige Änderung"
+ ],
+ "下一处改动": [
+  "Next change",
+  "Nächste Änderung"
+ ],
+ "文件刚刚又变了。写完这条批注后会显示最新内容。": [
+  "The file just changed again. The latest version appears after you finish this note.",
+  "Die Datei hat sich gerade geändert. Der neue Stand erscheint, wenn die Notiz fertig ist."
+ ],
+ "全部改动": [
+  "All changes",
+  "Alle Änderungen"
+ ],
+ "逐个查看全部改动": [
+  "Read through all changes",
+  "Alle Änderungen durchsehen"
+ ],
+ "查看这个分支的全部改动": [
+  "See all changes of this branch",
+  "Alle Änderungen dieses Branches ansehen"
+ ],
+ "没有可以对比的主分支。": [
+  "There is no main branch to compare with.",
+  "Es gibt keinen Haupt-Branch zum Vergleichen."
+ ],
+ "这个分支和主分支没有差别。": [
+  "This branch does not differ from the main branch.",
+  "Dieser Branch unterscheidet sich nicht vom Haupt-Branch."
+ ],
+ "没有未提交的改动。": [
+  "Everything is committed.",
+  "Alles ist committet."
+ ],
+ "这里还没有文件。": [
+  "No files here yet.",
+  "Hier gibt es noch keine Dateien."
+ ],
+ "请先保存“%@”里的改动。": [
+  "Save your changes in “%@” first.",
+  "Speichere zuerst deine Änderungen in „%@“."
+ ],
+ "已新建“%@”": [
+  "Created “%@”",
+  "„%@“ angelegt"
+ ],
+ "已改名为“%@”": [
+  "Renamed to “%@”",
+  "In „%@“ umbenannt"
+ ],
+ "已移动“%@”": [
+  "Moved “%@”",
+  "„%@“ verschoben"
+ ],
+ "“%@”已移到废纸篓": [
+  "“%@” is in the Trash",
+  "„%@“ liegt im Papierkorb"
+ ],
+ "重命名": [
+  "Rename",
+  "Umbenennen"
+ ],
+ "制作副本": [
+  "Duplicate",
+  "Duplizieren"
+ ],
+ "复制完整路径": [
+  "Copy full path",
+  "Vollständigen Pfad kopieren"
+ ],
+ "在这里打开终端": [
+  "Open a terminal here",
+  "Terminal hier öffnen"
+ ],
+ "新建文件": [
+  "New file",
+  "Neue Datei"
+ ],
+ "新建文件夹": [
+  "New folder",
+  "Neuer Ordner"
+ ],
+ "新建文件或文件夹": [
+  "New file or folder",
+  "Neue Datei oder neuer Ordner"
+ ],
+ "文件夹名称": [
+  "Folder name",
+  "Name des Ordners"
+ ],
+ "文件名称": [
+  "File name",
+  "Name der Datei"
+ ],
+ "里面有改动": [
+  "Changes inside",
+  "Enthält Änderungen"
+ ],
+ "这里已经有“%@”了。": [
+  "“%@” already exists here.",
+  "„%@“ gibt es hier schon."
+ ],
+ "这个名称不能用。": [
+  "This name cannot be used.",
+  "Dieser Name geht nicht."
+ ],
+ "Git 自己的文件不能在这里改动。": [
+  "Git’s own files cannot be changed here.",
+  "Gits eigene Dateien lassen sich hier nicht ändern."
+ ],
+ "找不到“%@”，可能已经被移走。": [
+  "“%@” is not there. It may have been moved.",
+  "„%@“ ist nicht da. Vielleicht wurde es verschoben."
+ ],
+ "文件夹不能放进它自己里面。": [
+  "A folder cannot go inside itself.",
+  "Ein Ordner passt nicht in sich selbst."
+ ],
+ "看过 %@": [
+  "Read %@",
+  "%@ gelesen"
  ]
 }

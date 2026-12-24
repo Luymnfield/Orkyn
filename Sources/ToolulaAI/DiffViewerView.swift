@@ -7,139 +7,117 @@ struct DiffViewerView: View {
     let staged: Bool
     let leaf: UUID
     @ObservedObject var workbench: WorkbenchState
-    @EnvironmentObject var chat: ChatStore
-    @State private var patch: GitPatch?
-    @State private var selected: GitPatch.Row?
-    @State private var note = ""
+    @AppStorage("diffSides") private var sides = true
+    @AppStorage("diffIgnoreSpace") private var ignoreSpace = false
+    @State private var wholeFile = false
+    @State private var drawn: DrawnPatch?
+    @State private var shownStyle: GitDiffStyle?
+    @State private var draft: DiffDraft?
     @State private var issue: String?
     @State private var refresh = UUID()
-    @State private var checking = false
+    @State private var stop: Int?
+    /// A picture can change while Git still says no more than "binary".
+    @State private var stamp = ""
+
+    private var style: GitDiffStyle { GitDiffStyle(wholeFile: wholeFile, ignoreSpace: ignoreSpace) }
+    private struct Request: Equatable { let id: UUID; let style: GitDiffStyle }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Image(systemName: "doc.text.magnifyingglass").foregroundStyle(PelorusTheme.accentText)
-                Text(verbatim: filePath).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
-                Text(staged ? "已暂存" : "工作区").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("编辑文件") {
-                    workbench.openFileTab(path: filePath, line: staged ? nil : selected?.new, inLeaf: leaf)
-                }.controlSize(.small)
-                Button { refresh = UUID() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.plain).accessibilityLabel(Text("刷新差异"))
-            }.padding(.horizontal, 12).frame(height: 38).background(PelorusTheme.sidebar)
-            Divider()
-            if let issue {
-                Text(verbatim: issue).foregroundStyle(PelorusTheme.amber).padding(8)
-            }
-            Group {
-                if let patch {
-                    if patch.binary { Text("二进制文件无法逐行批注。").foregroundStyle(.secondary) }
-                    else if patch.rows.isEmpty { Text("没有文本差异。").foregroundStyle(.secondary) }
-                    else {
-                        GeometryReader { proxy in
-                            ScrollView([.vertical, .horizontal]) {
-                                LazyVStack(alignment: .leading, spacing: 0) {
-                                    ForEach(patch.rows) { row in
-                                        line(row, width: proxy.size.width)
-                                    }
-                                }.padding(.vertical, 8)
-                            }
+        GeometryReader { proxy in
+            let roomy = proxy.size.width >= 680
+            ScrollViewReader { scroll in
+                VStack(spacing: 0) {
+                    header(roomy: roomy, scroll)
+                    PelorusTheme.border.frame(height: 1)
+                    if let issue { Text(verbatim: issue).font(.callout).foregroundStyle(PelorusTheme.amber).padding(8) }
+                    if let drawn {
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                diffLines(drawn, sides: sides && roomy, draft: $draft, add: add)
+                            }.padding(.bottom, 24)
                         }
-                    }
-                } else if issue == nil { ProgressView() }
-                else { Color.clear }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity).background(PelorusTheme.canvas)
-
-            if let selected, let address = selected.address, let patch {
-                Divider()
-                HStack {
-                    Text(verbatim: address).font(.caption.monospaced().bold()).foregroundStyle(PelorusTheme.accentText)
-                    TextField("针对这一行写下批注或修改要求…", text: $note).textFieldStyle(.roundedBorder)
-                    Menu("加入 Agent 草稿") {
-                        ForEach(NativeAgent.allCases, id: \.self) { agent in
-                            Button { deliver(patch, selected) { workbench.openAgent(agent, inLeaf: leaf, draft: $0) } }
-                                label: { Text(verbatim: agent.name) }
-                        }
-                        Divider()
-                        if let id = chat.current?.id {
-                            Button("发送至当前对话") { deliver(patch, selected) { chat.send($0, to: id) } }
-                        }
-                        Button("复制批注") {
-                            if let text = patch.annotation(row: selected.id, note: note) {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(text, forType: .string)
-                            }
-                        }
-                    }.fixedSize().disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button { self.selected = nil; note = ""; refresh = UUID() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain).accessibilityLabel(Text("取消批注"))
-                }.controlSize(.small).padding(12).background(PelorusTheme.sidebar)
-            }
-        }
-        .disabled(checking)
-        .onChange(of: workbench.gitRevision) { _, _ in refresh = UUID() }
-        .task(id: refresh) {
-            do {
-                let fresh = try await read()
-                guard !Task.isCancelled else { return }
-                if !note.isEmpty, patch != fresh { issue = GitIssue.stale.localizedDescription; return }
-                if patch != fresh { selected = nil }
-                patch = fresh
-                issue = nil
-                #if TOOLULA_SELFTEST
-                if ProcessInfo.processInfo.arguments.contains("--git-test") {
-                    selected = fresh.rows.first { $0.kind == .added }
+                    } else if issue == nil { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+                    else { Spacer() }
+                    ReviewNotesBar(tree: worktree, leaf: leaf, workbench: workbench)
                 }
-                #endif
-            } catch {
-                guard !Task.isCancelled else { return }
-                if note.isEmpty { patch = nil; selected = nil }
-                issue = error.localizedDescription
+            }
+        }
+        .background(PelorusTheme.canvas)
+        .onChange(of: workbench.gitRevision) { _, _ in refresh = UUID() }
+        .task(id: Request(id: refresh, style: style)) {
+            // An agent may be writing this file right now.
+            while !Task.isCancelled {
+                if drawn == nil || NSApp.isActive || SelfTest.isActive { await read() }
+                try? await Task.sleep(for: .seconds(4))
             }
         }
     }
 
-    private func line(_ row: GitPatch.Row, width: CGFloat) -> some View {
-        let active = row.id == selected?.id
-        let color: Color = row.kind == .added ? PelorusTheme.live : row.kind == .removed ? PelorusTheme.removedLine :
-            row.kind == .hunk ? PelorusTheme.accentText : .primary
-        let mark = row.kind == .added ? "+" : row.kind == .removed ? "−" : " "
-        return HStack(spacing: 8) {
-            Text(verbatim: row.old.map(String.init) ?? "").frame(width: 46, alignment: .trailing).foregroundStyle(.secondary)
-            Text(verbatim: row.new.map(String.init) ?? "").frame(width: 46, alignment: .trailing).foregroundStyle(.secondary)
-            Button { selected = row } label: {
-                Image(systemName: active ? "bubble.left.fill" : "plus.bubble")
-                    .foregroundStyle(active ? PelorusTheme.accentText : .secondary)
-            }.buttonStyle(.plain).opacity(row.address == nil ? 0 : 1)
-                .disabled(row.address == nil || (!active && !note.isEmpty))
-                .accessibilityLabel(Text("批注第 \(row.new ?? row.old ?? 0) 行"))
-            Text(verbatim: mark).foregroundStyle(color)
-            Text(verbatim: row.text).foregroundStyle(color).fixedSize().textSelection(.enabled)
-        }
-        .font(.system(size: 13, design: .monospaced))
-        .padding(.trailing, 12).frame(minWidth: width, maxWidth: .infinity, minHeight: 23, alignment: .leading)
-        .background(active ? PelorusTheme.accent.opacity(0.16) : color.opacity(row.kind == .context || row.kind == .info ? 0 : 0.075))
+    private func header(roomy: Bool, _ scroll: ScrollViewProxy) -> some View {
+        HStack(spacing: 10) {
+            Text(verbatim: (filePath as NSString).lastPathComponent).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                .help(Text(verbatim: filePath)).layoutPriority(1)
+            Text(staged ? "将提交" : "未提交").font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize()
+            Spacer(minLength: 0)
+            if let stops = drawn?.stops, stops.count > 1 {
+                HStack(spacing: 6) {
+                    Button { jump(-1, stops, sides: sides && roomy, scroll) } label: { Image(systemName: "chevron.up").frame(width: 16, height: 16) }
+                        .help("上一处改动").accessibilityLabel(Text("上一处改动"))
+                    Text(verbatim: "\((stop ?? 0) + 1)/\(stops.count)").font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
+                    Button { jump(1, stops, sides: sides && roomy, scroll) } label: { Image(systemName: "chevron.down").frame(width: 16, height: 16) }
+                        .help("下一处改动").accessibilityLabel(Text("下一处改动"))
+                }.buttonStyle(.plain).fixedSize()
+            }
+            DiffStyleControls(wholeFile: $wholeFile, roomy: roomy) { refresh = UUID() }
+            Button("编辑文件") {
+                workbench.openFileTab(path: filePath, line: staged ? nil : draft?.row.new, inLeaf: leaf)
+            }.controlSize(.small).fixedSize()
+        }.padding(.horizontal, 12).frame(height: 38).background(PelorusTheme.sidebar)
     }
 
-    private func read() async throws -> GitPatch {
-        let git = GitWorkbench(root: worktree.path)
-        return try await Task.detached { [filePath, staged] in try git.patch(path: filePath, staged: staged) }.value
+    private func jump(_ step: Int, _ stops: [Int], sides: Bool, _ scroll: ScrollViewProxy) {
+        let next = min(max((stop ?? 0) + step, 0), stops.count - 1)
+        stop = next
+        withAnimation(.easeOut(duration: 0.2)) { scroll.scrollTo(DrawnPatch.Place(file: filePath, row: stops[next], sides: sides), anchor: UnitPoint(x: 0, y: 0.25)) }
     }
 
-    private func deliver(_ source: GitPatch, _ row: GitPatch.Row, using action: @escaping (String) -> Void) {
-        guard let payload = source.annotation(row: row.id, note: note) else { return }
-        checking = true
-        Task {
-            defer { checking = false }
-            do {
-                guard try await read() == source, workbench.selectedWorktreeId == worktree.id,
-                      selected == row, patch == source else { throw GitIssue.stale }
-                action(payload)
-                note = ""
-                selected = nil
-                issue = nil
-            } catch { issue = error.localizedDescription }
+    private func add(_ patch: GitPatch, _ item: DiffDraft) {
+        if workbench.add(item, of: patch, in: worktree.id) { draft = nil }
+        refresh = UUID()
+    }
+
+    private func read() async {
+        let git = GitWorkbench(root: worktree.path), style = style, path = filePath, staged = staged
+        do {
+            let patch = try await Task.detached { try git.patch(path: path, staged: staged, style: style) }.value
+            guard !Task.isCancelled else { return }
+            let date = DrawnPatch.stamp(git.root, path)
+            if patch != drawn?.patch || style != shownStyle || patch.binary && date != stamp {
+                // The line under a half-written note must not move away.
+                if let draft, !draft.blank, patch != drawn?.patch, style == shownStyle {
+                    issue = String(localized: "文件刚刚又变了。写完这条批注后会显示最新内容。")
+                    return
+                }
+                let fresh = try await DrawnPatch.read({ patch }, versions: {
+                    try git.versions(path, original: patch.original, since: staged ? "HEAD" : patch.conflict ? ":2" : "", staged: staged)
+                })
+                guard !Task.isCancelled else { return }
+                if fresh.stops != drawn?.stops { stop = nil }
+                if draft?.blank == true, fresh.patch != drawn?.patch { draft = nil }
+                drawn = fresh
+                shownStyle = style
+                stamp = date
+            }
+            issue = nil
+            #if TOOLULA_SELFTEST
+            if CommandLine.arguments.contains("--git-test"), draft == nil, let row = patch.rows.first(where: { $0.kind == .added }) {
+                draft = DiffDraft(file: path, row: row, text: "test")
+            }
+            #endif
+        } catch {
+            guard !Task.isCancelled else { return }
+            if draft?.blank != false { drawn = nil; draft = nil }
+            issue = error.localizedDescription
         }
     }
 }

@@ -36,6 +36,11 @@ struct GitChangesView: View {
                 if snapshot.changes.isEmpty && !snapshot.paused {
                     Text("工作区干净，没有未提交的修改。").font(.caption).foregroundStyle(.secondary)
                 }
+                if !snapshot.changes.isEmpty || refs.base != nil || refs.ahead > 0 {
+                    Button { workbench.openAllChanges(snapshot.changes.isEmpty ? .branch : .uncommitted) } label: {
+                        Label(snapshot.changes.isEmpty ? "查看这个分支的全部改动" : "逐个查看全部改动", systemImage: "rectangle.split.2x1").contentShape(Rectangle())
+                    }.buttonStyle(.plain).font(.callout)
+                }
                 group("冲突", snapshot.conflicts, snapshot, staged: false)
                 group("将提交", snapshot.staged, snapshot, staged: true)
                 group(snapshot.staged.isEmpty ? "更改" : "不会提交", snapshot.unstaged, snapshot, staged: false)
