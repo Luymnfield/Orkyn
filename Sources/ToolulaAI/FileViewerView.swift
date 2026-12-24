@@ -15,6 +15,7 @@ struct FileViewerView: View {
     @State private var confirmReload = false
     @State private var rendered = false
     private var markdown: Bool { ["md", "markdown", "mdown"].contains(editor.language) }
+    private var data: Bool { DataPreview.handles(editor.language) }
 
     private var navigation: UUID? {
         workbench.fileNavigation?.tab == editor.tab ? workbench.fileNavigation?.token : nil
@@ -27,7 +28,7 @@ struct FileViewerView: View {
                 Text(verbatim: editor.path).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
                     .help(Text(verbatim: editor.path))
                 Spacer(minLength: 0)
-                if editor.file != nil, markdown {
+                if editor.file != nil, markdown || data {
                     Picker("显示方式", selection: $rendered) {
                         Text("源码").tag(false)
                         Text("预览").tag(true)
@@ -68,9 +69,9 @@ struct FileViewerView: View {
             }
             if let file = editor.file {
                 if rendered {
-                    MarkdownPreview(text: editor.view.string)
+                    if data { DataPreview(text: editor.view.string, language: editor.language) } else { MarkdownPreview(text: editor.view.string) }
                 } else {
-                    EditorSurface(editor: editor).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    EditorSurface(editor: editor).frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
                 }
                 PelorusTheme.border.frame(height: 1)
                 HStack(spacing: 12) {
@@ -86,6 +87,10 @@ struct FileViewerView: View {
                             .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize()
                             .disabled(editor.snippet == nil)
                             .help("在新的编程会话中引用选区，最多 16,384 个 UTF-16 单元。不会自动发送。")
+                    }
+                    if !rendered, editor.selection.length == 0, CodeEditor.finds(editor.language) {
+                        Button { editor.openDefinition() } label: { Label("跳转到定义", systemImage: "arrow.turn.down.right") }
+                            .buttonStyle(.borderless).help("按住 ⌘ 点名称，或把光标放在名称上按 F12")
                     }
                     if !file.editable {
                         Text("只读").help("超过 1 MB、混合换行或 Git 元数据仅供预览。")
@@ -117,7 +122,7 @@ struct FileViewerView: View {
             Button("重新载入", role: .destructive) { Task { await editor.read(discard: true) } }
         }
         .task(id: navigation) {
-            if focusLine != nil && navigation != nil { rendered = false }
+            if focusLine != nil && navigation != nil { rendered = false } else if data, editor.file == nil { rendered = true }
             await editor.read()
             #if TOOLULA_SELFTEST
             if SelfTest.isActive && CommandLine.arguments.contains("--preview-test") && markdown { rendered = true }
