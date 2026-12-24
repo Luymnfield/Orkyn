@@ -5,9 +5,12 @@ struct GitChangesView: View {
     let tree: WorktreeRecord
     @ObservedObject var workbench: WorkbenchState
     private enum Question {
-        case push(GitRemote, force: Bool), discard(String), abort
+        case push(GitRemote, force: Bool), discard(String), abort, dropShelf(GitShelf)
     }
     @State private var refs = GitRefs()
+    @State private var commits: [GitCommit] = []
+    @State private var shown = 10
+    @State private var shelves: [GitShelf] = []
     @State private var newBranch = ""
     @State private var creating = false
     @State private var question: (Question, GitSnapshot)?
@@ -18,6 +21,8 @@ struct GitChangesView: View {
     @State private var failure: String?
     @State private var amending = false
     @State private var writing = false
+
+    private struct Reading: Equatable { let revision: UUID, commits: Int }
 
     private var message: Binding<String> {
         Binding(get: { workbench.gitMessages[tree.id] ?? "" }, set: { workbench.gitMessages[tree.id] = $0 })
@@ -33,6 +38,7 @@ struct GitChangesView: View {
                 branchBar(snapshot)
                 if let done { Text(verbatim: done).font(.caption).foregroundStyle(PelorusTheme.live) }
                 if snapshot.paused { pausedBar(snapshot) }
+                else if !snapshot.conflicts.isEmpty { agentMenu("让 AI 处理冲突", prompt: Self.conflictPrompt(snapshot)) }
                 if snapshot.changes.isEmpty && !snapshot.paused {
                     Text("工作区干净，没有未提交的修改。").font(.caption).foregroundStyle(.secondary)
                 }
@@ -46,15 +52,22 @@ struct GitChangesView: View {
                 group(snapshot.staged.isEmpty ? "更改" : "不会提交", snapshot.unstaged, snapshot, staged: false)
                 if !snapshot.rebasing { commitArea(snapshot) }
                 if snapshot.changes.isEmpty && !snapshot.paused && !amending { nextStep(snapshot) }
+                if !shelves.isEmpty {
+                    GitShelvesView(shelves: shelves) { run(.unshelve($0), snapshot) } delete: { question = (.dropShelf($0), snapshot) }
+                        .disabled(snapshot.paused)
+                }
+                if !commits.isEmpty {
+                    GitHistoryView(commits: commits, more: commits.count == shown ? { shown += 40 } : nil) { workbench.openAllChanges(.commit($0.id)) }
+                }
             } else if workbench.gitError == nil { ProgressView().controlSize(.small) }
         }
         .disabled(workbench.gitBusy)
-        .task(id: workbench.gitRevision) {
-            let git = GitWorkbench(root: tree.path)
+        .task(id: Reading(revision: workbench.gitRevision, commits: shown)) {
+            let git = GitWorkbench(root: tree.path), shown = shown
             do {
-                let fresh = try await Task.detached { try git.refs(git.snapshot()) }.value
+                let (fresh, log, aside) = try await Task.detached { (try git.refs(git.snapshot()), try git.history(limit: shown), try git.shelves()) }.value
                 guard !Task.isCancelled else { return }
-                refs = fresh
+                (refs, commits, shelves) = (fresh, log, aside)
                 if !fresh.amendable { amending = false }
                 refsIssue = nil
             } catch { if !Task.isCancelled { refsIssue = error.localizedDescription } }
@@ -71,6 +84,7 @@ struct GitChangesView: View {
             case .push(let remote, false): Button("推送") { run(.push(remote), item.1) }
             case .push(let remote, true): Button("覆盖", role: .destructive) { run(.push(remote, force: true), item.1) }
             case .discard(let path): Button("放弃改动", role: .destructive) { run(.discard(path), item.1) }
+            case .dropShelf(let shelf): Button("删除", role: .destructive) { run(.dropShelf(shelf), item.1) }
             case .abort: Button("放弃", role: .destructive) { run(.abort, item.1) }
             }
             Button("取消", role: .cancel) {}
@@ -81,6 +95,7 @@ struct GitChangesView: View {
                 Text(verbatim: force ? target + "\n\n" + String(localized: "远端这个分支上的旧提交会被你的版本替换。如果上面有你还没有拉取的提交，Git 会拒绝。") : target)
             case .discard(let path):
                 Text(verbatim: path + "\n\n" + String(localized: "当前内容会移到废纸篓。"))
+            case .dropShelf(let shelf): Text(verbatim: GitShelvesView.name(shelf) + "\n\n" + String(localized: "删除后不能恢复。"))
             case .abort: Text("分支回到开始之前的状态，已经处理的冲突会丢失。")
             }
         }
@@ -90,6 +105,7 @@ struct GitChangesView: View {
         switch question?.0 {
         case .push(_, force: true): return "覆盖远端分支？"
         case .discard: return "放弃这个文件的改动？"
+        case .dropShelf: return "删除放在一边的改动？"
         case .abort: return question?.1.rebasing == true ? "放弃变基？" : "放弃合并？"
         default: return "确认推送"
         }
@@ -215,6 +231,10 @@ struct GitChangesView: View {
             }.buttonStyle(.pelorusPrimary)
                 .disabled(!state.conflicts.isEmpty || writing ||
                           (empty && !state.merging))
+            if !amending, !state.paused, state.conflicts.isEmpty, state.head != nil {
+                Button { run(.shelve(message.wrappedValue), state) } label: { Label("先放一边", systemImage: "tray.and.arrow.down").frame(maxWidth: .infinity) }
+                    .buttonStyle(.studioSoft).help("收起全部改动，工作区回到上次提交的样子。之后可以放回来。")
+            }
         }
     }
 
@@ -230,7 +250,7 @@ struct GitChangesView: View {
 
     static func conflictPrompt(_ state: GitSnapshot) -> String {
         """
-        A \(state.rebasing ? "rebase" : "merge") of the branch \(state.branch ?? "HEAD") stopped at conflicts in these files:
+        \(state.paused ? "A \(state.rebasing ? "rebase" : "merge") of" : "Applying stashed changes to") the branch \(state.branch ?? "HEAD") stopped at conflicts in these files:
         \(state.conflicts.prefix(50).map { "- " + $0.path }.joined(separator: "\n"))
 
         Read the history of both sides, then edit the files so that the intent of both is kept, and remove all conflict markers. Run the relevant tests. If the two sides contradict each other, ask me instead of guessing.
@@ -324,7 +344,7 @@ struct GitChangesView: View {
         done = nil
         failure = nil
         switch action {
-        case .unstage, .unstageAll, .push: break
+        case .unstage, .unstageAll, .push, .dropShelf: break
         default:
             if EditorRegistry.shared.hasDraft(in: tree.id) {
                 issue = String(localized: "请先保存工作区内的编辑草稿。")
@@ -345,6 +365,10 @@ struct GitChangesView: View {
                 case .commit, .commitAll, .amend:
                     workbench.gitMessages[id] = nil
                     amending = false
+                case .shelve:
+                    workbench.gitMessages[id] = nil
+                    done = "✓ " + String(localized: "已放到一边")
+                case .unshelve: done = "✓ " + String(localized: "已放回来")
                 case .push(let remote, _): done = "✓ \(remote.name) · \(state.head?.prefix(8) ?? "")"
                 case .update: done = moved ? "✓ " + String(localized: "已更新") : "✓ " + String(localized: "已经是最新的")
                 default: break

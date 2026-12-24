@@ -54,20 +54,28 @@ with tempfile.TemporaryDirectory(prefix="orkyn-github-") as temp:
         "pulls/42/reviews": [dict(id=7, state="CHANGES_REQUESTED", user=dict(login="mira"), submitted_at=time,
                                   body="请覆盖连续导入两次的情况，确认照片总数保持不变。")],
         "pulls/42/comments": [dict(id=8, user=dict(login="noa"), created_at=time, path="Sources/PhotoIndex.swift",
-                                   line=2, side="RIGHT", commit_id=sha, body="这里能否复用现有的内容哈希？")],
+                                   line=2, side="RIGHT", commit_id=sha, body="这里能否复用现有的内容哈希？"),
+                              dict(id=9, in_reply_to_id=8, user=dict(login="lin"), created_at=time, path="Sources/PhotoIndex.swift",
+                                   line=2, side="RIGHT", commit_id=sha, body="可以，下一次提交会改。"),
+                              dict(id=10, user=dict(login="mira"), created_at=time, path="Sources/PhotoIndex.swift",
+                                   line=1, side="RIGHT", commit_id=sha, body="建议加一句说明。")],
         "pulls/42/files": [dict(filename="Sources/PhotoIndex.swift", additions=38, deletions=11, status="modified",
                                patch="@@ -1 +1,2 @@\n struct PhotoIndex {\n+    var identifiers: Set<String> = []")],
         f"commits/{sha}/check-runs": dict(check_runs=checks),
+        "graphql": dict(data=dict(repository=dict(pullRequest=dict(reviewThreads=dict(nodes=[
+            dict(id="T1", isResolved=False, isOutdated=True, comments=dict(nodes=[dict(databaseId=8)])),
+            dict(id="T2", isResolved=True, isOutdated=False, comments=dict(nodes=[dict(databaseId=10)]))]))))),
         "search/issues": dict(items=[issue]), "issues/37": issue, "issues/37/comments": [],
         "actions/runs": dict(workflow_runs=runs), "actions/runs/753": runs[0], "actions/runs/753/jobs": dict(jobs=checks)
     }
     fake = root / "fixture-gh"
     fake.write_text("""#!/bin/sh
 set -eu
-[ "$1" = api ] && [ "$3" = github.com ] && [ "$5" = GET ] || exit 23
+[ "$1" = api ] && [ "$3" = github.com ] || exit 23
+if [ "$5" != GET ]; then [ "$8" = graphql ] && ! grep -q mutation || exit 23; fi
 printf '%s\\n' "$8" >> "$TOOLULA_TEST_HOME/calls"
 case "${8%%\\?*}" in
-""" + "".join(f'  {"" if k.startswith("search/") else "repos/PhotoShelf/desktop/"}{k}) cat "$TOOLULA_TEST_HOME/{i}" ;;\n'
+""" + "".join(f'  {"" if k == "graphql" or k.startswith("search/") else "repos/PhotoShelf/desktop/"}{k}) cat "$TOOLULA_TEST_HOME/{i}" ;;\n'
               for i, k in enumerate(fixtures)) + "  *) exit 44 ;;\nesac\n")
     fake.chmod(0o700)
     for i, value in enumerate(fixtures.values()):

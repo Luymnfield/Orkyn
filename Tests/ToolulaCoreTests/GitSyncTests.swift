@@ -306,4 +306,81 @@ final class GitSyncTests: XCTestCase {
         let broken = try claude(#"{"structured_output":{"title":" ","body":""}}"#)
         XCTAssertThrowsError(try GitDraft.pullRequest(git.snapshot(), base: "main", executable: broken))
     }
+
+    func testHistoryShowsWhatIsNotOnTheServer() throws {
+        try run("switch", "-qc", "topic")
+        try commit("b", "one\n")
+        try run("switch", "-q", "main")
+        try commit("c", "two\n")
+        try run("merge", "-q", "--no-ff", "-m", "Merge topic", "topic")
+        try run("tag", "v1")
+        let all = try git.history(), lanes = GitLanes.of(all)
+        XCTAssertEqual(all.first?.subject, "Merge topic")
+        XCTAssertEqual(all.first?.names, ["v1"])
+        XCTAssertEqual(all.map(\.unpushed), [true, true, true, false])
+        XCTAssertEqual(all.last?.names, ["origin/main"])
+        XCTAssertEqual(lanes[0], GitLanes(column: 0, above: [], below: [0, 1], passing: []))
+        XCTAssertEqual(Set(lanes[1...2].map(\.column)), [0, 1])
+        XCTAssertEqual(lanes[3].above, [0, 1], "both sides meet again: \(lanes)")
+        XCTAssertEqual(try git.history(limit: 2).count, 2)
+    }
+
+    func testOneCommitAlone() throws {
+        try commit("a", "changed\n")
+        let id = try run("rev-parse", "HEAD"), first = try run("rev-parse", "HEAD^")
+        try write("a", "later\n")
+        try write("new", "x")
+        let change = try XCTUnwrap(git.compare(.commit(id))), file = try XCTUnwrap(change.files.first)
+        XCTAssertEqual(change.files.map(\.path), ["a"])
+        XCTAssertEqual(change.name, "Change a")
+        let patch = try git.patch(file, since: change.base, until: change.tip)
+        XCTAssertEqual(patch.rows.filter { $0.kind == .added }.map(\.text), ["changed"])
+        XCTAssertEqual(try git.versions("a", since: change.base, until: change.tip).new, Data("changed\n".utf8))
+        // The very first commit has no parent.
+        XCTAssertEqual(try git.compare(.commit(first))?.files.map(\.kind), [.added])
+        XCTAssertThrowsError(try git.compare(.commit("--output=/tmp/x")))
+    }
+
+    func testWhoWroteALine() throws {
+        try write("a", "base\n\tauthor nobody\n")
+        let blame = try git.blame("a")
+        XCTAssertEqual(blame.source(line: 1)?.author, "Test")
+        XCTAssertEqual(blame.source(line: 1)?.subject, "Change a")
+        XCTAssertEqual(blame.source(line: 2)?.uncommitted, true)
+        XCTAssertNil(blame.source(line: 3))
+        XCTAssertNil(blame.source(line: 0))
+        XCTAssertThrowsError(try git.blame("missing"))
+    }
+
+    func testPutAsideAndBringBack() throws {
+        try write("a", "mine\n")
+        try write("new", "new\n")
+        try apply(.stage("a"))
+        try apply(.shelve("half done"))
+        XCTAssertTrue(try git.snapshot().changes.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: repo.appendingPathComponent("new").path))
+        let shelf = try XCTUnwrap(git.shelves().first)
+        XCTAssertEqual([shelf.branch, shelf.title], ["main", "half done"])
+        // Another one on top: the right one must come back and go.
+        try write("a", "other\n")
+        try apply(.shelve(""))
+        try write("new", "in the way\n")
+        fails(.shelfBlocked) { try apply(.unshelve(shelf)) }
+        XCTAssertEqual(try read("a"), "base\n")
+        try FileManager.default.removeItem(at: repo.appendingPathComponent("new"))
+        try apply(.unshelve(shelf))
+        XCTAssertEqual(try read("a") + read("new"), "mine\nnew\n")
+        XCTAssertEqual(try git.snapshot().staged.map(\.path), ["a"])
+        let rest = try git.shelves()
+        XCTAssertEqual(rest.map { [$0.branch, $0.title] }, [["main", ""]])
+        fails(.stale) { try apply(.unshelve(shelf)) }
+        // A conflict keeps the shelf.
+        try run("add", "--all")
+        try run("commit", "-qm", "Mine")
+        fails(.shelfConflicts) { try apply(.unshelve(rest[0])) }
+        XCTAssertEqual(try git.snapshot().conflicts.map(\.path), ["a"])
+        XCTAssertEqual(try git.shelves(), rest)
+        try apply(.dropShelf(rest[0]))
+        XCTAssertTrue(try git.shelves().isEmpty)
+    }
 }

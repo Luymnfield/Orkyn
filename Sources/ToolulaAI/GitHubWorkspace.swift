@@ -243,7 +243,7 @@ struct GitHubWorkspace: View {
             if back { Button("返回列表") { model.showDetail = false }.padding(12) }
             if let error = model.detailError { placeholder("GitHub", error) }
             else if let detail = model.detail {
-                GitHubReader(detail: detail, tree: tree, leaf: leaf, workbench: workbench, composer: $composer)
+                GitHubReader(detail: detail, tree: tree, leaf: leaf, workbench: workbench, composer: $composer) { model.detailRequest = UUID() }
                     .id(detail.item.id)
             } else if model.selection != nil || model.loading {
                 SkeletonRows()
@@ -271,7 +271,7 @@ struct GitHubStateBadge: View {
         case "failure": return String(localized: "失败")
         case "open": return String(localized: "开放中")
         case "merged": return String(localized: "已合并")
-        case "closed": return String(localized: "已关闭")
+        case "closed": return String(localized: "关闭了")
         case "draft": return String(localized: "草稿")
         case "approved": return String(localized: "已批准")
         case "changes_requested": return String(localized: "需要修改")

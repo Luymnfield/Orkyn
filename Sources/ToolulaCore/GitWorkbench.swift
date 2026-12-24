@@ -90,7 +90,7 @@ public struct GitSnapshot: Equatable, Sendable {
 
 public enum GitIssue: LocalizedError, Sendable {
     case unsupported, stale, busy, dirty, invalidBranch, unresolved, invalidMessage, tooLarge, remote, timeout, pushFailed
-    case fetchFailed, conflicts, paused, uncommitted, published, noSource, protected
+    case fetchFailed, conflicts, paused, uncommitted, published, noSource, protected, shelfBlocked, shelfConflicts
     public var errorDescription: String? {
         switch self {
         case .unsupported: return String(localized: "无法读取此 Git 工作区。")
@@ -110,6 +110,8 @@ public enum GitIssue: LocalizedError, Sendable {
         case .uncommitted: return String(localized: "请先提交或放弃当前改动，再合并或变基。")
         case .published: return String(localized: "上一次提交已经推送，不能再修改。")
         case .noSource: return String(localized: "没有可以拉取的远端分支。")
+        case .shelfBlocked: return String(localized: "放在一边的改动里有新文件，而这里已经有同名文件。请先移走它们。")
+        case .shelfConflicts: return String(localized: "放回来的改动和现在的代码有冲突。处理好冲突后，再删掉放在一边的那一份。")
         case .protected: return String(localized: "不能强制推送主分支。")
         }
     }
@@ -132,6 +134,8 @@ public enum GitAction: Sendable {
     case push(GitRemote, force: Bool = false)
     case stageAll, unstageAll, discard(String), amend(String), commitAll(String)
     case update(GitSource, rebase: Bool), proceed, abort
+    /// Put all changes aside, bring them back, or delete them.
+    case shelve(String), unshelve(GitShelf), dropShelf(GitShelf)
 }
 
 public struct GitWorkbench: Sendable {
@@ -140,14 +144,15 @@ public struct GitWorkbench: Sendable {
     public init(root: String) { self.root = root }
 
     /// Keep diagnostics off the output pipe. Hooks and remote transports can write both at once.
-    func git(_ args: [String], limit: Int = 8 * 1024 * 1024, seconds: Int = 45, network: GitIssue? = nil) throws -> Data {
+    /// `literal` is off only for commands that name no files but use patterns inside Git, such as stash.
+    func git(_ args: [String], literal: Bool = true, limit: Int = 8 * 1024 * 1024, seconds: Int = 45, network: GitIssue? = nil) throws -> Data {
         guard FileManager.default.fileExists(atPath: (root as NSString).appendingPathComponent(".git")),
               !args.contains(where: { $0.utf8.contains(0) }) else { throw GitIssue.unsupported }
         let process = Process(), pipe = Pipe()
         guard let errors = tmpfile() else { throw POSIXError(.EIO) }
         defer { fclose(errors) }
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["--literal-pathspecs", "--no-pager"] + args
+        process.arguments = (literal ? ["--literal-pathspecs"] : []) + ["--no-pager"] + args
         process.currentDirectoryURL = URL(fileURLWithPath: root, isDirectory: true)
         var env = ProcessInfo.processInfo.environment
         for key in ["GIT_DIR","GIT_WORK_TREE","GIT_COMMON_DIR","GIT_INDEX_FILE","GIT_PREFIX","GIT_OBJECT_DIRECTORY",
@@ -257,7 +262,7 @@ public struct GitWorkbench: Sendable {
             return result
         }
         switch action {
-        case .stage, .unstage, .stageAll, .unstageAll, .resolve, .discard, .proceed, .abort: break
+        case .stage, .unstage, .stageAll, .unstageAll, .resolve, .discard, .proceed, .abort, .dropShelf: break
         case .commit: if expected.rebasing { throw GitIssue.paused }
         default: if expected.paused { throw GitIssue.paused }
         }
@@ -302,6 +307,9 @@ public struct GitWorkbench: Sendable {
             }
             guard expected.merging || !expected.staged.isEmpty, !trimmed.isEmpty, trimmed.utf8.count <= 8192 else { throw GitIssue.invalidMessage }
             _ = try git(["commit", "-m", trimmed], seconds: 300)
+        case .shelve(let message): try shelve(message, expected)
+        case .unshelve(let shelf): try unshelve(shelf, expected)
+        case .dropShelf(let shelf): try drop(shelf)
         case .stageAll, .unstageAll, .discard, .amend, .commitAll, .update, .proceed, .abort:
             try change(action, expected)
         case .push(let remote, let force):

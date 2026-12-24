@@ -120,7 +120,42 @@ enum FilesSelfTest {
         try? await Task.sleep(for: .seconds(1))
         OrchestrationSelfTest.shoot(out, "sides")
 
-        workbench.openAllChanges()
+        // History, a commit alone, a line's author and changes put aside.
+        shell("git branch side && git commit -q --allow-empty -m 'Speed up the import' && git switch -q side && git commit -q --allow-empty -m 'Read the rotation of HEIC photos' && git switch -q search && git merge -q --no-ff -m 'Merge side' side && git tag v1.2")
+        workbench.gitRevision = UUID()
+        workbench.showInspector = true
+        workbench.openInspector(.changes)
+        workbench.openFileTab(path: "Sources/Photo.swift", line: 2)
+        try? await Task.sleep(for: .seconds(2.5))
+        OrchestrationSelfTest.shoot(out, "author")
+        let commits = (try? GitWorkbench(root: root).history()) ?? []
+        check("history", commits.count == 5 && commits.first?.subject == "Merge side", "\(commits.map(\.subject))")
+        if let old = commits.first(where: { $0.subject == "Remove old code" }) {
+            workbench.openAllChanges(.commit(old.id))
+            if let tab = workbench.focusedLeaf.activeTabId {
+                let model = workbench.changesModel(tab, root: root)
+                check("one commit", await wait { model.comparison?.files.map(\.path) == ["Sources/Old.swift"] }, "\(model.comparison?.files.map(\.path) ?? [])")
+            }
+            try? await Task.sleep(for: .seconds(1))
+            OrchestrationSelfTest.shoot(out, "commit")
+        }
+        if let manager = CoreBridge.shared.workspaces {
+            func now() -> GitSnapshot? { try? GitWorkbench(root: root).snapshot() }
+            let before = now()
+            do {
+                if let before { try manager.applyGit(.shelve("Better search"), treeID: tree.id, expected: before) }
+                workbench.gitRevision = UUID()
+                workbench.refreshRuntimeMetrics()
+                try? await Task.sleep(for: .seconds(2.5))
+                OrchestrationSelfTest.shoot(out, "aside")
+                check("put aside", now()?.changes.isEmpty == true)
+                if let state = now(), let shelf = try GitWorkbench(root: root).shelves().first { try manager.applyGit(.unshelve(shelf), treeID: tree.id, expected: state) }
+                check("back again", now()?.changes.map(\.path) == before?.changes.map(\.path))
+            } catch { check("putting aside", false, error.localizedDescription) }
+        }
+        workbench.showInspector = false
+
+        workbench.openAllChanges(.uncommitted)
         guard let tab = workbench.focusedLeaf.activeTabId else { return check("tab", false) }
         let model = workbench.changesModel(tab, root: root)
         check("uncommitted files", await wait { model.comparison?.files.map(\.path) == ["icon.png", "Sources/Album.swift", "Sources/Photo.swift", "Sources/PhotoIndex.swift"] }, "\(model.comparison?.files.map(\.path) ?? [])")
