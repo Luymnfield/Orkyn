@@ -408,6 +408,7 @@ extension AppDelegate {
             if args.contains("--orchestration-test") { await OrchestrationSelfTest.run(out: out) }
             if args.contains("--conversation-shots") { await ConversationSelfTest.shots(out: out) }
             if args.contains("--chat-tools-test") { await ChatToolsSelfTest.run(out: out, real: args.contains("--real")) }
+            if args.contains("--workspace-test") { await WorkspaceSelfTest.run(out: out) }
             if args.contains("--composer-test") { await ComposerSelfTest.run(out: out, real: args.contains("--real")) }
             if args.contains("--conversation-test") { await ConversationSelfTest.run(out: out) }
             if args.contains("--orchestration-shots") { await OrchestrationSelfTest.shots(out: out) }
@@ -445,7 +446,7 @@ extension AppDelegate {
                 wb.addProject(path: demoPhotos.path, kind: .folder)
                 wb.addProject(path: demoRepo.path, kind: .git)
                 if let repoMain = wb.worktrees.first(where: { $0.path == demoRepo.standardizedFileURL.path }) {
-                    wb.createChildWorktree(name: "feat-pelorus-ui", parent: repoMain)
+                    if let made = try? CoreBridge.shared.workspaces?.createWorktree(name: "feat-pelorus-ui", projectSelector: "id:" + repoMain.projectId, parentSelector: "id:" + repoMain.id) { wb.reload(); wb.selectedWorktreeId = made.id }
                 }
                 if let wt = wb.selectedWorktree {
                     wb.setWorktreeStatus(wt, status: .working)

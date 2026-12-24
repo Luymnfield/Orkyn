@@ -14,6 +14,8 @@ public struct PullRequestStatus: Identifiable, Equatable, Sendable {
     public var checks: Checks?
     public var review: Review?
     public var conflicting: Bool
+    /// The last commit GitHub has seen on its branch.
+    public var head: String?
     public var id: URL { url }
     public var live: Bool { state == .open || state == .draft }
 
@@ -72,6 +74,7 @@ extension GitHubClient {
         struct Commits: Decodable { let nodes: [CommitNode] }
         struct Pull: Decodable {
             let number: Int, title: String, url: URL, state: String, isDraft: Bool, headRefName: String
+            let headRefOid: String?
             let headRepository: Name?
             let mergeable: String?, reviewDecision: String?
             let commits: Commits?
@@ -123,7 +126,7 @@ extension GitHubClient {
             body += "r\(n):repository(owner:$o\(n),name:$n\(n)){nameWithOwner defaultBranchRef{name}"
             for b in branches.indices {
                 body += " b\(b):pullRequests(headRefName:$b\(b),first:5,orderBy:{field:CREATED_AT,direction:DESC}){nodes{"
-                    + "number title url state isDraft headRefName headRepository{nameWithOwner}\(extra)}}"
+                    + "number title url state isDraft headRefName headRefOid headRepository{nameWithOwner}\(extra)}}"
             }
             body += "}"
         }
@@ -144,7 +147,7 @@ extension GitHubClient {
             default: state = .closed
             }
             var item = PullRequestStatus(number: pull.number, title: pull.title, url: pull.url, branch: pull.headRefName,
-                                         state: state, conflicting: false)
+                                         state: state, conflicting: false, head: pull.headRefOid)
             guard item.live else { return item }
             item.conflicting = pull.mergeable == "CONFLICTING"
             switch pull.commits?.nodes.first?.commit.statusCheckRollup?.state {
