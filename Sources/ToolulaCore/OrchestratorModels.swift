@@ -268,6 +268,8 @@ public enum CLIAgentDiscovery {
             "\(home)/.npm-global/bin",
             "\(home)/.volta/bin",
             "\(home)/.bun/bin",
+            "\(home)/.opencode/bin",
+            "\(home)/.grok/bin",
             "/usr/bin",
             "/Applications/Codex.app/Contents/Resources",
             "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin"

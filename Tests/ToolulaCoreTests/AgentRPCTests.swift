@@ -199,6 +199,142 @@ final class AgentRPCTests: XCTestCase {
         }
     }
 
+    private func begin(_ provider: NativeAgent, _ change: (inout AgentSession) -> Void = { _ in }) throws {
+        try Data().write(to: output)
+        var session = AgentSession(worktreeId: tree.id, provider: provider)
+        change(&session)
+        channel = AgentPermissionChannel(sql: db.db, turn: "t", directory: tree.path, writer: try FileHandle(forWritingTo: output))
+        rpc = try AgentRPC(session: session, prompt: "go", channel: channel)
+    }
+
+    func testOpenCodeKeepsItsOwnSessionName() throws {
+        let name = "ses_d5927f25dffeUklRDndCHq7Yj8"
+        let id = try XCTUnwrap(NativeAgent.opencode.sessionID(name))
+        XCTAssertEqual(id, NativeAgent.opencode.sessionID(name))
+        XCTAssertNotEqual(id, NativeAgent.opencode.sessionID(name + "x"))
+        XCTAssertNil(NativeAgent.grok.sessionID(name))
+        try begin(.opencode)
+        try receive(["id": 1, "result": ["protocolVersion": 1, "agentCapabilities": ["loadSession": true]] as AgentJSON])
+        let events = try receive(["id": 2, "result": ["sessionId": name]])
+        XCTAssertEqual(events, [.session(id, name: name)])
+        XCTAssertEqual(rpc.name, name)   // The next turn of a running CLI reports it again.
+        XCTAssertEqual((try reply()["params"] as? AgentJSON)?["sessionId"] as? String, name)
+        let update: AgentJSON = ["sessionUpdate": "agent_message_chunk", "content": ["type": "text", "text": "hi"]]
+        XCTAssertEqual(try receive(["method": "session/update", "params": ["sessionId": "ses_other", "update": update] as AgentJSON]), [])
+        XCTAssertEqual(try receive(["method": "session/update", "params": ["sessionId": name, "update": update] as AgentJSON]), [.delta("hi")])
+
+        // Saved and opened again, also in a terminal.
+        var session = AgentSession(worktreeId: tree.id, provider: .opencode)
+        session.entries.append(AgentEntry(.user, "go"))
+        var turn = AgentTurn()
+        for event in events { try turn.apply(event, to: &session) }
+        for (title, state) in [("bash", "pending"), ("swift test", "in_progress"), ("swift test", "completed")] {
+            let call: AgentJSON = ["sessionUpdate": "tool_call_update", "toolCallId": "c", "title": title, "status": state]
+            for event in try receive(["method": "session/update", "params": ["sessionId": name, "update": call] as AgentJSON]) { try turn.apply(event, to: &session) }
+        }
+        XCTAssertEqual(session.entries.filter { $0.kind == .tool }.map(\.text), ["swift test"])
+        XCTAssertEqual(session.entries.last?.succeeded, true)
+        session = try JSONDecoder().decode(AgentSession.self, from: JSONEncoder().encode(session))
+        XCTAssertEqual(session.remoteName, name)
+        XCTAssertEqual(NativeAgent.opencode.terminalArguments(resuming: id, named: session.remoteName), ["--session", name])
+        try begin(.opencode) { $0.remoteID = session.remoteID; $0.remoteName = session.remoteName }
+        try receive(["id": 1, "result": ["protocolVersion": 1, "agentCapabilities": ["loadSession": true]] as AgentJSON])
+        XCTAssertEqual(try reply()["method"] as? String, "session/load")
+        XCTAssertEqual((try reply()["params"] as? AgentJSON)?["sessionId"] as? String, name)
+        XCTAssertEqual(try receive(["id": 2, "result": AgentJSON()]), [.session(id, name: name)])
+    }
+
+    func testGrokUsesTheSavedLoginBeforeItOpensAConversation() throws {
+        let saved: [AgentJSON] = [["id": "grok.com"], ["id": "cached_token"]]
+        XCTAssertEqual(NativeAgent.grok.login(offered: saved, [:]), "cached_token")
+        XCTAssertEqual(NativeAgent.grok.login(offered: saved, ["XAI_API_KEY": "k"]), "xai.api_key")
+        XCTAssertNil(NativeAgent.grok.login(offered: [["id": "grok.com"]], [:]))
+        XCTAssertNil(NativeAgent.copilot.login(offered: saved, [:]))
+        try begin(.grok)
+        try receive(["id": 1, "result": ["protocolVersion": 1, "authMethods": saved] as AgentJSON])
+        XCTAssertEqual(try reply()["method"] as? String, "authenticate")
+        try receive(["id": 2, "result": AgentJSON()])
+        XCTAssertEqual(try reply()["method"] as? String, "session/new")
+        XCTAssertEqual(try receive(["id": 3, "result": ["sessionId": remote]]), [.session(UUID(uuidString: remote)!)])
+        XCTAssertEqual(try reply()["method"] as? String, "session/prompt")
+        // The reason stands behind a general message.
+        XCTAssertEqual(try receive(["id": 4, "error": ["code": -32603, "message": "Internal error", "data": ["message": "No credit"]] as AgentJSON]), [.error("No credit")])
+    }
+
+    func testCopilotAsksBeforeItActsAndTellsHowToSignIn() throws {
+        try begin(.copilot) { $0.model = "m" }
+        try receive(["id": 1, "result": ["protocolVersion": 1]])
+        let options: [AgentJSON] = [["id": "allow_all", "category": "permissions", "currentValue": "on"], ["id": "model", "category": "model", "currentValue": "m"]]
+        try receive(["id": 2, "result": ["sessionId": remote, "configOptions": options] as AgentJSON])
+        var sent = try XCTUnwrap(try reply()["params"] as? AgentJSON)
+        XCTAssertEqual([sent["configId"] as? String, sent["value"] as? String], ["allow_all", "off"])
+        try receive(["id": 3, "result": ["configOptions": options]])
+        // It may name a current model that it does not use yet.
+        sent = try XCTUnwrap(try reply()["params"] as? AgentJSON)
+        XCTAssertEqual([sent["configId"] as? String, sent["value"] as? String], ["model", "m"])
+        try receive(["id": 4, "result": AgentJSON()])
+        XCTAssertEqual(try reply()["method"] as? String, "session/prompt")
+
+        // Approving everything must not stay on unnoticed.
+        try begin(.copilot)
+        try receive(["id": 1, "result": ["protocolVersion": 1]])
+        try receive(["id": 2, "result": ["sessionId": remote, "configOptions": options] as AgentJSON])
+        XCTAssertEqual(try receive(["id": 3, "error": ["message": "managed"]]), [.error("managed")])
+
+        try begin(.copilot)
+        try receive(["id": 1, "result": ["protocolVersion": 1]])
+        guard case .error(let text)? = try receive(["id": 2, "error": ["code": -32000, "message": "Authentication required"] as AgentJSON]).first else { return XCTFail("no error") }
+        XCTAssertTrue(text.contains("copilot login"))
+    }
+
+    func testNewAgentsStartWithApprovals() {
+        var environment = ["COPILOT_ALLOW_ALL": "1", "COPILOT_ASSISTED_APPROVAL": "1", "PATH": "/bin"]
+        NativeAgent.copilot.prepare(&environment)
+        XCTAssertEqual(environment, ["PATH": "/bin"])
+        NativeAgent.opencode.prepare(&environment)
+        XCTAssertEqual(environment["OPENCODE_PERMISSION"], #"{"bash":"ask","edit":"ask"}"#)
+        XCTAssertFalse(NativeAgent.grok.arguments(resuming: nil, interactive: true).contains("--always-approve"))
+        XCTAssertEqual(NativeAgent.copilot.arguments(resuming: nil, interactive: true), ["--acp"])
+    }
+
+    func testNewAgentsModelLists() throws {
+        let text = """
+        opencode/a-free
+        {
+          "name": "A Free",
+          "api": { "url": "https://opencode.ai/v1" },
+          "variants": {
+            "high": { "x": "y" },
+            "low": {}
+          }
+        }
+        openrouter/z-ai/b
+        {
+          "name": "B",
+          "variants": {}
+        }
+        """
+        XCTAssertEqual(AgentCatalog.opencode(text), [AgentModel(id: "opencode/a-free", name: "A Free", summary: "opencode", efforts: ["low", "high"]),
+                                                     AgentModel(id: "openrouter/z-ai/b", name: "B", summary: "openrouter")])
+        XCTAssertTrue(AgentCatalog.opencode("").isEmpty)
+        let efforts: [AgentJSON] = [["id": "high", "value": "high", "default": true], ["id": "low", "value": "low"]]
+        let state: AgentJSON = ["availableModels": [["modelId": "g", "name": "G", "_meta": ["supportsReasoningEffort": true, "reasoningEfforts": efforts] as AgentJSON], ["modelId": "h"]] as [AgentJSON]]
+        XCTAssertEqual(AgentCatalog.grok(state), [AgentModel(id: "g", name: "G", efforts: ["low", "high"], defaultEffort: "high"), AgentModel(id: "h", name: "h")])
+    }
+
+    /// The model list needs a conversation in Copilot's history. Only that one may go again.
+    func testOnlyTheCopilotSessionOfTheModelListIsRemoved() throws {
+        let home = layout.root.appendingPathComponent("copilot"), mine = UUID().uuidString, other = UUID().uuidString
+        func session(_ id: String) -> URL { home.appendingPathComponent("session-state/" + id) }
+        for (id, folder) in [(mine, "/tmp/orkyn-models-1"), (other, "/Users/me/project")] {
+            try FileManager.default.createDirectory(at: session(id), withIntermediateDirectories: true)
+            try "id: \(id)\ncwd: \(folder)\n".write(to: session(id).appendingPathComponent("workspace.yaml"), atomically: true, encoding: .utf8)
+        }
+        for id in [mine, other, "../session-state"] { AgentCatalog.forgetCopilot(id, folder: "orkyn-models-1", home: home) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session(mine).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: session(other).path))
+    }
+
     func testKimiAndDeepSeekModelLists() {
         let kimi = AgentCatalog.kimi(#"{"models":{"kimi-code/a":{"displayName":"A","supportEfforts":["low","max"],"defaultEffort":"max"}}}"#)
         XCTAssertEqual(kimi, [AgentModel(id: "kimi-code/a", name: "A", efforts: ["low", "max"], defaultEffort: "max")])

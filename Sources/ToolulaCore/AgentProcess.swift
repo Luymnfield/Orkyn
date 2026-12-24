@@ -89,6 +89,7 @@ public final class AgentProcess: @unchecked Sendable {
             process.arguments! += AgentTools.arguments(provider, tools)
         }
         if provider == .gemini && interactive { env["NO_BROWSER"] = "true" }
+        provider.prepare(&env)
         process.environment = env
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         exited.enter()
@@ -220,7 +221,7 @@ public final class AgentProcess: @unchecked Sendable {
                     if let channel, provider != .claude {
                         if let rpc {
                             guard let id = rpc.session else { throw AgentRunError.incomplete }
-                            continuation.yield(.session(id))
+                            continuation.yield(.session(id, name: rpc.name))
                             try rpc.begin(prompt)
                         } else {
                             rpc = try AgentRPC(session: session, prompt: prompt, channel: channel)

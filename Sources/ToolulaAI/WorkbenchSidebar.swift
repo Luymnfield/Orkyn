@@ -176,7 +176,7 @@ struct WorkbenchSidebar: View {
                                     Label(wt.displayName ?? wt.name, systemImage: "folder").lineLimit(1)
                                         .font(.caption).foregroundStyle(PelorusTheme.subtle).padding(8)
                                 }
-                                ForEach(AgentPreferences.ordered, id: \.self) { agent in
+                                ForEach(AgentPreferences.offered, id: \.self) { agent in
                                     Button {
                                         choosingAgent = false
                                         workbench.startAgent(agent)
@@ -188,6 +188,12 @@ struct WorkbenchSidebar: View {
                                             Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
                                         }.padding(8).contentShape(Rectangle())
                                     }.buttonStyle(.plain)
+                                }
+                                if AgentPreferences.more {
+                                    SidebarNavRow(icon: "plus", title: "添加更多 AI…") {
+                                        choosingAgent = false
+                                        app.openSettings(.agents)
+                                    }
                                 }
                                 Divider()
                                 if let tree = workbench.selectedWorktree {
@@ -215,7 +221,7 @@ struct WorkbenchSidebar: View {
                             Image(systemName: "square.and.pencil")
                             Text("新对话").fontWeight(.medium)
                             Spacer()
-                            Text(verbatim: "⌘N").font(.callout).opacity(0.8).accessibilityHidden(true)
+                            ShortcutText(.newChat).font(.callout).opacity(0.8)
                         }
                         .padding(.horizontal, 12).frame(height: 35)
                         .foregroundStyle(PelorusTheme.onAccent)
@@ -628,7 +634,7 @@ private struct WorktreeTreeRow: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: job.title.isEmpty ? job.provider.name : job.title).fontWeight(.medium).lineLimit(1)
                                 HStack(spacing: 4) {
-                                    Text(verbatim: job.provider.rawValue.capitalized)
+                                    Text(verbatim: job.provider.name)
                                     Text(job.displayTitle).truncationMode(.middle)
                                 }.font(.caption2).foregroundStyle(
                                     job.state == .waitingCredit || job.state == .awaitingApproval ? PelorusTheme.amber : PelorusTheme.subtle)

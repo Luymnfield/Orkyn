@@ -141,6 +141,89 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 }
 
+/// The menu bar. It observes the user's keys itself.
+private struct MainCommands: Commands {
+    let store: Store
+    let chat: ChatStore
+    @ObservedObject var app: AppState
+    @ObservedObject private var shortcuts = ShortcutStore.shared
+
+    init(store: Store, chat: ChatStore, app: AppState) {
+        self.store = store
+        self.chat = chat
+        self.app = app
+    }
+
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("关于 Orkyn") { AboutPanel.show() }
+        }
+        CommandGroup(after: .appInfo) { UpdateButton() }
+        // 设置在主窗口里打开 (⌘,)
+        CommandGroup(replacing: .appSettings) {
+            Button("设置…") { app.openSettings() }.keyboardShortcut(",")
+        }
+        CommandGroup(replacing: .newItem) {
+            ShortcutButton(.newChat) { app.newChat(chat) }
+            ShortcutButton(.addPhoto) { app.section = .photo; openPanel(store) }
+        }
+        CommandMenu("修图") {
+            ShortcutButton(.aiEdit) { store.aiEdit() }
+            Button("AI 选片") { store.cull() }
+            Button("AI 关键词和描述") { store.tag() }
+            Divider()
+            ShortcutButton(.copyLook) { store.copySettings() }
+            ShortcutButton(.pasteLook) { store.pasteSettings() }
+            Divider()
+            ShortcutButton(.export) { store.exportJPEG(maxSide: nil) }
+            Button("发送到 Lightroom") { store.sendToLightroom() }
+            Button("发送到 Photoshop（Camera Raw）") { store.sendToPhotoshop() }
+            Button("发送到 Luminar Neo（16 位 TIFF）") { store.sendToLuminar() }
+            Button("发送到 Toolula Luma") { store.sendToToolula() }
+            Divider()
+            Button("存成 Lightroom / Photoshop 预设…") { store.savePresetForAdobe() }
+            Button("导出 LUT…") { store.exportLUT() }
+        }
+        CommandGroup(after: .appSettings) {
+            Button("设置向导…") { SetupWizardState.shared.show = true }
+        }
+        CommandGroup(replacing: .help) {
+            Button("导出诊断报告…") { Diagnostics.exportAndReveal() }
+        }
+        CommandGroup(after: .toolbar) {
+            ShortcutButton(.sidebar) { WorkbenchState.shared.showSidebar.toggle() }
+            ShortcutButton(.inspector) { WorkbenchState.shared.toggleInspector() }
+                .disabled(app.section != .workspace)
+            Divider()
+            Picker("外观", selection: Binding(get: { AppAppearance.current }, set: { AppAppearance.apply($0) })) {
+                ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+            }
+        }
+        CommandMenu("前往") {
+            ShortcutButton(.palette, "命令面板…") { app.showPalette.toggle() }
+            ShortcutButton(.taskSearch) { app.taskSearch = true; app.showPalette = true }
+            ShortcutButton(.openFile) { WorkbenchState.shared.requestFileSearch(.name) }
+            ShortcutButton(.searchText) { WorkbenchState.shared.requestFileSearch(.content) }
+            Divider()
+            ForEach(WorkspaceCommand.allCases) { command in
+                ShortcutButton(command.keys) { command.perform(app) }
+            }
+            ShortcutButton(.fleet) { app.section = .workspace; WorkbenchState.shared.showFleetBoard = true }
+            ShortcutButton(.bots) { app.section = .workspace; WorkbenchState.shared.showBotsBoard = true }
+            ShortcutButton(.changes) { app.section = .workspace; WorkbenchState.shared.openInspector(.changes) }
+            ShortcutButton(.browser) { app.section = .workspace; WorkbenchState.shared.openInspector(.browser) }
+            ShortcutButton(.files) { app.section = .workspace; WorkbenchState.shared.openInspector(.files) }
+            ShortcutButton(.terminal) { app.section = .workspace; WorkbenchState.shared.openInspector(.terminal) }
+            ShortcutButton(.usage) { app.section = .workspace; WorkbenchState.shared.openInspector(.usage) }
+            Divider()
+            ForEach(Array(AppSection.allCases.prefix(10).enumerated()), id: \.element) { i, s in
+                Button(s.rawValue.locKey) { app.section = s }
+                    .keyboardShortcut(KeyEquivalent(Character(i < 9 ? "\(i + 1)" : "0")), modifiers: .command)
+            }
+        }
+    }
+}
+
 @main
 struct ToolulaAIApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
@@ -195,86 +278,7 @@ struct ToolulaAIApp: App {
         } label: {
             Image(systemName: automations.runningTask == nil ? "sparkles" : "sparkles.rectangle.stack")
         }
-        .commands {
-            CommandGroup(replacing: .appInfo) {
-                Button("关于 Orkyn") { AboutPanel.show() }
-            }
-            CommandGroup(after: .appInfo) { UpdateButton() }
-            // 设置在主窗口里打开 (⌘,)
-            CommandGroup(replacing: .appSettings) {
-                Button("设置…") { app.openSettings() }.keyboardShortcut(",")
-            }
-            CommandGroup(replacing: .newItem) {
-                Button("新对话") { app.newChat(chat) }.keyboardShortcut("n")
-                Button("添加照片…") { app.section = .photo; openPanel(store) }.keyboardShortcut("o")
-            }
-            CommandMenu("修图") {
-                Button("AI 修图") { store.aiEdit() }.keyboardShortcut("e")
-                Button("AI 选片") { store.cull() }
-                Button("AI 关键词和描述") { store.tag() }
-                Divider()
-                Button("复制设置") { store.copySettings() }.keyboardShortcut("c", modifiers: [.command, .shift])
-                Button("粘贴设置") { store.pasteSettings() }.keyboardShortcut("v", modifiers: [.command, .shift])
-                Divider()
-                Button("导出 JPEG…") { store.exportJPEG(maxSide: nil) }.keyboardShortcut("s", modifiers: [.command, .shift])
-                Button("发送到 Lightroom") { store.sendToLightroom() }
-                Button("发送到 Photoshop（Camera Raw）") { store.sendToPhotoshop() }
-                Button("发送到 Luminar Neo（16 位 TIFF）") { store.sendToLuminar() }
-                Button("发送到 Toolula Luma") { store.sendToToolula() }
-                Divider()
-                Button("存成 Lightroom / Photoshop 预设…") { store.savePresetForAdobe() }
-                Button("导出 LUT…") { store.exportLUT() }
-            }
-            CommandGroup(after: .appSettings) {
-                Button("设置向导…") { SetupWizardState.shared.show = true }
-            }
-            CommandGroup(replacing: .help) {
-                Button("导出诊断报告…") { Diagnostics.exportAndReveal() }
-            }
-            CommandGroup(after: .toolbar) {
-                Button("显示或隐藏左侧边栏") { WorkbenchState.shared.showSidebar.toggle() }
-                    .keyboardShortcut("s", modifiers: [.control, .command])
-                Button("显示或隐藏右侧检查器") { WorkbenchState.shared.toggleInspector() }
-                    .disabled(app.section != .workspace)
-                Divider()
-                Picker("外观", selection: Binding(get: { AppAppearance.current }, set: { AppAppearance.apply($0) })) {
-                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
-                }
-            }
-            CommandMenu("前往") {
-                Button("命令面板…") { app.showPalette.toggle() }.keyboardShortcut("k")
-                Button("搜索任务…") { app.taskSearch = true; app.showPalette = true }
-                    .keyboardShortcut("k", modifiers: [.command, .shift])
-                Button("快速打开文件") { WorkbenchState.shared.requestFileSearch(.name) }
-                    .keyboardShortcut("p")
-                Button("搜索文件内容") { WorkbenchState.shared.requestFileSearch(.content) }
-                    .keyboardShortcut("f", modifiers: [.command, .option])
-                Divider()
-                ForEach(WorkspaceCommand.allCases) { command in
-                    Button(command.title) { command.perform(app) }
-                        .keyboardShortcut(KeyEquivalent(command.key), modifiers: [.option, .command])
-                }
-                Button("多 Agent 分配台") { app.section = .workspace; WorkbenchState.shared.showFleetBoard = true }
-                    .keyboardShortcut("g", modifiers: [.command, .shift])
-                Button("岗位与 Bots") { app.section = .workspace; WorkbenchState.shared.showBotsBoard = true }
-                    .keyboardShortcut("o", modifiers: [.command, .shift])
-                Button("更改") { app.section = .workspace; WorkbenchState.shared.openInspector(.changes) }
-                    .keyboardShortcut("d", modifiers: [.command, .shift])
-                Button("浏览器") { app.section = .workspace; WorkbenchState.shared.openInspector(.browser) }
-                    .keyboardShortcut("b", modifiers: [.command, .shift])
-                Button("文件") { app.section = .workspace; WorkbenchState.shared.openInspector(.files) }
-                    .keyboardShortcut("f", modifiers: [.command, .shift])
-                Button("终端") { app.section = .workspace; WorkbenchState.shared.openInspector(.terminal) }
-                    .keyboardShortcut("j", modifiers: .command)
-                Button("模型与内存") { app.section = .workspace; WorkbenchState.shared.openInspector(.usage) }
-                    .keyboardShortcut("m", modifiers: [.command, .shift])
-                Divider()
-                ForEach(Array(AppSection.allCases.prefix(10).enumerated()), id: \.element) { i, s in
-                    Button(s.rawValue.locKey) { app.section = s }
-                        .keyboardShortcut(KeyEquivalent(Character(i < 9 ? "\(i + 1)" : "0")), modifiers: .command)
-                }
-            }
-        }
+        .commands { MainCommands(store: store, chat: chat, app: app) }
     }
 
     private func startup() {

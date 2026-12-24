@@ -40,7 +40,7 @@ struct SidebarSearch: View {
                 HStack {
                     Label("搜索任务…", systemImage: "list.bullet")
                     Spacer()
-                    Text(verbatim: "⇧⌘K").font(.caption)
+                    ShortcutText(.taskSearch).font(.caption)
                 }
             }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
             results

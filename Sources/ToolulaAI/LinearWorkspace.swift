@@ -176,7 +176,7 @@ struct LinearWorkspace: View {
                     Label { Text(verbatim: tree.displayName ?? tree.name).lineLimit(1) } icon: { Image(systemName: "folder") }
                         .font(.headline)
                     Menu {
-                        ForEach(NativeAgent.allCases, id: \.self) { agent in
+                        ForEach(AgentPreferences.offered, id: \.self) { agent in
                             Button { workbench.openLinearDraft(issue, provider: agent, tree: tree, leaf: leaf) }
                             label: { Text(verbatim: agent.name) }
                         }

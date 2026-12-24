@@ -307,7 +307,7 @@ final class AgentController: ObservableObject {
             session = try AgentRuntime(store: database).reserveTerminal(session)
             let tty = try TerminalManager.shared.createSession(
                 worktreeId: session.worktreeId, workDir: directory, title: session.provider.name,
-                shell: executable, arguments: session.provider.terminalArguments(resuming: id, model: session.model, effort: session.effort),
+                shell: executable, arguments: session.provider.terminalArguments(resuming: id, named: session.remoteName, model: session.model, effort: session.effort),
                 extraEnv: environment
             )
             terminal = tty

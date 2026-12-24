@@ -6123,10 +6123,6 @@
   "Use photo_edit to give these new photos an “auto-enhance, natural look” edit and export them, then report in one sentence.",
   "Bearbeite diese neuen Fotos mit photo_edit im Stil „automatisch optimieren, natürlicher Look“, exportiere sie und berichte in einem Satz."
  ],
- "用上面选的风格修选中的照片 (⌘E)": [
-  "Edit the selected photos with the style chosen above (⌘E)",
-  "Ausgewählte Fotos im oben gewählten Stil bearbeiten (⌘E)"
- ],
  "用于对话和修图": [
   "Use for chat and photos",
   "Für Chat und Fotos verwenden"
@@ -10099,10 +10095,6 @@
   "Export diagnostic reports and view logs.",
   "Diagnoseberichte exportieren und Protokolle ansehen."
  ],
- "快速提问小窗和处理选中文字的全局快捷键。": [
-  "Global shortcuts for Quick Ask and for working with selected text.",
-  "Globale Kurzbefehle für Schnellfrage und markierten Text."
- ],
  "搜索所有模型…": [
   "Search all models…",
   "Alle Modelle durchsuchen…"
@@ -12914,5 +12906,85 @@
  "看过 %@": [
   "Read %@",
   "%@ gelesen"
+ ],
+ "常用": [
+  "Common",
+  "Häufig"
+ ],
+ "窗口": [
+  "Windows",
+  "Fenster"
+ ],
+ "%@ 还没有登录。在终端里运行 “%@”，然后重新发送。": [
+  "%@ is not signed in yet. Run “%@” in a terminal, then send your message again.",
+  "%@ ist noch nicht angemeldet. Führe „%@“ in einem Terminal aus und sende deine Nachricht erneut."
+ ],
+ "安装说明": [
+  "How to Install",
+  "Installation"
+ ],
+ "登录…": [
+  "Sign In…",
+  "Anmelden…"
+ ],
+ "按下新的组合…": [
+  "Press the new keys…",
+  "Neue Tasten drücken…"
+ ],
+ "设置快捷键": [
+  "Set Shortcut",
+  "Kurzbefehl festlegen"
+ ],
+ "点一下更改": [
+  "Click to change",
+  "Zum Ändern klicken"
+ ],
+ "请同时按住 ⌘ 或 ⌃。": [
+  "Hold ⌘ or ⌃ as well.",
+  "Halte zusätzlich ⌘ oder ⌃ gedrückt."
+ ],
+ "%@ 是固定用途的组合，请换一个。": [
+  "%@ is reserved. Choose other keys.",
+  "%@ ist fest vergeben. Wähle andere Tasten."
+ ],
+ "%@ 已用于“%@”。": [
+  "%@ is already used for “%@”.",
+  "%@ wird schon für „%@“ verwendet."
+ ],
+ "改用到这里": [
+  "Use Here Instead",
+  "Hier verwenden"
+ ],
+ "按 Esc 取消，按 ⌫ 去掉快捷键。": [
+  "Esc cancels, ⌫ removes the shortcut.",
+  "Esc bricht ab, ⌫ entfernt den Kurzbefehl."
+ ],
+ "用上面选的风格修选中的照片": [
+  "Edit the selected photos with the style chosen above",
+  "Ausgewählte Fotos im oben gewählten Stil bearbeiten"
+ ],
+ "添加更多 AI…": [
+  "Add More AI…",
+  "Weitere KI hinzufügen…"
+ ],
+ "更改程序内和全局的快捷键。": [
+  "Change the shortcuts in Orkyn and the global ones.",
+  "Kurzbefehle in Orkyn und globale Kurzbefehle ändern."
+ ],
+ "点一下按键，再按下新的组合。": [
+  "Click the keys, then press the new ones.",
+  "Klicke auf die Tasten und drücke dann die neuen."
+ ],
+ "全部恢复默认": [
+  "Restore All Defaults",
+  "Alle zurücksetzen"
+ ],
+ "固定的快捷键": [
+  "Fixed Shortcuts",
+  "Feste Kurzbefehle"
+ ],
+ "%@ 还没有登录。登录后重新发送。": [
+  "%@ is not signed in yet. Sign in, then send your message again.",
+  "%@ ist noch nicht angemeldet. Melde dich an und sende deine Nachricht erneut."
  ]
 }

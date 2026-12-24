@@ -173,6 +173,7 @@ extension ToolulaDatabase {
               var fields = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? AgentJSON, let id = UUID(uuidString: key) else { throw AgentRunError.wrongSession }
         fields["worktreeId"] = tree
         fields["remoteID"] = nil
+        fields["remoteName"] = nil
         fields["fork"] = nil
         let text = String(decoding: try JSONSerialization.data(withJSONObject: fields), as: UTF8.self)
         try db.run("UPDATE agent_sessions SET worktree_id=?,transcript=? WHERE id=?", [.text(tree), .text(text), .text(key)])

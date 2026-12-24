@@ -8,8 +8,13 @@ final class AgentRPC {
     private let channel: AgentPermissionChannel
     private var prompt: String?
     private(set) var session: UUID?
+    /// The CLI's own name for the conversation, if that is not a UUID.
+    private(set) var name: String?
+    private var wire: String? { name ?? session.map(provider.wireID) }
     // initialize, open/load, then prompt/start for every turn.
     private var phase = 1
+    /// Grok wants to be told which saved login to use before a conversation opens.
+    private var opening: AgentJSON?
     private var request = 0
     /// The conversation is open and no prompt was sent yet.
     var ready: Bool { phase == 3 && prompt == nil }
@@ -37,6 +42,7 @@ final class AgentRPC {
     private var said = ""
     /// ACP agents say in the handshake whether they can see pictures.
     private var takesImages = false
+    private var resumes = false
     /// Requests that added a message to the running turn.
     private var additions: [Int: UUID] = [:]
     private let model: String?
@@ -46,12 +52,15 @@ final class AgentRPC {
         self.provider = session.provider
         conversation = session.id
         self.session = session.remoteID
+        name = session.remoteID == nil ? nil : session.remoteName
         self.prompt = prompt
         self.channel = channel
         model = session.model
         effort = session.effort
         if provider.takesOptions {
             options = [("model", session.model), ("thought_level", session.effort)].compactMap { id, value in value.map { (id, $0) } }
+            // Copilot can be set up to approve everything itself. Approvals belong to the user here.
+            if provider == .copilot { options.insert(("permissions", "off"), at: 0) }
         }
         let info = ["name": "orkyn", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"]
         if provider == .codex {
@@ -83,14 +92,14 @@ final class AgentRPC {
 
     /// Codex takes a message while it works, but only for the turn that is running.
     func steer(_ id: UUID, _ text: String) throws -> Bool {
-        guard provider == .codex, phase == 4, let turn, let session else { return false }
-        try send("turn/steer", ["threadId": provider.wireID(session), "expectedTurnId": turn, "input": AgentAttachments.codex(text)])
+        guard provider == .codex, phase == 4, let turn, let thread = wire else { return false }
+        try send("turn/steer", ["threadId": thread, "expectedTurnId": turn, "input": AgentAttachments.codex(text)])
         additions[request] = id
         return true
     }
 
     private func start() throws {
-        guard let prompt, let id = session.map(provider.wireID) else { return }
+        guard let prompt, let id = wire else { return }
         said = ""
         if provider == .codex {
             var turn: AgentJSON = ["threadId": id, "input": AgentAttachments.codex(prompt)]
@@ -103,21 +112,36 @@ final class AgentRPC {
     }
 
     private func configure() throws -> [AgentEvent] {
-        while let id = session, !options.isEmpty {
+        while let id = wire, !options.isEmpty {
             let option = options.removeFirst()
             guard let known = offered.first(where: { $0["category"] as? String == option.category }), let name = known["id"] as? String else {
                 // A conversation must not silently run with another model.
                 if option.category == "model" { return try complete(.error("\(provider.name): \(option.value) is not available.")) }
                 continue
             }
-            if known["currentValue"] as? String == option.value { continue }
+            // Copilot names a current model it may not have applied yet.
+            if known["currentValue"] as? String == option.value, provider != .copilot || option.category != "model" { continue }
             configuring = option.category
-            try send("session/set_config_option", ["sessionId": provider.wireID(id), "configId": name, "value": option.value])
+            try send("session/set_config_option", ["sessionId": id, "configId": name, "value": option.value])
             return []
         }
         phase = 3
         try start()
         return []
+    }
+
+    private func open(_ params: AgentJSON) throws {
+        try send(session == nil ? "session/new" : resumes ? "session/resume" : "session/load", params)
+    }
+
+    /// In the user's words where the reason is known. Some agents hide it behind "Internal error".
+    private func message(_ error: AgentJSON) -> String {
+        if error["code"] as? Int == -32000, let command = provider.signInCommand {
+            return String(format: String(localized: "%@ 还没有登录。在终端里运行 “%@”，然后重新发送。"), provider.name, command)
+        }
+        let text = error["message"] as? String ?? "RPC error"
+        guard let detail = (error["data"] as? AgentJSON)?["message"] as? String, !detail.isEmpty, !text.contains(detail) else { return text }
+        return text == "Internal error" ? detail : text + "\n" + detail
     }
 
     private func complete(_ event: AgentEvent) throws -> [AgentEvent] {
@@ -135,14 +159,19 @@ final class AgentRPC {
         if let option = configuring {
             configuring = nil
             // An effort this model does not offer keeps the model's own. A wrong model must not run silently.
-            if let error = frame["error"] as? AgentJSON, option == "model" { return try complete(.error(error["message"] as? String ?? "RPC error")) }
+            if let error = frame["error"] as? AgentJSON, option != "thought_level" { return try complete(.error(error["message"] as? String ?? "RPC error")) }
             if let changed = (frame["result"] as? AgentJSON)?["configOptions"] as? [AgentJSON] { offered = changed }
             return try configure()
         }
         if let error = frame["error"] as? AgentJSON {
-            return try complete(.error(error["message"] as? String ?? "RPC error"))
+            return try complete(.error(message(error)))
         }
         guard let result = frame["result"] as? AgentJSON else { throw AgentRunError.incomplete }
+        if let params = opening {
+            opening = nil
+            try open(params)
+            return []
+        }
         switch phase {
         case 1:
             phase = 2
@@ -156,12 +185,15 @@ final class AgentRPC {
             } else {
                 guard result["protocolVersion"] as? Int == 1 else { throw AgentRunError.incomplete }
                 params["mcpServers"] = AgentTools.acp(AgentTools.command(conversation))
-                params["sessionId"] = session.map(provider.wireID)
+                params["sessionId"] = wire
                 // Loading replays the history, resuming does not. An agent may offer only one of them.
                 let abilities = result["agentCapabilities"] as? AgentJSON ?? [:]
                 takesImages = (abilities["promptCapabilities"] as? AgentJSON)?["image"] as? Bool == true
-                let resumes = abilities["loadSession"] as? Bool != true && (abilities["sessionCapabilities"] as? AgentJSON)?["resume"] != nil
-                try send(session == nil ? "session/new" : resumes ? "session/resume" : "session/load", params)
+                resumes = abilities["loadSession"] as? Bool != true && (abilities["sessionCapabilities"] as? AgentJSON)?["resume"] != nil
+                if let login = provider.login(offered: result["authMethods"] as? [AgentJSON] ?? [], ProcessInfo.processInfo.environment) {
+                    opening = params
+                    try send("authenticate", ["methodId": login])
+                } else { try open(params) }
             }
         case 2:
             let returned: String?
@@ -169,14 +201,15 @@ final class AgentRPC {
                 returned = (result["thread"] as? AgentJSON)?["id"] as? String
             } else {
                 // ACP load returns capabilities and replays history before this response.
-                returned = result["sessionId"] as? String ?? session.map(provider.wireID)
+                returned = result["sessionId"] as? String ?? wire
             }
             guard let id = provider.sessionID(returned), session == nil || session == id else {
                 throw AgentRunError.wrongSession
             }
             session = id
+            name = returned.flatMap { UUID(uuidString: $0) == nil && provider == .opencode ? $0 : nil }
             offered = result["configOptions"] as? [AgentJSON] ?? []
-            return [.session(id)] + (try configure())
+            return [.session(id, name: name)] + (try configure())
         case 3:
             if provider.acp {
                 let reason = result["stopReason"] as? String
@@ -229,17 +262,15 @@ final class AgentRPC {
         }
         guard matches else { return [] }
         switch provider {
-        case .gemini, .antigravity, .kimi, .deepseek:
-            if method == "session/update", let delta = params["update"] as? AgentJSON {
-                return try geminiUpdate(delta)
-            }
-            return []
+        case .claude: return []
         case .codex:
             if method == "serverRequest/resolved", let resolved = params["requestId"] {
                 try channel.withdraw(key(resolved))
                 return []
             }
-        default: return []
+        default:
+            guard method == "session/update", let delta = params["update"] as? AgentJSON else { return [] }
+            return try geminiUpdate(delta)
         }
         guard let turn else { return [] }
         if method == "turn/completed", let info = params["turn"] as? AgentJSON, info["id"] as? String == turn {
@@ -359,5 +390,14 @@ private extension AgentRPC {
         try channel.request(token, tool: tool, detail: AgentPermissionChannel.pretty(fields), context: "",
                             allow: packet(options.permit), deny: packet(options.reject))
         acpRequests[ref] = token
+    }
+}
+
+extension NativeAgent {
+    /// The login to name before the first conversation. Only what the CLI already has, never a browser window.
+    func login(offered: [AgentJSON], _ environment: [String: String]) -> String? {
+        guard self == .grok else { return nil }
+        if environment["XAI_API_KEY"]?.trimmingCharacters(in: .whitespaces).isEmpty == false { return "xai.api_key" }
+        return offered.contains { $0["id"] as? String == "cached_token" } ? "cached_token" : nil
     }
 }

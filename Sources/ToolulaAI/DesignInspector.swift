@@ -221,7 +221,7 @@ struct DesignPanel: View {
                         TextField("描述希望调整的地方…", text: $note, axis: .vertical)
                             .lineLimit(2...5).textFieldStyle(.roundedBorder)
                         Menu {
-                            ForEach(NativeAgent.allCases, id: \.self) { agent in
+                            ForEach(AgentPreferences.offered, id: \.self) { agent in
                                 Button {
                                     guard let current = inspector.sample, !inspector.failed else { return }
                                     let draft = current.draft(note: note)

@@ -57,7 +57,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .general: return String(localized: "语言、启动方式和助手的自动核查。")
         case .appearance: return String(localized: "浅色或深色外观，以及从插件市场安装的主题。")
-        case .shortcuts: return String(localized: "快速提问小窗和处理选中文字的全局快捷键。")
+        case .shortcuts: return String(localized: "更改程序内和全局的快捷键。")
         case .privacy: return String(localized: "存储位置、聚焦搜索、备份和清除数据。")
         case .cloud: return String(localized: "添加 OpenAI、Anthropic、Gemini 等 API 服务商，对话页就能直接选它们的模型。")
         case .acceleration: return String(localized: "本机模型的推测解码、快模型分流和上下文压缩。")

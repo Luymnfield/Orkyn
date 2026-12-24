@@ -75,7 +75,7 @@ struct StatusBar: View {
             Spacer(minLength: Space.s)
 
             if running > 0 {
-                Label { Text("\(running) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
+                Label { Text("\(String(running)) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
                     .foregroundStyle(PelorusTheme.subtle)
             }
             if pending > 0 {

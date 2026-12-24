@@ -309,7 +309,7 @@ struct ReviewNotesBar: View {
                         }
                     }
                     Section("新开对话") {
-                        ForEach(NativeAgent.allCases, id: \.self) { agent in
+                        ForEach(AgentPreferences.offered, id: \.self) { agent in
                             Button { hand { workbench.openAgent(agent, inLeaf: leaf, draft: $0) } } label: { Text(verbatim: agent.name) }
                                 .disabled(agent.executable == nil)
                         }

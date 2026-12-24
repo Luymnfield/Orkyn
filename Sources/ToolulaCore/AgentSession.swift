@@ -1,7 +1,8 @@
+import CryptoKit
 import Foundation
 
 public enum NativeAgent: String, Codable, Sendable, CaseIterable {
-    case claude, codex, gemini, antigravity, kimi, deepseek
+    case claude, codex, gemini, antigravity, kimi, deepseek, opencode, copilot, grok
 
     /// These speak the Agent Client Protocol.
     var acp: Bool { self != .claude && self != .codex }
@@ -11,7 +12,48 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
     /// Kimi puts a prefix before the UUID.
     func wireID(_ id: UUID) -> String { (self == .kimi ? "session_" : "") + id.uuidString.lowercased() }
     func sessionID(_ wire: String?) -> UUID? {
-        wire.flatMap { UUID(uuidString: self == .kimi && $0.hasPrefix("session_") ? String($0.dropFirst(8)) : $0) }
+        guard let wire, !wire.isEmpty else { return nil }
+        if let id = UUID(uuidString: self == .kimi && wire.hasPrefix("session_") ? String(wire.dropFirst(8)) : wire) { return id }
+        // OpenCode names its sessions "ses_…". The same name always gives the same ID, and the session keeps the name.
+        guard self == .opencode else { return nil }
+        return Array(SHA256.hash(data: Data(wire.utf8)).prefix(16)).withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+    }
+
+    /// Signs in, in the CLI's own interface.
+    public var signIn: [String]? {
+        switch self {
+        case .opencode: return ["auth", "login"]
+        case .copilot, .grok: return ["login"]
+        default: return nil
+        }
+    }
+    /// The same as a command the user can type.
+    public var signInCommand: String? { signIn.map { ([rawValue] + $0).joined(separator: " ") } }
+
+    /// The official page that explains how to install the CLI.
+    public var website: URL {
+        let page: String
+        switch self {
+        case .claude: page = "https://claude.com/product/claude-code"
+        case .codex: page = "https://developers.openai.com/codex/cli"
+        case .gemini: page = "https://geminicli.com"
+        case .antigravity: page = "https://antigravity.google/docs/cli"
+        case .kimi: page = "https://www.kimi.com/code"
+        case .deepseek: page = "https://www.deepseek.com/harness"
+        case .opencode: page = "https://opencode.ai/docs"
+        case .copilot: page = "https://docs.github.com/en/copilot/how-tos/copilot-cli"
+        case .grok: page = "https://docs.x.ai/build/overview"
+        }
+        return URL(string: page)!
+    }
+
+    /// In a conversation, changes need the user's approval, as with every other agent.
+    func prepare(_ environment: inout [String: String]) {
+        switch self {
+        case .opencode: environment["OPENCODE_PERMISSION"] = #"{"bash":"ask","edit":"ask"}"#   // It asks for nothing by default.
+        case .copilot: for key in ["COPILOT_ALLOW_ALL", "COPILOT_ASSISTED_APPROVAL"] { environment[key] = nil }
+        default: break
+        }
     }
 
     public var name: String {
@@ -22,6 +64,9 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         case .antigravity: return "Antigravity"
         case .kimi: return "Kimi"
         case .deepseek: return "DeepSeek"
+        case .opencode: return "OpenCode"
+        case .copilot: return "GitHub Copilot"
+        case .grok: return "Grok"
         }
     }
 
@@ -42,7 +87,6 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
     func arguments(resuming id: UUID?, interactive: Bool, model: String? = nil, effort: String? = nil) -> [String] {
         switch (self, interactive) {
         case (.gemini, true): return ["--approval-mode=default", "--acp"] + Self.flag(model)
-        case (.antigravity, _), (.kimi, _), (.deepseek, _): return ["acp"]
         case (.codex, true): return ["app-server", "--listen", "stdio://"]
         default: return arguments(resuming: id, model: model, effort: effort)
         }
@@ -59,7 +103,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         switch self {
         case .claude: return ["--effort", effort]
         case .codex: return ["-c", "model_reasoning_effort=\"\(effort)\""]
-        case .gemini, .antigravity, .kimi, .deepseek: return []   // Gemini CLI has none. The others take it in the protocol.
+        default: return []   // Gemini CLI has none. The others take it in the protocol.
         }
     }
 
@@ -70,7 +114,9 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
             return ["--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                     "--input-format", "stream-json", "--permission-prompt-tool", "stdio", "--replay-user-messages"]
                 + (session.map { ["--resume", $0] } ?? []) + Self.flag(model) + effortFlag(effort)
-        case .antigravity, .kimi, .deepseek: return ["acp"]
+        case .antigravity, .kimi, .deepseek, .opencode: return ["acp"]
+        case .copilot: return ["--acp"]
+        case .grok: return ["agent", "stdio"]
         case .gemini:
             return ["--output-format", "stream-json"] + (session.map { ["--resume", $0] } ?? []) + Self.flag(model)
         case .codex:
@@ -78,13 +124,15 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    public func terminalArguments(resuming id: UUID, model: String? = nil, effort: String? = nil) -> [String] {
+    public func terminalArguments(resuming id: UUID, named name: String? = nil, model: String? = nil, effort: String? = nil) -> [String] {
         let session = id.uuidString.lowercased()
         // The conversation keeps its own model and effort.
         switch self {
         case .antigravity: return ["--conversation", session]
         case .kimi: return ["--session", wireID(id)]
         case .deepseek: return ["tui", "--resume", session]
+        case .opencode: return ["--session", name ?? session]
+        case .copilot, .grok: return ["--resume", session]
         default: break
         }
         // The shared Codex daemon can retain the thread's writer after /exit, blocking the next exec resume.
@@ -97,7 +145,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         switch self {
         case .claude: return ("haiku", "opus")
         case .gemini: return ("flash", "pro")
-        case .codex, .antigravity, .kimi, .deepseek: return nil
+        default: return nil
         }
     }
 }
@@ -126,6 +174,8 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     public let worktreeId: String
     public let provider: NativeAgent
     public var remoteID: UUID?
+    /// What the CLI itself calls this conversation, if that is not a UUID. Belongs to `remoteID`.
+    public internal(set) var remoteName: String?
     public var claudeAccount: String?
     /// Chosen per conversation and applied from the next turn. `nil` uses the CLI's configured model.
     public var model: String?

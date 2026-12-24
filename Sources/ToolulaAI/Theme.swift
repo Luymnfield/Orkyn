@@ -249,6 +249,9 @@ struct SkeletonRows: View {
 
 /// Shared identity for session rows, usage, model selection and account settings.
 struct ProviderMark: View {
+    private static let cliMarks: [String: (String, Color)] = [
+        "opencode": ("curlybraces", PelorusTheme.ink), "github copilot": ("airplane", .purple), "grok": ("bolt.fill", PelorusTheme.ink)
+    ]
     private static let apiMarks: [String: (String, Color)] = [
         "qwen": ("hexagon.fill", .indigo), "kimi": ("moon.stars.fill", .blue),
         "zhipu glm": ("square.stack.3d.up.fill", .blue), "z.ai glm": ("square.stack.3d.up.fill", .indigo),
@@ -289,6 +292,8 @@ struct ProviderMark: View {
                                     "ollama": "desktopcomputer"][key] {
                 Image(systemName: symbol).resizable().scaledToFit()
                     .foregroundStyle(key == "mistral" ? Color.orange : key == "deepseek" ? Color.blue : PelorusTheme.ink)
+            } else if let mark = Self.cliMarks[key] {
+                Image(systemName: mark.0).resizable().scaledToFit().padding(size * 0.05).foregroundStyle(mark.1)
             } else if key.contains("antigravity") {
                 Image(systemName: "mountain.2.fill").resizable().scaledToFit().foregroundStyle(.indigo)
             } else {

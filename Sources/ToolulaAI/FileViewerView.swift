@@ -76,7 +76,7 @@ struct FileViewerView: View {
                 HStack(spacing: 12) {
                     if !rendered, editor.selection.length > 0 {
                         Menu {
-                            ForEach(NativeAgent.allCases, id: \.self) { agent in
+                            ForEach(AgentPreferences.offered, id: \.self) { agent in
                                 Button(agent.name) {
                                     guard let snippet = editor.snippet else { return }
                                     workbench.openAgent(agent, inLeaf: leaf, draft: snippet)
