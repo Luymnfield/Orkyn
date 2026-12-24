@@ -161,7 +161,7 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     }
 
     public var title: String {
-        String((duty?.title ?? entries.first { $0.kind == .user }?.text ?? provider.name).prefix(48))
+        String((duty?.title ?? entries.first { $0.kind == .user }.map { AgentAttachments.readable($0.text) } ?? provider.name).prefix(48))
             .replacingOccurrences(of: "\n", with: " ")
     }
 

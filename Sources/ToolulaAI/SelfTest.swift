@@ -407,6 +407,7 @@ extension AppDelegate {
             }
             if args.contains("--orchestration-test") { await OrchestrationSelfTest.run(out: out) }
             if args.contains("--conversation-shots") { await ConversationSelfTest.shots(out: out) }
+            if args.contains("--composer-test") { await ComposerSelfTest.run(out: out, real: args.contains("--real")) }
             if args.contains("--conversation-test") { await ConversationSelfTest.run(out: out) }
             if args.contains("--orchestration-shots") { await OrchestrationSelfTest.shots(out: out) }
             // README pictures: the newest saved session of an isolated test home.

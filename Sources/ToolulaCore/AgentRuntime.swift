@@ -147,7 +147,7 @@ public struct AgentRuntime: Sendable {
             try sql.run("""
                 INSERT INTO agent_reviews(id,session_id,turn_id,directory,tool,detail) VALUES (?,?,?,?,'',?)
                 """, [.text(UUID().uuidString), .text(next.id.uuidString), .text(entry.id.uuidString),
-                      .text(tree.path), .text(prompt)])
+                      .text(tree.path), .text(AgentAttachments.readable(prompt))])
         } else {
             try schedule(next.id.uuidString, turn: entry.id.uuidString, launch: launch)
         }

@@ -11,6 +11,13 @@ final class AgentController: ObservableObject {
     @Published var draft = "" {
         didSet { if oldValue.isEmpty, !draft.isEmpty { warmUp() } }
     }
+    /// Go along with the draft.
+    @Published var pictures: [AgentAttachments.Picture] = [] {
+        didSet { if oldValue.isEmpty, !pictures.isEmpty { warmUp() } }
+    }
+    /// Pictures that are still being copied. Sending waits for them.
+    private var copying = 0
+    private var afterCopying: (() -> Void)?
     private var host: Process?
     private let database: ToolulaDatabase
     private let directory: String
@@ -96,10 +103,28 @@ final class AgentController: ObservableObject {
         reloadQueue()
     }
 
+    func attach(_ copy: @escaping @Sendable (URL) throws -> ([AgentAttachments.Picture], [String])) {
+        copying += 1
+        Task {
+            do {
+                let (found, references) = try await Task.detached(priority: .userInitiated) { try copy(AgentAttachments.folder) }.value
+                let room = max(0, AgentAttachments.limit - pictures.count)
+                pictures += found.prefix(room)
+                if found.count > room { warning = String(localized: "一条消息最多附 \(String(AgentAttachments.limit)) 张图片。") }
+                if !references.isEmpty {
+                    draft += (draft.isEmpty || draft.last?.isWhitespace == true ? "" : " ") + references.joined(separator: " ") + " "
+                }
+            } catch { warning = error.localizedDescription }
+            copying -= 1
+            if copying == 0, let next = afterCopying { afterCopying = nil; next() }
+        }
+    }
+
     /// With `now`, the agent reads it before its next step instead of after this turn.
     func enqueue(now: Bool = false) {
-        guard session.busy, terminal == nil, !stopping, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        change { try $0.addToQueue(session.id, text: draft, steer: now && canSteer); draft = "" }
+        if copying > 0 { return afterCopying = { [weak self] in self?.enqueue(now: now) } }
+        guard session.busy, terminal == nil, !stopping, !message.isEmpty else { return }
+        change { try $0.addToQueue(session.id, text: message, steer: now && canSteer); draft = ""; pictures = [] }
     }
 
     func steer(_ item: AgentRuntime.Queued) { change { try $0.steer(item.id) } }
@@ -107,7 +132,7 @@ final class AgentController: ObservableObject {
 
     /// Back into the field. What is already written there stays.
     func edit(_ item: AgentRuntime.Queued) {
-        change { if let text = try $0.takeFromQueue(item.id) { draft = draft.isEmpty ? text : draft + "\n" + text } }
+        change { if let text = try $0.takeFromQueue(item.id) { load(text) } }
     }
 
     func releaseQueue() {
@@ -116,8 +141,9 @@ final class AgentController: ObservableObject {
     }
 
     func send() {
+        if copying > 0 { return afterCopying = { [weak self] in self?.send() } }
         if session.busy { return enqueue() }
-        let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prompt = message
         guard !prompt.isEmpty, installed, !session.busy, observation == nil, terminal == nil else { return }
         warning = nil
         let runtime = AgentRuntime(store: database)
@@ -138,6 +164,7 @@ final class AgentController: ObservableObject {
                 })
             }
             draft = ""
+            pictures = []
             queued = !requireApproval
             queueTitle = "排队中"
             waitingCredit = false
