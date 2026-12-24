@@ -90,7 +90,7 @@ struct FleetBoardView: View {
                 Button("返回工作区") {
                     workbench.showFleetBoard = false
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.studioSoft)
                 .controlSize(.small)
             }
         }
@@ -154,7 +154,7 @@ struct FleetBoardView: View {
                                     .font(.caption)
                                     .lineLimit(1)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.studioSoft)
                             .controlSize(.small)
                             .fixedSize()
 
@@ -171,7 +171,7 @@ struct FleetBoardView: View {
                                             .lineLimit(1)
                                     }
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.studioSoft)
                                 .controlSize(.small)
                                 .fixedSize()
                                 .disabled(!cli.installed)
@@ -260,7 +260,7 @@ struct FleetBoardView: View {
                             get: { replyDrafts[item.id] ?? "" },
                             set: { replyDrafts[item.id] = $0 }
                         ))
-                        .textFieldStyle(.roundedBorder)
+                        .softField()
                         .font(.caption)
 
                         Button("允许") {
@@ -276,7 +276,7 @@ struct FleetBoardView: View {
                             fleet.resolveMailbox(item, approve: false, replyText: "", chat: chat)
                             replyDrafts[item.id] = nil
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.studioSoft)
                         .controlSize(.small)
 
                         if let wtId = item.worktreeId {
@@ -463,13 +463,8 @@ private struct WorkerCard: View {
 
     private var statusTitle: LocalizedStringKey {
         switch worker.status {
-        case .queued: return meter?.paused == true ? "预算已用完" : "排队中"
-        case .running: return "运行中"
-        case .needsUser: return "待确认"
-        case .inReview: return "待审查"
-        case .merged: return "已合并"
-        case .discarded: return "已丢弃"
-        case .failed: return "失败"
+        case .queued where meter?.paused == true: return "预算已用完"
+        default: return worker.statusTitle
         }
     }
 
@@ -536,17 +531,17 @@ private struct WorkerCard: View {
             }
             HStack(spacing: 8) {
                 Button("打开工作区", action: onOpenWorkspace)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.studioSoft)
                     .controlSize(.small)
 
-                Button("对比 Diff", action: onInspectDiff)
-                    .buttonStyle(.bordered)
+                Button("查看改动", action: onInspectDiff)
+                    .buttonStyle(.studioSoft)
                     .controlSize(.small)
 
                 Spacer()
 
                 if worker.nativeSessionID != nil && [.running, .needsUser, .queued].contains(worker.status) {
-                    Button("停止任务", action: onCancel).controlSize(.small)
+                    Button("停止任务", action: onCancel).buttonStyle(.studioSoft).controlSize(.small)
                 } else if worker.status != .merged && worker.status != .discarded {
                     Button("采纳合并", action: onAdopt)
                         .disabled(worker.nativeSessionID != nil && (worker.status != .inReview || (check != nil && check?.state != .passed)))
@@ -567,5 +562,19 @@ private struct WorkerCard: View {
         }
         .padding(16)
         .pelorusCard(elevated: true, cornerRadius: 10)
+    }
+}
+
+extension FleetWorkerRecord {
+    var statusTitle: LocalizedStringKey {
+        switch status {
+        case .queued: return "排队中"
+        case .running: return "运行中"
+        case .needsUser: return "待确认"
+        case .inReview: return "待审查"
+        case .merged: return "已合并"
+        case .discarded: return "已丢弃"
+        case .failed: return "失败"
+        }
     }
 }

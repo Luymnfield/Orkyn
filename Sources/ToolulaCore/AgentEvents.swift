@@ -95,7 +95,7 @@ extension NativeAgent {
                     let input = block["input"] as? AgentJSON ?? [:]
                     let own = "mcp__\(AgentTools.server)__"
                     let ours = name.hasPrefix(own)
-                    let keys = ours ? ["action", "prompt", "app", "name", "url", "script", "keys", "text"] : ["command", "file_path", "pattern", "path"]
+                    let keys = ours ? ["action", "prompt", "app", "name", "url", "script", "keys", "text"] : ["command", "file_path", "notebook_path", "pattern", "path", "url", "query", "description"]
                     let detail = keys.compactMap { input[$0] as? String }.first
                     return .tool(id: id, label: ours ? "Orkyn · " + name.dropFirst(own.count) : name, detail: detail ?? "", succeeded: nil)
                 case "tool_result" where type == "user":

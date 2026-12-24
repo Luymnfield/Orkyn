@@ -19,7 +19,7 @@ struct TerminalPaneView: View {
     var body: some View {
         VStack(spacing: 0) {
             headerBar
-            Divider()
+            PaneLine()
             if let surface {
                 TerminalCanvas(surface: surface)
                     .padding(8)
@@ -29,7 +29,7 @@ struct TerminalPaneView: View {
                 Text("终端会话不可用").foregroundStyle(PelorusTheme.subtle)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Divider()
+            PaneLine()
             commandBar
         }
         .task(id: handle) {
@@ -67,7 +67,7 @@ struct TerminalPaneView: View {
                                 Label(":\(port.port)", systemImage: "globe")
                                     .font(.caption2.monospaced())
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.studioSoft)
                             .controlSize(.mini)
                             .help(Text("在内置浏览器中打开 :\(String(port.port))"))
                         }

@@ -89,7 +89,7 @@ struct MusicView: View {
                 PromptEditor(text: $store.prompt, height: 96)
                 FlowLayout(spacing: 6) {
                     ForEach(Self.styles, id: \.self) { style in
-                        Button(style.locKey) { store.prompt += (store.prompt.isEmpty ? "" : ", ") + style.loc }.controlSize(.small)
+                        Button(style.locKey) { store.prompt += (store.prompt.isEmpty ? "" : ", ") + style.loc }.buttonStyle(.studioSoft).controlSize(.small)
                     }
                 }
                 AssistRow(tool: .music, busy: store.improving, disabled: store.prompt.isEmpty || store.running,
@@ -139,7 +139,7 @@ struct MusicView: View {
                     StatusDot(color: PelorusTheme.live)
                     Text("音乐模型已在内存里").font(.caption).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
-                    if engine.owned { Button("释放内存") { Task { await engine.stop() } }.controlSize(.small).disabled(store.running) }
+                    if engine.owned { Button("释放内存") { Task { await engine.stop() } }.buttonStyle(.studioSoft).controlSize(.small).disabled(store.running) }
                 }
             }
         }

@@ -30,7 +30,7 @@ struct GitHubResourceCenter: View {
             }
             .onSubmit { inspect(address, ref) }
             .textFieldStyle(.roundedBorder).padding().disabled(work != nil)
-            Divider()
+            PaneLine()
             HStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
@@ -40,7 +40,7 @@ struct GitHubResourceCenter: View {
                                 inspect(repo, "")
                             }
                         }
-                        Divider().padding(.vertical, 8)
+                        PaneLine().padding(.vertical, 8)
                         Text("本地资源").font(.headline).padding(8)
                         if saved.isEmpty {
                             Text("尚未保存版本").foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 8)
@@ -51,7 +51,7 @@ struct GitHubResourceCenter: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 }.frame(width: 224).background(PelorusTheme.sidebar).disabled(work != nil)
-                Divider()
+                PaneLine()
                 VStack(spacing: 0) {
                     if let work {
                         HStack {
@@ -149,7 +149,7 @@ struct GitHubResourceCenter: View {
                 if !item.readme.isEmpty {
                     DisclosureGroup("README 摘录") { excerpt(item.readme, height: 240) }
                 }
-                Divider()
+                PaneLine()
                 if let local {
                     Text(verbatim: "SHA-256  " + local.sha256)
                         .font(.system(.caption, design: .monospaced)).textSelection(.enabled)

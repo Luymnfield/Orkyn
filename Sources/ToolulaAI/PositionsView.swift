@@ -206,7 +206,7 @@ struct PositionsView: View {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber)
                     Text(verbatim: error).font(.callout).textSelection(.enabled)
                     Spacer()
-                    Button("关闭") { center.error = nil }.controlSize(.small)
+                    Button("关闭") { center.error = nil }.buttonStyle(.studioSoft).controlSize(.small)
                 }
                 .padding(12).pelorusCard()
             }
@@ -322,7 +322,7 @@ struct PositionsView: View {
                 Label("连续 3 班失败，排班已暂停。看看下面的原因，修好后再开始排班。", systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(PelorusTheme.amber)
             }
             Text(verbatim: position.mission).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(3).textSelection(.enabled)
-            Divider()
+            PaneLine()
             HStack(alignment: .top, spacing: 28) {
                 if !position.metric.isEmpty {
                     fact(Text(verbatim: position.metric)) {
@@ -484,7 +484,7 @@ private struct ReportText: View {
         if open { MarkdownText(text: text).textSelection(.enabled) } else {
             Text(MarkdownText.inline(text.replacingOccurrences(of: "\n", with: " "))).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
         }
-        Button(open ? "收起" : "看报告") { open.toggle() }.controlSize(.small)
+        Button(open ? "收起" : "看报告") { open.toggle() }.buttonStyle(.studioSoft).controlSize(.small)
     }
 }
 
@@ -745,7 +745,7 @@ private struct PositionEditor: View {
                 } }
             }
             .formStyle(.grouped)
-            Divider()
+            PaneLine()
             HStack {
                 if let error = center.error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).lineLimit(2) }
                 Spacer()

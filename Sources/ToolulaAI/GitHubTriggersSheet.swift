@@ -85,7 +85,7 @@ struct GitHubTriggersSheet: View {
                 Text(verbatim: bound.map(\.name).joined(separator: " · ")).font(.caption).foregroundStyle(PelorusTheme.subtle)
             }
             HStack {
-                TextField("允许的 GitHub 账号，用逗号分隔", text: text).textFieldStyle(.roundedBorder)
+                TextField("允许的 GitHub 账号，用逗号分隔", text: text).softField()
                 Button("保存") {
                     if save(trigger.repo, allowed: text.wrappedValue, command: trigger.command, auto: trigger.autoReply) == nil, issue == nil {
                         drafts[trigger.id] = nil
@@ -121,13 +121,13 @@ struct GitHubTriggersSheet: View {
                     ForEach(suggestions, id: \.self) { name in
                         let shown = bots.boundRepositories[name]?.first?.connectors
                             .first { $0.kind == .github && $0.target.lowercased() == name }?.target ?? name
-                        Button(shown) { repo = shown }.controlSize(.small)
+                        Button(shown) { repo = shown }.buttonStyle(.studioSoft).controlSize(.small)
                     }
                 }
             }
             HStack {
-                TextField("owner/name", text: $repo).textFieldStyle(.roundedBorder).frame(width: 200)
-                TextField("允许的 GitHub 账号，用逗号分隔", text: $logins).textFieldStyle(.roundedBorder)
+                TextField("owner/name", text: $repo).softField().frame(width: 200)
+                TextField("允许的 GitHub 账号，用逗号分隔", text: $logins).softField()
                 Button("添加") {
                     let name = repo.trimmingCharacters(in: .whitespaces)
                     if let secret = save(name, allowed: logins, command: "/orkyn", auto: false) {

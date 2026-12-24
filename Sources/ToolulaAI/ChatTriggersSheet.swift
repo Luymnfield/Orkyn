@@ -68,17 +68,17 @@ struct ChatTriggersSheet: View {
                 Text(verbatim: text).font(.headline).lineLimit(2)
                 Spacer()
                 if bots.chatConnected(platform) {
-                    Button("断开", role: .destructive) { bots.disconnectChat(platform) }.controlSize(.small)
+                    Button("断开", role: .destructive) { bots.disconnectChat(platform) }.buttonStyle(.studioSoft).controlSize(.small)
                 }
             }
             if !bots.chatConnected(platform) {
                 Text(setupHelp)
                     .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 if platform == .slack {
-                    SecureField("App-Level Token（xapp-…）", text: $appToken).textFieldStyle(.roundedBorder)
+                    SecureField("App-Level Token（xapp-…）", text: $appToken).softField()
                 }
                 HStack {
-                    SecureField(tokenPrompt, text: $botToken).textFieldStyle(.roundedBorder)
+                    SecureField(tokenPrompt, text: $botToken).softField()
                     Button("连接") {
                         do {
                             try bots.connectChat(platform, botToken: botToken, appToken: platform == .slack ? appToken : nil)
@@ -156,7 +156,7 @@ struct ChatTriggersSheet: View {
                 Text(verbatim: bound.map(\.name).joined(separator: " · ")).font(.caption).foregroundStyle(PelorusTheme.subtle)
             }
             HStack {
-                TextField(trigger.platform == .linear ? "允许的成员邮箱，用逗号分隔" : "允许的成员 ID，用逗号分隔", text: text).textFieldStyle(.roundedBorder)
+                TextField(trigger.platform == .linear ? "允许的成员邮箱，用逗号分隔" : "允许的成员 ID，用逗号分隔", text: text).softField()
                 Button("保存") {
                     if save(trigger, allowed: split(text.wrappedValue)) {
                         drafts[trigger.id] = nil
@@ -174,13 +174,13 @@ struct ChatTriggersSheet: View {
             Text(platform == .linear ? "添加团队" : "添加频道").font(.headline).padding(.top, 4)
             let suggestions = bots.suggestedChannels(platform)
             if !suggestions.isEmpty {
-                HStack { ForEach(suggestions, id: \.self) { id in Button(id) { channel = id }.controlSize(.small) } }
+                HStack { ForEach(suggestions, id: \.self) { id in Button(id) { channel = id }.buttonStyle(.studioSoft).controlSize(.small) } }
             }
             HStack {
                 TextField(channelPrompt, text: $channel)
-                    .textFieldStyle(.roundedBorder).frame(width: 190)
-                TextField("显示名称（可选）", text: $label).textFieldStyle(.roundedBorder).frame(width: 140)
-                TextField(platform == .linear ? "允许的成员邮箱" : "允许的成员 ID", text: $members).textFieldStyle(.roundedBorder)
+                    .softField().frame(width: 190)
+                TextField("显示名称（可选）", text: $label).softField().frame(width: 140)
+                TextField(platform == .linear ? "允许的成员邮箱" : "允许的成员 ID", text: $members).softField()
                 Button("添加") {
                     do {
                         try bots.saveChatTrigger(platform: platform, channel: channel, label: label, allowed: split(members),

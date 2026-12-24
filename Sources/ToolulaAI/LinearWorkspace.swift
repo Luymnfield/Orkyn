@@ -17,7 +17,7 @@ struct LinearWorkspace: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            PaneLine()
             if let error = inbox.error {
                 Text(verbatim: error).foregroundStyle(PelorusTheme.removedLine).padding(12)
             }
@@ -28,7 +28,7 @@ struct LinearWorkspace: View {
                     if proxy.size.width >= 630 {
                         HStack(spacing: 0) {
                             list.frame(width: min(320, max(236, proxy.size.width * 0.35)))
-                            Divider()
+                            PaneLine()
                             reader(compact: false)
                         }
                     } else if showDetail && selection != nil {
@@ -86,7 +86,7 @@ struct LinearWorkspace: View {
             Label("连接 Linear", systemImage: "circle.hexagongrid").font(.title2.bold())
             Text("使用个人 API 密钥读取任务。验证通过后，密钥仅保存在本机钥匙串。")
                 .foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
-            SecureField("Linear API 密钥", text: $key).textFieldStyle(.roundedBorder)
+            SecureField("Linear API 密钥", text: $key).softField()
             HStack {
                 Link("获取密钥", destination: URL(string: "https://linear.app/settings/account/security")!)
                 Spacer()
@@ -109,7 +109,7 @@ struct LinearWorkspace: View {
                 Text("分配给我").tag(true)
                 Text("全部任务").tag(false)
             }.labelsHidden().pickerStyle(.segmented).disabled(inbox.busy)
-            TextField("筛选本页任务、团队或负责人", text: $filter).textFieldStyle(.roundedBorder)
+            TextField("筛选本页任务、团队或负责人", text: $filter).softField()
             ScrollView {
                 LazyVStack(spacing: 6) {
                     if items.isEmpty { Text("没有匹配的结果").foregroundStyle(.secondary).padding(.top, 16) }

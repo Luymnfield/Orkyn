@@ -88,7 +88,7 @@ struct WorkspacePreviewView: View {
                     .accessibilityLabel("刷新文件").help("刷新文件")
             }
             .buttonStyle(.plain).padding(.horizontal, 12).frame(height: 38).background(PelorusTheme.sidebar)
-            Divider()
+            PaneLine()
             Group {
                 if let document {
                     WorkspacePDF(document: document, scale: scale)

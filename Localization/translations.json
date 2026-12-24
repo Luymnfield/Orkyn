@@ -12986,5 +12986,205 @@
  "%@ 还没有登录。登录后重新发送。": [
   "%@ is not signed in yet. Sign in, then send your message again.",
   "%@ ist noch nicht angemeldet. Melde dich an und sende deine Nachricht erneut."
+ ],
+ "更新计划": [
+  "Update plan",
+  "Plan aktualisieren"
+ ],
+ "向你提问": [
+  "Ask you",
+  "Frage an dich"
+ ],
+ "打开 App": [
+  "Open app",
+  "App öffnen"
+ ],
+ "查看改动": [
+  "View changes",
+  "Änderungen ansehen"
+ ],
+ "额度": [
+  "Limits",
+  "Limits"
+ ],
+ "Orkyn 累计": [
+  "Orkyn totals",
+  "Orkyn insgesamt"
+ ],
+ "启动智能体次数": [
+  "Agents started",
+  "Gestartete Agenten"
+ ],
+ "智能体运行时间": [
+  "Agent running time",
+  "Laufzeit der Agenten"
+ ],
+ "官方用量页面": [
+  "Official usage pages",
+  "Offizielle Nutzungsseiten"
+ ],
+ "用量统计插件": [
+  "Usage plugin",
+  "Nutzungs-Plugin"
+ ],
+ "后台服务": [
+  "Background service",
+  "Hintergrunddienst"
+ ],
+ "%@ 个连接 · %@ 条事件": [
+  "Connections: %@ · Events: %@",
+  "Verbindungen: %@ · Ereignisse: %@"
+ ],
+ "启动后，其他程序才能连接 Orkyn。": [
+  "Start it so other apps can connect to Orkyn.",
+  "Starte ihn, damit andere Programme sich mit Orkyn verbinden können."
+ ],
+ "并行任务 (%lld)": [
+  "Parallel tasks (%lld)",
+  "Parallele Aufgaben (%lld)"
+ ],
+ "%@ 个文件": [
+  "Files: %@",
+  "Dateien: %@"
+ ],
+ "模型用量": [
+  "Model usage",
+  "Modellnutzung"
+ ],
+ "切换是否把缓存计入总 Token": [
+  "Include or leave out the cache in the token total",
+  "Cache in der Token-Summe mitzählen oder weglassen"
+ ],
+ "%@ 恢复": [
+  "Resets at %@",
+  "Zurückgesetzt um %@"
+ ],
+ "共 %@ GB": [
+  "of %@ GB",
+  "von %@ GB"
+ ],
+ "引擎在线": [
+  "Engine online",
+  "Engine online"
+ ],
+ "引擎待机": [
+  "Engine on standby",
+  "Engine im Standby"
+ ],
+ "近 5 小时": [
+  "Last 5 h",
+  "Letzte 5 Std."
+ ],
+ "今天": [
+  "Today",
+  "Heute"
+ ],
+ "输入": [
+  "Input",
+  "Eingabe"
+ ],
+ "输出": [
+  "Output",
+  "Ausgabe"
+ ],
+ "读取缓存": [
+  "Cache read",
+  "Cache gelesen"
+ ],
+ "写入缓存": [
+  "Cache written",
+  "Cache geschrieben"
+ ],
+ "近 5 小时 %@": [
+  "5 h: %@",
+  "5 Std.: %@"
+ ],
+ "今天 %@": [
+  "Today: %@",
+  "Heute: %@"
+ ],
+ "%@ 个会话": [
+  "Sessions: %@",
+  "Sitzungen: %@"
+ ],
+ "已达限额": [
+  "Limit reached",
+  "Limit erreicht"
+ ],
+ "今天用过": [
+  "Used today",
+  "Heute genutzt"
+ ],
+ "已用额度": [
+  "Limits used",
+  "Verbrauchte Limits"
+ ],
+ "正在扫描": [
+  "Scanning",
+  "Wird gescannt"
+ ],
+ "最新": [
+  "Up to date",
+  "Aktuell"
+ ],
+ "内置": [
+  "Built in",
+  "Integriert"
+ ],
+ "未运行": [
+  "Not running",
+  "Läuft nicht"
+ ],
+ "已停用": [
+  "Turned off",
+  "Ausgeschaltet"
+ ],
+ "%@ 次请求\n%@ 个会话": [
+  "Requests: %@\nSessions: %@",
+  "Anfragen: %@\nSitzungen: %@"
+ ],
+ "已就绪 · 等待请求": [
+  "Ready · waiting for requests",
+  "Bereit · wartet auf Anfragen"
+ ],
+ "按需自动加载": [
+  "Loads when needed",
+  "Wird bei Bedarf geladen"
+ ],
+ "标为已读": [
+  "Mark as read",
+  "Als gelesen markieren"
+ ],
+ "标为未读": [
+  "Mark as unread",
+  "Als ungelesen markieren"
+ ],
+ "隐藏工具列表": [
+  "Hide tools",
+  "Werkzeuge ausblenden"
+ ],
+ "显示工具列表": [
+  "Show tools",
+  "Werkzeuge anzeigen"
+ ],
+ "加入队列": [
+  "Add to queue",
+  "Zur Warteschlange"
+ ],
+ "待办": [
+  "To do",
+  "Offen"
+ ],
+ "请先启动网关": [
+  "Start the gateway first",
+  "Starte zuerst das Gateway"
+ ],
+ "并行分工": [
+  "Split work in parallel",
+  "Parallele Arbeitsteilung"
+ ],
+ "选中文字快捷键": [
+  "Shortcut for selected text",
+  "Kurzbefehl für markierten Text"
  ]
 }

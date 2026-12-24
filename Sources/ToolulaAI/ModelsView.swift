@@ -123,8 +123,8 @@ struct ModelsView: View {
                 Circle().fill(models.lmOnline ? PelorusTheme.live : PelorusTheme.danger).frame(width: 8, height: 8)
                 (models.lmOnline ? Text("LM Studio 本地服务在线（127.0.0.1:1234）") : Text("LM Studio 本地服务没有运行")).font(.callout)
                 Spacer()
-                if !models.lmOnline { Button("启动") { models.startServer() }.controlSize(.small) }
-                Button("刷新") { models.refresh() }.controlSize(.small)
+                if !models.lmOnline { Button("启动") { models.startServer() }.buttonStyle(.studioSoft).controlSize(.small) }
+                Button("刷新") { models.refresh() }.buttonStyle(.studioSoft).controlSize(.small)
             }
         }
         if BuiltinEngine.installed {
@@ -440,9 +440,9 @@ struct DownloadRow: View {
                 Text(job.id).font(.callout.bold()).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 if !job.done && !job.failed {
-                    Button("取消") { ModelDownloader.shared.cancel(job) }.controlSize(.small)
+                    Button("取消") { ModelDownloader.shared.cancel(job) }.buttonStyle(.studioSoft).controlSize(.small)
                 } else if job.failed {
-                    Button("继续下载") { ModelDownloader.shared.download(job.id) }.controlSize(.small)
+                    Button("继续下载") { ModelDownloader.shared.download(job.id) }.buttonStyle(.studioSoft).controlSize(.small)
                 }
             }
             ProgressView(value: job.fraction).tint(job.failed ? PelorusTheme.danger : PelorusTheme.live)
@@ -609,7 +609,7 @@ struct VideoModelsBlock: View {
                     Label("还没有视频引擎。设置向导可以一键安装（不需要另外装 ComfyUI）。", systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(PelorusTheme.amber)
                     Spacer()
-                    Button("打开设置向导") { SetupWizardState.shared.show = true }.controlSize(.small)
+                    Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.studioSoft).controlSize(.small)
                 }
             }
             VideoModelPicker()
@@ -793,7 +793,7 @@ struct OptionalComponentsBlock: View {
                 .controlSize(.small)
                 .help(Text("移到废纸篓，需要时可以重新下载"))
             } else if let download {
-                Button("下载") { download() }.controlSize(.small).disabled(store.working)
+                Button("下载") { download() }.buttonStyle(.studioSoft).controlSize(.small).disabled(store.working)
             }
         }
     }

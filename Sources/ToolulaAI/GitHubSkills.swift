@@ -343,12 +343,12 @@ struct GitHubSkillsSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            PaneLine()
             HStack(spacing: 0) {
                 repoList.frame(width: 300)
-                Divider()
+                PaneLine()
                 skillList.frame(width: 280)
-                Divider()
+                PaneLine()
                 preview.frame(maxWidth: .infinity)
             }
         }

@@ -426,20 +426,20 @@ struct VideoModelPicker: View {
                     if extra > 0 {
                         if let job = vm.downloading[s.id], !job.done && !job.failed {
                             DownloadMini(job: job)
-                            Button("取消") { vm.cancel(s) }.controlSize(.mini)
+                            Button("取消") { vm.cancel(s) }.buttonStyle(.studioSoft).controlSize(.mini)
                         } else {
                             Button("下载加速组件（\(Self.sizeText(extra))）") { vm.download(s) }
-                                .controlSize(.small)
+                                .buttonStyle(.studioSoft).controlSize(.small)
                                 .help(Text("轻量解码器几秒就能出预览，并加快高清解码"))
                         }
                     }
                 } else if let job = vm.downloading[s.id], !job.done && !job.failed {
                     DownloadMini(job: job)
-                    Button("取消") { vm.cancel(s) }.controlSize(.mini)
+                    Button("取消") { vm.cancel(s) }.buttonStyle(.studioSoft).controlSize(.mini)
                 } else {
                     Text("还需下载 \(String(format: "%.1f", vm.missingGB(s))) GB").font(.caption).foregroundStyle(.secondary)
                     Button((vm.downloading[s.id]?.failed == true ? "继续下载" : "下载").locKey) { vm.download(s) }
-                        .controlSize(.small)
+                        .buttonStyle(.studioSoft).controlSize(.small)
                         .disabled(vm.fit(s) == .unsupported || VideoModels.downloadRoot == nil)
                 }
                 if let job = vm.downloading[s.id], job.failed { Text(job.state).font(.caption2).foregroundStyle(PelorusTheme.amber).lineLimit(2) }

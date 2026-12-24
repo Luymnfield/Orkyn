@@ -48,7 +48,7 @@ struct FileViewerView: View {
                     .help("刷新文件").accessibilityLabel(Text("刷新文件"))
                 Button { editor.save() } label: {
                     Label("保存", systemImage: "square.and.arrow.down")
-                }.buttonStyle(.bordered).controlSize(.small).disabled(!editor.dirty).help("保存 (⌘S)")
+                }.buttonStyle(.studioSoft).controlSize(.small).disabled(!editor.dirty).help("保存 (⌘S)")
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 12).frame(height: 38)

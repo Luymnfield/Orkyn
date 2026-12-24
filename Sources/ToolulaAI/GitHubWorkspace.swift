@@ -107,7 +107,7 @@ struct GitHubWorkspace: View {
             let compact = proxy.size.width < 630
             VStack(spacing: 0) {
                 header
-                Divider()
+                PaneLine()
                 if let error = model.error {
                     placeholder("GitHub", error)
                 } else if model.repo == nil && !model.loading {
@@ -118,7 +118,7 @@ struct GitHubWorkspace: View {
                 } else {
                     HStack(spacing: 0) {
                         inbox.frame(width: min(320, max(230, proxy.size.width * 0.34)))
-                        Divider()
+                        PaneLine()
                         reader(back: false)
                     }
                 }
@@ -188,7 +188,7 @@ struct GitHubWorkspace: View {
             Picker("GitHub", selection: Binding(get: { model.section }, set: { model.section = $0; model.reset() })) {
                 ForEach(GitHubSection.allCases, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
-            TextField("筛选本页标题、编号或分支", text: $model.filter).textFieldStyle(.roundedBorder)
+            TextField("筛选本页标题、编号或分支", text: $model.filter).softField()
             HStack {
                 if model.section != .actions {
                     Toggle("含已关闭", isOn: Binding(get: { model.all }, set: { model.all = $0; model.reset() }))

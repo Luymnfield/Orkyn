@@ -183,7 +183,7 @@ struct TaskCenterView: View {
             HStack {
                 Text("任务中心").font(.headline)
                 Spacer()
-                if queue.jobs.contains(where: \.isFinished) { Button("清除已完成") { queue.clearFinished() }.controlSize(.small) }
+                if queue.jobs.contains(where: \.isFinished) { Button("清除已完成") { queue.clearFinished() }.buttonStyle(.studioSoft).controlSize(.small) }
             }
             .padding(12)
             FineRule()
@@ -362,7 +362,7 @@ struct QueueHint: View {
             HStack {
                 Text("还有 \(n) 个在排队").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("查看") { app.showTasks = true }.controlSize(.small)
+                Button("查看") { app.showTasks = true }.buttonStyle(.studioSoft).controlSize(.small)
             }
         }
     }

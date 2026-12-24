@@ -122,7 +122,7 @@ struct AgentQueueList: View {
                 HStack {
                     Text("上一轮没有正常完成，排队的消息先不发送。").foregroundStyle(PelorusTheme.amber)
                     Spacer()
-                    Button("继续发送") { model.releaseQueue() }.controlSize(.small)
+                    Button("继续发送") { model.releaseQueue() }.buttonStyle(.studioSoft).controlSize(.small)
                 }.font(.caption)
             }
             ForEach(model.queue) { item in

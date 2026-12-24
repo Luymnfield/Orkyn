@@ -179,7 +179,7 @@ struct GitHubReader: View {
             ForEach(detail.files) { file in
                 DisclosureGroup {
                     if canOpen(file.filename) {
-                        Button("打开本地文件") { workbench.openFileTab(path: file.filename, inLeaf: leaf) }.controlSize(.small)
+                        Button("打开本地文件") { workbench.openFileTab(path: file.filename, inLeaf: leaf) }.buttonStyle(.studioSoft).controlSize(.small)
                     }
                     if let patch = file.patch {
                         ScrollView(.horizontal) {

@@ -46,7 +46,7 @@ struct FleetBudgetView: View {
                 }
                 if let save {
                     Button("调整预算") { editing = true }
-                        .controlSize(.small)
+                        .buttonStyle(.studioSoft).controlSize(.small)
                         .sheet(isPresented: $editing) { FleetBudgetEditor(plan: plan, save: save) }
                 }
             }
@@ -75,7 +75,7 @@ private struct FleetBudgetEditor: View {
                 HStack {
                     Text("主管建议") + Text(verbatim: "  " + suggestion.formatted() + " Tokens")
                     Spacer()
-                    Button("采用建议") { tokens = String(suggestion) }.controlSize(.small)
+                    Button("采用建议") { tokens = String(suggestion) }.buttonStyle(.studioSoft).controlSize(.small)
                 }.foregroundStyle(PelorusTheme.accentText)
             }
             Grid(alignment: .leading, verticalSpacing: 12) {

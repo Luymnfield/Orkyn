@@ -1,5 +1,5 @@
 import AppKit
-import Foundation
+import SwiftUI
 import ToolulaCore
 
 @MainActor
@@ -8,9 +8,15 @@ final class ModelUsageBridge: ObservableObject {
     static let pluginId = "model-usage"
 
     enum UsageSubTab: String, CaseIterable, Identifiable {
-        case models = "Models"
-        case agents = "Agents"
-        case limits = "Limits & Links"
+        case models, agents, limits
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .models: return "模型"
+            case .agents: return "智能体"
+            case .limits: return "额度"
+            }
+        }
 
         var id: String { rawValue }
     }
@@ -183,14 +189,8 @@ final class ModelUsageBridge: ObservableObject {
 
     static func formatRelative(epochMs: Int64) -> String {
         let date = Date(timeIntervalSince1970: Double(epochMs) / 1000.0)
-        let diff = Date().timeIntervalSince(date)
-        if abs(diff) < 45 { return diff >= 0 ? "just now" : "in <1m" }
-        let mins = Int(abs(diff) / 60)
-        if mins < 60 { return diff >= 0 ? "\(mins)m ago" : "in \(mins)m" }
-        let hrs = mins / 60
-        if hrs < 24 { return diff >= 0 ? "\(hrs)h ago" : "in \(hrs)h" }
-        let days = hrs / 24
-        return diff >= 0 ? "\(days)d ago" : "in \(days)d"
+        if abs(date.timeIntervalSinceNow) < 45 { return String(localized: "刚刚") }
+        return date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
     }
 
     static func formatClock(epochMs: Int64) -> String {
@@ -201,11 +201,6 @@ final class ModelUsageBridge: ObservableObject {
     }
 
     static func formatDurationMs(_ ms: Int64) -> String {
-        let totalSec = max(0, Int(ms / 1000))
-        let h = totalSec / 3600
-        let m = (totalSec % 3600) / 60
-        if h > 0 { return "\(h)h \(m)m" }
-        if m > 0 { return "\(m)m" }
-        return "\(totalSec)s"
+        Duration.seconds(max(0, Int(ms / 1000))).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
     }
 }

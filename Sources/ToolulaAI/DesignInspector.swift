@@ -212,14 +212,14 @@ struct DesignPanel: View {
                         HStack {
                             Text("本地预览样式").font(.headline)
                             Spacer()
-                            Button("还原") { inspector.preview(.restore) }.controlSize(.small).disabled(!item.modified)
+                            Button("还原") { inspector.preview(.restore) }.buttonStyle(.studioSoft).controlSize(.small).disabled(!item.modified)
                         }
                         adjust("font-size", String(format: "%.1f px", item.fontSize), .smaller, .larger)
                         adjust("border-radius", item.radius, .sharper, .rounder)
                         Text("切换元素或关闭面板会还原预览。").foregroundStyle(PelorusTheme.subtle).font(.caption)
-                        Divider()
+                        PaneLine()
                         TextField("描述希望调整的地方…", text: $note, axis: .vertical)
-                            .lineLimit(2...5).textFieldStyle(.roundedBorder)
+                            .lineLimit(2...5).softField()
                         Menu {
                             ForEach(AgentPreferences.offered, id: \.self) { agent in
                                 Button {

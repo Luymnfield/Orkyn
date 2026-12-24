@@ -64,7 +64,7 @@ struct NeedsYouView: View {
                 Spacer()
                 SheetCloseButton()
             }.padding(20)
-            Divider()
+            PaneLine()
             if let error = workbench.reviewError ?? bots.lastError {
                 Text(verbatim: error).foregroundStyle(PelorusTheme.danger).padding()
             }

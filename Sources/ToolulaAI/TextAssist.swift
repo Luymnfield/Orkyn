@@ -270,14 +270,14 @@ struct TextAssistView: View {
                 HStack(spacing: 6) {
                     ForEach(TextAssist.Action.allCases) { a in
                         Button { assist.run(a) } label: { Label(a.title, systemImage: a.icon) }
-                            .buttonStyle(.bordered)
-                            .tint(assist.lastAction == a ? Color.toolula : nil)
+                            .buttonStyle(.studioSoft)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(assist.lastAction == a ? PelorusTheme.accent : .clear))
                     }
                 }
                 .controlSize(.small)
                 HStack {
                     TextField("或者告诉它要怎么处理…", text: $assist.custom)
-                        .textFieldStyle(.roundedBorder).focused($customFocused)
+                        .softField().focused($customFocused)
                         .onSubmit { assist.run(nil) }
                     Button("好") { assist.run(nil) }.disabled(assist.custom.trimmingCharacters(in: .whitespaces).isEmpty)
                 }

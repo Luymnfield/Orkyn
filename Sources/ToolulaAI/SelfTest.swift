@@ -408,6 +408,7 @@ extension AppDelegate {
             if args.contains("--orchestration-test") { await OrchestrationSelfTest.run(out: out) }
             if args.contains("--conversation-shots") { await ConversationSelfTest.shots(out: out) }
             if args.contains("--chat-tools-test") { await ChatToolsSelfTest.run(out: out, real: args.contains("--real")) }
+            if args.contains("--polish-shots") { await ConversationSelfTest.polish(out: out) }
             if args.contains("--files-test") { await FilesSelfTest.run(out: out) }
             if args.contains("--agents-test") { await AgentsSelfTest.run(out: out, app: app) }
             if args.contains("--workspace-test") { await WorkspaceSelfTest.run(out: out) }

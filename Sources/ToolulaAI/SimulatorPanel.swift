@@ -115,7 +115,7 @@ struct SimulatorPanel: View {
                         } else {
                             Button("启动") { perform(.start, device) }
                         }
-                    }.buttonStyle(.bordered)
+                    }.buttonStyle(.studioSoft)
                 }
                 if let image { Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 245) }
             }

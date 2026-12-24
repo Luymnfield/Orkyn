@@ -44,7 +44,7 @@ struct AgentHistoryView: View {
                 Spacer()
                 Button("完成") { workbench.agentHistoryLeaf = nil }.keyboardShortcut(.cancelAction)
             }
-            TextField("搜索会话", text: $query).textFieldStyle(.roundedBorder)
+            TextField("搜索会话", text: $query).softField()
             List {
               Section("Orkyn 会话") {
                 ForEach(history.filter { matches($0.provider.name + " " + $0.title) }) { item in
@@ -585,10 +585,13 @@ private struct AgentEntryView: View, Equatable {
                 HStack(spacing: 8) {
                     Image(systemName: entry.succeeded.map { $0 ? "checkmark.circle" : "exclamationmark.circle" } ?? (busy ? "clock" : "minus.circle"))
                         .foregroundStyle(entry.succeeded == true ? PelorusTheme.live : PelorusTheme.amber)
-                    Text(verbatim: entry.text).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                    let label = AgentToolLabel(entry)
+                    if let title = label.title { Label { Text(verbatim: title) } icon: { Image(systemName: label.icon) }.font(.callout).fixedSize() }
+                    Text(verbatim: label.target).font(.callout.monospaced()).foregroundStyle(label.title == nil ? PelorusTheme.ink : PelorusTheme.subtle)
+                        .lineLimit(1).truncationMode(.middle)
                 }
             }
-            .padding(.vertical, 5).padding(.horizontal, 8)
+            .padding(.vertical, -4).padding(.horizontal, 8)   // steps belong together
             let pictures = AgentPictures.find(entry)
             if !pictures.isEmpty { AgentPictures(paths: pictures) }
         case .failure:
@@ -598,14 +601,14 @@ private struct AgentEntryView: View, Equatable {
                 Label {
                     if agent != nil { Text("\(name) 还没有登录。登录后重新发送。") } else { Text(verbatim: entry.text).textSelection(.enabled) }
                 } icon: { Image(systemName: "exclamationmark.triangle") }.foregroundStyle(PelorusTheme.amber)
-                if let agent { Button("登录…") { WorkbenchState.shared.signIn(agent) }.controlSize(.small) }
+                if let agent { Button("登录…") { WorkbenchState.shared.signIn(agent) }.buttonStyle(.studioSoft).controlSize(.small) }
             }
         case .interrupted where AgentRelay.relayed(entry) != nil:
             if let (agent, id) = AgentRelay.relayed(entry) {
                 HStack(spacing: 8) {
                     Label(String(format: String(localized: "额度已用完，已接力到 %@"), agent.name), systemImage: "arrow.triangle.branch")
                         .font(.caption).foregroundStyle(PelorusTheme.subtle)
-                    Button("打开接力会话") { open(agent, id) }.controlSize(.small)
+                    Button("打开接力会话") { open(agent, id) }.buttonStyle(.studioSoft).controlSize(.small)
                 }
             }
         case .interrupted:
