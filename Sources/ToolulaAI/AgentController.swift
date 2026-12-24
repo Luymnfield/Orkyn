@@ -21,6 +21,7 @@ final class AgentController: ObservableObject {
     private var host: Process?
     private let database: ToolulaDatabase
     private let directory: String
+    var root: String { directory }
     private var observation: Task<Void, Never>?
     private let injectedExecutable: String?
     @Published private(set) var queued = false
@@ -61,6 +62,41 @@ final class AgentController: ObservableObject {
             AgentSignal.post(session.id)
             warmUp()
         } catch { warning = error.localizedDescription }
+    }
+
+    func setPlanning(_ on: Bool) {
+        guard !session.busy, terminal == nil, session.provider == .claude else { return }
+        do {
+            session = try AgentRuntime(store: database).setPlanning(on, for: session)
+            AgentSignal.post(session.id)
+            warmUp()
+        } catch { warning = error.localizedDescription }
+    }
+
+    /// A conversation that goes on from before this message. With `plan`, Claude's edits since then are taken back first.
+    func branch(before entry: AgentEntry, restoring plan: AgentRuntime.Rewind? = nil) async -> AgentSession? {
+        guard !session.busy, terminal == nil else { return nil }
+        warning = nil
+        let session = session, runtime = AgentRuntime(store: database), root = directory
+        if plan != nil {
+            // An idle CLI would go on with what it remembers of the files.
+            coolDown()
+            for _ in 0..<150 where host?.isRunning == true { try? await Task.sleep(for: .milliseconds(20)) }
+        }
+        do {
+            return try await Task.detached(priority: .userInitiated) {
+                if let plan { try runtime.rewind(session, to: entry.id, expecting: plan) }
+                return try runtime.branch(session, before: entry.id, restored: (plan?.files ?? []).map { AgentPath.short($0, root: root) })
+            }.value
+        } catch {
+            warning = error.localizedDescription
+            return nil
+        }
+    }
+
+    func rewindPreview(_ entry: AgentEntry) async throws -> AgentRuntime.Rewind? {
+        let session = session, runtime = AgentRuntime(store: database)
+        return try await Task.detached(priority: .userInitiated) { try runtime.rewindPreview(session, to: entry.id) }.value
     }
 
     /// Starts the CLI while the user is still typing, so the first message does not wait for it.
@@ -140,10 +176,11 @@ final class AgentController: ObservableObject {
         refreshExternalTurn()
     }
 
-    func send() {
-        if copying > 0 { return afterCopying = { [weak self] in self?.send() } }
-        if session.busy { return enqueue() }
-        let prompt = message
+    /// Without `text`, what is in the field.
+    func send(_ text: String? = nil) {
+        if text == nil, copying > 0 { return afterCopying = { [weak self] in self?.send() } }
+        if text == nil, session.busy { return enqueue() }
+        let prompt = text ?? message
         guard !prompt.isEmpty, installed, !session.busy, observation == nil, terminal == nil else { return }
         warning = nil
         let runtime = AgentRuntime(store: database)
@@ -163,8 +200,7 @@ final class AgentController: ObservableObject {
                     DispatchQueue.global().asyncAfter(deadline: .now() + 1) { try? AgentRuntime.launchDrain() }
                 })
             }
-            draft = ""
-            pictures = []
+            if text == nil { draft = ""; pictures = [] }
             queued = !requireApproval
             queueTitle = "排队中"
             waitingCredit = false
@@ -243,7 +279,7 @@ final class AgentController: ObservableObject {
     }
 
     func openTerminal() {
-        guard let id = session.remoteID, let executable, !session.busy, terminal == nil, observation == nil else { return }
+        guard let id = session.ownRemoteID, let executable, !session.busy, terminal == nil, observation == nil else { return }
         warning = nil
         if let host, host.isRunning {
             // Two CLIs must not hold the same conversation.

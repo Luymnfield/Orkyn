@@ -1,8 +1,10 @@
 import Foundation
 
 extension AgentPermissionChannel {
-    static func claudeMessage(_ prompt: String) throws -> Data {
-        try JSONSerialization.data(withJSONObject: ["type": "user", "message": ["role": "user", "content": AgentAttachments.claude(prompt)]]) + Data([10])
+    static func claudeMessage(_ prompt: String, id: UUID? = nil) throws -> Data {
+        var frame: AgentJSON = ["type": "user", "message": ["role": "user", "content": AgentAttachments.claude(prompt)] as AgentJSON]
+        if let id { frame["uuid"] = id.uuidString.lowercased() }
+        return try JSONSerialization.data(withJSONObject: frame) + Data([10])
     }
 
     static func claudeAddition(_ id: UUID, _ text: String) -> AgentJSON {

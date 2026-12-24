@@ -9,6 +9,10 @@ public enum AgentEvent: Sendable, Equatable {
     case tool(id: String, label: String, detail: String, succeeded: Bool?)
     /// The agent has read a message that the user added to the running turn.
     case steered(UUID, String)
+    /// What the model has to read again with every step, and how much it can take at all. Either may come alone.
+    case context(used: Int?, limits: [String: Int] = [:], model: String? = nil)
+    case planning(Bool)
+    case compacted(before: Int, after: Int)
     case done
     case error(String)
 }
@@ -64,6 +68,11 @@ extension NativeAgent {
         case "system" where json["subtype"] as? String == "init":
             guard let id = (json["session_id"] as? String).flatMap(UUID.init(uuidString:)) else { return [] }
             return [.session(id)]
+        case "system" where json["subtype"] as? String == "status":
+            return (json["permissionMode"] as? String).map { [.planning($0 == "plan")] } ?? []
+        case "system" where json["subtype"] as? String == "compact_boundary":
+            guard let info = json["compact_metadata"] as? AgentJSON, let before = info["pre_tokens"] as? Int else { return [] }
+            return [.compacted(before: before, after: info["post_tokens"] as? Int ?? 0)]
         case "stream_event":
             guard let event = json["event"] as? AgentJSON, let delta = event["delta"] as? AgentJSON,
                   delta["type"] as? String == "text_delta", let text = delta["text"] as? String else { return [] }
@@ -71,7 +80,13 @@ extension NativeAgent {
         case "assistant", "user":
             guard let message = json["message"] as? AgentJSON,
                   let blocks = message["content"] as? [AgentJSON] else { return [] }
-            return blocks.compactMap { block in
+            var context: [AgentEvent] = []
+            // A helper of the agent has a memory of its own.
+            if type == "assistant", !(json["parent_tool_use_id"] is String), let usage = message["usage"] as? AgentJSON {
+                let used = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"].reduce(0) { $0 + (usage[$1] as? Int ?? 0) }
+                if used > 0 { context = [.context(used: used, model: message["model"] as? String)] }
+            }
+            return context + blocks.compactMap { block in
                 switch block["type"] as? String {
                 case "text" where type == "assistant":
                     return (block["text"] as? String).map(AgentEvent.message)
@@ -92,9 +107,11 @@ extension NativeAgent {
                 }
             }
         case "result":
+            let limits = (json["modelUsage"] as? [String: AgentJSON] ?? [:]).compactMapValues { $0["contextWindow"] as? Int }
+            let context: [AgentEvent] = limits.isEmpty ? [] : [.context(used: nil, limits: limits)]
             let text = json["result"] as? String ?? (json["errors"] as? [String])?.joined(separator: "\n") ?? ""
             if json["is_error"] as? Bool == true { return [.error(text.isEmpty ? "Claude Code error" : text)] }
-            return (text.isEmpty ? [] : [.message(text)]) + [.done]
+            return context + (text.isEmpty ? [] : [.message(text)]) + [.done]
         default: return []
         }
     }
@@ -144,6 +161,7 @@ public struct AgentTurn {
     private var streaming = false
     public private(set) var usage: FleetUsage?
     private var threadBase: Int?
+    private var model: String?
     private var tools: [String: Int] = [:]
     public private(set) var finished = false
     public private(set) var receivedID = false
@@ -170,7 +188,9 @@ public struct AgentTurn {
                                    reportedUSD: (total >= previous ? total - previous : total) + (usage?.reportedUSD ?? 0))
             } else { usage = value }
         case .session(let id):
-            guard session.remoteID == nil || session.remoteID == id else { throw AgentRunError.wrongSession }
+            // A branch gets an ID of its own with its first message.
+            guard session.remoteID == nil || session.remoteID == id || session.fork != nil else { throw AgentRunError.wrongSession }
+            if session.remoteID != id { session.fork = nil }
             session.remoteID = id
             receivedID = true
         case .delta(let text):
@@ -199,6 +219,19 @@ public struct AgentTurn {
         case .steered(_, let text):
             streaming = false
             session.entries.append(AgentEntry(.user, text, detail: AgentEntry.steered))
+        case let .context(used, limits, name):
+            if let name { model = name }
+            if let used { session.context = AgentContext(used: used, limit: session.context?.limit) }
+            // Helpers may use other models. A larger window is part of the name, as in "opus[1m]".
+            let own = limits.filter { entry in model.map { entry.key == $0 || entry.key.hasPrefix($0 + "[") } ?? false }
+            if let limit = (own.isEmpty ? limits : own).values.max(), session.context != nil { session.context?.limit = limit }
+        case .planning(let on):
+            guard session.duty == nil else { break }
+            session.planning = on ? true : nil
+        case let .compacted(before, after):
+            streaming = false
+            session.entries.append(AgentEntry(.tool, AgentEntry.compacted, detail: "\(before) \(after)", succeeded: true))
+            session.context = after > 0 ? AgentContext(used: after, limit: session.context?.limit) : nil
         case .done:
             finished = true
             failure = nil

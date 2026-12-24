@@ -249,7 +249,9 @@ final class AgentRPC {
         guard params["turnId"] as? String == turn else { return [] }
         if method == "thread/tokenUsage/updated", let fields = params["tokenUsage"] as? AgentJSON,
            let total = fields["total"] as? AgentJSON, let usage = FleetUsage.parse(total) {
-            return [.usage(usage, threadTotal: true)]
+            let last = (fields["last"] as? AgentJSON)?["totalTokens"] as? Int
+            let limit = fields["modelContextWindow"] as? Int
+            return [.usage(usage, threadTotal: true)] + (last == nil ? [] : [.context(used: last, limits: limit.map { ["": $0] } ?? [:])])
         }
         if method == "item/agentMessage/delta", let text = params["delta"] as? String { return [.delta(text)] }
         guard method == "item/started" || method == "item/completed", let item = params["item"] as? AgentJSON,
@@ -331,6 +333,9 @@ private extension AgentRPC {
             let output = blocks.compactMap { ($0["content"] as? AgentJSON)?["text"] as? String }
             let name = state["title"] as? String ?? state["kind"] as? String ?? "Tool"
             return [.tool(id: ref, label: PromptText.clean(name), detail: output.joined(separator: "\n"), succeeded: result)]
+        case "usage_update":
+            guard let used = update["used"] as? Int, let size = update["size"] as? Int, size > 0 else { return [] }
+            return [.context(used: used, limits: ["": size])]
         default: return []
         }
     }

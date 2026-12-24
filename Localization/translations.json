@@ -12358,5 +12358,153 @@
  "添加图片或文件": [
   "Add pictures or files",
   "Bilder oder Dateien hinzufügen"
+ ],
+ "命令": [
+  "Commands",
+  "Befehle"
+ ],
+ "图片和文件": [
+  "Pictures and files",
+  "Bilder und Dateien"
+ ],
+ "已用 %@，共 %@": [
+  "%@ of %@ used",
+  "%@ von %@ belegt"
+ ],
+ "对话内容": [
+  "Conversation",
+  "Gespräch"
+ ],
+ "工具和说明": [
+  "Tools and instructions",
+  "Werkzeuge und Anweisungen"
+ ],
+ "还很宽裕": [
+  "Plenty of room",
+  "Noch viel Platz"
+ ],
+ "还够用": [
+  "Enough room",
+  "Noch genug Platz"
+ ],
+ "快满了，建议压缩": [
+  "Nearly full. Better compress it",
+  "Fast voll. Besser komprimieren"
+ ],
+ "压缩会把前面的对话缩成摘要，腾出空间。满了会自动压缩。": [
+  "This turns the earlier conversation into a summary and frees space. It also happens by itself when the space runs out.",
+  "Dabei wird das bisherige Gespräch zusammengefasst und Platz frei. Ist der Platz voll, geschieht das von selbst."
+ ],
+ "已压缩前面的对话 · %@ → %@": [
+  "Earlier conversation compressed · %@ → %@",
+  "Bisheriges Gespräch komprimiert · %@ → %@"
+ ],
+ "回到这里": [
+  "Go back to here",
+  "Hierher zurück"
+ ],
+ "把这条消息放回输入框，改了再发。可以同时恢复之后改过的文件。": [
+  "Puts this message back into the field, so you can change it and send it again. Files changed since then can be restored too.",
+  "Legt diese Nachricht zurück ins Feld, damit du sie ändern und neu senden kannst. Seitdem geänderte Dateien lassen sich mit wiederherstellen."
+ ],
+ "从这里另开对话": [
+  "New conversation from here",
+  "Neues Gespräch ab hier"
+ ],
+ "在新标签里从这条消息之前继续。文件和这个对话都不变。": [
+  "Goes on from before this message in a new tab. The files and this conversation stay as they are.",
+  "Macht in einem neuen Tab vor dieser Nachricht weiter. Dateien und dieses Gespräch bleiben, wie sie sind."
+ ],
+ "回到这条消息之前？": [
+  "Go back to before this message?",
+  "Vor diese Nachricht zurückgehen?"
+ ],
+ "这条消息会放回输入框，你可以改了再发。现在的对话会保留在历史里。": [
+  "The message goes back into the field, so you can change it and send it again. The present conversation stays in the history.",
+  "Die Nachricht kommt zurück ins Feld, damit du sie ändern und neu senden kannst. Das jetzige Gespräch bleibt im Verlauf."
+ ],
+ "这条消息之后没有可以恢复的文件改动。": [
+  "There are no file changes after this message that can be restored.",
+  "Nach dieser Nachricht gibt es keine Dateiänderungen, die sich wiederherstellen lassen."
+ ],
+ "正在查看改过的文件…": [
+  "Looking for changed files…",
+  "Geänderte Dateien werden gesucht …"
+ ],
+ "同时恢复这 %lld 个文件": [
+  "Go back and restore files (%lld)",
+  "Zurück und Dateien wiederherstellen (%lld)"
+ ],
+ "只回到对话，文件不动": [
+  "Go back, leave files alone",
+  "Nur zurück, Dateien bleiben"
+ ],
+ "Claude 之后改过的文件": [
+  "Changed by Claude since then",
+  "Seitdem von Claude geändert"
+ ],
+ "现在的版本会先放进废纸篓。命令改动的文件不会恢复。": [
+  "The present versions go to the Trash first. Files changed by commands are not restored.",
+  "Die jetzigen Versionen kommen vorher in den Papierkorb. Von Befehlen geänderte Dateien werden nicht wiederhergestellt."
+ ],
+ "已恢复 %lld 个文件，之前的版本在废纸篓里": [
+  "Files restored: %lld. The versions from before are in the Trash",
+  "Wiederhergestellte Dateien: %lld. Die Versionen davor liegen im Papierkorb"
+ ],
+ "把前面的对话缩短，腾出空间": [
+  "Compress the earlier conversation to free space",
+  "Das bisherige Gespräch komprimieren und Platz schaffen"
+ ],
+ "检查这次改动有没有问题": [
+  "Check the present changes for problems",
+  "Die jetzigen Änderungen auf Fehler prüfen"
+ ],
+ "把刚写的代码整理得更简单": [
+  "Make the new code simpler",
+  "Den neuen Code vereinfachen"
+ ],
+ "为这个项目写一份说明给 Claude 看": [
+  "Write a guide to this project for Claude",
+  "Eine Anleitung zu diesem Projekt für Claude schreiben"
+ ],
+ "检查这次改动的安全问题": [
+  "Check the present changes for security problems",
+  "Die jetzigen Änderungen auf Sicherheitsprobleme prüfen"
+ ],
+ "看看是什么占用了对话空间": [
+  "See what fills the conversation",
+  "Sehen, was das Gespräch füllt"
+ ],
+ "查看 Claude 的用量": [
+  "See how much of Claude you have used",
+  "Den Verbrauch bei Claude ansehen"
+ ],
+ "先做计划": [
+  "Plan first",
+  "Erst planen"
+ ],
+ "先做计划：Claude 只看不改，等你同意": [
+  "Plan first: Claude only reads until you agree",
+  "Erst planen: Claude liest nur, bis du zustimmst"
+ ],
+ "对话已用空间": [
+  "Space used by the conversation",
+  "Belegter Platz im Gespräch"
+ ],
+ "命令和技能。也可以在开头输入 /。": [
+  "Commands and skills. You can also type / at the start.",
+  "Befehle und Skills. Du kannst auch am Anfang / eingeben."
+ ],
+ "Claude 先读代码并给出计划，你同意后才动手。快捷键 ⇧⇥": [
+  "Claude reads the code and proposes a plan. It starts once you agree. Shortcut ⇧⇥",
+  "Claude liest den Code und schlägt einen Plan vor. Los geht es erst, wenn du zustimmst. Kurzbefehl ⇧⇥"
+ ],
+ "继续输入可以查找    ↑↓ 选择    ↩ 使用    esc 关闭": [
+  "Type to search    ↑↓ select    ↩ use    esc close",
+  "Tippen zum Suchen    ↑↓ wählen    ↩ verwenden    esc schließen"
+ ],
+ "Claude Code 里已经找不到这条消息之前的对话。": [
+  "Claude Code no longer has the conversation before this message.",
+  "Claude Code hat das Gespräch vor dieser Nachricht nicht mehr."
  ]
 }

@@ -10,6 +10,8 @@ struct AgentLaunch: Equatable {
     let model: String?
     let effort: String?
     let duty: AgentDuty?
+    var planning: Bool
+    var fork: String?
     var claudeEnvironment: [String: String] = [:]
     var codexHome: String?
     var geminiHome: String?
@@ -21,6 +23,8 @@ struct AgentLaunch: Equatable {
         model = session.model
         effort = session.effort
         duty = session.duty
+        planning = session.planning == true
+        fork = session.fork
         self.executable = executable
         self.directory = directory
     }
@@ -51,6 +55,9 @@ final class AgentStandby {
         self.process = process
         self.launch = launch
         self.launch?.remoteID = session.remoteID
+        // The user may have agreed to the plan in this turn, and a branch is an ordinary conversation from now on.
+        self.launch?.planning = session.planning == true
+        self.launch?.fork = session.fork
         lastEntry = session.entries.last?.id
         served = true
         rejected = nil
