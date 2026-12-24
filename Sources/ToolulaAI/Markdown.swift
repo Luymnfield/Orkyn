@@ -582,7 +582,7 @@ struct MDBlockView: View {
         case .rule:
             Divider().padding(.vertical, 4)
         case .code(let lang, let text, _):
-            CodeBlockView(lang: lang, code: text)
+            if MermaidRenderer.handles(lang) { MermaidView(code: text) } else { CodeBlockView(lang: lang, code: text) }
         case .table(let header, let align, let rows):
             MDTableView(header: header, align: align, rows: rows)
         case .math(let tex):

@@ -17,6 +17,7 @@ struct EmbeddedBrowserView: View {
     @State private var urlInput = ""
     @State private var showAnnotations = false
     @State private var showSnapshot = false
+    @State private var showLog = false
     @StateObject private var design = DesignInspector()
     @State private var newNote = ""
     @State private var annotations: [BrowserAnnotation] = []
@@ -36,16 +37,20 @@ struct EmbeddedBrowserView: View {
                 columns {
                     EmbeddedWebViewRepresentable(webView: controller.webView)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if design.active || showSnapshot || showAnnotations {
+                    if design.active || showSnapshot || showAnnotations || showLog {
                         PaneLine()
                         Group {
                             if design.active {
                                 DesignPanel(inspector: design) { agent, draft in
                                     workbench.openAgent(agent, inLeaf: leafId, draft: draft)
                                 }
+                            } else if showLog {
+                                BrowserLogPanel(log: controller.log, reload: { controller.webView.reload() }) { agent in
+                                    workbench.openAgent(agent, inLeaf: leafId, draft: controller.log.draft(url: urlInput))
+                                }
                             } else if showSnapshot { snapshotDrawer }
                             else { annotationsDrawer }
-                        }.frame(width: compact ? nil : 284, height: compact ? min(300, proxy.size.height * 0.48) : nil)
+                        }.frame(width: compact ? nil : showLog && !design.active ? 380 : 284, height: compact ? min(300, proxy.size.height * 0.48) : nil)
                     }
                 }
             }
@@ -62,6 +67,12 @@ struct EmbeddedBrowserView: View {
             for _ in 0..<40 {
                 try? await Task.sleep(for: .milliseconds(100))
                 if controller.webView.title == "PhotoShelf" && !controller.isLoading { break }
+            }
+            if CommandLine.arguments.contains("--log-test") {
+                showLog = true
+                try? await Task.sleep(for: .milliseconds(400))
+                controller.log.run("console.log('Import ready', {photos: 212}); console.warn('Folder is empty'); setTimeout(() => missingFunction(), 0); document.title")
+                return
             }
             design.start(controller.webView)
             try? await Task.sleep(for: .milliseconds(350))
@@ -144,6 +155,7 @@ struct EmbeddedBrowserView: View {
             Button {
                 showAnnotations = false
                 showSnapshot = false
+                showLog = false
                 if design.active { design.stop() }
                 else { design.start(controller.webView) }
             } label: {
@@ -159,6 +171,7 @@ struct EmbeddedBrowserView: View {
             Button {
                 design.stop()
                 showAnnotations = false
+                showLog = false
                 showSnapshot.toggle()
                 if showSnapshot { captureSnapshot() }
             } label: {
@@ -173,6 +186,7 @@ struct EmbeddedBrowserView: View {
             Button {
                 design.stop()
                 showSnapshot = false
+                showLog = false
                 showAnnotations.toggle()
                 if showAnnotations { loadAnnotations() }
             } label: {
@@ -183,6 +197,13 @@ struct EmbeddedBrowserView: View {
             .foregroundStyle(showAnnotations ? PelorusTheme.accent : .secondary)
             .accessibilityLabel(Text("页面批注"))
             .help(Text("页面批注"))
+
+            BrowserLogButton(log: controller.log, on: showLog) {
+                design.stop()
+                showSnapshot = false
+                showAnnotations = false
+                showLog.toggle()
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -278,6 +299,27 @@ struct EmbeddedBrowserView: View {
     }
 }
 
+/// Shows how many problems the page has, also while the panel is closed.
+private struct BrowserLogButton: View {
+    @ObservedObject var log: BrowserLog
+    let on: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 3) {
+                Image(systemName: "ladybug")
+                if log.problems > 0 { Text(verbatim: String(log.problems)).font(.caption2.monospacedDigit()).foregroundStyle(PelorusTheme.danger) }
+            }
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .foregroundStyle(on ? PelorusTheme.accent : .secondary)
+        .accessibilityLabel(Text("网页错误和请求"))
+        .help(Text("网页错误和请求。右键网页选“检查元素”可打开完整的检查器。"))
+    }
+}
+
 @MainActor
 private final class EmbeddedBrowserController: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var canGoBack = false
@@ -285,15 +327,25 @@ private final class EmbeddedBrowserController: NSObject, ObservableObject, WKNav
     @Published var isLoading = false
     @Published var activeProfileId = "default"
     @Published var webView: WKWebView
+    let log = BrowserLog()
 
     private var onNavigate: ((String, String?) -> Void)?
 
     override init() {
-        let cfg = WKWebViewConfiguration()
-        cfg.websiteDataStore = .default()
-        self.webView = WKWebView(frame: .zero, configuration: cfg)
+        self.webView = Self.make(.default())
         super.init()
         self.webView.navigationDelegate = self
+        log.attach(webView)
+    }
+
+    /// The complete inspector of WebKit is in the context menu, under "Inspect Element", and in Safari's Develop menu.
+    private static func make(_ store: WKWebsiteDataStore) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.websiteDataStore = store
+        cfg.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        let view = WKWebView(frame: .zero, configuration: cfg)
+        view.isInspectable = true
+        return view
     }
 
     func configure(profileId: String, initialURL: String, onNavigate: @escaping (String, String?) -> Void) {
@@ -307,16 +359,10 @@ private final class EmbeddedBrowserController: NSObject, ObservableObject, WKNav
 
     func switchProfile(_ profileId: String, currentURL: String) {
         activeProfileId = profileId
-        let cfg = WKWebViewConfiguration()
-        if profileId == "default" {
-            cfg.websiteDataStore = .default()
-        } else {
-            let uuid = Self.deterministicUUID(for: profileId)
-            cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: uuid)
-        }
-        let next = WKWebView(frame: .zero, configuration: cfg)
+        let next = Self.make(profileId == "default" ? .default() : WKWebsiteDataStore(forIdentifier: Self.deterministicUUID(for: profileId)))
         next.navigationDelegate = self
         self.webView = next
+        log.attach(next)
         navigate(to: currentURL)
     }
 
@@ -351,6 +397,24 @@ private final class EmbeddedBrowserController: NSObject, ObservableObject, WKNav
         syncNavState()
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if webView === self.webView { log.clear() }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if webView === self.webView, response.isForMainFrame, let answer = response.response as? HTTPURLResponse, let url = answer.url?.absoluteString {
+            log.answered(String(url.prefix { $0 != "#" }), answer.statusCode)
+        }
+        return response.canShowMIMEType ? .allow : .cancel
+    }
+
+    /// A page that does not open says why. Stopping it is no problem.
+    private func report(_ error: Error) {
+        let error = error as NSError
+        guard !(error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled), !(error.domain == "WebKitErrorDomain" && error.code == 102) else { return }
+        log.add(.error, error.localizedDescription, (error.userInfo[NSURLErrorFailingURLStringErrorKey] as? String) ?? "")
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard webView === self.webView else { return }
         isLoading = false
@@ -364,12 +428,14 @@ private final class EmbeddedBrowserController: NSObject, ObservableObject, WKNav
         guard webView === self.webView else { return }
         isLoading = false
         syncNavState()
+        report(error)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard webView === self.webView else { return }
         isLoading = false
         syncNavState()
+        report(error)
     }
 
     private func syncNavState() {

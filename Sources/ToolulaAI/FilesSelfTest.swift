@@ -121,7 +121,7 @@ enum FilesSelfTest {
         OrchestrationSelfTest.shoot(out, "sides")
 
         // Tables, notebooks and definitions. Kept outside Git, so that the steps below see the same changes.
-        write(".git/info/exclude", "sales.csv\nstudy.ipynb\n")
+        write(".git/info/exclude", "sales.csv\nstudy.ipynb\nflow.mmd\n")
         write("sales.csv", "City,Month,Photos,Note\n" + (1...60).map { "\($0 % 2 == 0 ? "Berlin" : "Lisbon"),2026-\($0 % 12 + 1),\($0 * 137),\"Trip \($0), with \"\"friends\"\"\"" }.joined(separator: "\n"))
         let chart = NSImage(size: NSSize(width: 320, height: 160), flipped: false) { rect in
             NSColor.white.setFill(); rect.fill(); NSColor.systemTeal.setFill()
@@ -130,7 +130,8 @@ enum FilesSelfTest {
         }
         let png = chart.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])?.base64EncodedString() ?? ""
         write("study.ipynb", ##"{"metadata":{"language_info":{"name":"python"}},"cells":[{"cell_type":"markdown","source":["# Photos per city\n","How many photos were taken in **2026**?"]},{"cell_type":"code","execution_count":1,"source":["import pandas as pd\n","sales = pd.read_csv('sales.csv')\n","sales.groupby('City').Photos.sum()"],"outputs":[{"output_type":"execute_result","data":{"text/plain":["City\n","Berlin    127410\n","Lisbon    123300"]}}]},{"cell_type":"code","execution_count":2,"source":"sales.plot()","outputs":[{"output_type":"display_data","data":{"image/png":""## + png + ##""}}]},{"cell_type":"code","execution_count":3,"source":"sales.Price","outputs":[{"output_type":"error","traceback":["AttributeError: 'DataFrame' object has no attribute 'Price'"]}]}]}"##)
-        for (path, name) in [("sales.csv", "table"), ("study.ipynb", "notebook")] {
+        write("flow.mmd", "flowchart LR\n  A[Choose folder] --> B{Photos inside?}\n  B -->|yes| C[Read dates]\n  B -->|no| D[Show hint]\n  C --> E[(Library)]\n  D --> A\n  E --> F([Finished])\n")
+        for (path, name) in [("sales.csv", "table"), ("study.ipynb", "notebook"), ("flow.mmd", "diagram")] {
             workbench.openFileTab(path: path)
             try? await Task.sleep(for: .seconds(1.5))
             OrchestrationSelfTest.shoot(out, name)

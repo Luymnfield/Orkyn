@@ -40,6 +40,7 @@ if [[ -d "$LR_PLUGIN_DIR" ]]; then
   mkdir -p "$APP/Contents/Resources/AIPhotoEdit.lrplugin" && cp "$LR_PLUGIN_DIR"/*.lua "$LR_PLUGIN_DIR"/ai_edit.py "$LR_PLUGIN_DIR"/desktop_process.py "$APP/Contents/Resources/AIPhotoEdit.lrplugin/"
 fi
 cp Resources/toolula_comfy_launch.py "$APP/Contents/Resources/toolula_comfy_launch.py"
+cp Resources/mermaid.min.js Resources/Mermaid-LICENSE.txt "$APP/Contents/Resources/"
 # 翻译检查: 有没翻译的界面文字时给警告 (不中断编译)
 MISSING=$(/usr/bin/python3 scripts/check_translations.py 2>&1 >/dev/null | grep -o '缺少翻译 [0-9]*' | grep -o '[0-9]*')
 if [[ -n "$MISSING" && "$MISSING" != "0" ]]; then

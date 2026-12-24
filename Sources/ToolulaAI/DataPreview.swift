@@ -3,18 +3,19 @@ import ToolulaCore
 
 /// Tables and notebooks next to their source text.
 struct DataPreview: View {
-    enum Content { case table(DelimitedTable), notebook(Notebook), unreadable }
+    enum Content { case table(DelimitedTable), notebook(Notebook), diagram(String), unreadable }
     let text: String
     let language: String
     @State private var content: Content?
 
-    static func handles(_ language: String) -> Bool { ["csv", "tsv", "ipynb"].contains(language) }
+    static func handles(_ language: String) -> Bool { ["csv", "tsv", "ipynb", "mmd", "mermaid"].contains(language) }
 
     var body: some View {
         Group {
             switch content {
             case .table(let table): TablePreview(table: table)
             case .notebook(let notebook): NotebookPreview(notebook: notebook)
+            case .diagram(let code): MermaidView(code: code, page: true)
             case .unreadable: Text("这个文件的内容不完整，请切换到源码查看。").foregroundStyle(PelorusTheme.subtle)
             case nil: ProgressView()
             }
@@ -22,6 +23,7 @@ struct DataPreview: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: text) {
             let read = await Task.detached(priority: .userInitiated) { [text, language] () -> Content in
+                if ["mmd", "mermaid"].contains(language) { return .diagram(text) }
                 if language == "ipynb" { return Notebook(text).map(Content.notebook) ?? .unreadable }
                 return .table(DelimitedTable(text, tab: language == "tsv"))
             }.value
