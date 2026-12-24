@@ -76,6 +76,9 @@ enum CLIChatModel {
         case .antigravity: return "mountain.2"
         case .kimi: return "moon.stars"
         case .deepseek: return "water.waves"
+        case .opencode: return "curlybraces"
+        case .copilot: return "airplane"
+        case .grok: return "bolt"
         }
     }
 

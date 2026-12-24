@@ -52,16 +52,91 @@ public enum AgentCatalog {
             return antigravity(try text(binary, ["models"]))
         case .kimi:
             return kimi(try text(binary, ["provider", "list", "--json"]))
+        case .opencode:
+            return opencode(try text(binary, ["models", "--verbose"]))
+        case .grok:
+            return try ask(binary, NativeAgent.grok.arguments(resuming: nil), [:], [hello]) { frame in
+                guard frame["id"] as? Int == 1 else { return nil }
+                return grok(((frame["result"] as? AgentJSON)?["_meta"] as? AgentJSON)?["modelState"] as? AgentJSON ?? [:])
+            }
+        case .copilot:
+            // Only a conversation knows the models of the user's plan. It must not stay in Copilot's history.
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("orkyn-models-" + UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var opened: String?
+            defer {
+                if let opened { forgetCopilot(opened, folder: folder.lastPathComponent) }
+                try? FileManager.default.removeItem(at: folder)
+            }
+            return try ask(binary, NativeAgent.copilot.arguments(resuming: nil), [:], [hello, start(in: folder.path)], wait: true) { frame in
+                guard frame["id"] as? Int == 2 else { return nil }
+                let result = frame["result"] as? AgentJSON ?? [:]
+                opened = result["sessionId"] as? String
+                return options(result["configOptions"] as? [AgentJSON] ?? [])
+            }
         case .deepseek:
             // It has no list command, so this leaves one empty conversation for the temporary folder in its history.
             let folder = FileManager.default.temporaryDirectory.path
-            return try ask(binary, ["acp"], [:], [
-                ["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": ["protocolVersion": 1, "clientCapabilities": AgentJSON(), "clientInfo": ["name": "orkyn", "version": "1"]] as AgentJSON],
-                ["jsonrpc": "2.0", "id": 2, "method": "session/new", "params": ["cwd": folder, "mcpServers": [AgentJSON]()] as AgentJSON],
-            ]) { frame in
+            return try ask(binary, ["acp"], [:], [hello, start(in: folder)]) { frame in
                 guard frame["id"] as? Int == 2 else { return nil }
                 return options((frame["result"] as? AgentJSON)?["configOptions"] as? [AgentJSON] ?? [])
             }
+        }
+    }
+
+    private static let hello: AgentJSON = ["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [
+        "protocolVersion": 1, "clientCapabilities": AgentJSON(), "clientInfo": ["name": "orkyn", "version": "1"]] as AgentJSON]
+
+    private static func start(in folder: String) -> AgentJSON {
+        ["jsonrpc": "2.0", "id": 2, "method": "session/new", "params": ["cwd": folder, "mcpServers": [AgentJSON]()] as AgentJSON]
+    }
+
+    /// Removes only a session whose own notes name the folder that was made for the list.
+    static func forgetCopilot(_ id: String, folder: String, home: URL? = nil) {
+        guard UUID(uuidString: id) != nil else { return }
+        let base = home ?? ProcessInfo.processInfo.environment["COPILOT_HOME"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".copilot")
+        let session = base.appendingPathComponent("session-state").appendingPathComponent(id)
+        guard let notes = try? String(contentsOf: session.appendingPathComponent("workspace.yaml"), encoding: .utf8), notes.contains(folder) else { return }
+        try? FileManager.default.removeItem(at: session)
+    }
+
+    /// Weakest first. Names this list does not know come last.
+    static func sorted(_ efforts: [String]) -> [String] {
+        let order = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+        return efforts.sorted { (order.firstIndex(of: $0) ?? order.count, $0) < (order.firstIndex(of: $1) ?? order.count, $1) }
+    }
+
+    /// `opencode models --verbose` prints "provider/model" and then what it knows about it as JSON, over and over.
+    static func opencode(_ text: String) -> [AgentModel] {
+        var models: [AgentModel] = [], id: String?, body = ""
+        func finish() {
+            guard let id else { return }
+            let json = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? AgentJSON
+            models.append(AgentModel(id: id, name: json?["name"] as? String ?? id, summary: id.components(separatedBy: "/")[0],
+                                     efforts: sorted(Array((json?["variants"] as? AgentJSON ?? [:]).keys))))
+        }
+        for line in text.split(separator: "\n") {
+            if let first = line.first, first.isLetter || first.isNumber, line.contains("/"), !line.contains(" ") {
+                finish()
+                id = String(line)
+                body = ""
+            } else { body += line + "\n" }
+        }
+        finish()
+        return models
+    }
+
+    /// Grok names its models and their efforts when it starts, without a conversation.
+    static func grok(_ state: AgentJSON) -> [AgentModel] {
+        (state["availableModels"] as? [AgentJSON] ?? []).compactMap { item in
+            guard let id = item["modelId"] as? String else { return nil }
+            let meta = item["_meta"] as? AgentJSON ?? [:]
+            let efforts = meta["supportsReasoningEffort"] as? Bool == true ? meta["reasoningEfforts"] as? [AgentJSON] ?? [] : []
+            func value(_ effort: AgentJSON) -> String? { effort["id"] as? String ?? effort["value"] as? String }
+            return AgentModel(id: id, name: item["name"] as? String ?? id, summary: item["description"] as? String ?? "",
+                              efforts: sorted(efforts.compactMap(value)),
+                              defaultEffort: efforts.first { $0["default"] as? Bool == true }.flatMap(value))
         }
     }
 
@@ -137,12 +212,14 @@ public enum AgentCatalog {
     }
 
     private static func ask(_ binary: String, _ arguments: [String], _ env: [String: String], _ frames: [AgentJSON],
-                            _ parse: (AgentJSON) -> [AgentModel]?) throws -> [AgentModel] {
+                            wait: Bool = false, _ parse: (AgentJSON) -> [AgentModel]?) throws -> [AgentModel] {
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = URL(fileURLWithPath: binary)
         process.arguments = arguments
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
-        process.environment = (env.isEmpty ? ProcessInfo.processInfo.environment : env).merging(AgentProcess.environment) { _, new in new }
+        var environment = (env.isEmpty ? ProcessInfo.processInfo.environment : env).merging(AgentProcess.environment) { _, new in new }
+        if arguments == NativeAgent.copilot.arguments(resuming: nil) { NativeAgent.copilot.prepare(&environment) }
+        process.environment = environment
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
@@ -153,6 +230,7 @@ public enum AgentCatalog {
         defer {
             deadline.cancel()
             process.terminate()
+            if wait { process.waitUntilExit() }
         }
         for frame in frames {
             try input.fileHandleForWriting.write(contentsOf: JSONSerialization.data(withJSONObject: frame) + Data([10]))

@@ -3,7 +3,7 @@ import Foundation
 /// Opt-in: when every account of one CLI is out of quota, continue in the next installed CLI from a local brief.
 public struct AgentRelay: Codable, Equatable, Sendable {
     public var enabled = false
-    public var order: [NativeAgent] = [.claude, .codex, .gemini, .antigravity, .kimi, .deepseek]
+    public var order: [NativeAgent] = NativeAgent.allCases
     public init() {}
 
     static func url(_ layout: CorePathLayout) -> URL { layout.root.appendingPathComponent("relay.json") }

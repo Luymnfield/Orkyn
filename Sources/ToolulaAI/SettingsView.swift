@@ -122,6 +122,8 @@ struct AppearanceSettings: View {
 
 struct ShortcutSettings: View {
     @ObservedObject var hk = HotKeyCenter.shared
+    @ObservedObject private var shortcuts = ShortcutStore.shared
+    @State private var recording: MenuAction?
 
     var body: some View {
         PreferenceList {
@@ -138,14 +140,18 @@ struct ShortcutSettings: View {
                     .font(.callout).foregroundStyle(PelorusTheme.subtle)
             }
             PreferenceGroup("程序内", "keyboard") {
-                row("命令面板", "⌘K")
-                row("搜索任务…", "⇧⌘K")
-                row("快速打开文件", "⌘P")
-                row("搜索文件内容", "⌥⌘F")
-                ForEach(WorkspaceCommand.allCases) { command in
-                    HStack { Text(verbatim: command.title); Spacer(); KeyCaps(value: command.shortcut) }
+                HStack {
+                    Text("点一下按键，再按下新的组合。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Spacer()
+                    if !shortcuts.own.isEmpty { Button("全部恢复默认") { recording = nil; shortcuts.reset() } }
                 }
-                row("新对话", "⌘N")
+                ForEach(Array(MenuAction.groups.enumerated()), id: \.offset) { _, group in
+                    FineRule()
+                    Text(group.title).font(.callout.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                    ForEach(group.items) { ShortcutRow(item: $0, recording: $recording) }
+                }
+            }
+            PreferenceGroup("固定的快捷键", "lock") {
                 row("发送消息", "⌘↩")
                 row("切换页面", "⌘1 … ⌘9")
                 row("设置", "⌘,")

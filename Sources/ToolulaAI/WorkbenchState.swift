@@ -31,18 +31,7 @@ final class WorkbenchState: ObservableObject {
             case .context: return "text.alignleft"
             }
         }
-        var shortcutHint: String {
-            switch self {
-            case .fleet: return "⇧⌘G"
-            case .changes: return "⇧⌘D"
-            case .browser: return "⇧⌘B"
-            case .files: return "⇧⌘F"
-            case .terminal: return "⌘J"
-            case .usage: return "⇧⌘M"
-            case .runtime: return ""
-            case .context: return ""
-            }
-        }
+        @MainActor var shortcutHint: String { MenuAction(rawValue: rawValue).map(ShortcutStore.shared.keys) ?? "" }
         /// Ordered items displayed in Claude-style right utility launcher (workspace tools; Fleet & Bots live in the primary left nav).
         static let launcherItems: [InspectorTab] = [.changes, .files, .terminal, .browser, .runtime, .context]
     }

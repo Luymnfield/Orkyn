@@ -2,15 +2,17 @@ import SwiftUI
 import ToolulaCore
 
 struct AgentMenuItems: View {
+    @EnvironmentObject private var app: AppState
     @ObservedObject var workbench: WorkbenchState
     let leafId: UUID
 
     var body: some View {
-        ForEach(AgentPreferences.ordered, id: \.self) { provider in
+        ForEach(AgentPreferences.offered, id: \.self) { provider in
             Button { workbench.startAgent(provider, inLeaf: leafId) } label: {
-                Label(provider.name, systemImage: "chevron.left.forwardslash.chevron.right")
+                Label(provider.name, systemImage: CLIChatModel.icon(provider))
             }
         }
+        if AgentPreferences.more { Button { app.openSettings(.agents) } label: { Label("添加更多 AI…", systemImage: "plus") } }
         Button { workbench.agentHistoryLeaf = leafId } label: {
             Label("编程会话历史", systemImage: "clock.arrow.circlepath")
         }
@@ -265,7 +267,7 @@ private struct AgentConversation: View {
             .disabled(!model.installed || model.session.ownRemoteID == nil || (model.session.busy && model.terminal == nil) || model.stopping)
             .help(Text("收到会话 ID 后，可在两轮对话之间切换到终端"))
             Menu {
-                ForEach(NativeAgent.allCases.filter { $0 != provider }, id: \.self) { target in
+                ForEach(AgentPreferences.offered.filter { $0 != provider }, id: \.self) { target in
                     Button(String(format: String(localized: "交接给 %@"), target.name)) { handOff(to: target) }
                         .disabled(target.executable == nil)
                 }
@@ -388,8 +390,10 @@ private struct AgentConversation: View {
                     .font(.caption).foregroundStyle(PelorusTheme.subtle)
             }
             if !model.installed {
-                Text("未找到命令行工具。请先安装并登录，再重新打开此标签。")
-                    .foregroundStyle(PelorusTheme.amber)
+                HStack {
+                    Text("未找到命令行工具。请先安装并登录，再重新打开此标签。").foregroundStyle(PelorusTheme.amber)
+                    Link("安装说明", destination: model.session.provider.website)
+                }
             }
             if !model.queue.isEmpty { AgentQueueList(model: model) }
             if model.session.planning == true { PlanStrip(model: model) }
@@ -588,8 +592,14 @@ private struct AgentEntryView: View, Equatable {
             let pictures = AgentPictures.find(entry)
             if !pictures.isEmpty { AgentPictures(paths: pictures) }
         case .failure:
-            Label { Text(verbatim: entry.text).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle") }
-                .foregroundStyle(PelorusTheme.amber)
+            // The background helper may speak another language than the app.
+            let agent = NativeAgent.allCases.first { $0.name == name && $0.signInCommand.map(entry.text.contains) == true }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Label {
+                    if agent != nil { Text("\(name) 还没有登录。登录后重新发送。") } else { Text(verbatim: entry.text).textSelection(.enabled) }
+                } icon: { Image(systemName: "exclamationmark.triangle") }.foregroundStyle(PelorusTheme.amber)
+                if let agent { Button("登录…") { WorkbenchState.shared.signIn(agent) }.controlSize(.small) }
+            }
         case .interrupted where AgentRelay.relayed(entry) != nil:
             if let (agent, id) = AgentRelay.relayed(entry) {
                 HStack(spacing: 8) {

@@ -117,7 +117,7 @@ struct FleetPlannerView: View {
                             updated.provider = provider
                             save(updated)
                         })) {
-                            ForEach(NativeAgent.allCases, id: \.self) { agent in
+                            ForEach(AgentPreferences.offered, id: \.self) { agent in
                                 Text(verbatim: agent.name).tag(agent).disabled(!installed.contains(agent))
                             }
                         }.fixedSize()

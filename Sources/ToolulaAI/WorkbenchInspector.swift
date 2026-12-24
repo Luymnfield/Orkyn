@@ -272,7 +272,7 @@ struct WorkbenchInspector: View {
                         .font(.caption.weight(.medium))
                         .lineLimit(1)
                     Spacer()
-                    Text(verbatim: "⇧⌘M")
+                    ShortcutText(.usage)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.tertiary)
                 }

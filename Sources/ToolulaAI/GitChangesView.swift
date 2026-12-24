@@ -221,7 +221,7 @@ struct GitChangesView: View {
     /// Opens a chat here with a request that the user reads and sends.
     private func agentMenu(_ title: LocalizedStringKey, prompt: String) -> some View {
         Menu {
-            ForEach(NativeAgent.allCases, id: \.self) { provider in
+            ForEach(AgentPreferences.offered, id: \.self) { provider in
                 Button { workbench.openAgent(provider, draft: prompt) } label: { Text(verbatim: provider.name) }
                     .disabled(provider.executable == nil)
             }

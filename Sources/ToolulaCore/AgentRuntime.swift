@@ -375,7 +375,7 @@ public struct AgentRuntime: Sendable {
             let chosen = profiles.choose()
             guard chosen == session.geminiProfile ?? "default" || session.remoteID == nil else { return nil }
             launch.geminiHome = try profiles.home(for: chosen)?.path
-        case .antigravity, .kimi, .deepseek: break
+        default: break
         }
         return launch
     }

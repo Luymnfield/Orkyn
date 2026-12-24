@@ -93,11 +93,11 @@ struct CommandPalette: View {
             QuickAsk.shared.show()
         })
         c.append(.init(id: "open-file", kind: .action, icon: "doc.text.magnifyingglass",
-                       title: String(localized: "快速打开文件"), subtitle: "⌘P", keywords: "quick open file path") {
+                       title: String(localized: "快速打开文件"), subtitle: ShortcutStore.shared.keys(.openFile), keywords: "quick open file path") {
             WorkbenchState.shared.requestFileSearch(.name)
         })
         c.append(.init(id: "search-files", kind: .action, icon: "magnifyingglass",
-                       title: String(localized: "搜索文件内容"), subtitle: "⌥⌘F", keywords: "find in files search") {
+                       title: String(localized: "搜索文件内容"), subtitle: ShortcutStore.shared.keys(.searchText), keywords: "find in files search") {
             WorkbenchState.shared.requestFileSearch(.content)
         })
         for command in WorkspaceCommand.allCases {

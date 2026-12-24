@@ -62,7 +62,7 @@ struct GitHubReader: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Menu {
-                    ForEach(NativeAgent.allCases, id: \.self) { provider in
+                    ForEach(AgentPreferences.offered, id: \.self) { provider in
                         Button {
                             do {
                                 let prompt = try detail.prompt(repair: false, base: head)
@@ -73,7 +73,7 @@ struct GitHubReader: View {
                 } label: { Label("审查草稿", systemImage: "text.bubble") }.fixedSize()
                 if item.section == .actions || detail.checks.contains(where: { $0.result == "failure" }) {
                     Menu {
-                        ForEach(NativeAgent.allCases, id: \.self) { provider in
+                        ForEach(AgentPreferences.offered, id: \.self) { provider in
                             Button { repairHere(provider, head: head) } label: { Text(verbatim: provider.name) }
                                 .disabled(provider.executable == nil)
                         }
@@ -256,7 +256,7 @@ struct GitHubComposer: View {
             }
             if case .repair = context.kind {
                 Picker("编程助手", selection: $provider) {
-                    ForEach(NativeAgent.allCases, id: \.self) { cli in
+                    ForEach(AgentPreferences.offered, id: \.self) { cli in
                         Text(verbatim: cli.name).tag(cli).disabled(cli.executable == nil)
                     }
                 }

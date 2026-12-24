@@ -145,7 +145,7 @@ final class AgentControllerTests: XCTestCase {
                 XCTAssertEqual(request["method"] as? String, provider == .codex ? "thread/resume" : "session/load")
             }
             let expected = provider.takesOptions
-                ? ["acp", provider.terminalArguments(resuming: id).joined(separator: " "), "acp"]
+                ? [provider.arguments(resuming: nil).joined(separator: " "), provider.terminalArguments(resuming: id).joined(separator: " "), provider.arguments(resuming: nil).joined(separator: " ")]
                 : provider == .gemini
                 ? ["--approval-mode=default --acp", "--resume \(sid)", "--approval-mode=default --acp"]
                 : provider == .codex

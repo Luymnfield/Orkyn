@@ -98,7 +98,7 @@ Git worktrees include tracked and non-ignored untracked files. The Files menu ca
 
 ## Agents and local tools
 
-Conversations run Claude Code, Codex, Gemini CLI, Antigravity (`agy`), Kimi Code (`kimi`) or DeepSeek Harness (`dsh`). Install and sign in to the CLI first; its own subscription or balance applies. **Settings > General** sets how many run at once (1 to 12, default 6). Bots have a separate allowance of the same size, and a workspace runs one task at a time.
+Conversations run Claude Code, Codex, Gemini CLI, Antigravity (`agy`), Kimi Code (`kimi`), DeepSeek Harness (`dsh`), OpenCode (`opencode`), GitHub Copilot (`copilot`) or Grok (`grok`). Menus list the ones that are installed; **Settings > Agents** links to the install pages of the others. OpenCode, which runs commands without asking by default, asks first in Orkyn. Install and sign in to the CLI first; its own subscription or balance applies. **Settings > General** sets how many run at once (1 to 12, default 6). Bots have a separate allowance of the same size, and a workspace runs one task at a time.
 
 While Orkyn is open, these agents can use its tools: pictures, video, music, photo editing, browsers and computer control. Switch this off under **Settings > Computer control**. Orkyn asks once per conversation before an agent sees the screen or controls an app, and every time before it runs AppleScript or a shortcut. Press **Esc** to stop. Password managers, System Settings, macOS permission dialogs and Orkyn itself cannot be controlled. macOS must grant Orkyn Accessibility and Screen Recording. Terminal handoffs and background Bots do not get these tools.
 
@@ -504,7 +504,7 @@ Run `swift test --filter 'RemoteWorkspaceTests|RemotePageTests|SimulatorTests'`.
 
 ## Workbench appearance and navigation
 
-First launch offers a choice of adding a project, setting up local models or choosing themes. Reopen the guide with **⌥⌘/**. Open the command palette with **⌘K**, search tasks with **⇧⌘K**, review pending requests with **⌥⌘J**, and find shortcuts in Settings. General settings lists active light, dark and terminal themes and offers a reset for each.
+First launch offers a choice of adding a project, setting up local models or choosing themes. Reopen the guide with **⌥⌘/**. Open the command palette with **⌘K**, search tasks with **⇧⌘K**, review pending requests with **⌥⌘J**, and change the shortcuts under **Settings > Shortcuts**. If the new keys are taken, Orkyn says by what and can move them. General settings lists active light, dark and terminal themes and offers a reset for each.
 
 Run `swift test --filter 'WorkbenchExperienceTests|WorkspaceLayoutTests|StorageLayoutTests'`, `python3 scripts/check_translations.py` and `python3 scripts/check_a11y.py`. For visual checks, set `ORKYN_PREVIEW_DIR` to an existing directory. Set `TOOLULA_TEST_HOME` to a separate empty directory and `ORKYN_TEST_MARKET=offline` to include offline market, account and remote window previews. The following macOS test runs two independent PTYs with repeated mobile requests, then reopens the database. Change the final argument to choose a duration in seconds.
 

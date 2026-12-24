@@ -22,16 +22,8 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         case .approvals: return "tray.full"
         }
     }
-    var key: Character {
-        switch self {
-        case .remote: return "r"
-        case .market: return "p"
-        case .resources: return "g"
-        case .guide: return "/"
-        case .approvals: return "j"
-        }
-    }
-    var shortcut: String { "⌥⌘" + String(key).uppercased() }
+    var keys: MenuAction { MenuAction(rawValue: rawValue)! }
+    @MainActor var shortcut: String { ShortcutStore.shared.keys(keys) }
     var keywords: String {
         switch self {
         case .remote: return "ssh mobile simulator remote android ios 远程 手机 配对 模拟器"

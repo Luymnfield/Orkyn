@@ -71,8 +71,8 @@ struct WorktreeExplorer: View {
             }
             .buttonStyle(.plain)
             VStack(spacing: 2) {
-                searchButton(.name, "快速打开文件", "doc.text.magnifyingglass", "⌘P")
-                searchButton(.content, "搜索文件内容", "magnifyingglass", "⌥⌘F")
+                searchButton(.name, "快速打开文件", "doc.text.magnifyingglass", .openFile)
+                searchButton(.content, "搜索文件内容", "magnifyingglass", .searchText)
             }
             .padding(4).pelorusCard()
             if let issue {
@@ -294,13 +294,13 @@ struct WorktreeExplorer: View {
         return marks
     }
 
-    private func searchButton(_ mode: FileSearchMode, _ title: LocalizedStringKey, _ icon: String, _ key: String) -> some View {
+    private func searchButton(_ mode: FileSearchMode, _ title: LocalizedStringKey, _ icon: String, _ key: MenuAction) -> some View {
         Button { workbench.requestFileSearch(mode) } label: {
             HStack(spacing: 6) {
                 Image(systemName: icon).foregroundStyle(PelorusTheme.subtle).frame(width: 14)
                 Text(title).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
-                Text(verbatim: key).foregroundStyle(PelorusTheme.subtle).font(.caption2)
+                ShortcutText(key).foregroundStyle(PelorusTheme.subtle).font(.caption2)
             }
             .padding(4).contentShape(Rectangle())
         }

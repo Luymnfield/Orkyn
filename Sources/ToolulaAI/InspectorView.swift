@@ -73,7 +73,7 @@ struct InspectorView: View {
                 .buttonStyle(.pelorusPrimary)
                 .tint(Color.toolula)
                 .controlSize(.large)
-                .help("用上面选的风格修选中的照片 (⌘E)")
+                .help("用上面选的风格修选中的照片")
             }
             HStack(spacing: 12) {
                 let apps = EditorApp.allCases.filter(\.installed)

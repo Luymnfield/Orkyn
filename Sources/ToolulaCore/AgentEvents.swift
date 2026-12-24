@@ -2,7 +2,7 @@ import Foundation
 
 /// Only user-visible fields are forwarded. In particular, never persist raw CLI events or reasoning blocks.
 public enum AgentEvent: Sendable, Equatable {
-    case session(UUID)
+    case session(UUID, name: String? = nil)
     case usage(FleetUsage, threadTotal: Bool = false)
     case delta(String)
     case message(String)
@@ -27,7 +27,7 @@ extension NativeAgent {
         switch self {
         case .claude: events = claudeEvents(type, json)
         case .codex: events = codexEvents(type, json)
-        case .gemini, .antigravity, .kimi, .deepseek: events = geminiEvents(type, json)
+        default: events = geminiEvents(type, json)
         }
         if type == (self == .codex ? "turn.completed" : "result"),
            let fields = json[self == .gemini ? "stats" : "usage"] as? AgentJSON,
@@ -187,11 +187,12 @@ public struct AgentTurn {
                 usage = FleetUsage(tokens: value.tokens + (usage?.tokens ?? 0), bytes: 0,
                                    reportedUSD: (total >= previous ? total - previous : total) + (usage?.reportedUSD ?? 0))
             } else { usage = value }
-        case .session(let id):
+        case .session(let id, let name):
             // A branch gets an ID of its own with its first message.
             guard session.remoteID == nil || session.remoteID == id || session.fork != nil else { throw AgentRunError.wrongSession }
             if session.remoteID != id { session.fork = nil }
             session.remoteID = id
+            session.remoteName = name
             receivedID = true
         case .delta(let text):
             if !streaming { session.entries.append(AgentEntry(.assistant)) }
@@ -207,6 +208,8 @@ public struct AgentTurn {
         case let .tool(id, label, detail, success):
             streaming = false
             if let index = tools[id] {
+                // Some agents first name only the tool and then what it does.
+                if !label.isEmpty { session.entries[index].text = String(label.prefix(512)) }
                 if !detail.isEmpty && session.entries[index].detail != detail {
                     let prefix = session.entries[index].detail.isEmpty ? "" : "\n"
                     session.entries[index].detail += prefix + String(detail.prefix(4096))

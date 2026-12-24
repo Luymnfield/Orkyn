@@ -22,11 +22,38 @@ enum AgentPreferences {
     /// The order in every list for a new conversation.
     static var ordered: [NativeAgent] { [standard] + NativeAgent.allCases.filter { $0 != standard } }
 
+    /// Menus ask often, and looking for every CLI reads the disk.
+    @MainActor private static var found: (at: Date, agents: Set<NativeAgent>)?
+    @MainActor private static var installed: Set<NativeAgent> {
+        if let found, Date().timeIntervalSince(found.at) < 5 { return found.agents }
+        let agents = Set(NativeAgent.allCases.filter { $0.executable != nil })
+        found = (Date(), agents)
+        return agents
+    }
+    @MainActor static func recheck() { found = nil }
+    /// What menus list: the installed agents. Without any, all of them, so that the user sees what there is.
+    @MainActor static var offered: [NativeAgent] { installed.isEmpty ? ordered : ordered.filter(installed.contains) }
+    /// Some agents are not installed.
+    @MainActor static var more: Bool { installed.count < NativeAgent.allCases.count }
+
     /// What starts the CLI's own interface without a conversation.
     static func arguments(_ agent: NativeAgent) -> [String] { agent == .deepseek ? ["tui"] : [] }
 }
 
 extension WorkbenchState {
+    /// The CLI signs in by itself, in a terminal the user can see.
+    func signIn(_ provider: NativeAgent, inLeaf leaf: UUID? = nil) {
+        guard let arguments = provider.signIn, let executable = provider.executable, let tree = selectedWorktree else { return }
+        do {
+            let session = try TerminalManager.shared.createSession(worktreeId: tree.id, workDir: tree.path, title: provider.name,
+                                                                   shell: executable, arguments: arguments, extraEnv: AgentProcess.environment)
+            showFleetBoard = false
+            showBotsBoard = false
+            terminals = TerminalManager.shared.list(worktreeId: tree.id)
+            openTab(WorkspaceTab(title: provider.name, kind: .terminal(handle: session.handle)), inLeaf: leaf)
+        } catch { lastError = error.localizedDescription }
+    }
+
     /// Opens a new conversation the way the user prefers for this agent.
     func startAgent(_ provider: NativeAgent, inLeaf leaf: UUID? = nil) {
         guard AgentPreferences.mode(for: provider) == .terminal, let executable = provider.executable, let tree = selectedWorktree,
@@ -124,8 +151,12 @@ struct AgentSettingsPage: View {
                         Spacer()
                         let count = models.list(agent).count
                         if installed[agent] != nil, count > 0 { Text("\(count) 个模型").font(.callout).foregroundStyle(PelorusTheme.subtle) }
-                        StatusBadge(text: installed[agent] == nil ? String(localized: "未安装") : String(localized: "已安装"),
-                                    color: installed[agent] == nil ? PelorusTheme.tertiary : PelorusTheme.live)
+                        if installed[agent] == nil {
+                            Link("安装说明", destination: agent.website).font(.callout)
+                        } else {
+                            if agent.signIn != nil { Button("登录…") { WorkbenchState.shared.signIn(agent) } }
+                            StatusBadge(text: String(localized: "已安装"), color: PelorusTheme.live)
+                        }
                     }
                 }
                 HStack {
@@ -140,6 +171,7 @@ struct AgentSettingsPage: View {
     }
 
     private func check() {
+        AgentPreferences.recheck()
         if let db = CoreBridge.shared.database { awake = (try? db.keepsAwake()) ?? true }
         installed = Dictionary(uniqueKeysWithValues: NativeAgent.allCases.compactMap { agent in agent.executable.map { (agent, $0) } })
         own = Dictionary(uniqueKeysWithValues: NativeAgent.allCases.compactMap { agent in AgentPreferences.own(agent).map { (agent, $0) } })
