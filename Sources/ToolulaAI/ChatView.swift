@@ -675,13 +675,9 @@ struct ConversationView: View {
 
     /// True when the key was used here. Input methods come first.
     private func press(_ event: NSEvent) -> Bool {
-        guard typing, SendKey.isReturn(event), let editor = keys.editor, !editor.hasMarkedText() else { return false }
-        switch SendKey.current.action(event.modifierFlags) {
-        case .send, .steer: if !isRunning { sendNow() }
-        case .newline: editor.insertNewline(nil)
-        case nil: return false
-        }
-        return true
+        guard typing, SendKey.isReturn(event), let editor = keys.editor, !keys.composing(event) else { return false }
+        guard let action = SendKey.current.action(event.modifierFlags) else { return false }
+        return keys.take(event) { if action == .newline { editor.insertNewline(nil) } else if !isRunning { sendNow() } }
     }
 
     func sendNow() {

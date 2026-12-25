@@ -10,6 +10,7 @@ enum SendKey: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
     var symbol: String { self == .enter ? "↩" : self == .shift ? "⇧↩" : "⌘↩" }
+    var title: LocalizedStringKey { self == .enter ? "回车" : self == .shift ? "Shift + 回车" : "Command + 回车" }
     var newline: String { self == .enter ? "⇧↩" : "↩" }
     /// Tells a running agent at once.
     var steer: String { self == .command ? "⇧⌘↩" : "⌘↩" }
@@ -35,8 +36,8 @@ struct SendKeySettings: View {
     var body: some View {
         PreferenceGroup("发送消息", "paperplane") {
             Picker("发送消息", selection: $key) {
-                ForEach(SendKey.allCases) { Text(verbatim: $0.symbol).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 300)
+                ForEach(SendKey.allCases) { Text($0.title).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
             HStack(spacing: 8) {
                 Text("换行"); KeyCaps(value: key.newline)
                 Spacer().frame(width: 12)

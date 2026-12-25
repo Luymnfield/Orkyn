@@ -73,11 +73,9 @@ extension WorkbenchState {
 
 struct AgentSettingsPage: View {
     @EnvironmentObject private var app: AppState
-    @ObservedObject private var models = AgentModels.shared
     @State private var mode = AgentPreferences.mode
     @State private var own: [NativeAgent: AgentPreferences.Mode] = [:]
     @State private var standard = AgentPreferences.standard
-    @State private var installed: [NativeAgent: String] = [:]
     @State private var perAgent = false
     @State private var alerts = AgentAlerts.enabled
     @State private var awake = true
@@ -85,6 +83,7 @@ struct AgentSettingsPage: View {
 
     var body: some View {
         PreferenceList {
+            AgentInstallations()
             PreferenceGroup("打开方式", "macwindow") {
                 Text("在这台 Mac 上新建编程会话时用哪种界面。对话收到第一条回复后，也可以随时在两者之间切换。")
                     .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
@@ -138,42 +137,16 @@ struct AgentSettingsPage: View {
                                  }))
                 if let issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
             }
-            PreferenceGroup("已安装的智能体", "shippingbox") {
-                ForEach(NativeAgent.allCases, id: \.self) { agent in
-                    HStack(spacing: 10) {
-                        ProviderMark(name: agent.name)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: agent.name).font(.body.weight(.medium))
-                            if let path = installed[agent] {
-                                Text(verbatim: path).font(.caption.monospaced()).foregroundStyle(PelorusTheme.subtle).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                            }
-                        }
-                        Spacer()
-                        let count = models.list(agent).count
-                        if installed[agent] != nil, count > 0 { Text("\(count) 个模型").font(.callout).foregroundStyle(PelorusTheme.subtle) }
-                        if installed[agent] == nil {
-                            Link("安装说明", destination: agent.website).font(.callout)
-                        } else {
-                            if agent.signIn != nil { Button("登录…") { WorkbenchState.shared.signIn(agent) } }
-                            StatusBadge(text: String(localized: "已安装"), color: PelorusTheme.live)
-                        }
-                    }
-                }
-                HStack {
-                    Button { check() } label: { Label("重新检查", systemImage: "arrow.clockwise") }
-                    Spacer()
-                    Button("管理账号") { app.settingsPage = .claude }
-                    Button("编排设置") { app.settingsPage = .orchestration }
-                }
+            HStack {
+                Button("管理账号") { app.settingsPage = .claude }
+                Button("编排设置") { app.settingsPage = .orchestration }
             }
         }
         .onAppear(perform: check)
     }
 
     private func check() {
-        AgentPreferences.recheck()
         if let db = CoreBridge.shared.database { awake = (try? db.keepsAwake()) ?? true }
-        installed = Dictionary(uniqueKeysWithValues: NativeAgent.allCases.compactMap { agent in agent.executable.map { (agent, $0) } })
         own = Dictionary(uniqueKeysWithValues: NativeAgent.allCases.compactMap { agent in AgentPreferences.own(agent).map { (agent, $0) } })
     }
 

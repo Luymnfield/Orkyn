@@ -39,6 +39,8 @@ enum UsageSelfTest {
             }
             try? await Task.sleep(for: .milliseconds(150))
         }
+        // Letters go past the input method that happens to be active; Return goes through it.
+        func type(_ text: String) { (window.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)) }
         func choose(_ value: SendKey) { UserDefaults.standard.set(value.rawValue, forKey: SendKey.key) }
         defer { UserDefaults.standard.removeObject(forKey: SendKey.key) }
 
@@ -55,14 +57,19 @@ enum UsageSelfTest {
         for mode in SendKey.allCases {
             choose(mode)
             let before = model.queue.count, other: NSEvent.ModifierFlags = mode == .enter ? .shift : []
-            await key("a")
+            type("a")
             await key("\r", 36, other)
-            await key("b")
+            type("b")
             check("agent \(mode): the other key starts a line", model.draft == "a\nb" && model.queue.count == before, model.draft.debugDescription)
             if mode == .command { OrchestrationSelfTest.shoot(out, "lines") }
             await key("\r", 36, mode == .enter ? [] : mode == .shift ? .shift : .command)
             check("agent \(mode): sends", model.draft.isEmpty && model.queue.count == before + 1 && model.queue.last?.text == "a\nb", "\(model.draft.debugDescription) \(model.queue.count)")
         }
+        choose(.enter)
+        let queued = model.queue.count
+        (window.firstResponder as? NSTextView)?.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        await key("\r", 36)
+        check("Return while composing confirms and does not send", model.queue.count == queued && model.draft == "ni", "\(model.queue.count) \(model.draft.debugDescription)")
         _ = try? db.db.run("DELETE FROM agent_turns WHERE turn_id=?", [.text(turn)])
 
         // The assistant, with a model that does not exist.
@@ -82,9 +89,9 @@ enum UsageSelfTest {
             guard let editor = find(window.contentView) else { check("assistant field", false); continue }
             window.makeFirstResponder(editor)
             try? await Task.sleep(for: .milliseconds(300))
-            await key("a")
+            type("a")
             await key("\r", 36, mode == .enter ? .shift : [])
-            await key("b")
+            type("b")
             check("assistant \(mode): the other key starts a line", editor.string == "a\nb" && texts().isEmpty, editor.string.debugDescription)
             await key("\r", 36, mode == .enter ? [] : mode == .shift ? .shift : .command)
             check("assistant \(mode): sends once", await wait(3) { texts() == ["a\nb"] }, "\(texts())")

@@ -74,6 +74,7 @@ struct StatusBar: View {
 
             Spacer(minLength: Space.s)
 
+            AgentUpdateNotice()
             if running > 0 {
                 Label { Text("\(String(running)) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
                     .foregroundStyle(PelorusTheme.subtle)

@@ -44,7 +44,6 @@ struct AgentComposerField: View {
             TextField(model.session.busy ? "继续写，会在这一轮结束后发送…" : "描述你想完成的任务…", text: $model.draft, axis: .vertical)
                 .lineLimit(2...8).textFieldStyle(.plain).font(.system(size: 15)).focused(focused)
                 .disabled(!model.installed)
-                .onSubmit { if SendKey.current == .enter { model.send() } }
                 .background { ComposerKeyView(keys: keys) }
         }
         .onAppear { keys.press = press }
@@ -146,7 +145,7 @@ struct AgentComposerField: View {
 
     /// True when the key was used here.
     private func press(_ event: NSEvent) -> Bool {
-        guard focused.wrappedValue, let editor = keys.editor, !editor.hasMarkedText() else { return false }
+        guard focused.wrappedValue, let editor = keys.editor, !keys.composing(event) else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if modifiers == .command, event.charactersIgnoringModifiers == "v" { return model.paste(.general, root: worktree.path) }
         if modifiers == .shift, event.keyCode == 48, model.session.provider == .claude, !model.session.busy {
@@ -156,19 +155,21 @@ struct AgentComposerField: View {
         // A command that is typed out is sent, not chosen again.
         let typed = if let query, query.command, choices.indices.contains(index), case .command(let command) = choices[index] { command.name == query.text } else { false }
         if SendKey.isReturn(event), !modifiers.isEmpty || query == nil || choices.isEmpty || typed {
-            switch SendKey.current.action(modifiers) {
-            case .send: model.send()
-            case .steer: if model.canSteer { model.enqueue(now: true) } else { model.send() }
-            case .newline: editor.insertNewlineIgnoringFieldEditor(nil)
-            case nil: return false
+            guard let action = SendKey.current.action(modifiers) else { return false }
+            return keys.take(event) {
+                switch action {
+                case .send: model.send()
+                case .steer: if model.canSteer { model.enqueue(now: true) } else { model.send() }
+                case .newline: editor.insertNewlineIgnoringFieldEditor(nil)
+                }
             }
-            return true
         }
         guard modifiers.isEmpty, query != nil, !choices.isEmpty else { return false }
         switch event.keyCode {
         case 125: index = (index + 1) % choices.count
         case 126: index = (index + choices.count - 1) % choices.count
-        case 36, 48, 76: return choose()
+        case 48: return choose()
+        case 36, 76: return keys.take(event) { _ = choose() }
         case 53:
             closed = token()?.range.location
             self.query = nil
@@ -186,6 +187,22 @@ final class ComposerKeys: ObservableObject {
     var press: (NSEvent) -> Bool = { _ in false }
     var editor: NSTextView? { view?.window?.firstResponder as? NSTextView }
 
+    /// True while a word is being composed. Return then confirms it and does nothing else.
+    func composing(_ event: NSEvent) -> Bool {
+        guard let editor, editor.hasMarkedText() else { return false }
+        if SendKey.isReturn(event) { editor.whenReturnIsFree { editor.unmarkText() } }
+        return true
+    }
+
+    /// Runs the action for Return, but only once the input method has left the key alone: it may be choosing or confirming a word,
+    /// and not every input method says so with marked text. No input method uses ⌘, so those keys act at once.
+    func take(_ event: NSEvent, _ action: @escaping () -> Void) -> Bool {
+        guard let editor else { return false }
+        if event.modifierFlags.contains(.command) { action(); return true }
+        editor.whenReturnIsFree(action)
+        return false
+    }
+
     /// Puts a slash in front, with the caret behind it. What is already written becomes its argument.
     func beginCommand() {
         guard let editor, !editor.hasMarkedText(), !editor.string.hasPrefix("/") else { return }
@@ -201,6 +218,31 @@ final class ComposerKeys: ObservableObject {
     }
 }
 
+extension NSTextView {
+    @MainActor private static var waiting: (editor: ObjectIdentifier, action: () -> Void)?
+    /// The text system sends a command for Return only when the input method did not use the key.
+    @MainActor private static let listens: Void = {
+        guard let old = class_getInstanceMethod(NSTextView.self, #selector(NSTextView.doCommand(by:))),
+              let new = class_getInstanceMethod(NSTextView.self, #selector(NSTextView.composerCommand(by:))) else { return }
+        method_exchangeImplementations(old, new)
+    }()
+
+    @MainActor fileprivate func whenReturnIsFree(_ action: @escaping () -> Void) {
+        _ = Self.listens
+        Self.waiting = (ObjectIdentifier(self), action)
+    }
+    @MainActor fileprivate static func forgetReturn() { waiting = nil }
+
+    @objc private func composerCommand(by selector: Selector) {
+        let names = [#selector(insertNewline(_:)), #selector(insertLineBreak(_:)), #selector(insertNewlineIgnoringFieldEditor(_:))]
+        if let waiting = Self.waiting, waiting.editor == ObjectIdentifier(self), names.contains(selector) {
+            Self.waiting = nil
+            return waiting.action()
+        }
+        composerCommand(by: selector) // The original: the two are exchanged.
+    }
+}
+
 struct ComposerKeyView: NSViewRepresentable {
     let keys: ComposerKeys
 
@@ -212,6 +254,7 @@ struct ComposerKeyView: NSViewRepresentable {
             super.viewDidMoveToWindow()
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                NSTextView.forgetReturn()
                 guard let self, event.window === self.window, self.keys?.press(event) == true else { return event }
                 return nil
             }
