@@ -91,17 +91,22 @@ enum ConversationSelfTest {
             workbench.showBotsBoard = true
             try? await Task.sleep(for: .seconds(2))
             OrchestrationSelfTest.shoot(out, "engineer")
-            let host = NSHostingView(rootView: PositionEditor(position: position, projects: workbench.projects, open: workbench.selectedWorktree).background(PelorusTheme.canvas))
-            let window = NSWindow(contentRect: CGRect(x: -5200, y: -5200, width: 640, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.contentView = host
-            window.orderFrontRegardless()
-            try? await Task.sleep(for: .seconds(1.5))
-            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                host.cacheDisplay(in: host.bounds, to: rep)
-                try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("editor.png"))
+            var writer = Position.marketing(workbench)
+            writer.autonomous = true
+            for (item, name, height, advanced) in [(position, "editor", 1750.0, true), (writer, "editor-own", 1500.0, false), (Position.marketing(workbench), "editor-first", 720.0, false), (Position(name: "", mission: ""), "wish", 470.0, false)] {
+                let size = CGSize(width: name == "wish" ? 560 : 640, height: height)
+                let host = NSHostingView(rootView: PositionEditor(position: item, projects: workbench.projects, open: workbench.selectedWorktree, height: height, advanced: advanced))
+                let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5200, y: -5200), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                window.orderFrontRegardless()
+                try? await Task.sleep(for: .seconds(1))
+                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("\(name).png"))
+                }
+                window.orderOut(nil)
             }
-            window.orderOut(nil)
         } catch { print("engineer shots:", error.localizedDescription) }
     }
 
