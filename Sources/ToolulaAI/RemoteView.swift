@@ -5,7 +5,12 @@ struct RemoteView: View {
     @ObservedObject var workbench = WorkbenchState.shared
     @State private var page: Int
 
-    init(initialPage: Int = 1) { _page = State(initialValue: initialPage) }
+    private let simulators: Simulators
+
+    init(initialPage: Int = 1, simulators: Simulators = .shared) {
+        _page = State(initialValue: initialPage)
+        self.simulators = simulators
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -23,7 +28,7 @@ struct RemoteView: View {
             Group {
                 switch page {
                 case 0: ServerPage(workbench: workbench)
-                case 2: SimulatorPanel()
+                case 2: SimulatorPanel(workbench: workbench, model: simulators)
                 default: PhonePage(workbench: workbench)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

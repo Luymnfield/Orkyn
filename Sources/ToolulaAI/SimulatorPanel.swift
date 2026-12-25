@@ -1,148 +1,271 @@
 import SwiftUI
+import ToolulaCore
+import UniformTypeIdentifiers
 
-struct SimulatorDevice: Identifiable, Hashable, Sendable {
-    enum Platform: String { case ios, android, avd }
-    let platform: Platform
-    let serial, name: String
-    let running: Bool
-    var id: String { platform.rawValue + ":" + serial }
+/// Simulated phones: what runs, with its picture, and what can be started.
+struct SimulatorPanel: FormPage {
+    @ObservedObject var workbench: WorkbenchState
+    @ObservedObject var model = Simulators.shared
+    @State private var all = false
 
-    static func ios(_ data: Data) throws -> [Self] {
-        struct List: Decodable {
-            struct Device: Decodable { let udid, name, state: String }
-            let devices: [String: [Device]]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let notice = model.notice { note(notice) }
+                if model.loaded {
+                    ForEach(model.awake) { AwakeDevice(model: model, workbench: workbench, device: $0) }
+                    if !model.asleep.isEmpty { asleep }
+                    if model.tools.xcode == nil { needsXcode } else if !model.hasIOS { needsIOS }
+                    if !model.hasAndroid { android }
+                } else {
+                    ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.top, 80).accessibilityLabel(Text("正在查找模拟器"))
+                }
+            }.padding(.bottom, 20)
         }
-        let list = try JSONDecoder().decode(List.self, from: data)
-        return list.devices.filter { $0.key.contains(".iOS-") }.flatMap { runtime, devices in
-            devices.compactMap { dev -> Self? in
-                guard UUID(uuidString: dev.udid) != nil else { return nil }
-                let version = runtime.components(separatedBy: ".iOS-").last ?? ""
-                return Self(platform: .ios, serial: dev.udid, name: dev.name + " · iOS " + version.replacingOccurrences(of: "-", with: "."),
-                            running: dev.state == "Booted")
+        .task { await model.watch() }
+    }
+
+    private func note(_ notice: Simulators.Notice) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            Image(systemName: notice.problem ? "exclamationmark.triangle" : "checkmark.circle").accessibilityHidden(true)
+                .foregroundStyle(notice.problem ? PelorusTheme.danger : PelorusTheme.live)
+            Text(verbatim: notice.text).lineLimit(4).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            Button { model.notice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(PelorusTheme.tertiary).accessibilityLabel(Text("关闭"))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: Radius.card))
+    }
+
+    // MARK: Devices that are off
+
+    private var asleep: some View {
+        let shown = all ? model.asleep : Array(model.asleep.prefix(5)), first = model.awake.isEmpty ? shown.first?.id : nil
+        return SettingsPanel {
+            title(model.awake.isEmpty ? "启动一台模拟器" : "再启动一台", "iphone")
+            VStack(spacing: 0) {
+                ForEach(shown) { device in
+                    if device.id != shown.first?.id { FineRule() }
+                    HStack(spacing: 12) {
+                        DeviceIcon(device: device)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: device.name).fontWeight(.medium).lineLimit(1)
+                            HStack(spacing: 0) {
+                                Text(verbatim: device.system)
+                                if !device.lastUsed.isEmpty, device.id == first { Text(verbatim: " · ") + Text("上次用的") }
+                            }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        }
+                        Spacer(minLength: 12)
+                        if model.isStarting(device) {
+                            ProgressView().controlSize(.small)
+                            Text("正在启动…").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        } else if device.id == first {
+                            Button("启动") { Task { await model.start(device) } }.buttonStyle(.pelorusPrimary)
+                        } else {
+                            Button("启动") { Task { await model.start(device) } }.buttonStyle(.studioSoft)
+                        }
+                    }.padding(.vertical, 10).accessibilityElement(children: .contain)
+                }
             }
-        }.sorted { $0.name < $1.name }
-    }
-
-    static func android(_ output: String) -> [Self] {
-        output.split(whereSeparator: \.isNewline).compactMap { line in
-            let fields = line.split(whereSeparator: \.isWhitespace)
-            guard fields.count >= 2, fields[0].wholeMatch(of: #/emulator-[0-9]+/#) != nil,
-                  fields[1] == "device" else { return nil }
-            return Self(platform: .android, serial: String(fields[0]), name: "Android · " + fields[0], running: true)
-        }
-    }
-
-    static let sdk = ProcessInfo.processInfo.environment["ANDROID_HOME"]
-        ?? ProcessInfo.processInfo.environment["ANDROID_SDK_ROOT"]
-        ?? NSHomeDirectory() + "/Library/Android/sdk"
-    static let adb = sdk + "/platform-tools/adb"
-    static let emulator = sdk + "/emulator/emulator"
-
-    static func run(_ exe: String, _ args: [String], launch: Bool = false) throws -> Data {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: exe)
-        process.arguments = args
-        let pipe = Pipe()
-        process.standardOutput = launch ? FileHandle.nullDevice : pipe
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        if launch { return Data() }
-        let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: timeout)
-        defer { timeout.cancel() }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw CocoaError(.executableRuntimeMismatch) }
-        return data
-    }
-
-    static func discover() -> [Self] {
-        var devices = (try? ios(run("/usr/bin/xcrun", ["simctl", "list", "devices", "available", "-j"]))) ?? []
-        if let data = try? run(adb, ["devices"]) { devices += android(String(decoding: data, as: UTF8.self)) }
-        if let data = try? run(emulator, ["-list-avds"]) {
-            for avd in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
-                where avd.wholeMatch(of: #/[a-zA-Z0-9_][a-zA-Z0-9_.-]*/#) != nil {
-                devices.append(Self(platform: .avd, serial: String(avd), name: "AVD · " + avd, running: false))
+            if !model.starting.isEmpty { hint("第一次启动可能要一两分钟。") }
+            if model.asleep.count > 5 {
+                Button(all ? "收起" : "显示全部") { withAnimation(.easeOut(duration: 0.15)) { all.toggle() } }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
             }
         }
-        return devices
     }
 
-    enum Action { case start, stop, capture }
+    // MARK: What is missing
 
-    func perform(_ action: Action) throws -> Data {
-        switch (platform, action) {
-        case (.ios, .start):
-            _ = try Self.run("/usr/bin/xcrun", ["simctl", "boot", serial])
-            return try Self.run("/usr/bin/open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", serial])
-        case (.ios, .stop): return try Self.run("/usr/bin/xcrun", ["simctl", "shutdown", serial])
-        case (.ios, .capture): return try Self.run("/usr/bin/xcrun", ["simctl", "io", serial, "screenshot", "-"])
-        case (.avd, .start): return try Self.run(Self.emulator, ["-avd", serial], launch: true)
-        case (.android, .stop): return try Self.run(Self.adb, ["-s", serial, "emu", "kill"])
-        case (.android, .capture): return try Self.run(Self.adb, ["-s", serial, "exec-out", "screencap", "-p"])
-        default: throw CocoaError(.featureUnsupported)
+    private var needsXcode: some View {
+        SettingsPanel {
+            title("iPhone 模拟器需要 Xcode", "hammer")
+            hint("Xcode 是 Apple 的免费开发工具。装好并打开一次之后，这里会自动显示你的模拟器。")
+            Link("在 App Store 里打开 Xcode", destination: URL(string: "macappstore://apps.apple.com/app/id497799835")!).buttonStyle(.pelorusPrimary)
         }
+    }
+
+    private var needsIOS: some View {
+        SettingsPanel {
+            title("还差一步：下载 iOS 模拟器", "arrow.down.circle")
+            switch model.download {
+            case .none:
+                hint("Xcode 已经装好，但还没有 iOS 系统。它由 Apple 提供，大约需要 10 GB 空间。")
+                Button("下载 iOS 模拟器") { model.downloadIOS() }.buttonStyle(.pelorusPrimary)
+            case .running(let level):
+                HStack(spacing: 14) {
+                    ZStack {
+                        Circle().fill(PelorusTheme.surfaceMuted)
+                        Water(level: level ?? 0.05, wave: 22, height: 2).fill(PelorusTheme.accent.opacity(0.75)).clipShape(Circle())
+                        Circle().strokeBorder(PelorusTheme.border)
+                    }.frame(width: 44, height: 44).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        if let level { Text("正在下载 \("\(Int(level * 100))%")").fontWeight(.medium).monospacedDigit() } else { Text("正在准备下载…").fontWeight(.medium) }
+                        hint("可以关掉这个窗口，下载会继续。请先不要退出 Orkyn。")
+                    }
+                    Spacer(minLength: 8)
+                    Button("取消") { model.cancelDownload() }.buttonStyle(.studioSoft)
+                }
+            case .failed(let reason):
+                Text("下载没有完成。").foregroundStyle(PelorusTheme.danger)
+                if !reason.isEmpty { Text(verbatim: reason).font(.callout).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled).lineLimit(4) }
+                Button("再试一次") { model.downloadIOS() }.buttonStyle(.pelorusPrimary)
+            }
+        }
+    }
+
+    private var android: some View {
+        HStack(spacing: 12) {
+            hint("也想用 Android？在 Android Studio 里创建一台设备，它会自动出现在这里。")
+            Spacer(minLength: 8)
+            Link("获取 Android Studio", destination: URL(string: "https://developer.android.com/studio")!).buttonStyle(.studioSoft).fixedSize()
+        }.padding(.horizontal, 18)
     }
 }
 
-struct SimulatorPanel: View {
-    @State private var devices: [SimulatorDevice] = []
-    @State private var image: NSImage?
-    @State private var busy = false
-    @State private var failed = false
-    @State private var stopping: SimulatorDevice?
+private struct DeviceIcon: View {
+    let device: SimulatorDevice
+    var body: some View {
+        Image(systemName: device.tablet ? "ipad" : device.platform == .ios ? "iphone" : "smartphone").font(.system(size: 16)).foregroundStyle(PelorusTheme.subtle)
+            .frame(width: 34, height: 34).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
+    }
+}
+
+/// A running device: its screen, and what to do with it.
+private struct AwakeDevice: View {
+    @ObservedObject var model: Simulators
+    @ObservedObject var workbench: WorkbenchState
+    @EnvironmentObject var app: AppState
+    let device: SimulatorDevice
+    @State private var address = ""
+    @State private var dropping = false
+    @State private var stopping = false
+
+    private var busy: Bool { model.busy[device.id] != nil }
 
     var body: some View {
-        VStack {
-            HStack {
-                Text("iOS Simulator  /  Android Emulator").font(.headline)
-                Spacer()
-                if busy { ProgressView().controlSize(.small) }
-                Button("刷新") { Task { await refresh() } }
-            }
-            if failed { Text("操作失败，请检查模拟器状态和开发工具。").foregroundStyle(PelorusTheme.danger) }
-            if devices.isEmpty && !busy {
-                ContentUnavailableView("没有可用模拟器", systemImage: "iphone",
-                    description: Text("在 Xcode 中安装 iOS 运行时，或在 Android Studio 创建设备并安装 platform-tools。"))
-            } else {
-                List(devices) { device in
-                    HStack {
-                        Text(device.name)
-                        Spacer()
-                        if device.running {
-                            Button("截屏") { perform(.capture, device) }
-                            Button("关机") { stopping = device }
-                        } else {
-                            Button("启动") { perform(.start, device) }
-                        }
-                    }.buttonStyle(.studioSoft)
+        HStack(alignment: .top, spacing: 20) {
+            screen
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: device.name).font(TypeScale.section).lineLimit(2)
+                        HStack(spacing: 6) {
+                            StatusDot(color: PelorusTheme.live, size: 7)
+                            if let what = model.busy[device.id] { Text(what) } else { Text(verbatim: device.system + " · ") + Text("正在运行") }
+                        }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    }
+                    Spacer(minLength: 8)
+                    Menu {
+                        Button("复制截图") { Task { await copy() } }
+                        Button("切换浅色和深色") { Task { await model.switchAppearance(device) } }
+                        Divider()
+                        Button("关机…") { stopping = true }
+                    } label: { Image(systemName: "ellipsis.circle").foregroundStyle(PelorusTheme.subtle) }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("更多操作"))
                 }
-                if let image { Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 245) }
-            }
-        }.disabled(busy).task { await refresh() }
-        .alert("关闭模拟器？", isPresented: Binding(get: { stopping != nil }, set: { if !$0 { stopping = nil } }),
-               presenting: stopping) { device in
-            Button("取消", role: .cancel) {}
-            Button("关机", role: .destructive) { perform(.stop, device) }
-        } message: { Text($0.name) }
-    }
-
-    private func refresh() async {
-        busy = true
-        devices = await Task.detached { SimulatorDevice.discover() }.value
-        busy = false
-    }
-
-    private func perform(_ action: SimulatorDevice.Action, _ device: SimulatorDevice) {
-        busy = true
-        image = nil
-        failed = false
-        Task {
-            do {
-                let data = try await Task.detached { try device.perform(action) }.value
-                if action == .capture { image = NSImage(data: data); failed = image == nil }
-            } catch { failed = true }
-            await refresh()
+                HStack(spacing: 8) {
+                    Button { Task { await showAgent() } } label: { Label("给 AI 看", systemImage: "sparkles") }.buttonStyle(.pelorusPrimary)
+                        .disabled(workbench.selectedWorktree == nil)
+                        .help(Text(workbench.selectedWorktree == nil ? "请先选择工作区" : "把现在的画面放进对话，你再写要改什么"))
+                    Button("存截图") { Task { await save() } }.buttonStyle(.studioSoft)
+                    if device.platform == .ios { Button("打开窗口") { Task { await model.show(device) } }.buttonStyle(.studioSoft) }
+                }.lineLimit(1).fixedSize()
+                HStack(spacing: 8) {
+                    TextField("打开网址", text: $address, prompt: Text("打开网址，例如 localhost:3000")).studioField().onSubmit(visit)
+                    Button("打开", action: visit).buttonStyle(.studioSoft).disabled(address.isEmpty)
+                }
+                Button(action: choose) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "square.and.arrow.down").foregroundStyle(PelorusTheme.accentText).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("安装 App")
+                            Text(device.platform == .ios ? "把 .app 拖到这里，或点击选择" : "把 .apk 拖到这里，或点击选择").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(12).frame(maxWidth: .infinity).contentShape(Rectangle())
+                    .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(dropping ? PelorusTheme.accent : PelorusTheme.borderStrong, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+                }.buttonStyle(.plain)
+            }.disabled(busy)
         }
+        .padding(18).pelorusCard()
+        .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
+            guard let provider = providers.first, !busy else { return false }
+            Task {
+                if let data = await provider.data(.fileURL), let file = URL(dataRepresentation: data, relativeTo: nil) { await model.install(file, on: device) }
+            }
+            return true
+        }
+        .alert("关闭 \(device.name)？", isPresented: $stopping) {
+            Button("取消", role: .cancel) {}
+            Button("关机") { Task { await model.stop(device) } }
+        } message: { Text("里面的 App 和数据会保留。") }
+    }
+
+    private var size: CGSize {
+        let ratio = model.pictures[device.id].map { CGFloat($0.width) / CGFloat($0.height) } ?? (device.tablet ? 0.75 : 0.46)
+        return ratio > 210 / 320 ? CGSize(width: 210, height: 210 / ratio) : CGSize(width: 320 * ratio, height: 320)
+    }
+
+    private var screen: some View {
+        Button { Task { await model.show(device) } } label: {
+            Group {
+                if let picture = model.pictures[device.id] {
+                    Image(decorative: picture, scale: 1).resizable().scaledToFit()
+                } else {
+                    PelorusTheme.surfaceMuted.aspectRatio(device.tablet ? 0.75 : 0.46, contentMode: .fit).overlay { ProgressView().controlSize(.small) }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(PelorusTheme.borderStrong))
+            .frame(width: size.width, height: size.height)
+        }
+        .buttonStyle(.plain).disabled(device.platform != .ios || busy)
+        .help(Text(device.platform == .ios ? "点击打开模拟器窗口" : "当前画面")).accessibilityLabel(Text("当前画面"))
+    }
+
+    private func visit() { Task { await model.visit(address, on: device) } }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = device.platform == .ios ? [.applicationBundle] : [UTType(filenameExtension: "apk")].compactMap { $0 }
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        Task { await model.install(file, on: device) }
+    }
+
+    private func copy() async {
+        guard let data = await model.picture(device) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setData(data, forType: .png)
+        model.notice = .init(text: String(localized: "已复制"))
+    }
+
+    private func save() async {
+        guard let data = await model.picture(device) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = device.name + ".png"
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        do { try data.write(to: file); model.notice = .init(text: String(localized: "已保存")) } catch { model.notice = .init(text: error.localizedDescription, problem: true) }
+    }
+
+    private func showAgent() async {
+        guard let data = await model.picture(device), workbench.showAgent(data, name: device.name + ".png") else { return }
+        app.section = .workspace
+        WindowOpener.showMain()
+    }
+}
+
+extension WorkbenchState {
+    /// Puts a picture into the conversation in front, or into a new one. Nothing is sent.
+    func showAgent(_ picture: Data, name: String) -> Bool {
+        func front() -> UUID? {
+            let leaf = focusedLeaf
+            if case .agent(let id)? = leaf.tabs.first(where: { $0.id == leaf.activeTabId })?.kind { return id }
+            return nil
+        }
+        if front() == nil { openAgent(AgentPreferences.offered.first ?? .claude) }
+        guard let tree = selectedWorktree, let id = front(), let agent = try? AgentWorkspace.shared.controller(id: id, worktree: tree) else { return false }
+        showFleetBoard = false
+        showBotsBoard = false
+        agent.add(picture, name: name)
+        return true
     }
 }

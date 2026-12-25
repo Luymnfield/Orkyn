@@ -10363,10 +10363,6 @@
   "Shut down",
   "Ausschalten"
  ],
- "关闭模拟器？": [
-  "Shut down the simulator?",
-  "Simulator ausschalten?"
- ],
  "刷新目录": [
   "Refresh catalog",
   "Katalog aktualisieren"
@@ -10382,10 +10378,6 @@
  "可安装": [
   "Available",
   "Verfügbar"
- ],
- "在 Xcode 中安装 iOS 运行时，或在 Android Studio 创建设备并安装 platform-tools。": [
-  "Install an iOS runtime in Xcode or create a device in Android Studio and install platform-tools.",
-  "Installiere eine iOS-Laufzeit in Xcode oder erstelle ein Gerät in Android Studio und installiere platform-tools."
  ],
  "已安装 %@": [
   "Installed %@",
@@ -10431,10 +10423,6 @@
   "Revoke",
   "Widerrufen"
  ],
- "操作失败，请检查模拟器状态和开发工具。": [
-  "Action failed. Check the simulator and developer tools.",
-  "Aktion fehlgeschlagen. Prüfe Simulator und Entwicklerwerkzeuge."
- ],
  "数据主题": [
   "Data theme",
   "Datendesign"
@@ -10459,6 +10447,190 @@
   "Simulators",
   "Simulatoren"
  ],
+ "程序没有回应": [
+  "The program did not respond",
+  "Das Programm hat nicht geantwortet"
+ ],
+ "Android 模拟器自己退出了": [
+  "The Android emulator closed by itself",
+  "Der Android-Emulator hat sich selbst beendet"
+ ],
+ "正在启动…": [
+  "Starting…",
+  "Startet …"
+ ],
+ "正在关机…": [
+  "Shutting down…",
+  "Wird ausgeschaltet …"
+ ],
+ "正在打开…": [
+  "Opening…",
+  "Wird geöffnet …"
+ ],
+ "正在切换…": [
+  "Switching…",
+  "Wird umgeschaltet …"
+ ],
+ "正在截图…": [
+  "Taking a screenshot…",
+  "Bildschirmfoto wird erstellt …"
+ ],
+ "这不像是一个网址。": [
+  "This does not look like a web address.",
+  "Das sieht nicht wie eine Webadresse aus."
+ ],
+ "iPhone 模拟器需要 .app 文件，由 Xcode 为模拟器编译。": [
+  "The iPhone simulator needs an .app file that Xcode built for simulators.",
+  "Der iPhone-Simulator braucht eine .app-Datei, die Xcode für Simulatoren erstellt hat."
+ ],
+ "Android 模拟器需要 .apk 文件。": [
+  "The Android emulator needs an .apk file.",
+  "Der Android-Emulator braucht eine .apk-Datei."
+ ],
+ "%@ 已装好": [
+  "%@ is installed",
+  "%@ ist installiert"
+ ],
+ "正在查找模拟器": [
+  "Looking for simulators",
+  "Simulatoren werden gesucht"
+ ],
+ "启动一台模拟器": [
+  "Start a Simulator",
+  "Simulator starten"
+ ],
+ "再启动一台": [
+  "Start Another",
+  "Weiteren starten"
+ ],
+ "上次用的": [
+  "Last used",
+  "Zuletzt benutzt"
+ ],
+ "第一次启动可能要一两分钟。": [
+  "The first start can take a minute or two.",
+  "Der erste Start kann ein bis zwei Minuten dauern."
+ ],
+ "iPhone 模拟器需要 Xcode": [
+  "The iPhone Simulator Needs Xcode",
+  "Der iPhone-Simulator braucht Xcode"
+ ],
+ "Xcode 是 Apple 的免费开发工具。装好并打开一次之后，这里会自动显示你的模拟器。": [
+  "Xcode is a free developer tool from Apple. Install it and open it once, and your simulators appear here.",
+  "Xcode ist ein kostenloses Entwicklerwerkzeug von Apple. Installiere und öffne es einmal, dann erscheinen deine Simulatoren hier."
+ ],
+ "在 App Store 里打开 Xcode": [
+  "Show Xcode in the App Store",
+  "Xcode im App Store zeigen"
+ ],
+ "还差一步：下载 iOS 模拟器": [
+  "One Step Left: Download the iOS Simulator",
+  "Noch ein Schritt: iOS-Simulator laden"
+ ],
+ "Xcode 已经装好，但还没有 iOS 系统。它由 Apple 提供，大约需要 10 GB 空间。": [
+  "Xcode is installed, but iOS is missing. It comes from Apple and needs about 10 GB.",
+  "Xcode ist installiert, aber iOS fehlt noch. Es kommt von Apple und braucht etwa 10 GB."
+ ],
+ "下载 iOS 模拟器": [
+  "Download iOS Simulator",
+  "iOS-Simulator laden"
+ ],
+ "正在下载 %@": [
+  "Downloading %@",
+  "%@ geladen"
+ ],
+ "正在准备下载…": [
+  "Preparing the download…",
+  "Download wird vorbereitet …"
+ ],
+ "可以关掉这个窗口，下载会继续。请先不要退出 Orkyn。": [
+  "You can close this window and the download goes on. Please keep Orkyn open.",
+  "Du kannst dieses Fenster schließen, der Download läuft weiter. Bitte Orkyn nicht beenden."
+ ],
+ "下载没有完成。": [
+  "The download did not finish.",
+  "Der Download wurde nicht fertig."
+ ],
+ "也想用 Android？在 Android Studio 里创建一台设备，它会自动出现在这里。": [
+  "Need Android too? Create a device in Android Studio and it appears here.",
+  "Auch Android? Lege in Android Studio ein Gerät an, dann erscheint es hier."
+ ],
+ "获取 Android Studio": [
+  "Get Android Studio",
+  "Android Studio laden"
+ ],
+ "复制截图": [
+  "Copy Screenshot",
+  "Bildschirmfoto kopieren"
+ ],
+ "切换浅色和深色": [
+  "Switch Light and Dark",
+  "Hell und Dunkel wechseln"
+ ],
+ "关机…": [
+  "Shut Down…",
+  "Ausschalten …"
+ ],
+ "更多操作": [
+  "More Actions",
+  "Weitere Aktionen"
+ ],
+ "给 AI 看": [
+  "Show the AI",
+  "Der KI zeigen"
+ ],
+ "请先选择工作区": [
+  "Choose a workspace first",
+  "Wähle zuerst einen Arbeitsbereich"
+ ],
+ "把现在的画面放进对话，你再写要改什么": [
+  "Puts this screen into the conversation, then you write what to change",
+  "Legt dieses Bild in die Unterhaltung. Dann schreibst du, was sich ändern soll."
+ ],
+ "存截图": [
+  "Save Screenshot",
+  "Foto sichern"
+ ],
+ "打开窗口": [
+  "Open Window",
+  "Fenster öffnen"
+ ],
+ "打开网址": [
+  "Open an address",
+  "Adresse öffnen"
+ ],
+ "打开网址，例如 localhost:3000": [
+  "Open an address, e.g. localhost:3000",
+  "Adresse öffnen, z. B. localhost:3000"
+ ],
+ "安装 App": [
+  "Install an App",
+  "App installieren"
+ ],
+ "把 .app 拖到这里，或点击选择": [
+  "Drop an .app here, or click to choose",
+  ".app hierher ziehen oder klicken"
+ ],
+ "把 .apk 拖到这里，或点击选择": [
+  "Drop an .apk here, or click to choose",
+  ".apk hierher ziehen oder klicken"
+ ],
+ "关闭 %@？": [
+  "Shut down %@?",
+  "%@ ausschalten?"
+ ],
+ "里面的 App 和数据会保留。": [
+  "Its apps and data are kept.",
+  "Apps und Daten bleiben erhalten."
+ ],
+ "点击打开模拟器窗口": [
+  "Click to open the simulator window",
+  "Klicken, um das Simulatorfenster zu öffnen"
+ ],
+ "当前画面": [
+  "Current screen",
+  "Aktuelles Bild"
+ ],
  "欢迎使用 Orkyn": [
   "Welcome to Orkyn",
   "Willkommen bei Orkyn"
@@ -10470,10 +10642,6 @@
  "没有匹配的插件": [
   "No matching plugins",
   "Keine passenden Plug-ins"
- ],
- "没有可用模拟器": [
-  "No simulators available",
-  "Keine Simulatoren verfügbar"
  ],
  "用 ⌘K 搜索命令、项目和对话。": [
   "Press ⌘K to find commands, projects and conversations.",
