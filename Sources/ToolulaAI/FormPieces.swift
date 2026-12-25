@@ -103,13 +103,33 @@ enum PlainTime {
         return String(localized: "每隔 \(length)")
     }
 
-    /// Why a run started. Names of services and commands stay as they are.
+    /// The name of a service as people know it.
+    static func service(_ kind: String) -> String {
+        if let platform = ChatPlatform(rawValue: kind) { return platform.name }
+        return kind == "github" ? "GitHub" : kind == "webhook" ? "Webhook" : kind
+    }
+
+    /// Why a run started. Names of places and commands stay as they are.
     static func reason(_ trigger: String) -> String {
         switch BotScheduleKind(rawValue: trigger) {
         case .manual: return String(localized: "手动")
         case .interval, .cron, .heartbeat: return String(localized: "定时")
-        case nil: return trigger
+        case nil: break
         }
+        if trigger == "retry" { return String(localized: "重试") }
+        if trigger == "delegation" { return String(localized: "其他 Bot 交来") }
+        let parts = trigger.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return trigger }
+        return parts[0] == "connector" ? service(parts[1]) : service(parts[0]) + " · " + parts[1]
+    }
+
+    /// "Tomorrow, 2:30".
+    static func day(_ date: Date) -> String {
+        let format = DateFormatter()
+        format.dateStyle = .medium
+        format.timeStyle = .short
+        format.doesRelativeDateFormatting = true
+        return format.string(from: date)
     }
 
     /// When a Bot works. An unusual Cron expression is shown as it is.

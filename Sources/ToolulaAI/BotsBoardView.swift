@@ -1,14 +1,14 @@
 import SwiftUI
 import ToolulaCore
 
-/// Bot controls, gateway events and durable background jobs.
-struct BotsBoardView: View {
+/// Every Bot, what waits for the user, where work comes from and what was finished.
+struct BotsBoardView: FormPage {
     @ObservedObject var workbench: WorkbenchState
     @ObservedObject var bots = BotOrchestrator.shared
-    @ObservedObject var fleet = FleetOrchestrator.shared
     @ObservedObject var models = ModelManager.shared
     @ObservedObject var daemon = DaemonBridge.shared
     @EnvironmentObject var chat: ChatStore
+    @EnvironmentObject var app: AppState
 
     @Environment(\.openWindow) private var openWindow
     @State private var showCreateSheet = false
@@ -17,54 +17,31 @@ struct BotsBoardView: View {
     @State private var editingBot: BotRecord?
     @State private var teamBot: BotRecord?
     @State private var journalBot: BotRecord?
+    @State private var removal: BotRecord?
     @State private var showGitHub = false
     @State private var showChat = false
+    /// The GitHub page asked for a first Bot.
+    @State private var wantsBot = false
     @State private var quotaBot: BotRecord?
     @State private var albumBot: BotRecord?
+    @State private var allResults = false
+    @State private var advanced = SelfTest.isActive && CommandLine.arguments.contains("--bots-advanced")
 
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                headerSection
-                daemonGatewayBar
-
-                if let err = daemon.lastError ?? bots.lastError, !err.isEmpty {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(PelorusTheme.amber)
-                        Text(verbatim: err)
-                            .font(.callout)
-                            .foregroundStyle(PelorusTheme.subtle)
-                        Spacer()
-                        Button("关闭") { daemon.lastError = nil; bots.lastError = nil }
-                            .buttonStyle(.plain)
-                            .font(.caption)
-                    }
-                    .padding(12)
-                    .pelorusCard(elevated: true, cornerRadius: 10)
+                VStack(alignment: .leading, spacing: 30) {
+                    header
+                    if let problem = daemon.lastError ?? bots.lastError, !problem.isEmpty { trouble(problem) }
+                    if !asking.isEmpty || !daemon.chatKnocks.isEmpty || bots.unpublishedReplies > 0 { waiting }
+                    if bots.bots.isEmpty { empty } else { roster }
+                    if !working.isEmpty { section("正在做") { list(working) } }
+                    sources
+                    if !finished.isEmpty { results }
+                    service
                 }
-
-                // Active Bots Grid
-                if bots.bots.isEmpty {
-                    emptyBotsNotice
-                } else {
-                    botsGridSection
-                }
-
-                // Recent Bot Runs & Adoptable Branches
-                if !bots.runs.isEmpty {
-                    recentRunsSection
-                }
-
-                // Inbound Webhook / Connector Event Log
-                if !daemon.recentEvents.isEmpty {
-                    connectorEventsSection
-                }
-            }
-            .padding(32)
-            .frame(maxWidth: 960)
-            .frame(maxWidth: .infinity)
+                .padding(.horizontal, 32).padding(.top, 20).padding(.bottom, 40)
+                .frame(maxWidth: 1000).frame(maxWidth: .infinity)
             }
             .task(id: bots.focusedRunID) {
                 guard let id = bots.focusedRunID else { return }
@@ -89,8 +66,8 @@ struct BotsBoardView: View {
         .sheet(item: $teamBot) { bot in
             BotDelegationSheet(bot: bot, bots: bots)
         }
-        .sheet(isPresented: $showGitHub) {
-            GitHubTriggersSheet(bots: bots, gateway: daemon.descriptor?.baseURLString)
+        .sheet(isPresented: $showGitHub, onDismiss: { if wantsBot { wantsBot = false; podStart = nil; showPod = true } }) {
+            GitHubTriggersSheet(bots: bots, gateway: daemon.descriptor?.baseURLString) { wantsBot = true; showGitHub = false }
         }
         .sheet(isPresented: $showChat) {
             ChatTriggersSheet(bots: bots, platform: CommandLine.arguments.contains("--discord") ? .discord
@@ -103,6 +80,10 @@ struct BotsBoardView: View {
                 journalBot = nil
             }
         }
+        .confirmationDialog(Text("删除 \(removal?.name ?? "")？"), isPresented: Binding { removal != nil } set: { if !$0 { removal = nil } },
+                            titleVisibility: .visible, presenting: removal) { bot in
+            Button("删除 Bot", role: .destructive) { bots.deleteBot(bot) }
+        } message: { _ in Text("它的设置和记忆会一起删除。只想让它休息，关掉开关就行。") }
         #if TOOLULA_SELFTEST
         .onAppear {
             if SelfTest.isActive, CommandLine.arguments.contains("--bot-memory-test"),
@@ -155,195 +136,161 @@ struct BotsBoardView: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: What there is
 
-    private var headerSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Bots", systemImage: "circle.hexagongrid")
-                        .font(TypeScale.caption.weight(.medium))
-                        .foregroundStyle(PelorusTheme.subtle)
-                    Text("任务中心")
-                        .font(TypeScale.display)
-                        .foregroundStyle(PelorusTheme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                Spacer(minLength: 0)
-                if workbench.selectedWorktree != nil {
-                    Button("返回工作区") { workbench.showBotsBoard = false }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(PelorusTheme.subtle)
-                        .font(.callout)
-                }
-                Button { openWindow(id: "market") } label: {
-                    Label("插件市场", systemImage: "puzzlepiece.extension")
-                }
-                Button { podStart = nil; showPod = true } label: {
-                    Label("新建 Bot", systemImage: "plus")
-                        .font(.callout.weight(.semibold))
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .foregroundStyle(PelorusTheme.onAccent)
-                        .background(PelorusTheme.accent, in: RoundedRectangle(cornerRadius: 10))
-                }
-                .buttonStyle(.plain)
+    /// Runs that cannot go on without the user.
+    private var asking: [BotRunRecord] {
+        bots.runs.filter { $0.status == .needsUser || ($0.status == .queued && !bots.backgroundIDs.contains($0.id)) }
+    }
+    private var working: [BotRunRecord] {
+        bots.runs.filter { $0.status == .running || ($0.status == .queued && bots.backgroundIDs.contains($0.id)) }
+    }
+    private var finished: [BotRunRecord] { bots.runs.filter { [.completed, .failed, .cancelled].contains($0.status) } }
+
+    private func section<Content: View>(_ name: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(name).font(TypeScale.section).accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("你的 Bot").font(TypeScale.display).foregroundStyle(PelorusTheme.ink).accessibilityAddTraits(.isHeader)
+                summary.font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 16) {
-                metric("正在运行", bots.runs.filter { $0.status == .running }.count, color: PelorusTheme.live)
-                metric("排队中", bots.runs.filter { $0.status == .queued && bots.backgroundIDs.contains($0.id) }.count)
-                metric("待确认", bots.runs.filter { $0.status == .needsUser || ($0.status == .queued && !bots.backgroundIDs.contains($0.id)) }.count, color: PelorusTheme.amber)
-                Spacer(minLength: 0)
-                ViewThatFits(in: .horizontal) {
-                    Label("\(bots.activeBotCount) 个 Bot 已启用", systemImage: "circle.hexagongrid")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(PelorusTheme.subtle)
-                    Color.clear.frame(width: 0, height: 0)
+            Spacer(minLength: 12)
+            if workbench.selectedWorktree != nil {
+                Button("返回工作区") { workbench.showBotsBoard = false }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.subtle)
+            }
+            if !bots.bots.isEmpty {
+                let add = Button { podStart = nil; showPod = true } label: { Label("新建 Bot", systemImage: "plus") }
+                // One coloured button at a time: first what waits, then a new Bot.
+                if asking.isEmpty { add.buttonStyle(.pelorusPrimary) } else { add.buttonStyle(.studioSoft) }
+            }
+        }
+    }
+
+    private var summary: Text {
+        if bots.bots.isEmpty { return Text("每个 Bot 负责一件事，做完先交给你看。") }
+        var parts: [Text] = []
+        let busy = working.filter { $0.status == .running }.count
+        if !asking.isEmpty { parts.append(Text("\(asking.count) 件事在等你").foregroundStyle(PelorusTheme.amber)) }
+        if busy > 0 { parts.append(Text("\(busy) 个正在干活").foregroundStyle(PelorusTheme.live)) }
+        if parts.isEmpty { parts.append(Text("现在没有事要你处理")) }
+        parts.append(Text("\(bots.activeBotCount) 个 Bot 已启用"))
+        return parts.dropFirst().reduce(parts[0]) { $0 + Text(verbatim: "  ·  ") + $1 }
+    }
+
+    private func trouble(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber).accessibilityHidden(true)
+            Text(verbatim: text).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button("知道了") { daemon.lastError = nil; bots.lastError = nil }.buttonStyle(.studioSoft).controlSize(.small)
+        }.padding(14).pelorusCard()
+    }
+
+    // MARK: Waiting for the user
+
+    private var waiting: some View {
+        section("等你决定") {
+            VStack(spacing: 10) {
+                ForEach(asking) { ask($0) }
+                if !daemon.chatKnocks.isEmpty {
+                    notice("hand.wave", Text("\(daemon.chatKnocks.count) 条聊天消息在找 Orkyn"), Text("看看是谁，再决定要不要接。")) { showChat = true }
+                }
+                if bots.unpublishedReplies > 0 {
+                    notice("arrowshape.turn.up.left", Text("\(bots.unpublishedReplies) 条回复写好了"), Text("你看过之后才会发出去。")) { app.showRequests = true }
                 }
             }
         }
-        .padding(.horizontal, 2)
     }
 
-    private func metric(_ title: LocalizedStringKey, _ count: Int, color: Color = PelorusTheme.ink) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(verbatim: String(count))
-                .font(.title3.monospacedDigit().weight(.semibold))
-                .foregroundStyle(count == 0 ? PelorusTheme.subtle : color)
-            Text(title).font(.callout).foregroundStyle(PelorusTheme.subtle)
-        }
-        .accessibilityElement(children: .combine)
+    private func notice(_ icon: String, _ title: Text, _ detail: Text, _ action: @escaping () -> Void) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 15, weight: .medium)).foregroundStyle(PelorusTheme.amber)
+                .frame(width: 36, height: 36).background(PelorusTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) { title.fontWeight(.medium); detail.font(.callout).foregroundStyle(PelorusTheme.subtle) }
+            Spacer(minLength: 12)
+            Button("查看", action: action).buttonStyle(.studioSoft)
+        }.padding(16).pelorusCard()
     }
 
-    private var daemonGatewayBar: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(daemon.isRunning ? PelorusTheme.live : Color.secondary.opacity(0.4))
-                .frame(width: 7, height: 7)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(daemon.isRunning ? "本地守护进程与 Webhook 网关在线" : "守护进程未启动")
-                    .font(.caption.weight(.semibold))
-                if let desc = daemon.descriptor {
-                    Text(verbatim: "\(desc.baseURLString) · /v1/webhooks/:kind · /v1/events (SSE)")
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(PelorusTheme.subtle)
-                        .lineLimit(1)
+    private func ask(_ run: BotRunRecord) -> some View {
+        let bot = bots.bots.first { $0.id == run.botId }
+        let link = bots.delegations.first { $0.id == run.id }
+        let ready = bot?.enabled == true, background = bot?.inBackground == true
+        return HStack(alignment: .top, spacing: 14) {
+            BotFace(bot: bot)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(run.status == .needsUser ? "\(bot?.name ?? "Bot") 停下来问你" : "\(bot?.name ?? "Bot") 想开始干活").fontWeight(.semibold)
+                (Text(verbatim: PlainTime.reason(run.triggerReason) + " · ") + Text(run.startedAt, format: .relative(presentation: .named)))
+                    .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                if let link { Text("\(link.source) 交来的").font(.caption).foregroundStyle(PelorusTheme.accentText) }
+                RunText(text: run.summary, lines: 4)
+                if !ready { Text("它正在休息，打开开关后才能开始。").font(.caption).foregroundStyle(PelorusTheme.amber) }
+            }
+            Spacer(minLength: 12)
+            HStack(spacing: 8) {
+                if run.status == .needsUser {
+                    if run.worktreeId != nil { Button("打开工作区") { open(run) }.buttonStyle(.studioSoft) }
+                    Button("去处理") { app.showRequests = true }.buttonStyle(.pelorusPrimary)
                 } else {
-                    Text("可通过 toolula serve 或下方按钮启动 HTTP / SSE 与 GitHub/Slack Webhook 监听")
-                        .font(.caption2)
-                        .foregroundStyle(PelorusTheme.subtle)
-                }
-            }
-
-            Spacer(minLength: 8)
-
-            Button("GitHub 触发") { showGitHub = true }
-                .buttonStyle(.studioSoft)
-                .controlSize(.mini)
-            Button("聊天派活") { showChat = true }.help(Text("飞书、Slack、Discord 与 Linear"))
-                .buttonStyle(.studioSoft)
-                .controlSize(.mini)
-
-            if daemon.isRunning {
-                Button("复制端点") {
-                    daemon.copyEndpointURL()
-                }
-                .buttonStyle(.studioSoft)
-                .controlSize(.mini)
-
-                Button("发送测试事件") {
-                    let binding = bots.selectedBot?.connectors.first { $0.enabled && !$0.isOutbound }
-                    daemon.sendTestConnectorEvent(kind: binding?.kind ?? .webhook, target: binding?.target ?? "", summary: "Test trigger from Bots board")
-                }
-                .buttonStyle(.studioSoft)
-                .controlSize(.mini)
-
-                Button("停止") {
-                    daemon.stop()
-                }
-                .buttonStyle(.studioSoft)
-                .controlSize(.mini)
-            } else {
-                Button("启动网关") {
-                    daemon.startIfNeeded()
-                }
-                .buttonStyle(.studioSoft)
-                .controlSize(.mini)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .pelorusCard(elevated: true, cornerRadius: 10)
-    }
-
-    private var connectorEventsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("近期接入事件 (\(daemon.recentEvents.count))")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(PelorusTheme.subtle)
-            VStack(spacing: 6) {
-                ForEach(daemon.recentEvents.prefix(5)) { ev in
-                    HStack(spacing: 8) {
-                        Text(verbatim: ev.kind.rawValue)
-                            .font(.caption2.monospaced().weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(PelorusTheme.surfaceMuted, in: Capsule())
-                        Text(verbatim: ev.eventName)
-                            .font(.caption.weight(.medium))
-                        Text(verbatim: ev.summary)
-                            .font(.caption)
-                            .foregroundStyle(PelorusTheme.subtle)
-                            .lineLimit(1)
-                        Spacer()
-                        Text(verbatim: "\(ev.matchedBotIds.count) matched")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(ev.matchedBotIds.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(PelorusTheme.live))
+                    if background, link == nil {
+                        Menu {
+                            Button("开始，并看着它做") { bots.startQueuedRun(run, chat: chat) }.disabled(!ready)
+                        } label: { Image(systemName: "ellipsis.circle") }
+                            .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("更多"))
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .pelorusCard(elevated: true, cornerRadius: 10)
+                    Button("不做") { bots.rejectQueuedRun(run) }.buttonStyle(.studioSoft)
+                    if background || link == nil {
+                        Button("开始") { if background { bots.approveBackground(run) } else { bots.startQueuedRun(run, chat: chat) } }
+                            .buttonStyle(.pelorusPrimary).disabled(!ready)
+                    }
                 }
             }
         }
+        .padding(16).pelorusCard().modifier(Focused(on: run.id == bots.focusedRunID, id: run.id))
     }
 
-    // MARK: - Bot Roster Grid
+    private func open(_ run: BotRunRecord) {
+        guard let id = run.worktreeId else { return }
+        workbench.selectedWorktreeId = id
+        workbench.showBotsBoard = false
+    }
 
-    private var botsGridSection: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 12)], spacing: 12) {
+    // MARK: The Bots
+
+    private var roster: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 14, alignment: .top)], spacing: 14) {
             ForEach(bots.bots) { bot in
-                BotCard(
-                    bot: bot,
-                    isRunning: bots.runs.contains { $0.botId == bot.id && ($0.status == .running || $0.status == .needsUser) },
-                    projectName: workbench.projects.first(where: { $0.id == bot.projectId })?.name,
-                    localNote: localNote(bot),
-                    onOpenPod: {
-                        if bot.species == .octopus { quotaBot = bot } else { albumBot = bot }
-                    },
-                    onRunNow: {
-                        _ = bots.triggerBot(bot, reason: "manual", chat: chat)
-                    },
-                    onBackground: { bots.runInBackground(bot) },
-                    onHeartbeat: {
-                        _ = bots.triggerBot(bot, reason: "heartbeat", chat: chat)
-                    },
-                    onToggleEnabled: {
-                        bots.toggleEnabled(bot)
-                    },
-                    onEdit: {
-                        editingBot = bot
-                    },
-                    onTeam: { teamBot = bot },
-                    onViewJournal: {
-                        journalBot = bot
-                    },
-                    onDelete: {
-                        bots.deleteBot(bot)
+                let run = working.first { $0.botId == bot.id && $0.status == .running } ?? working.first { $0.botId == bot.id }
+                BotCard(bot: bot, run: run, asks: asking.contains { $0.botId == bot.id }, queue: run.flatMap(queueNote),
+                        project: workbench.projects.first { $0.id == bot.projectId }?.name, localNote: localNote(bot)) { action in
+                    switch action {
+                    case .start: if bot.inBackground { bots.runInBackground(bot) } else { _ = bots.triggerBot(bot, reason: "manual", chat: chat) }
+                    case .watch: _ = bots.triggerBot(bot, reason: "manual", chat: chat)
+                    case .check: _ = bots.triggerBot(bot, reason: "heartbeat", chat: chat)
+                    case .toggle: bots.toggleEnabled(bot)
+                    case .edit: editingBot = bot
+                    case .team: teamBot = bot
+                    case .memory: journalBot = bot
+                    case .tool: if bot.species == .octopus { quotaBot = bot } else { albumBot = bot }
+                    case .delete: removal = bot
                     }
-                )
+                }
             }
         }
+    }
+
+    /// Why a run in the background has not begun.
+    private func queueNote(_ run: BotRunRecord) -> LocalizedStringKey? {
+        guard run.status == .queued else { return nil }
+        if let hold = bots.quotaHolds[run.id] { return "等额度 · \(hold.label) \("\(Int(hold.used.rounded()))%")" }
+        if bots.waitingCreditIDs.contains(run.id) { return "等待 Claude 余额恢复" }
+        return bots.queuePlaces[run.id].map(QueuePlace.title) ?? "排队中"
     }
 
     /// The one-line status a local member shows instead of runner and project.
@@ -354,7 +301,7 @@ struct BotsBoardView: View {
             let held = bots.quotaHolds.count
             if held > 0 { return String(localized: "\(held) 个定时任务在等额度") }
             let policy = bots.podSettings(QuotaPolicy.self, for: bot) ?? .standard
-            let limits = String(localized: "上限 5 小时 \(Int(policy.sessionLimit))% · 每周 \(Int(policy.weeklyLimit))%")
+            let limits = String(localized: "上限 5 小时 \("\(Int(policy.sessionLimit))%") · 每周 \("\(Int(policy.weeklyLimit))%")")
             return limits
         case .manta:
             let folder = bots.podSettings(AlbumSettings.self, for: bot)?.folder ?? ""
@@ -363,382 +310,133 @@ struct BotsBoardView: View {
         }
     }
 
-    // MARK: - Recent Runs
+    // MARK: Runs
 
-    private var recentRunsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("近期 Bot 运行记录")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(PelorusTheme.subtle)
+    private func list(_ runs: [BotRunRecord]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(runs) { run in
+                if run.id != runs.first?.id { FineRule().padding(.leading, 16) }
+                row(run)
+            }
+        }.pelorusCard()
+    }
 
-            let recent = bots.runs.filter { $0.finishedAt != nil }.prefix(8).map(\.id)
-            ForEach(bots.runs.filter { $0.finishedAt == nil || recent.contains($0.id) || $0.id == bots.focusedRunID }) { run in
-                let bot = bots.bots.first(where: { $0.id == run.botId })
-                let botName = bot?.name ?? "Bot"
-                let link = bots.delegations.first { $0.id == run.id }
-                BotRunRow(
-                    botName: link.map { $0.source + " → " + botName } ?? botName,
-                    link: link,
-                    onReport: {
-                        let source = link?.sourceID ?? run.botId
-                        teamBot = bots.bots.first { $0.id == source }
-                    },
-                    hasReport: link != nil || bots.delegations.contains { $0.parent == run.id },
-                    run: run,
-                    isBackground: bots.backgroundIDs.contains(run.id),
-                    waiting: bots.waitingCreditIDs.contains(run.id),
-                    held: bots.quotaHolds[run.id],
-                    ahead: bots.queuePlaces[run.id],
-                    canStart: bot?.enabled == true,
-                    supportsBackground: bot?.runner.executableName != nil && bot?.projectId != nil,
-                    onBackground: { bots.approveBackground(run) },
-                    onCancel: { bots.cancelBackground(run) },
-                    onRetry: { bots.retryBackground(run) },
-                    onStart: { bots.startQueuedRun(run, chat: chat) },
-                    onOpenWorkspace: {
-                        if let wtId = run.worktreeId {
-                            workbench.selectedWorktreeId = wtId
-                            workbench.showBotsBoard = false
-                        }
-                    },
-                    onAdopt: {
-                        _ = bots.adoptRun(run, removeAfterMerge: true, chat: chat)
-                    }
-                )
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(run.id == bots.focusedRunID ? PelorusTheme.accent : .clear))
-                .id(run.id)
+    private func row(_ run: BotRunRecord) -> some View {
+        let bot = bots.bots.first { $0.id == run.botId }
+        let link = bots.delegations.first { $0.id == run.id }
+        return BotRunRow(name: bot?.name ?? "Bot", source: link?.source, run: run, queue: queueNote(run)) {
+            if link != nil || bots.delegations.contains(where: { $0.parent == run.id }) {
+                Button("查看分工") {
+                    let source = link?.sourceID ?? run.botId
+                    teamBot = bots.bots.first { $0.id == source }
+                }
+            }
+            if bots.backgroundIDs.contains(run.id) {
+                if run.finishedAt == nil { Button("停止", role: .destructive) { bots.cancelBackground(run) } }
+                else if run.status != .completed, link?.superseded != true { Button("重试") { bots.retryBackground(run) }.disabled(bot?.enabled != true) }
+            }
+            if run.worktreeId != nil {
+                Button("打开工作区") { open(run) }
+                if run.changedFileCount > 0, run.status == .completed {
+                    Button("采用改动") { _ = bots.adoptRun(run, removeAfterMerge: true, chat: chat) }
+                        .foregroundStyle(PelorusTheme.accentText).help(Text("把它的改动合并到原来的工作区"))
+                }
+            }
+        }
+        .modifier(Focused(on: run.id == bots.focusedRunID, id: run.id))
+    }
+
+    private var results: some View {
+        let short = finished.prefix(5).map(\.id)
+        return section("最近做完的") {
+            list(finished.filter { allResults || short.contains($0.id) || $0.id == bots.focusedRunID })
+            if finished.count > short.count {
+                Button(allResults ? "收起" : "显示全部") { allResults.toggle() }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.accentText)
             }
         }
     }
 
-    // MARK: - Empty Notice with One-Click Templates
+    // MARK: Where work comes from
+
+    private var sources: some View {
+        section("从别处接活") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14, alignment: .top)], spacing: 14) {
+                let live = ChatPlatform.allCases.filter { bots.chatConnected($0) }
+                let broken = live.filter { ServiceState($0, bots: bots, daemon: daemon).problem }
+                SourceTile(icon: "bubble.left.and.bubble.right", name: "聊天派活",
+                           detail: !broken.isEmpty ? Text("\(names(broken)) 的连接出了问题") : live.isEmpty ? Text("在飞书、Slack 或 Discord 里说一句，Bot 就去做。") : Text("已连接 \(names(live))"),
+                           live: !live.isEmpty && broken.isEmpty, problem: !broken.isEmpty) { showChat = true }
+                SourceTile(icon: "arrow.triangle.branch", name: "GitHub 派活",
+                           detail: bots.githubTriggers.isEmpty ? Text("在 Issue 或 PR 下留言，Bot 就去做。") : Text(verbatim: bots.githubTriggers.map(\.repo).formatted(.list(type: .and, width: .narrow)))) { showGitHub = true }
+                SourceTile(icon: "puzzlepiece.extension", name: "插件市场", detail: Text("给 Bot 添加现成的本领。")) { openWindow(id: "market") }
+            }
+        }
+    }
+
+    private func names(_ platforms: [ChatPlatform]) -> String { platforms.map(\.name).formatted(.list(type: .and, width: .narrow)) }
+
+    // MARK: Advanced
+
+    /// The local service other programs can talk to. Nobody needs this for everyday work.
+    private var service: some View {
+        SettingsPanel {
+            fold("高级", "slider.horizontal.3", $advanced)
+            if advanced {
+                row("后台服务") {
+                    StatusDot(color: daemon.isRunning ? PelorusTheme.live : PelorusTheme.tertiary)
+                    Text(daemon.isRunning ? "正在运行" : "没有运行").foregroundStyle(PelorusTheme.subtle)
+                    if daemon.isRunning { Button("停止") { daemon.stop() }.buttonStyle(.studioSoft).controlSize(.small) }
+                    else { Button("启动") { daemon.startIfNeeded() }.buttonStyle(.studioSoft).controlSize(.small) }
+                }
+                hint("聊天和 GitHub 的请求由它接收。停止后，新请求不会进来。")
+                if let address = daemon.descriptor?.baseURLString {
+                    FineRule()
+                    row("服务地址") {
+                        Text(verbatim: address).font(.callout.monospaced()).textSelection(.enabled).foregroundStyle(PelorusTheme.subtle)
+                        Button("复制") { daemon.copyEndpointURL(); ToastCenter.shared.show("已复制", icon: "doc.on.doc.fill") }.buttonStyle(.studioSoft).controlSize(.small)
+                    }
+                    hint("你自己的程序可以把请求发到 /v1/webhooks/webhook，并从 /v1/events 读取进展。只有这台 Mac 能访问。")
+                    FineRule()
+                    row("试一次") {
+                        Button("发送测试请求") {
+                            let binding = bots.selectedBot?.connectors.first { $0.enabled && !$0.isOutbound }
+                            daemon.sendTestConnectorEvent(kind: binding?.kind ?? .webhook, target: binding?.target ?? "", summary: "Test trigger from Bots board")
+                        }.buttonStyle(.studioSoft).controlSize(.small)
+                    }
+                }
+                if !daemon.recentEvents.isEmpty {
+                    FineRule()
+                    Text("最近收到的请求").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    ForEach(daemon.recentEvents.prefix(5)) { event in
+                        HStack(spacing: 10) {
+                            Text(verbatim: PlainTime.service(event.kind.rawValue)).fontWeight(.medium)
+                            Text(verbatim: event.summary.isEmpty ? event.eventName : event.summary).foregroundStyle(PelorusTheme.subtle).lineLimit(1).help(Text(verbatim: event.eventName))
+                            Spacer()
+                            Text(event.matchedBotIds.isEmpty ? "没有 Bot 负责" : "交给了 \(event.matchedBotIds.count) 个 Bot")
+                                .foregroundStyle(event.matchedBotIds.isEmpty ? PelorusTheme.tertiary : PelorusTheme.live)
+                        }.font(.callout)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: First Bot
 
     private var currentProject: ProjectRecord? {
         workbench.selectedWorktree.flatMap { wt in workbench.projects.first { $0.id == wt.projectId } } ?? workbench.projects.first
     }
 
-    private var emptyBotsNotice: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("组建你的鲸群").font(TypeScale.title)
-                Text("每位成员负责一件事，在隔离的工作区里干活，结果先交给你确认。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
+    private var empty: some View {
+        section("先请一位来帮忙") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14)], spacing: 14) {
                 ForEach(PodMember.roster) { member in
                     Button { podStart = member.species; showPod = true } label: { PodMemberCard(member: member) }
                         .buttonStyle(.plain).disabled(!member.ready)
                 }
             }
-            Button("自定义 Bot") { showCreateSheet = true }
+            Button { showCreateSheet = true } label: { Label("都不合适？自己写一个", systemImage: "square.and.pencil") }
                 .buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// MARK: - Bot Card
-
-private struct BotCard: View {
-    let bot: BotRecord
-    let isRunning: Bool
-    let projectName: String?
-    var localNote: String?
-    var onOpenPod: () -> Void = {}
-    let onRunNow: () -> Void
-    let onBackground: () -> Void
-    let onHeartbeat: () -> Void
-    let onToggleEnabled: () -> Void
-    let onEdit: () -> Void
-    let onTeam: () -> Void
-    let onViewJournal: () -> Void
-    let onDelete: () -> Void
-
-    private var member: PodMember? { PodMember.member(bot.species) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                if let species = bot.species {
-                    PodSeal(species: species, size: 28, muted: !bot.enabled)
-                        .overlay(alignment: .bottomTrailing) {
-                            if isRunning { StatusDot(color: PelorusTheme.live, size: 7, pulsing: true).offset(x: 2, y: 2) }
-                        }
-                } else {
-                    StatusDot(color: isRunning ? PelorusTheme.live : PelorusTheme.subtle.opacity(bot.enabled ? 0.6 : 0.28),
-                              size: 8, pulsing: isRunning)
-                }
-
-                Text(verbatim: bot.name)
-                    .font(.callout.weight(.semibold))
-                    .lineLimit(1)
-
-                Group {
-                    if let member = PodMember.member(bot.species) { Text(member.creature) } else { Text(verbatim: bot.role) }
-                }
-                    .font(.caption2)
-                    .foregroundStyle(PelorusTheme.subtle)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(PelorusTheme.surfaceMuted, in: Capsule())
-                    .lineLimit(1)
-
-                Spacer()
-
-                Toggle("", isOn: Binding(get: { bot.enabled }, set: { _ in onToggleEnabled() }))
-                    .toggleStyle(.switch)
-                    .tint(PelorusTheme.accent)
-                    .controlSize(.mini)
-                    .labelsHidden()
-                    .accessibilityLabel(Text("启用或暂停 Bot"))
-            }
-
-            if let member, member.local {
-                HStack(spacing: 6) {
-                    LocalBadge()
-                    Text(verbatim: "·").foregroundStyle(.tertiary)
-                    Label { Text(member.rhythm) } icon: { Image(systemName: "clock") }
-                    if let localNote {
-                        Text(verbatim: "·").foregroundStyle(.tertiary)
-                        Text(verbatim: localNote).lineLimit(1).truncationMode(.middle)
-                    }
-                }
-                .font(.caption2)
-                .foregroundStyle(PelorusTheme.subtle)
-            } else {
-            HStack(spacing: 6) {
-                Label(bot.runner.displayName, systemImage: "cpu")
-                    .font(.caption2)
-                    .foregroundStyle(PelorusTheme.subtle)
-                Text(verbatim: "·")
-                    .foregroundStyle(.tertiary)
-                Group {
-                    // Pod members keep their readable rhythm until the schedule is edited.
-                    if let member, member.schedule == bot.scheduleKind,
-                       bot.scheduleKind == .manual || member.cron == bot.cronExpression {
-                        Label { Text(member.rhythm) } icon: { Image(systemName: "clock") }
-                    } else {
-                        Label(PlainTime.schedule(bot), systemImage: "clock")
-                    }
-                }
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(PelorusTheme.subtle)
-                if let projectName {
-                    Text(verbatim: "·")
-                        .foregroundStyle(.tertiary)
-                    Text(verbatim: projectName)
-                        .font(.caption2)
-                        .foregroundStyle(PelorusTheme.subtle)
-                        .lineLimit(1)
-                }
-            }
-            }
-
-            Group {
-                if let member, member.preamble == bot.preamble { Text(member.duty) } else { Text(verbatim: bot.preamble) }
-            }
-                .font(.caption)
-                .foregroundStyle(PelorusTheme.subtle)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
-
-            if !bot.connectors.isEmpty {
-                HStack(spacing: 4) {
-                    ForEach(bot.connectors) { conn in
-                        let target = conn.isOutbound ? (URL(string: conn.target)?.host ?? "Webhook") : conn.target
-                        Text(verbatim: "\(conn.kind.rawValue): \(target)")
-                            .font(.caption2)
-                            .foregroundStyle(PelorusTheme.subtle)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(PelorusTheme.surfaceMuted, in: Capsule())
-                    }
-                }
-            }
-
-            Divider().hidden().overlay(PelorusTheme.border)
-
-            if let member, member.local {
-                HStack(spacing: 6) {
-                    Button(member.species == .octopus ? "额度与日志" : "整理相册", action: onOpenPod)
-                        .buttonStyle(.studioSoft)
-                        .foregroundStyle(PelorusTheme.accentText)
-                        .controlSize(.small)
-                    Spacer()
-                    Menu {
-                        Button("删除 Bot", role: .destructive, action: onDelete)
-                    } label: {
-                        Image(systemName: "ellipsis.circle").foregroundStyle(PelorusTheme.subtle)
-                    }
-                    .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
-                    .fixedSize()
-                    .accessibilityLabel(Text("更多 Bot 操作"))
-                }
-            } else {
-            HStack(spacing: 6) {
-                Button("立即运行", action: onRunNow)
-                    .buttonStyle(.studioSoft)
-                    .foregroundStyle(PelorusTheme.accentText)
-                    .controlSize(.small)
-
-                if bot.runner.executableName != nil && bot.projectId != nil {
-                    Button("后台运行", action: onBackground)
-                        .buttonStyle(.studioSoft)
-                        .controlSize(.small)
-                        .disabled(!bot.enabled)
-                        .help("退出 Orkyn 后仍会继续执行")
-                } else {
-                    Button("心跳", action: onHeartbeat)
-                        .buttonStyle(.studioSoft)
-                        .controlSize(.small)
-                }
-
-                Button("记忆", action: onViewJournal)
-                    .buttonStyle(.studioSoft)
-                    .controlSize(.small)
-
-                Spacer()
-
-                Menu {
-                    Button("任务委派", action: onTeam)
-                    Button("编辑配置", action: onEdit)
-                    if bot.runner.executableName != nil && bot.projectId != nil {
-                        Button("心跳", action: onHeartbeat)
-                    }
-                    Divider()
-                    Button("删除 Bot", role: .destructive, action: onDelete)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .foregroundStyle(PelorusTheme.subtle)
-                }
-                .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
-                .fixedSize()
-                .accessibilityLabel(Text("更多 Bot 操作"))
-            }
-            }
-        }
-        .padding(16)
-        .pelorusCard(elevated: true, cornerRadius: 10)
-    }
-}
-
-// MARK: - Bot Run Row
-
-private struct BotRunRow: View {
-    let botName: String
-    let link: BotDelegation?
-    let onReport: () -> Void
-    let hasReport: Bool
-    let run: BotRunRecord
-    let isBackground: Bool
-    let waiting: Bool
-    var held: QuotaHold?
-    var ahead: Int?
-    let canStart: Bool
-    let supportsBackground: Bool
-    let onBackground: () -> Void
-    let onCancel: () -> Void
-    let onRetry: () -> Void
-    let onStart: () -> Void
-    let onOpenWorkspace: () -> Void
-    let onAdopt: () -> Void
-
-    private var statusColor: Color {
-        switch run.status {
-        case .queued: return isBackground ? PelorusTheme.subtle : PelorusTheme.amber
-        case .running: return PelorusTheme.live
-        case .needsUser: return PelorusTheme.amber
-        case .completed: return PelorusTheme.live
-        case .failed: return PelorusTheme.danger
-        case .cancelled: return PelorusTheme.tertiary
-        }
-    }
-
-    private var statusTitle: LocalizedStringKey {
-        switch run.status {
-        case .running: return "正在运行"
-        case .queued:
-            if let held { return "等额度 · \(held.label) \(Int(held.used.rounded()))%" }
-            if !waiting, isBackground, let ahead { return QueuePlace.title(ahead) }
-            return waiting ? "等待 Claude 余额恢复" : isBackground ? "排队中" : "待确认"
-        case .needsUser: return "待确认"
-        case .completed: return "已完成"
-        case .failed: return "执行失败"
-        case .cancelled: return "已取消"
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                StatusDot(color: statusColor, pulsing: run.status == .running)
-                Text(verbatim: botName)
-                    .font(.callout.weight(.semibold))
-                Text(statusTitle).font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.ink)
-                if isBackground {
-                    Label("后台", systemImage: "moon.stars").font(.caption2).foregroundStyle(PelorusTheme.accentText)
-                }
-                Text(verbatim: PlainTime.reason(run.triggerReason))
-                    .font(.caption2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(PelorusTheme.surfaceMuted, in: Capsule())
-                    .foregroundStyle(PelorusTheme.subtle)
-                if let branch = run.branch {
-                    Text(verbatim: branch)
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(PelorusTheme.subtle)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Text(verbatim: "\(run.changedFileCount) files  +\(run.additions) -\(run.deletions)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(run.changedFileCount > 0 ? PelorusTheme.accentText : .secondary)
-                Text(run.startedAt, style: .relative)
-                    .font(.caption2)
-                    .foregroundStyle(PelorusTheme.subtle)
-            }
-
-            if !run.summary.isEmpty {
-                Text(verbatim: run.summary)
-                    .font(.caption)
-                    .foregroundStyle(PelorusTheme.subtle)
-                    .lineLimit(run.status == .queued ? nil : 2)
-            }
-
-            HStack(spacing: 8) {
-                if hasReport {
-                    Button("委派汇总", action: onReport).buttonStyle(.studioSoft).controlSize(.small)
-                }
-                if isBackground && (run.status == .queued || run.status == .running) {
-                    Button("取消任务", role: .destructive, action: onCancel).buttonStyle(.studioSoft).controlSize(.small)
-                } else if isBackground && link?.superseded != true && (run.status == .failed || run.status == .cancelled) {
-                    Button("重试", action: onRetry).buttonStyle(.studioSoft).controlSize(.small).disabled(!canStart)
-                } else if run.status == .queued {
-                    if supportsBackground {
-                        Button("后台运行", action: onBackground).buttonStyle(.studioSoft).controlSize(.small).disabled(!canStart)
-                    }
-                    if link == nil {
-                        Button("立即运行", action: onStart)
-                            .buttonStyle(.pelorusPrimary)
-                            .controlSize(.mini)
-                            .disabled(!canStart)
-                    }
-                }
-                if run.worktreeId != nil {
-                    Button("打开工作区", action: onOpenWorkspace)
-                        .buttonStyle(.studioSoft)
-                        .controlSize(.mini)
-                    if run.changedFileCount > 0 && run.status == .completed {
-                        Button("采纳合并", action: onAdopt)
-                            .buttonStyle(.pelorusPrimary)
-                            .tint(PelorusTheme.accent)
-                            .controlSize(.mini)
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .pelorusCard(elevated: true, cornerRadius: 10)
     }
 }
