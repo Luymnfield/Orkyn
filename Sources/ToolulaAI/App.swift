@@ -132,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             CLIChatModel.discardPrepared()
             AgentWorkspace.shared.detachAll()
-            DaemonBridge.shared.stop(); AgentToolHost.shared.stop()
+            PhoneShare.shared.stop(); DaemonBridge.shared.stop(); AgentToolHost.shared.stop()
             ComfyEngine.shared.stopOwned(); MusicEngine.shared.stopOwned(); BuiltinEngine.shared.stop(); MLXEngine.shared.stop()
             if let chat { chat.save(); chat.storage.flush() }
         }
@@ -259,7 +259,7 @@ struct ToolulaAIApp: App {
         Window("远程与设备", id: "remote") {
             RemoteView().environmentObject(app)
         }
-        .defaultSize(width: 640, height: 610)
+        .defaultSize(width: 640, height: 680)
 
         Window("插件市场", id: "market") {
             PluginMarketView()

@@ -51,6 +51,14 @@ final class RemotePageTests: XCTestCase {
         try await wait("!$('main').hidden && !busy")
         _ = try await web.evaluateJavaScript("$('prompt').value='Review <file>'; $('send').click()")
         try await wait("$('reviews').children.length===1 && !busy")
+        if let folder = ProcessInfo.processInfo.environment["ORKYN_PREVIEW_DIR"] {
+            for dark in [false, true] {
+                web.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                try await Task.sleep(for: .milliseconds(300))
+                let data = try await web.takeSnapshot(configuration: nil).tiffRepresentation
+                try data?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(dark ? "phone-dark.tiff" : "phone-light.tiff"))
+            }
+        }
         let widthOK = try await web.evaluateJavaScript("document.body.scrollWidth <= innerWidth")
         XCTAssertEqual(widthOK as? Bool, true)
         _ = try await web.evaluateJavaScript("document.querySelector('article button').click()")
@@ -59,5 +67,9 @@ final class RemotePageTests: XCTestCase {
         share.revoke(try XCTUnwrap(share.devices.first?.id))
         _ = try await web.evaluateJavaScript("void run()")
         try await wait("$('main').hidden && $('messages').textContent===''")
+        // The QR code carries the pairing code after the # sign: opening it is enough.
+        _ = try await web.evaluateJavaScript("location.hash='#\(share.invite())'")
+        try await wait("!$('main').hidden && !busy && location.hash===''")
+        XCTAssertEqual(share.devices.count, 1)
     }
 }

@@ -117,7 +117,7 @@ enum ConversationSelfTest {
         } catch { print("engineer shots:", error.localizedDescription) }
     }
 
-    private static func picture(_ view: some View, _ size: CGSize, _ out: URL, _ name: String) async {
+    static func picture(_ view: some View, _ size: CGSize, _ out: URL, _ name: String) async {
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5200, y: -5200), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

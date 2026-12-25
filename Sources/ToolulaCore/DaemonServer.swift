@@ -87,6 +87,9 @@ public final class PelorusDaemonServer: @unchecked Sendable {
     public let layout: CorePathLayout
     public let plugins: OrkynPluginManager
     private let remote: RemoteWorkspace?
+    private var publicAuthority: String?
+    /// The one other name under which the phone page may be opened, such as `mac.example.ts.net:50123`.
+    public func allow(authority: String?) { lock.withLock { publicAuthority = remote == nil ? nil : authority?.lowercased() } }
 
     public let host: String
     public private(set) var boundPort: UInt16 = 0
@@ -431,7 +434,11 @@ public final class PelorusDaemonServer: @unchecked Sendable {
     private func handleHTTP(_ req: ParsedHTTPRequest, over conn: NWConnection) {
         let authority = req.headers["host"]?.lowercased() ?? ""
         let allowed = ["127.0.0.1", "localhost", "[::1]"].map { "\($0):\(boundPort)" }
-        guard allowed.contains(authority), req.headers["origin"].map({ $0 == "http://\(authority)" }) ?? true else {
+        let shared = lock.withLock { publicAuthority == authority && !authority.isEmpty }
+        let scheme = shared ? "https" : "http"
+        // A page that Tailscale publishes on the open internet is refused.
+        guard shared || allowed.contains(authority), req.headers["tailscale-funnel-request"] == nil,
+              req.headers["origin"].map({ $0 == "\(scheme)://\(authority)" }) ?? true else {
             sendError(conn: conn, status: "403 Forbidden", message: "Local clients only")
             return
         }
