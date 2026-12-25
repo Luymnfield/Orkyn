@@ -1455,6 +1455,342 @@
   "Task Center",
   "Aufgabenzentrale"
  ],
+ "开始，并看着它做": [
+  "Start and Watch",
+  "Starten und zusehen"
+ ],
+ "快速检查一次": [
+  "Quick Check",
+  "Kurz prüfen"
+ ],
+ "它记住了什么": [
+  "What It Remembers",
+  "Gemerktes ansehen"
+ ],
+ "可以把事交给谁": [
+  "Who It Can Pass Work To",
+  "Aufgaben weitergeben an"
+ ],
+ "删除…": [
+  "Delete…",
+  "Löschen …"
+ ],
+ "在等你决定": [
+  "Waiting for you",
+  "Wartet auf dich"
+ ],
+ "正在干活": [
+  "Working",
+  "Arbeitet"
+ ],
+ "正在休息": [
+  "Resting",
+  "Macht Pause"
+ ],
+ "下次：%@": [
+  "Next: %@",
+  "Nächstes Mal: %@"
+ ],
+ "有人找它时开始": [
+  "Starts when someone asks",
+  "Startet auf Anfrage"
+ ],
+ "等你叫它": [
+  "Starts when you ask",
+  "Startet, wenn du es sagst"
+ ],
+ "待命": [
+  "Ready",
+  "Bereit"
+ ],
+ "让它休息": [
+  "Let it rest",
+  "Pausieren"
+ ],
+ "让它继续工作": [
+  "Let it work again",
+  "Weiterarbeiten lassen"
+ ],
+ "改了 %lld 个文件": [
+  "Changed files: %lld",
+  "Geänderte Dateien: %lld"
+ ],
+ "做完了": [
+  "Done",
+  "Fertig"
+ ],
+ "没有做成": [
+  "Did not work",
+  "Nicht gelungen"
+ ],
+ "现在开始": [
+  "Start Now",
+  "Jetzt starten"
+ ],
+ "你的 Bot": [
+  "Your Bots",
+  "Deine Bots"
+ ],
+ "每个 Bot 负责一件事，做完先交给你看。": [
+  "Each Bot does one job and shows you the result first.",
+  "Jeder Bot hat eine Aufgabe und zeigt dir zuerst das Ergebnis."
+ ],
+ "%lld 件事在等你": [
+  "Waiting for you: %lld",
+  "Wartet auf dich: %lld"
+ ],
+ "%lld 个正在干活": [
+  "Working: %lld",
+  "Bei der Arbeit: %lld"
+ ],
+ "现在没有事要你处理": [
+  "Nothing needs you right now",
+  "Gerade gibt es nichts für dich zu tun"
+ ],
+ "知道了": [
+  "OK",
+  "OK"
+ ],
+ "%lld 条聊天消息在找 Orkyn": [
+  "Chat messages for Orkyn: %lld",
+  "Chatnachrichten an Orkyn: %lld"
+ ],
+ "看看是谁，再决定要不要接。": [
+  "See who it is, then decide.",
+  "Sieh nach, wer es ist, und entscheide dann."
+ ],
+ "%lld 条回复写好了": [
+  "Replies ready: %lld",
+  "Fertige Antworten: %lld"
+ ],
+ "你看过之后才会发出去。": [
+  "Nothing is sent until you have read it.",
+  "Gesendet wird erst, wenn du sie gelesen hast."
+ ],
+ "%@ 停下来问你": [
+  "%@ has a question",
+  "%@ hat eine Frage"
+ ],
+ "%@ 想开始干活": [
+  "%@ wants to start",
+  "%@ möchte anfangen"
+ ],
+ "它正在休息，打开开关后才能开始。": [
+  "This Bot is resting. Turn it on first.",
+  "Dieser Bot macht Pause. Schalte ihn zuerst ein."
+ ],
+ "去处理": [
+  "Take a Look",
+  "Ansehen"
+ ],
+ "不做": [
+  "Decline",
+  "Ablehnen"
+ ],
+ "开始": [
+  "Start",
+  "Starten"
+ ],
+ "正在做": [
+  "In Progress",
+  "In Arbeit"
+ ],
+ "最近做完的": [
+  "Recent Results",
+  "Letzte Ergebnisse"
+ ],
+ "显示全部": [
+  "Show All",
+  "Alle anzeigen"
+ ],
+ "查看分工": [
+  "Who Did What",
+  "Aufteilung"
+ ],
+ "采用改动": [
+  "Use Changes",
+  "Änderungen übernehmen"
+ ],
+ "把它的改动合并到原来的工作区": [
+  "Merge the changes into the original workspace",
+  "Änderungen in den ursprünglichen Arbeitsbereich übernehmen"
+ ],
+ "从别处接活": [
+  "Work From Elsewhere",
+  "Aufträge von außen"
+ ],
+ "%@ 的连接出了问题": [
+  "Connection problem: %@",
+  "Verbindungsproblem: %@"
+ ],
+ "在飞书、Slack 或 Discord 里说一句，Bot 就去做。": [
+  "Ask in Feishu, Slack or Discord and a Bot takes it on.",
+  "In Feishu, Slack oder Discord schreiben, ein Bot übernimmt."
+ ],
+ "已连接 %@": [
+  "Connected: %@",
+  "Verbunden: %@"
+ ],
+ "GitHub 派活": [
+  "Work From GitHub",
+  "Aufträge aus GitHub"
+ ],
+ "在 Issue 或 PR 下留言，Bot 就去做。": [
+  "Comment on an issue or PR and a Bot takes it on.",
+  "Kommentiere ein Issue oder einen PR und ein Bot übernimmt."
+ ],
+ "给 Bot 添加现成的本领。": [
+  "Add ready-made skills to your Bots.",
+  "Fertige Fähigkeiten für deine Bots."
+ ],
+ "没有运行": [
+  "Not running",
+  "Läuft nicht"
+ ],
+ "聊天和 GitHub 的请求由它接收。停止后，新请求不会进来。": [
+  "It receives requests from chats and GitHub. While stopped, no new requests arrive.",
+  "Er empfängt Anfragen aus Chats und GitHub. Ohne ihn kommen keine neuen Anfragen an."
+ ],
+ "服务地址": [
+  "Address",
+  "Adresse"
+ ],
+ "你自己的程序可以把请求发到 /v1/webhooks/webhook，并从 /v1/events 读取进展。只有这台 Mac 能访问。": [
+  "Your own programs can send requests to /v1/webhooks/webhook and read progress from /v1/events. Only this Mac can reach it.",
+  "Eigene Programme können Anfragen an /v1/webhooks/webhook senden und den Fortschritt unter /v1/events lesen. Nur dieser Mac hat Zugriff."
+ ],
+ "试一次": [
+  "Try It",
+  "Ausprobieren"
+ ],
+ "发送测试请求": [
+  "Send Test Request",
+  "Testanfrage senden"
+ ],
+ "最近收到的请求": [
+  "Recent requests",
+  "Letzte Anfragen"
+ ],
+ "没有 Bot 负责": [
+  "No Bot for this",
+  "Kein Bot zuständig"
+ ],
+ "交给了 %lld 个 Bot": [
+  "Given to %lld Bots",
+  "An %lld Bots übergeben"
+ ],
+ "先请一位来帮忙": [
+  "Pick Your First Helper",
+  "Such dir den ersten Helfer aus"
+ ],
+ "都不合适？自己写一个": [
+  "None of these? Write your own",
+  "Nichts dabei? Schreib einen eigenen"
+ ],
+ "删除 %@？": [
+  "Delete %@?",
+  "%@ löschen?"
+ ],
+ "它的设置和记忆会一起删除。只想让它休息，关掉开关就行。": [
+  "Its settings and memory are deleted too. To pause it, just turn it off.",
+  "Einstellungen und Gemerktes werden mitgelöscht. Zum Pausieren reicht der Schalter."
+ ],
+ "其他 Bot 交来": [
+  "From another Bot",
+  "Von einem anderen Bot"
+ ],
+ "复制密钥": [
+  "Copy Secret",
+  "Schlüssel kopieren"
+ ],
+ "密钥已复制": [
+  "Secret copied",
+  "Schlüssel kopiert"
+ ],
+ "换一把新密钥": [
+  "New Secret",
+  "Neuer Schlüssel"
+ ],
+ "新密钥已复制，旧的不能再用。请重新连接 GitHub。": [
+  "New secret copied. The old one no longer works, so connect GitHub again.",
+  "Neuer Schlüssel kopiert. Der alte gilt nicht mehr. Bitte GitHub neu verbinden."
+ ],
+ "移除…": [
+  "Remove…",
+  "Entfernen …"
+ ],
+ "移除 %@？": [
+  "Remove %@?",
+  "%@ entfernen?"
+ ],
+ "之后那里的留言不再交给 Bot。GitHub 上的内容不会改变。": [
+  "Comments there no longer reach your Bots. Nothing changes on GitHub.",
+  "Kommentare von dort erreichen deine Bots nicht mehr. Auf GitHub ändert sich nichts."
+ ],
+ "让 GitHub 连到这台 Mac": [
+  "Connect GitHub to This Mac",
+  "GitHub mit diesem Mac verbinden"
+ ],
+ "这里需要 GitHub 的命令行工具 gh，并且你是仓库的管理员。": [
+  "You need the GitHub command-line tool gh and admin rights for the repository.",
+  "Du brauchst das GitHub-Befehlszeilenwerkzeug gh und Adminrechte für das Repository."
+ ],
+ "只做一次：安装转发工具": [
+  "Only once: install the forwarding tool",
+  "Nur einmal: Weiterleitung installieren"
+ ],
+ "在终端运行，开着时就能收到留言": [
+  "Run in Terminal. Comments arrive while it is open.",
+  "Im Terminal ausführen. Solange es läuft, kommen Kommentare an."
+ ],
+ "在 Issue 或 PR 下留言，以 %@ 开头": [
+  "Comment on an issue or PR, starting with %@",
+  "Kommentiere ein Issue oder einen PR und beginne mit %@"
+ ],
+ "复制命令": [
+  "Copy Command",
+  "Befehl kopieren"
+ ],
+ "已复制，请粘贴到终端运行": [
+  "Copied. Paste it into Terminal.",
+  "Kopiert. Füge es im Terminal ein."
+ ],
+ "已复制，其中包含密钥，请不要发给别人": [
+  "Copied. It contains the secret, so do not share it.",
+  "Kopiert. Enthält den Schlüssel, bitte nicht weitergeben."
+ ],
+ "后台服务没有运行。请在 Bots 页底部的“高级”里启动它。": [
+  "The background service is not running. Start it under Advanced at the bottom of the Bots page.",
+  "Der Hintergrunddienst läuft nicht. Starte ihn unten auf der Bots-Seite unter „Erweitert“."
+ ],
+ "选一个仓库": [
+  "Choose a Repository",
+  "Repository wählen"
+ ],
+ "再加一个仓库": [
+  "Add Another Repository",
+  "Weiteres Repository"
+ ],
+ "名称或网址，例如 studio/photoshelf": [
+  "Name or address, e.g. studio/photoshelf",
+  "Name oder Adresse, z. B. studio/photoshelf"
+ ],
+ "可以派活的人（GitHub 用户名，用逗号分隔）": [
+  "Who may ask (GitHub usernames, separated by commas)",
+  "Wer beauftragen darf (GitHub-Namen, mit Komma getrennt)"
+ ],
+ "这个仓库已经添加过了。": [
+  "This repository has already been added.",
+  "Dieses Repository ist schon hinzugefügt."
+ ],
+ "导入照片时会出现重复，帮忙看一下原因。": [
+  "Some photos appear twice after import. Please find out why.",
+  "Nach dem Import sind Fotos doppelt. Bitte finde die Ursache."
+ ],
+ "选一个 Bot": [
+  "Choose a Bot",
+  "Bot wählen"
+ ],
  "任务中心：正在进行和排队中的任务": [
   "Task Center: running and queued tasks",
   "Aufgabenzentrale: laufende und wartende Aufgaben"
@@ -2559,10 +2895,6 @@
   "Send to another app to keep editing",
   "Zum Weiterbearbeiten an andere App senden"
  ],
- "发送测试事件": [
-  "Send Test Event",
-  "Testereignis senden"
- ],
  "发送消息": [
   "Send message",
   "Nachricht senden"
@@ -2687,10 +3019,6 @@
   "Optional components",
   "Optionale Komponenten"
  ],
- "可通过 toolula serve 或下方按钮启动 HTTP / SSE 与 GitHub/Slack Webhook 监听": [
-  "Start HTTP/SSE and GitHub/Slack webhook listeners via toolula serve or below",
-  "HTTP/SSE und GitHub/Slack-Webhooks per toolula serve oder Button unten starten"
- ],
  "合并冲突": [
   "Merge conflict",
   "Merge-Konflikt"
@@ -2786,10 +3114,6 @@
  "启动清理：%@": [
   "Startup cleanup: %@",
   "Aufräumen beim Start: %@"
- ],
- "启动网关": [
-  "Start Gateway",
-  "Gateway starten"
  ],
  "启动视频引擎…": [
   "Starting video engine…",
@@ -3126,10 +3450,6 @@
  "复制相对路径": [
   "Copy relative path",
   "Relativen Pfad kopieren"
- ],
- "复制端点": [
-  "Copy Endpoint",
-  "Endpunkt kopieren"
  ],
  "复制草稿": [
   "Copy draft",
@@ -7899,14 +8219,6 @@
   "No model usage in the last 5h or today",
   "Keine Modellnutzung in den letzten 5 Std. oder heute"
  ],
- "近期 Bot 运行记录": [
-  "Recent Bot Runs",
-  "Letzte Bot-Läufe"
- ],
- "近期接入事件 (%lld)": [
-  "Recent Inbound Events (%lld)",
-  "Eingehende Ereignisse (%lld)"
- ],
  "返回": [
   "Back",
   "Zurück"
@@ -8210,10 +8522,6 @@
  "退出 Orkyn": [
   "Quit Orkyn",
   "Orkyn beenden"
- ],
- "退出 Orkyn 后仍会继续执行": [
-  "Keeps running after you quit Orkyn",
-  "Läuft nach dem Beenden von Orkyn weiter"
  ],
  "退出 Orkyn 后仍会继续，点击停止可取消任务。": [
   "Work continues after you quit Orkyn. Click Stop to cancel.",
@@ -8975,54 +9283,6 @@
   "GitHub triggers",
   "GitHub-Auslöser"
  ],
- "复制转发命令": [
-  "Copy forward command",
-  "Weiterleitungsbefehl kopieren"
- ],
- "转发命令已复制，其中包含 Secret": [
-  "Forward command copied. It contains the secret.",
-  "Weiterleitungsbefehl kopiert. Er enthält das Secret."
- ],
- "轮换 Secret": [
-  "Rotate secret",
-  "Secret erneuern"
- ],
- "新 Secret 已复制。请同步更新 GitHub Webhook。": [
-  "New secret copied. Update the GitHub webhook to match.",
-  "Neues Secret kopiert. Aktualisieren Sie den GitHub-Webhook."
- ],
- "添加仓库": [
-  "Add repository",
-  "Repository hinzufügen"
- ],
- "已添加，Secret 已复制。在 GitHub Webhook 中使用它。": [
-  "Added. Secret copied. Use it in the GitHub webhook.",
-  "Hinzugefügt. Secret kopiert. Verwenden Sie es im GitHub-Webhook."
- ],
- "允许的账号在 Issue 或 PR 评论开头输入命令，即可向绑定该仓库的 CLI Bot 提出请求。请求需你在“待处理”中确认。完成后先生成回复草稿，由你发布到原讨论。": [
-  "An allowed account starts an issue or PR comment with the command to request work from the CLI Bots bound to that repository. Approve each request in Needs You. The result becomes a reply draft that you publish to the original thread.",
-  "Ein zugelassenes Konto beginnt einen Issue- oder PR-Kommentar mit dem Befehl, um Arbeit bei den an das Repository gebundenen CLI-Bots anzufordern. Bestätigen Sie jede Anfrage unter „Ausstehend“. Das Ergebnis wird als Antwortentwurf gespeichert, den Sie im ursprünglichen Thread veröffentlichen."
- ],
- "自动发布回复": [
-  "Publish replies automatically",
-  "Antworten automatisch veröffentlichen"
- ],
- "尚无 CLI Bot 绑定此仓库。请在 Bot 配置中添加 github 连接器，目标填写仓库名。": [
-  "No CLI Bot is bound to this repository. Add a github connector with the repository name in a Bot's settings.",
-  "Kein CLI-Bot ist an dieses Repository gebunden. Fügen Sie in den Bot-Einstellungen einen github-Connector mit dem Repository-Namen hinzu."
- ],
- "允许的 GitHub 账号，用逗号分隔": [
-  "Allowed GitHub accounts, separated by commas",
-  "Zugelassene GitHub-Konten, durch Kommas getrennt"
- ],
- "复制 Secret": [
-  "Copy secret",
-  "Secret kopieren"
- ],
- "Secret 已复制": [
-  "Secret copied",
-  "Secret kopiert"
- ],
  "发布结果未知，请先到 GitHub 核对": [
   "Publish result unknown. Check GitHub first.",
   "Ergebnis unbekannt. Prüfen Sie zuerst GitHub."
@@ -9423,14 +9683,6 @@
   "Bot Token",
   "Bot-Token"
  ],
- "组建你的鲸群": [
-  "Build your pod",
-  "Stell deinen Pod zusammen"
- ],
- "每位成员负责一件事，在隔离的工作区里干活，结果先交给你确认。": [
-  "Each member owns one job, works in an isolated workspace and hands results to you for review.",
-  "Jedes Mitglied hat eine Aufgabe, arbeitet in einem isolierten Arbeitsbereich und legt dir die Ergebnisse zur Prüfung vor."
- ],
  "自定义 Bot": [
   "Custom Bot",
   "Eigener Bot"
@@ -9603,17 +9855,17 @@
   "%@ scheduled runs waiting for quota",
   "%@ geplante Läufe warten auf Kontingent"
  ],
- "上限 5 小时 %lld% · 每周 %lld%": [
-  "Limits 5h %lld% · weekly %lld%",
-  "Grenzen 5 Std. %lld% · Woche %lld%"
+ "上限 5 小时 %@ · 每周 %@": [
+  "Limits 5h %@ · weekly %@",
+  "Grenzen 5 Std. %@ · Woche %@"
  ],
  "还没有选择文件夹": [
   "No folder chosen yet",
   "Noch kein Ordner gewählt"
  ],
- "等额度 · %@ %lld%": [
-  "Waiting for quota · %@ %lld%",
-  "Wartet auf Kontingent · %@ %lld%"
+ "等额度 · %@ %@": [
+  "Waiting for quota · %@ %@",
+  "Wartet auf Kontingent · %@ %@"
  ],
  "文件夹": [
   "Folder",
@@ -9982,10 +10234,6 @@
  "还需要在 Bots 页的“聊天派活”里连接服务，并允许这个频道或团队。": [
   "Also connect the service under Work from chats on the Bots page and allow this channel or team.",
   "Verbinde außerdem den Dienst unter „Aufträge aus Chats“ auf der Bots-Seite und erlaube diesen Kanal oder dieses Team."
- ],
- "飞书、Slack、Discord 与 Linear": [
-  "Feishu, Slack, Discord and Linear",
-  "Feishu, Slack, Discord und Linear"
  ],
  "用飞书扫码连接": [
   "Connect with a QR code",
@@ -14182,10 +14430,6 @@
  "待办": [
   "To do",
   "Offen"
- ],
- "请先启动网关": [
-  "Start the gateway first",
-  "Starte zuerst das Gateway"
  ],
  "并行分工": [
   "Split work in parallel",

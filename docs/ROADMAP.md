@@ -114,11 +114,11 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 ### 9.3 外部消息与插件（本地验收）
 
-**GitHub 评论触发（本地验收）**　在 Bots 页面的“GitHub 触发”中为仓库设置允许的账号。GitHub 评论以 `/orkyn` 开头时，会向绑定该仓库的 CLI Bot 提出请求。配置后，该仓库的所有事件都必须带有效签名。重复投递、名单外账号和缺少命令的评论都不会创建请求。每项请求需在“待处理”中确认。批准、重试和执行前都会重新检查名单与连接器。结果先生成回复草稿，由用户发布到原 Issue 或 PR。发布结果不确定时需先到 GitHub 核对。自动发布需按仓库开启。通过 `gh webhook forward` 接收事件，网关无需公开地址。
+**GitHub 评论触发（本地验收）**　在 Bots 页面的“GitHub 派活”中为仓库设置允许的账号。GitHub 评论以 `/orkyn` 开头时，会向绑定该仓库的 CLI Bot 提出请求。配置后，该仓库的所有事件都必须带有效签名。重复投递、名单外账号和缺少命令的评论都不会创建请求。每项请求需在“待处理”中确认。批准、重试和执行前都会重新检查名单与连接器。结果先生成回复草稿，由用户发布到原 Issue 或 PR。发布结果不确定时需先到 GitHub 核对。自动发布需按仓库开启。通过 `gh webhook forward` 接收事件，网关无需公开地址。
 
 [使用说明](../README.md#github-comment-triggers) · [核心测试](../Tests/ToolulaCoreTests/GitHubTriggerTests.swift) · [网关与界面联调](../scripts/check_github_trigger.py)
 
-**Slack 与 Discord 触发（本地验收）**　在 Bots 页面的“消息触发”中保存令牌，并为频道设置允许的成员。Orkyn 通过 Slack Socket Mode 和 Discord Gateway 主动连接，不需要公网地址；令牌保存在钥匙串。成员发送以 `!orkyn` 开头的消息时，会向绑定该频道的 CLI Bot 提出请求。机器人消息、编辑、名单外成员和缺少命令的消息都不会创建请求，每个频道最多积压 20 条待确认请求。已配置的频道拒绝本地 Webhook 注入。每项请求需在“待处理”中确认，批准、重试和执行前都会重新检查名单与连接器。结果先生成回复草稿，由用户回复到原讨论串；发布结果不确定时需先到频道核对。自动回复需按频道开启。[回归测试](../Tests/ToolulaCoreTests/ChatTriggerTests.swift) 覆盖名单、撤销、重试、回复状态和两种协议的消息解析；[联调脚本](../scripts/check_chat_trigger.py) 在隔离目录中走通完整流程并截图，不连接真实服务。真实工作区与服务器的连接需另行验证。
+**Slack 与 Discord 触发（本地验收）**　在 Bots 页面的“聊天派活”中保存令牌，并为频道设置允许的成员。Orkyn 通过 Slack Socket Mode 和 Discord Gateway 主动连接，不需要公网地址；令牌保存在钥匙串。成员发送以 `!orkyn` 开头的消息时，会向绑定该频道的 CLI Bot 提出请求。机器人消息、编辑、名单外成员和缺少命令的消息都不会创建请求，每个频道最多积压 20 条待确认请求。已配置的频道拒绝本地 Webhook 注入。每项请求需在“待处理”中确认，批准、重试和执行前都会重新检查名单与连接器。结果先生成回复草稿，由用户回复到原讨论串；发布结果不确定时需先到频道核对。自动回复需按频道开启。[回归测试](../Tests/ToolulaCoreTests/ChatTriggerTests.swift) 覆盖名单、撤销、重试、回复状态和两种协议的消息解析；[联调脚本](../scripts/check_chat_trigger.py) 在隔离目录中走通完整流程并截图，不连接真实服务。真实工作区与服务器的连接需另行验证。
 
 **Linear 评论触发（本地验收）**　在“消息触发”的 Linear 页保存个人 API 密钥（与 Linear 收件箱共用钥匙串条目），按团队 key 设置允许的成员邮箱。Orkyn 每 30 秒拉取这些团队的新评论，不需要公网地址。以 `!orkyn` 开头的评论会向绑定该团队的 CLI Bot 提出请求，issue 编号和标题作为不可信上下文附上。名单、审批、重试复查和回复状态与 Slack、Discord 相同。回复草稿发布到原评论串。查询字段已对照 Linear 公开 schema 核对；[回归测试](../Tests/ToolulaCoreTests/ChatTriggerTests.swift) 与 [联调脚本](../scripts/check_chat_trigger.py) 覆盖解析、名单和发布路径，真实工作区需另行验证。
 

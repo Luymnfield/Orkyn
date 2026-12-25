@@ -97,7 +97,7 @@ struct ChatTriggersSheet: View {
 
 /// How a service is doing, in a few words.
 @MainActor
-private struct ServiceState {
+struct ServiceState {
     var text: Text
     var live = false
     var problem = false

@@ -40,6 +40,13 @@ final class BotOrchestrator: ObservableObject {
         do { return try db?.githubSecret(repo: repo) } catch { lastError = error.localizedDescription; return nil }
     }
 
+    /// Lets a Bot take the work from a repository.
+    func assign(_ bot: BotRecord, repository: String) {
+        guard var bot = bots.first(where: { $0.id == bot.id }) else { return }
+        bot.connectors.append(BotConnectorBinding(kind: .github, target: repository))
+        _ = saveBot(bot)
+    }
+
     /// GitHub repositories named by enabled CLI Bots, for suggesting new triggers.
     var boundRepositories: [String: [BotRecord]] {
         var result: [String: [BotRecord]] = [:]
