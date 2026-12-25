@@ -312,7 +312,7 @@ private enum ToolulaCLI {
         }
         func platform() throws -> ChatPlatform {
             let name = try args.requireOption("platform").lowercased()
-            guard let value = ChatPlatform(rawValue: name) else { throw CLIError("Use --platform slack|discord|linear.") }
+            guard let value = ChatPlatform(rawValue: name) else { throw CLIError("Use --platform slack|discord|linear|feishu.") }
             return value
         }
         func line(_ t: ChatThread) -> String {
@@ -336,6 +336,8 @@ private enum ToolulaCLI {
             if p == .slack {
                 try credentials.connect(.slack, botToken: words.first { $0.hasPrefix("xoxb-") } ?? "",
                                         appToken: words.first { $0.hasPrefix("xapp-") })
+            } else if p == .feishu {
+                try credentials.connect(p, botToken: words.first { !$0.hasPrefix("cli_") } ?? "", appToken: words.first { $0.hasPrefix("cli_") })
             } else {
                 try credentials.connect(p, botToken: words.first ?? "")
             }
@@ -1510,7 +1512,7 @@ private enum ToolulaCLI {
           github trigger --repo <owner/name> --allow <login,...> [--command /orkyn] [--auto-reply on|off] [--rotate]
           github replies [--all] | reply --run <id> [--post [--checked] | --dismiss]
                                                Signed GitHub comments request Bots; review replies to the thread
-          chat status | connect --platform slack|discord|linear (tokens on stdin) | disconnect --platform <p>
+          chat status | connect --platform slack|discord|linear|feishu (tokens on stdin) | disconnect --platform <p>
           chat trigger --platform <p> --channel <id|team-key> --allow <member-id|email,...> [--label <name>] [--command !orkyn] [--auto-reply on|off]
           chat triggers [--platform <p>] | trigger-remove --platform <p> --channel <id>
           chat replies [--all] | reply --run <id> [--post [--checked] | --dismiss]

@@ -89,6 +89,26 @@ final class BotOrchestrator: ObservableObject {
         objectWillChange.send()
     }
 
+    func connectFeishu(_ keys: FeishuKeys) throws {
+        try chatCredentials.setFeishu(keys)
+        DaemonBridge.shared.refreshChat()
+        objectWillChange.send()
+    }
+
+    /// Lets a person in, together with the message they are waiting on.
+    func welcome(_ knock: ChatKnock, bot: String?, label: String) throws {
+        defer { reload(); DaemonBridge.shared.refreshChat() }
+        try db?.welcome(knock, bot: bot, label: label)
+        DaemonBridge.shared.dismiss(knock)
+        ToastCenter.shared.show("已允许，请到“待处理”确认这件事")
+    }
+
+    /// Names of people, as far as their messages told them.
+    var chatNames: [String: String] {
+        let known = (try? db?.chatThreads()) ?? []
+        return Dictionary(known.filter { !$0.authorName.isEmpty }.map { ($0.author, $0.authorName) }) { first, _ in first }
+    }
+
     func disconnectChat(_ platform: ChatPlatform) {
         do { try chatCredentials.disconnect(platform); lastError = nil } catch { lastError = error.localizedDescription }
         DaemonBridge.shared.refreshChat()
@@ -138,7 +158,7 @@ final class BotOrchestrator: ObservableObject {
                 case .success(let row):
                     self.lastError = row.reply == .posted ? nil : row.error
                     if row.reply == .posted {
-                        ToastCenter.shared.show("已发布到 \(thread.platform.title)",
+                        ToastCenter.shared.show("已发布到 \(thread.platform.name)",
                                                 icon: "arrowshape.turn.up.left.fill")
                     }
                 case .failure(let error): self.lastError = error.localizedDescription

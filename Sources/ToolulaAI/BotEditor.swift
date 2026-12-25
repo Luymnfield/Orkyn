@@ -213,7 +213,7 @@ struct BotEditor: FormPage {
                         ForEach(bot.connectors) { item in
                             HStack(spacing: 10) {
                                 Text(verbatim: name(item.kind)).fontWeight(.medium)
-                                Text(verbatim: item.isOutbound ? URL(string: item.target)?.host ?? "Webhook" : item.target).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                                Text(verbatim: item.isOutbound ? URL(string: item.target)?.host ?? "Webhook" : place(item)).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                                 Spacer()
                                 Text(item.isOutbound ? "把结果发过去" : "从这里接收请求").font(.caption).foregroundStyle(PelorusTheme.tertiary)
                                 Button { bot.connectors.removeAll { $0.id == item.id } } label: { Image(systemName: "xmark") }
@@ -223,7 +223,8 @@ struct BotEditor: FormPage {
                         }
                         HStack(spacing: 8) {
                             Picker("服务", selection: $kind) {
-                                ForEach(BotConnectorKind.allCases) { Text(verbatim: name($0)).tag($0) }
+                                // A Feishu chat is chosen by writing to Orkyn from it.
+                                ForEach(BotConnectorKind.allCases.filter { $0 != .feishu }) { Text(verbatim: name($0)).tag($0) }
                             }.labelsHidden().fixedSize()
                             TextField("消息来源和通知", text: $target, prompt: Text(verbatim: example)).studioField().onSubmit(add)
                             Button("添加", action: add).buttonStyle(.studioSoft).disabled(address.isEmpty)
@@ -251,7 +252,7 @@ struct BotEditor: FormPage {
         case .linear: return "ENG"
         case .slack: return "C0123456789"
         case .discord: return "123456789012345678"
-        case .webhook: return "https://example.com/hook"
+        case .webhook, .feishu: return "https://example.com/hook"
         }
     }
     private func name(_ kind: BotConnectorKind) -> String {
@@ -260,8 +261,13 @@ struct BotEditor: FormPage {
         case .linear: return "Linear"
         case .slack: return "Slack"
         case .discord: return "Discord"
+        case .feishu: return ChatPlatform.feishu.name
         case .webhook: return "Webhook"
         }
+    }
+
+    private func place(_ item: BotConnectorBinding) -> String {
+        item.kind == .feishu ? BotOrchestrator.shared.chatTriggers.first { $0.platform == .feishu && $0.channel == item.target }?.name ?? item.target : item.target
     }
 
     private func add() {
