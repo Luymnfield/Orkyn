@@ -329,3 +329,28 @@ public struct ConnectorEventRecord: Codable, Sendable, Identifiable, Hashable {
         self.createdAt = createdAt
     }
 }
+
+/// The schedule most people mean: some days of the week at one time. 1 = Sunday, as in Calendar.
+public struct WeeklyTime: Sendable, Equatable {
+    public var days: Set<Int>
+    /// Minutes after midnight.
+    public var minute: Int
+
+    public init(days: Set<Int>, minute: Int) {
+        self.days = days
+        self.minute = minute
+    }
+
+    /// Nil when the expression says anything more than that.
+    public init?(cron: String) {
+        let parts = cron.split(whereSeparator: \.isWhitespace)
+        guard parts.count == 5, let minute = Int(parts[0]), let hour = Int(parts[1]), parts[2] == "*", parts[3] == "*",
+              let matcher = CronExpressionMatcher(expression: cron) else { return nil }
+        self.init(days: matcher.weekdays, minute: hour * 60 + minute)
+    }
+
+    public var cron: String {
+        let list = days == [2, 3, 4, 5, 6] ? "1-5" : days.count == 7 ? "*" : days.sorted().map { String($0 - 1) }.joined(separator: ",")
+        return "\(minute % 60) \(minute / 60) * * \(list)"
+    }
+}

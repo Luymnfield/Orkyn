@@ -88,7 +88,9 @@ public final class BotRuntime: Sendable {
             guard let run = try store.botRun(id: id), let bot = try store.getBot(selector: run.botId) else {
                 throw Failure("Unknown run.")
             }
-            try authorize(bot, run: run, prompt: run.summary)
+            // A scheduled run repeats the duties, which the prompt already contains.
+            let scheduled = BotScheduleKind(rawValue: run.triggerReason) != nil && run.summary == bot.preamble
+            try authorize(bot, run: run, prompt: scheduled ? "" : run.summary)
         }
     }
 
@@ -105,7 +107,8 @@ public final class BotRuntime: Sendable {
                                summary: prompt.isEmpty ? bot.preamble : prompt, startedAt: now)
         try store.upsertBotRun(run)
         do {
-            try authorize(bot, run: run, prompt: prompt)
+            // Without the owner's standing consent a scheduled run waits for `approve`.
+            if !scheduled || bot.autoApprove { try authorize(bot, run: run, prompt: prompt) }
         } catch let error as BotMemory.Failure where scheduled {
             // One invalid file must not roll back other Bots due in this tick.
             run.status = .failed
@@ -115,6 +118,12 @@ public final class BotRuntime: Sendable {
             try store.addMailboxMessage(MailboxMessage(runId: run.id, fromName: bot.name, kind: .needsYou,
                 title: bot.name + " · Bot memory", body: run.summary))
         }
+        try advance(bot, now: now)
+        return run
+    }
+
+    /// Note the run and work out the next one.
+    private func advance(_ bot: BotRecord, now: Date) throws {
         var updated = bot
         updated.lastRunAt = now
         updated.updatedAt = now
@@ -125,8 +134,13 @@ public final class BotRuntime: Sendable {
         case .manual: break
         }
         try store.upsertBot(updated)
-        return run
     }
+
+    /// A scheduled run that the owner has not answered yet.
+    private static let unanswered = """
+        SELECT 1 FROM bot_runs b LEFT JOIN runtime_jobs j ON j.run_id=b.id
+        WHERE bot_id=? AND status='queued' AND j.run_id IS NULL AND trigger_reason IN ('interval','cron','heartbeat') LIMIT 1
+        """
 
     /// The app and a separate watcher can tick at the same time. Recheck under BEGIN IMMEDIATE.
     public func scheduleDue(now: Date = Date()) throws -> [BotRunRecord] {
@@ -149,6 +163,8 @@ public final class BotRuntime: Sendable {
                     SELECT 1 FROM bot_runs b LEFT JOIN runtime_jobs j ON j.run_id=b.id
                     WHERE bot_id=? AND (status IN ('running','needs-user') OR (status='queued' AND j.run_id IS NOT NULL)) LIMIT 1
                     """, [.text(bot.id)]).isEmpty else { continue }
+                // One open question per Bot is enough. The missed time is skipped.
+                guard try sql.query(Self.unanswered, [.text(bot.id)]).isEmpty else { try advance(bot, now: now); continue }
                 let run = try insert(bot, reason: bot.scheduleKind.rawValue, prompt: "", now: now, scheduled: true)
                 if run.status == .queued { scheduled.append(run) }
             }

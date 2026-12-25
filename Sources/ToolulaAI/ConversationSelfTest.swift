@@ -94,20 +94,41 @@ enum ConversationSelfTest {
             var writer = Position.marketing(workbench)
             writer.autonomous = true
             for (item, name, height, advanced) in [(position, "editor", 1750.0, true), (writer, "editor-own", 1500.0, false), (Position.marketing(workbench), "editor-first", 720.0, false), (Position(name: "", mission: ""), "wish", 470.0, false)] {
-                let size = CGSize(width: name == "wish" ? 560 : 640, height: height)
-                let host = NSHostingView(rootView: PositionEditor(position: item, projects: workbench.projects, open: workbench.selectedWorktree, height: height, advanced: advanced))
-                let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5200, y: -5200), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
-                window.isReleasedWhenClosed = false
-                window.contentView = host
-                window.orderFrontRegardless()
-                try? await Task.sleep(for: .seconds(1))
-                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                    host.cacheDisplay(in: host.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("\(name).png"))
-                }
-                window.orderOut(nil)
+                await picture(PositionEditor(position: item, projects: workbench.projects, open: workbench.selectedWorktree, height: height, advanced: advanced),
+                              CGSize(width: name == "wish" ? 560 : 640, height: height), out, name)
             }
+            let project = workbench.projects.first { $0.kind == .git }
+            var night = BotRecord(name: "Night watch", role: "Reviewer", preamble: "Read what changed since yesterday and look for mistakes.\nWrite a short report.",
+                                  projectId: project?.id, runner: .claudeCode, scheduleKind: .cron, cronExpression: "30 2 * * *",
+                                  connectors: [.init(kind: .github, target: "studio/shelf"), .init(kind: .slack, target: "https://hooks.example.com/x")])
+            await picture(BotEditor(existing: night, projects: workbench.projects, project: nil, model: "", installed: [.claudeCode, .codex], height: 1250, advanced: true),
+                          CGSize(width: 640, height: 1250), out, "bot")
+            night.runner = .pelorusLocal; night.scheduleKind = .heartbeat; night.heartbeatSeconds = 90; night.autoApprove = true
+            await picture(BotEditor(existing: night, projects: workbench.projects, project: nil, model: "", installed: [], height: 860), CGSize(width: 640, height: 860), out, "bot-own")
+            await picture(BotEditor(existing: nil, projects: workbench.projects, project: project?.id, model: "", installed: [.codex]), CGSize(width: 640, height: 720), out, "bot-new")
+            BotOrchestrator.shared.reload()
+            night.runner = .claudeCode; night.scheduleKind = .cron; night.autoApprove = false
+            _ = BotOrchestrator.shared.saveBot(night)
+            try db.upsertBotRun(BotRunRecord(botId: night.id, triggerReason: "cron", status: .queued, summary: night.preamble))
+            BotOrchestrator.shared.reload()
+            workbench.showPositions = false
+            try? await Task.sleep(for: .seconds(1))
+            OrchestrationSelfTest.shoot(out, "bots")
         } catch { print("engineer shots:", error.localizedDescription) }
+    }
+
+    private static func picture(_ view: some View, _ size: CGSize, _ out: URL, _ name: String) async {
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5200, y: -5200), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        try? await Task.sleep(for: .seconds(1))
+        if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("\(name).png"))
+        }
+        window.orderOut(nil)
     }
 
     /// Support with questions, drafts and a handover, next to an engineer. Without a model or GitHub.

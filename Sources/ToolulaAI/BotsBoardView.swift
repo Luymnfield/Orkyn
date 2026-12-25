@@ -81,30 +81,10 @@ struct BotsBoardView: View {
             }
         }
         .sheet(isPresented: $showCreateSheet) {
-            BotEditorSheet(
-                existing: nil,
-                projects: workbench.projects,
-                selectedWorktree: workbench.selectedWorktree,
-                defaultModel: models.chatModel
-            ) { created in
-                _ = bots.saveBot(created)
-                showCreateSheet = false
-            } onCancel: {
-                showCreateSheet = false
-            }
+            BotEditor(existing: nil, projects: workbench.projects, project: workbench.selectedWorktree?.projectId, model: models.chatModel)
         }
         .sheet(item: $editingBot) { bot in
-            BotEditorSheet(
-                existing: bot,
-                projects: workbench.projects,
-                selectedWorktree: workbench.selectedWorktree,
-                defaultModel: models.chatModel
-            ) { updated in
-                _ = bots.saveBot(updated)
-                editingBot = nil
-            } onCancel: {
-                editingBot = nil
-            }
+            BotEditor(existing: bot, projects: workbench.projects, project: nil, model: models.chatModel)
         }
         .sheet(item: $teamBot) { bot in
             BotDelegationSheet(bot: bot, bots: bots)
@@ -476,15 +456,6 @@ private struct BotCard: View {
 
     private var member: PodMember? { PodMember.member(bot.species) }
 
-    private var scheduleBadge: String {
-        switch bot.scheduleKind {
-        case .manual: return "手动"
-        case .interval: return "每 \(bot.intervalMinutes)m"
-        case .cron: return bot.cronExpression
-        case .heartbeat: return "心跳 \(bot.heartbeatSeconds)s"
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
@@ -547,7 +518,7 @@ private struct BotCard: View {
                        bot.scheduleKind == .manual || member.cron == bot.cronExpression {
                         Label { Text(member.rhythm) } icon: { Image(systemName: "clock") }
                     } else {
-                        Label(scheduleBadge, systemImage: bot.scheduleKind == .heartbeat ? "waveform.path.ecg" : "clock")
+                        Label(PlainTime.schedule(bot), systemImage: "clock")
                     }
                 }
                     .font(.caption2.monospacedDigit())
@@ -707,7 +678,7 @@ private struct BotRunRow: View {
                 if isBackground {
                     Label("后台", systemImage: "moon.stars").font(.caption2).foregroundStyle(PelorusTheme.accentText)
                 }
-                Text(verbatim: run.triggerReason)
+                Text(verbatim: PlainTime.reason(run.triggerReason))
                     .font(.caption2)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -769,149 +740,5 @@ private struct BotRunRow: View {
         }
         .padding(12)
         .pelorusCard(elevated: true, cornerRadius: 10)
-    }
-}
-
-// MARK: - Bot Editor Sheet & Journal Sheet
-
-private struct BotEditorSheet: View {
-    let existing: BotRecord?
-    let projects: [ProjectRecord]
-    let selectedWorktree: WorktreeRecord?
-    let defaultModel: String
-    let onSave: (BotRecord) -> Void
-    let onCancel: () -> Void
-
-    @State private var name: String
-    @State private var role: String
-    @State private var preamble: String
-    @State private var projectId: String?
-    @State private var runner: AgentRunnerKind
-    @State private var scheduleKind: BotScheduleKind
-    @State private var intervalMinutes: Int
-    @State private var cronExpression: String
-    @State private var heartbeatSeconds: Int
-    @State private var workspaceMode: BotWorkspaceMode
-    @State private var autoApprove: Bool
-    @State private var connectorKind: BotConnectorKind = .github
-    @State private var connectorTarget: String = ""
-
-    init(existing: BotRecord?, projects: [ProjectRecord], selectedWorktree: WorktreeRecord?, defaultModel: String, onSave: @escaping (BotRecord) -> Void, onCancel: @escaping () -> Void) {
-        self.existing = existing
-        self.projects = projects
-        self.selectedWorktree = selectedWorktree
-        self.defaultModel = defaultModel
-        self.onSave = onSave
-        self.onCancel = onCancel
-        _name = State(initialValue: existing?.name ?? "")
-        _role = State(initialValue: existing?.role ?? "Autonomous Agent")
-        _preamble = State(initialValue: existing?.preamble ?? "")
-        _projectId = State(initialValue: existing?.projectId ?? selectedWorktree?.projectId ?? projects.first?.id)
-        _runner = State(initialValue: existing?.runner ?? .pelorusLocal)
-        _scheduleKind = State(initialValue: existing?.scheduleKind ?? .cron)
-        _intervalMinutes = State(initialValue: existing?.intervalMinutes ?? 60)
-        _cronExpression = State(initialValue: existing?.cronExpression ?? "0 9 * * 1-5")
-        _heartbeatSeconds = State(initialValue: existing?.heartbeatSeconds ?? 300)
-        _workspaceMode = State(initialValue: existing?.workspaceMode ?? .isolatedChildWorktree)
-        _autoApprove = State(initialValue: existing?.autoApprove ?? false)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(existing == nil ? "新建持久化 Bot" : "编辑 Bot 配置")
-                .font(.headline)
-
-            Form {
-                TextField("Bot 名称", text: $name)
-                TextField("角色定位", text: $role)
-                Picker("目标项目", selection: $projectId) {
-                    Text("默认当前项目").tag(String?.none)
-                    ForEach(projects) { p in
-                        Text(verbatim: p.name).tag(String?.some(p.id))
-                    }
-                }
-                Picker("执行引擎", selection: $runner) {
-                    ForEach(AgentRunnerKind.allCases.filter { $0 != .custom }) { kind in
-                        Text(verbatim: kind.displayName).tag(kind)
-                    }
-                }
-                Picker("触发策略", selection: $scheduleKind) {
-                    Text("Cron 计划").tag(BotScheduleKind.cron)
-                    Text("固定间隔").tag(BotScheduleKind.interval)
-                    Text("Heartbeat 心跳").tag(BotScheduleKind.heartbeat)
-                    Text("只手动触发").tag(BotScheduleKind.manual)
-                }
-                if scheduleKind == .cron {
-                    TextField("Cron 表达式", text: $cronExpression)
-                } else if scheduleKind == .interval {
-                    Stepper("每 \(intervalMinutes) 分钟", value: $intervalMinutes, in: 5...1440, step: 15)
-                } else if scheduleKind == .heartbeat {
-                    Stepper("每 \(heartbeatSeconds) 秒巡检", value: $heartbeatSeconds, in: 30...3600, step: 30)
-                }
-                Picker("Worktree 隔离", selection: $workspaceMode) {
-                    Text("每次新建 Child Worktree").tag(BotWorkspaceMode.isolatedChildWorktree)
-                    Text("复用绑定工作区").tag(BotWorkspaceMode.boundWorktree)
-                    Text("主目录检查").tag(BotWorkspaceMode.mainCheckout)
-                }
-                Toggle("允许无确认执行文件与终端操作", isOn: $autoApprove)
-            }
-            .formStyle(.grouped)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("职责指令 / 人设规范")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(PelorusTheme.subtle)
-                TextEditor(text: $preamble)
-                    .font(.callout)
-                    .frame(height: 82)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(PelorusTheme.border))
-            }
-
-            HStack(spacing: 8) {
-                Picker("连接器", selection: $connectorKind) {
-                    ForEach(BotConnectorKind.allCases) { k in Text(verbatim: k.rawValue).tag(k) }
-                }
-                .frame(width: 150)
-                TextField(connectorKind == .slack || connectorKind == .discord ? "频道 ID 或 Webhook URL"
-                          : connectorKind == .github ? "owner/name 或 Webhook URL" : "频道 / 仓库或 Webhook URL",
-                          text: $connectorTarget)
-                    .softField()
-            }
-
-            HStack {
-                Spacer()
-                Button("取消", role: .cancel, action: onCancel)
-                Button("保存 Bot") {
-                    var record = existing ?? BotRecord(
-                        name: name,
-                        role: role,
-                        preamble: preamble,
-                        modelId: defaultModel
-                    )
-                    record.name = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Bot" : name
-                    record.role = role
-                    record.preamble = preamble
-                    if record.projectId != projectId { record.worktreeId = nil }
-                    record.projectId = projectId
-                    record.runner = runner
-                    record.scheduleKind = scheduleKind
-                    record.intervalMinutes = intervalMinutes
-                    record.cronExpression = cronExpression
-                    record.heartbeatSeconds = heartbeatSeconds
-                    record.workspaceMode = workspaceMode
-                    record.autoApprove = autoApprove
-                    let targetTrim = connectorTarget.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !targetTrim.isEmpty {
-                        record.connectors.append(BotConnectorBinding(kind: connectorKind, target: targetTrim))
-                    }
-                    onSave(record)
-                }
-                .buttonStyle(.pelorusPrimary)
-                .tint(PelorusTheme.accent)
-                .disabled(preamble.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .padding(20)
-        .frame(width: 500)
     }
 }
