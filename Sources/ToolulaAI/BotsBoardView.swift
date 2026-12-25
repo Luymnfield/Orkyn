@@ -240,7 +240,7 @@ struct BotsBoardView: View {
             Button("GitHub 触发") { showGitHub = true }
                 .buttonStyle(.studioSoft)
                 .controlSize(.mini)
-            Button("消息触发") { showChat = true }.help(Text("飞书、Slack、Discord 与 Linear"))
+            Button("聊天派活") { showChat = true }.help(Text("飞书、Slack、Discord 与 Linear"))
                 .buttonStyle(.studioSoft)
                 .controlSize(.mini)
 

@@ -439,8 +439,14 @@ final class FeishuSocketClient: ChatSocketClient, @unchecked Sendable {
 
 /// Someone wrote to Orkyn from a chat, or as a person, that is not allowed yet. Kept in memory only.
 public struct ChatKnock: Identifiable, Equatable, Sendable {
-    public var id: String { message.channel + ":" + message.author }
+    public var id: String { message.platform.rawValue + message.channel + ":" + message.author }
     public let message: ChatInbound
 
     public init(message: ChatInbound) { self.message = message }
+
+    /// What was asked, without the command word.
+    public var text: String {
+        let text = ToolulaDatabase.plainChatText(message.text, platform: message.platform), head = text.prefix { !$0.isWhitespace }
+        return head.lowercased() == "!orkyn" ? text.dropFirst(head.count).trimmingCharacters(in: .whitespacesAndNewlines) : text
+    }
 }

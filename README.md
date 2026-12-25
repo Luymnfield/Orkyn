@@ -456,11 +456,11 @@ Run `swift test --filter GitHubTriggerTests` for signatures, replay, allowlists,
 
 ## Work from a Feishu chat
 
-On the Bots board choose **Message triggers → Feishu** and scan the QR code with Feishu on your phone. Confirming creates a bot named Orkyn in your own Feishu, through Feishu's official app registration. You type no IDs and no keys.
+On the Bots board choose **Work from chats → Feishu** and scan the QR code with Feishu on your phone. Confirming creates a bot named Orkyn in your own Feishu, through Feishu's official app registration. You type no IDs and no keys.
 
 1. Send Orkyn a message in Feishu, or add it to a group and @mention it.
-2. The message appears under **Message triggers**. Choose which Bot takes it and select **Allow**.
-3. From then on that person can hand over work from that chat, without a command word. You still confirm each task in **Needs You**, and check each reply before it goes back, unless you turn on **Auto reply** for the chat.
+2. The message appears under **Work from chats**. Choose which Bot takes it and select **Allow**.
+3. From then on that person can hand over work from that chat, without a command word. You still confirm each task in **Needs You**, and check each reply before it goes back, unless you choose **Reply when done** for the chat.
 
 Orkyn keeps one outgoing connection to Feishu, so it needs no public address, and messages don't pass through any Toolula server. The bot can read messages sent to it, reply and react to them, and see group names and members. It ignores pictures and files. Your Mac must be awake with Orkyn running; Orkyn does not fetch messages it missed.
 
@@ -472,19 +472,19 @@ Some companies require approval by an administrator. To use your own app instead
 
 Let selected members of a Slack or Discord channel, or of a Linear team, request work from a Bot. As with GitHub, a message only creates a request: you approve it locally, and the reply goes back to the message's thread after you review it.
 
-Orkyn opens an outbound connection to each service (Slack Socket Mode and the Discord Gateway) and polls Linear for new issue comments every 30 seconds, so the gateway never needs a public address. The connection runs while the Orkyn app or `toolula serve` hosts the gateway, and only when a token is saved and at least one channel is configured. Slack and Discord messages sent while it is offline are not replayed. For Linear, comments from the 10 minutes before the gateway starts are checked.
+Orkyn opens an outbound connection to each service (Slack Socket Mode and the Discord Gateway) and polls Linear for new issue comments every 30 seconds, so the gateway never needs a public address. The connection runs while the Orkyn app or `toolula serve` hosts the gateway, and only when a token is saved. Linear also needs at least one team. Orkyn drops messages that are not requests. Slack and Discord messages sent while it is offline are not replayed. For Linear, comments from the 10 minutes before the gateway starts are checked.
 
 1. Create the bot.
-   - **Slack:** at [api.slack.com/apps](https://api.slack.com/apps) turn on Socket Mode and create an App-Level Token with `connections:write`. Under Event Subscriptions subscribe to `message.channels`, plus `message.groups` for private channels. Give the bot token `chat:write` and `channels:history` (`groups:history` for private channels), install the app and add it to the channel.
-   - **Discord:** in the [Developer Portal](https://discord.com/developers/applications) turn on **Message Content Intent** on the Bot page and reset the token. Invite the bot with the `bot` scope and the Send Messages and Read Message History permissions.
+   - **Slack:** **Create** under **Work from chats → Slack** opens Slack with name, permissions and events filled in. To do it by hand, at [api.slack.com/apps](https://api.slack.com/apps) turn on Socket Mode and create an App-Level Token with `connections:write`. Under Event Subscriptions subscribe to `message.channels`, plus `message.groups` for private channels. Give the bot token `chat:write` and `channels:history` (`groups:history` for private channels), install the app and add it to the channel.
+   - **Discord:** in the [Developer Portal](https://discord.com/developers/applications) turn on **Message Content Intent** on the Bot page and reset the token. Once connected, **Invite to server** adds the bot with the permissions it needs: View Channels, Send Messages and Read Message History.
    - **Linear:** create a personal API key under Settings → Security & access → API keys. Orkyn shares it with the Linear inbox, and replies are posted as you.
-2. Bind a CLI Bot to a project and add a **slack**, **discord** or **linear** connector. The target is the channel ID, or for Linear the team key, such as `ENG`.
-3. On the Bots board choose **Message triggers**, paste the token(s) and choose **Connect**. Then add the channel ID or team key with the members allowed to send commands: member IDs for Slack and Discord, email addresses for Linear.
-4. In the channel, or in a comment on an issue of that team, send `!orkyn check duplicate imports and add tests`. For Linear the Bot also gets the issue ID and title as context. When several Bots are bound, start with a Bot name or ID: `!orkyn PhotoShelf Fixer: …`.
+2. On the Bots board choose **Work from chats** and the service, paste the token(s) and choose **Connect**.
+3. **Slack and Discord:** send `!orkyn` and a task in a channel the bot is in. The message appears in Orkyn. Choose a Bot that has a project and a coding agent, and select **Allow**. **Add by ID** takes channel and member IDs instead. **Linear:** enter the team key, such as `ENG`, the email addresses of the people who may ask, and the Bot.
+4. From then on, in the channel, or in a comment on an issue of that team, send `!orkyn check duplicate imports and add tests`. For Linear the Bot also gets the issue ID and title as context. When several Bots are bound, start with a Bot name or ID: `!orkyn PhotoShelf Fixer: …`.
 
 Messages from bots, edits, messages without the command and members outside the list never create a request. Each message creates at most one request per Bot, and a channel holds at most 20 unapproved requests. Requests appear in **Needs You** with the author and an excerpt. The prompt marks the text as untrusted input. Orkyn checks the channel, the member list and the Bot's connector again at approval, at retry and before the job starts. A configured channel or team refuses requests sent to the local `/v1/webhooks/slack`, `/v1/webhooks/discord` or `/v1/webhooks/linear` endpoint, so only the authenticated connection can create them.
 
-When the run finishes or fails, Needs You shows the reply draft. **Reply in thread** posts it once, in the same thread as the request. In Slack it is a thread reply. In Discord it replies to the original message, with mentions disabled. In Linear it is a reply in the comment's thread. If Orkyn can't confirm the post, check the channel before choosing **Checked, publish again**. **Auto reply** per channel skips the review, so turn it on only if you accept unreviewed Bot output there.
+When the run finishes or fails, Needs You shows the reply draft. **Reply in thread** posts it once, in the same thread as the request. In Slack it is a thread reply. In Discord it replies to the original message, with mentions disabled. In Linear it is a reply in the comment's thread. If Orkyn can't confirm the post, check the channel before choosing **Checked, publish again**. **Reply when done** per channel skips the review, so choose it only if you accept unreviewed Bot output there.
 
 Tokens are stored in the login Keychain: service `com.toolula.orkyn.chat`, and for the Linear key the inbox's `com.toolula.ai.linear`. `toolula chat connect` reads them from standard input so they don't appear in the process list or shell history.
 

@@ -135,18 +135,18 @@ final class FeishuTests: XCTestCase {
         }
         let first = message(ann, "om_first")
         XCTAssertEqual(try store.ingestChat(first), .unconfigured)
-        XCTAssertFalse(try store.chatWelcomes(first))
+        XCTAssertTrue(try store.chatKnocks(first))
         XCTAssertThrowsError(try store.welcome(ChatKnock(message: first), bot: local.id, label: "Photos"), "It cannot work on code")
         XCTAssertNil(try store.chatTrigger(platform: .feishu, channel: chat))
         guard case .queued(let runs) = try store.welcome(ChatKnock(message: first), bot: bot.id, label: "Photos") else { return XCTFail() }
         XCTAssertTrue(runs[0].summary.hasSuffix("fix imports"))
         XCTAssertEqual(runs[0].status, .queued)
-        XCTAssertTrue(try store.chatWelcomes(first))
+        XCTAssertFalse(try store.chatKnocks(first))
         XCTAssertEqual(try store.ingestChat(first), .ignored("Message already queued"))
         // Another person in the same group still has to be let in, and the first one stays.
         let second = message("ou_bob000000000", "om_second")
         guard case .rejected = try store.ingestChat(second) else { return XCTFail() }
-        XCTAssertFalse(try store.chatWelcomes(second))
+        XCTAssertTrue(try store.chatKnocks(second))
         try store.welcome(ChatKnock(message: second), bot: nil, label: "")
         let trigger = try XCTUnwrap(store.chatTrigger(platform: .feishu, channel: chat))
         XCTAssertEqual(trigger.allowed, [ann, "ou_bob000000000"])

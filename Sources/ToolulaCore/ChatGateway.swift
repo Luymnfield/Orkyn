@@ -71,6 +71,32 @@ public struct ChatCredentials: Sendable {
         try write(.feishu, keys.token)
     }
 
+    /// The page that adds the Discord bot to a server. A bot token begins with the ID of its app.
+    public func discordInvite() -> URL? { read(.discordBot).flatMap(Self.discordInvite) }
+    static func discordInvite(_ token: String) -> URL? {
+        var first = String(token.prefix { $0 != "." })
+        first += String(repeating: "=", count: (4 - first.count % 4) % 4)
+        guard let data = Data(base64Encoded: first), let id = String(data: data, encoding: .utf8),
+              id.wholeMatch(of: #/[0-9]{15,21}/#) != nil else { return nil }
+        // See channels, send messages, read history.
+        return URL(string: "https://discord.com/oauth2/authorize?client_id=\(id)&scope=bot&permissions=68608")
+    }
+
+    /// Slack fills in name, permissions and events of the new app from this address.
+    public static let slackSetup: URL = {
+        let manifest: [String: Any] = [
+            "display_information": ["name": "Orkyn"],
+            "features": ["bot_user": ["display_name": "Orkyn", "always_online": false] as [String: Any]],
+            "oauth_config": ["scopes": ["bot": ["chat:write", "channels:history", "groups:history"]]],
+            "settings": ["event_subscriptions": ["bot_events": ["message.channels", "message.groups"]], "socket_mode_enabled": true,
+                         "org_deploy_enabled": false, "token_rotation_enabled": false] as [String: Any]
+        ]
+        let data = (try? JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys])) ?? Data()
+        var parts = URLComponents(string: "https://api.slack.com/apps")!
+        parts.queryItems = [URLQueryItem(name: "new_app", value: "1"), URLQueryItem(name: "manifest_json", value: String(decoding: data, as: UTF8.self))]
+        return parts.url!
+    }()
+
     public func feishu() -> FeishuKeys? { read(.feishu).flatMap(FeishuKeys.init(token:)) }
 
     public func disconnect(_ platform: ChatPlatform) throws {
@@ -473,8 +499,8 @@ public final class ChatGateway: @unchecked Sendable {
         for platform in ChatPlatform.allCases {
             let values = credentials.keys(platform).compactMap { credentials.read($0) }
             let tokens: [String]? = values.count == credentials.keys(platform).count ? values : nil
-            // Feishu listens at once: the first message is how a chat is chosen.
-            let wanted = tokens != nil && (platform == .feishu || !((try? db.chatTriggers(platform: platform)) ?? []).isEmpty)
+            // A chat is chosen by its first message, so these listen at once. Linear is asked for chosen teams only.
+            let wanted = tokens != nil && (platform != .linear || !((try? db.chatTriggers(platform: platform)) ?? []).isEmpty)
             if let client = clients[platform], !wanted || client.tokens != tokens! {
                 client.stop()
                 clients[platform] = nil
@@ -507,7 +533,7 @@ public final class ChatGateway: @unchecked Sendable {
         let outcome: ChatIngest
         do { outcome = try db.ingestChat(message) } catch { outcome = .ignored("Could not record: \(error.localizedDescription)") }
         if case .queued = outcome { clients[message.platform]?.accepted(message) }
-        if message.addressed, !message.fromBot, !message.text.isEmpty, (try? db.chatWelcomes(message)) == false { onKnock?(ChatKnock(message: message)) }
+        if !message.fromBot, (try? db.chatKnocks(message)) == true { onKnock?(ChatKnock(message: message)) }
         guard outcome != .unconfigured else { return }
         onMessage?(message, outcome)
     }

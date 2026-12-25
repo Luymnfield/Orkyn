@@ -76,6 +76,35 @@ final class ChatTriggerTests: XCTestCase {
         XCTAssertEqual(try store.listBotRuns().count, 1)
     }
 
+    func testACommandFromAnUnknownChannelKnocks() throws {
+        let ask = message("!Orkyn fix &lt;b&gt;", in: "C0OTHER01")
+        XCTAssertTrue(try store.chatKnocks(ask))
+        XCTAssertEqual(ChatKnock(message: ask).text, "fix <b>")
+        XCTAssertFalse(try store.chatKnocks(message("good morning", in: "C0OTHER01")), "Ordinary talk is none of our business")
+        XCTAssertFalse(try store.chatKnocks(message("!orkyn x")))
+        XCTAssertTrue(try store.chatKnocks(message("!orkyn x", from: "U0MALLORY")))
+        _ = try queued(store.welcome(ChatKnock(message: ask), bot: bot.id, label: ""))
+        XCTAssertFalse(try store.chatKnocks(ask))
+        // Adding by hand keeps the people who are there.
+        try store.openChat(platform: .slack, channel: "C0OTHER01", label: "other", people: ["U0BOB0001"], bot: nil)
+        let trigger = try XCTUnwrap(store.chatTrigger(platform: .slack, channel: "C0OTHER01"))
+        XCTAssertEqual(trigger.allowed, [alice, "U0BOB0001"])
+        XCTAssertEqual(trigger.name, "other")
+        XCTAssertThrowsError(try store.openChat(platform: .linear, channel: "eng", people: ["a@example.com"], bot: nil))
+        try store.openChat(platform: .linear, channel: "eng", people: ["a@example.com"], bot: bot.id)
+        XCTAssertNotNil(try store.chatTrigger(platform: .linear, channel: "ENG"))
+    }
+
+    func testSetupPages() throws {
+        let id = Data("123456789012345678".utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
+        XCTAssertEqual(ChatCredentials.discordInvite(id + ".abc.def")?.absoluteString,
+                       "https://discord.com/oauth2/authorize?client_id=123456789012345678&scope=bot&permissions=68608")
+        XCTAssertNil(ChatCredentials.discordInvite("not-a-token"))
+        let items = try XCTUnwrap(URLComponents(url: ChatCredentials.slackSetup, resolvingAgainstBaseURL: false)?.queryItems)
+        let manifest = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(items.first { $0.name == "manifest_json" }?.value).utf8)) as? [String: Any]
+        XCTAssertEqual((manifest?["settings"] as? [String: Any])?["socket_mode_enabled"] as? Bool, true)
+    }
+
     func testNamedBotAmbiguityAndPendingLimit() throws {
         let other = BotRecord(name: "Fixer Pro", role: "", preamble: "", projectId: bot.projectId, runner: .codex,
                               workspaceMode: .mainCheckout, connectors: [BotConnectorBinding(kind: .slack, target: channel)])

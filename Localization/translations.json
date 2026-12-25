@@ -9363,29 +9363,9 @@
   "Gateway",
   "Gateway"
  ],
- "自动回复": [
-  "Auto reply",
-  "Automatisch antworten"
- ],
- "尚无 CLI Bot 绑定此频道。请在 Bot 配置中添加 %@ 连接器，目标填写频道 ID。": [
-  "No CLI Bot is bound to this channel yet. Add a %@ connector to a Bot with the channel ID as its target.",
-  "Noch kein CLI-Bot ist an diesen Kanal gebunden. Füge einem Bot einen %@-Connector mit der Kanal-ID als Ziel hinzu."
- ],
- "允许的成员 ID，用逗号分隔": [
-  "Allowed member IDs, comma separated",
-  "Erlaubte Mitglieds-IDs, durch Kommas getrennt"
- ],
- "添加频道": [
-  "Add channel",
-  "Kanal hinzufügen"
- ],
  "显示名称（可选）": [
   "Display name (optional)",
   "Anzeigename (optional)"
- ],
- "允许的成员 ID": [
-  "Allowed member IDs",
-  "Erlaubte Mitglieds-IDs"
  ],
  "Slack 与 Discord": [
   "Slack and Discord",
@@ -9399,17 +9379,9 @@
   "Not connected",
   "Nicht verbunden"
  ],
- "令牌已保存 · 网关未运行": [
-  "Token saved · gateway not running",
-  "Token gespeichert · Gateway läuft nicht"
- ],
  "已连接": [
   "Connected",
   "Verbunden"
- ],
- "令牌已保存 · 添加频道后连接": [
-  "Token saved · connects once you add a channel",
-  "Token gespeichert · verbindet sich, sobald du einen Kanal hinzufügst"
  ],
  "等待连接": [
   "Waiting to connect",
@@ -9418,10 +9390,6 @@
  "断开": [
   "Disconnect",
   "Trennen"
- ],
- "令牌只保存在本机钥匙串。Orkyn 主动连接服务，不需要公网地址。": [
-  "Tokens are stored only in this Mac's Keychain. Orkyn connects out to the service, so no public address is needed.",
-  "Tokens werden nur im Schlüsselbund dieses Macs gespeichert. Orkyn verbindet sich selbst mit dem Dienst, daher ist keine öffentliche Adresse nötig."
  ],
  "发布结果未知，请先到频道里核对": [
   "Result unknown. Check the channel first",
@@ -9447,49 +9415,13 @@
   "Posted to Discord",
   "In Discord veröffentlicht"
  ],
- "令牌已保存到钥匙串": [
-  "Token saved to the Keychain",
-  "Token im Schlüsselbund gespeichert"
- ],
- "已添加频道": [
-  "Channel added",
-  "Kanal hinzugefügt"
- ],
- "频道 ID，如 C0123ABCD": [
-  "Channel ID, e.g. C0123ABCD",
-  "Kanal-ID, z. B. C0123ABCD"
- ],
  "频道 ID": [
   "Channel ID",
   "Kanal-ID"
  ],
- "App-Level Token（xapp-…）": [
-  "App-Level Token (xapp-…)",
-  "App-Level-Token (xapp-…)"
- ],
- "Bot Token（xoxb-…）": [
-  "Bot Token (xoxb-…)",
-  "Bot-Token (xoxb-…)"
- ],
  "Bot Token": [
   "Bot Token",
   "Bot-Token"
- ],
- "在 api.slack.com/apps 创建应用：开启 Socket Mode 并生成带 connections:write 的 App-Level Token；在 Event Subscriptions 订阅 message.channels（私有频道加 message.groups）；Bot Token 需要 chat:write 和 channels:history。把应用加入频道后粘贴两个令牌。": [
-  "Create an app at api.slack.com/apps: turn on Socket Mode and generate an App-Level Token with connections:write; under Event Subscriptions subscribe to message.channels (add message.groups for private channels); the Bot Token needs chat:write and channels:history. Add the app to the channel, then paste both tokens.",
-  "Erstelle eine App unter api.slack.com/apps: Aktiviere den Socket Mode und erzeuge ein App-Level-Token mit connections:write; abonniere unter Event Subscriptions message.channels (für private Kanäle zusätzlich message.groups); das Bot-Token braucht chat:write und channels:history. Füge die App dem Kanal hinzu und füge dann beide Tokens ein."
- ],
- "在 Discord Developer Portal 创建应用，于 Bot 页开启 Message Content Intent 并重置令牌；用 OAuth2 URL Generator 勾选 bot 与 Send Messages、Read Message History 邀请到服务器。": [
-  "Create an application in the Discord Developer Portal. On the Bot page, turn on Message Content Intent and reset the token. Use the OAuth2 URL Generator with bot, Send Messages and Read Message History to invite it to your server.",
-  "Erstelle eine Anwendung im Discord Developer Portal. Aktiviere auf der Bot-Seite den Message Content Intent und setze das Token zurück. Lade den Bot mit dem OAuth2 URL Generator (bot, Send Messages, Read Message History) auf deinen Server ein."
- ],
- "频道 ID 在频道详情底部；成员 ID 在个人资料 ⋯ → 复制成员 ID。消息以 !orkyn 开头，例如 “!orkyn 修复导入时的重复照片”。": [
-  "The channel ID is at the bottom of the channel details; member IDs are under profile ⋯ → Copy member ID. Start messages with !orkyn, for example “!orkyn fix duplicate photos on import”.",
-  "Die Kanal-ID steht unten in den Kanaldetails; Mitglieds-IDs findest du im Profil unter ⋯ → Mitglieds-ID kopieren. Beginne Nachrichten mit !orkyn, zum Beispiel „!orkyn behebe doppelte Fotos beim Import“."
- ],
- "开启开发者模式后，右键频道或成员即可复制 ID。消息以 !orkyn 开头，例如 “!orkyn 修复导入时的重复照片”。": [
-  "With Developer Mode on, right-click a channel or member to copy its ID. Start messages with !orkyn, for example “!orkyn fix duplicate photos on import”.",
-  "Mit aktiviertem Entwicklermodus kopierst du IDs per Rechtsklick auf einen Kanal oder ein Mitglied. Beginne Nachrichten mit !orkyn, zum Beispiel „!orkyn behebe doppelte Fotos beim Import“."
  ],
  "组建你的鲸群": [
   "Build your pod",
@@ -9843,21 +9775,217 @@
   "Feishu",
   "Feishu"
  ],
+ "聊天派活": [
+  "Work from chats",
+  "Aufträge aus Chats"
+ ],
+ "在聊天里说一句，Bot 就去做。": [
+  "Ask in a chat, and a Bot does it.",
+  "Im Chat fragen, ein Bot erledigt es."
+ ],
+ "每件事都先由你确认，才会开始做。": [
+  "Nothing starts until you confirm it.",
+  "Nichts beginnt ohne deine Bestätigung."
+ ],
+ "%@ 条消息在等你": [
+  "Messages waiting for you: %@",
+  "Nachrichten warten auf dich: %@"
+ ],
+ "后台服务没有运行": [
+  "Background service is off",
+  "Hintergrunddienst ist aus"
+ ],
+ "连接出了问题": [
+  "Connection problem",
+  "Verbindungsproblem"
+ ],
+ "还没选团队": [
+  "No team chosen yet",
+  "Noch kein Team gewählt"
+ ],
+ "密钥会从此 Mac 移除，“任务”页的 Linear 也会一起断开。": [
+  "The key is removed from this Mac. Linear on the Tasks page is disconnected too.",
+  "Der Schlüssel wird von diesem Mac entfernt. Linear auf der Aufgabenseite wird ebenfalls getrennt."
+ ],
+ "密钥会从此 Mac 移除。%@ 里的机器人还在，不需要时请到那边删除。": [
+  "The key is removed from this Mac. The bot stays in %@ until you delete it there.",
+  "Der Schlüssel wird von diesem Mac entfernt. Der Bot bleibt in %@, bis du ihn dort löschst."
+ ],
+ "确认后，你的飞书里会多一个叫 Orkyn 的机器人。它只能看到发给它的消息、群名和群成员的名字。": [
+  "Once you confirm, your Feishu has a bot named Orkyn. It sees only messages sent to it, group names and the names of group members.",
+  "Nach der Bestätigung gibt es in deinem Feishu einen Bot namens Orkyn. Er sieht nur Nachrichten an ihn, Gruppennamen und die Namen der Gruppenmitglieder."
+ ],
+ "去创建": [
+  "Create",
+  "Anlegen"
+ ],
+ "密钥": [
+  "Key",
+  "Schlüssel"
+ ],
+ "建一个 Slack 应用": [
+  "Create a Slack app",
+  "Slack-App anlegen"
+ ],
+ "名字和权限都已经填好，一路确认，再点 Install to Workspace。": [
+  "Name and permissions are filled in. Confirm each page, then choose Install to Workspace.",
+  "Name und Rechte sind ausgefüllt. Bestätige die Seiten und wähle dann Install to Workspace."
+ ],
+ "粘贴 App-Level Token": [
+  "Paste the App-Level Token",
+  "App-Level Token einfügen"
+ ],
+ "在 Basic Information 页的 App-Level Tokens 里生成，权限选 connections:write。": [
+  "Generate it under Basic Information → App-Level Tokens with the scope connections:write.",
+  "Erzeuge es unter Basic Information → App-Level Tokens mit dem Recht connections:write."
+ ],
+ "粘贴 Bot Token": [
+  "Paste the Bot Token",
+  "Bot Token einfügen"
+ ],
+ "在 OAuth & Permissions 页可以复制。": [
+  "Copy it from OAuth & Permissions.",
+  "Du findest es unter OAuth & Permissions."
+ ],
+ "建一个 Discord 应用": [
+  "Create a Discord app",
+  "Discord-App anlegen"
+ ],
+ "在 Bot 页打开 Message Content Intent，再点 Reset Token。": [
+  "On the Bot page turn on Message Content Intent, then choose Reset Token.",
+  "Aktiviere auf der Bot-Seite Message Content Intent und wähle dann Reset Token."
+ ],
+ "连上后，这里会给你一个邀请它进服务器的按钮。": [
+  "Once connected, a button here invites it to your server.",
+  "Nach dem Verbinden lädt ein Knopf hier ihn auf deinen Server ein."
+ ],
+ "建一个 API 密钥": [
+  "Create an API key",
+  "API-Schlüssel anlegen"
+ ],
+ "在 Linear 设置的 Security & access 页。以后的回复会用你的名字发出。": [
+  "In Linear settings under Security & access. Replies are posted in your name.",
+  "In den Linear-Einstellungen unter Security & access. Antworten erscheinen unter deinem Namen."
+ ],
+ "“任务”页里的 Linear 也用这一个。": [
+  "Linear on the Tasks page uses it too.",
+  "Linear auf der Aufgabenseite nutzt ihn auch."
+ ],
+ "选一个 Linear 团队": [
+  "Choose a Linear team",
+  "Linear-Team wählen"
+ ],
+ "还差一步：跟它说句话": [
+  "One step left: say something to it",
+  "Noch ein Schritt: Schreib ihm"
+ ],
+ "在飞书里搜索 Orkyn，给它发一句话；或者把它拉进群里，@它说一句。": [
+  "Search for Orkyn in Feishu and send it a message, or add it to a group and @mention it.",
+  "Suche in Feishu nach Orkyn und schreib ihm, oder füge es einer Gruppe hinzu und erwähne es mit @."
+ ],
+ "在频道里先发 /invite @Orkyn，再发下面这样的一句话。": [
+  "In a channel send /invite @Orkyn, then a message like this one.",
+  "Sende in einem Kanal /invite @Orkyn und danach eine Nachricht wie diese."
+ ],
+ "先邀请它进你的服务器，再在频道里发下面这样的一句话。": [
+  "Invite it to your server, then send a message like this one in a channel.",
+  "Lade ihn auf deinen Server ein und sende in einem Kanal eine Nachricht wie diese."
+ ],
+ "在下面填团队和可以派活的人。之后在这个团队的 issue 里评论就行。": [
+  "Enter the team and the people who may ask. After that, a comment on an issue of the team is enough.",
+  "Trage das Team und die berechtigten Personen ein. Danach genügt ein Kommentar in einem Issue des Teams."
+ ],
+ "邀请到服务器": [
+  "Invite to server",
+  "Auf Server einladen"
+ ],
+ "收到后会显示在这里，由你决定交给谁。": [
+  "It then shows up here, and you choose who takes it.",
+  "Sie erscheint dann hier, und du wählst, wer sie übernimmt."
+ ],
+ "修复导入时的重复照片": [
+  "Fix duplicate photos on import",
+  "Doppelte Fotos beim Import beheben"
+ ],
+ "修好了：同一张照片只会导入一次。改了 2 个文件，测试都通过。": [
+  "Fixed: each photo is now imported once. 2 files changed, all tests pass.",
+  "Behoben: Jedes Foto wird nur einmal importiert. 2 Dateien geändert, alle Tests bestanden."
+ ],
+ "在 issue 里这样评论：": [
+  "Comment on an issue:",
+  "So im Issue kommentieren:"
+ ],
+ "在聊天里这样说：": [
+  "Say it in the chat:",
+  "So im Chat schreiben:"
+ ],
+ "以后这个人可以在这里派活，不用再问你。": [
+  "From now on this person can send work from here without asking for access again.",
+  "Ab jetzt kann diese Person hier Aufträge senden, ohne erneut um Zugang zu bitten."
+ ],
+ "以后可以直接在这个私聊里派活。": [
+  "From now on this direct chat can send work.",
+  "Ab jetzt nimmt dieser direkte Chat Aufträge an."
+ ],
+ "可以派活的团队": [
+  "Teams that can send work",
+  "Teams mit Aufträgen"
+ ],
+ "可以派活的聊天": [
+  "Chats that can send work",
+  "Chats mit Aufträgen"
+ ],
+ "回复先给我看": [
+  "Show me replies first",
+  "Antworten erst mir zeigen"
+ ],
+ "做完直接回复": [
+  "Reply when done",
+  "Direkt antworten"
+ ],
+ "可以派活的人": [
+  "People who may ask",
+  "Berechtigte Personen"
+ ],
+ "再加一个团队或人": [
+  "Add a team or person",
+  "Team oder Person hinzufügen"
+ ],
+ "用 ID 添加": [
+  "Add by ID",
+  "Per ID hinzufügen"
+ ],
+ "团队 key": [
+  "Team key",
+  "Team-Kürzel"
+ ],
+ "可以派活的人（邮箱，用逗号分隔）": [
+  "People who may ask (emails, separated by commas)",
+  "Berechtigte Personen (E-Mails, mit Komma getrennt)"
+ ],
+ "可以派活的人（成员 ID，用逗号分隔）": [
+  "People who may ask (member IDs, separated by commas)",
+  "Berechtigte Personen (Mitglieds-IDs, mit Komma getrennt)"
+ ],
+ "成员": [
+  "Members",
+  "Mitglieder"
+ ],
+ "团队 key 是 issue 编号的前缀，例如 ENG-123 里的 ENG。": [
+  "The team key is the start of its issue IDs, such as ENG in ENG-123.",
+  "Das Team-Kürzel steht am Anfang der Issue-Nummern, etwa ENG in ENG-123."
+ ],
+ "%@：有人找 Orkyn，请到 Bots 页的“聊天派活”查看": [
+  "%@: someone wrote to Orkyn. See Work from chats on the Bots page.",
+  "%@: Jemand hat Orkyn geschrieben. Siehe „Aufträge aus Chats“ auf der Bots-Seite."
+ ],
+ "还需要在 Bots 页的“聊天派活”里连接服务，并允许这个频道或团队。": [
+  "Also connect the service under Work from chats on the Bots page and allow this channel or team.",
+  "Verbinde außerdem den Dienst unter „Aufträge aus Chats“ auf der Bots-Seite und erlaube diesen Kanal oder dieses Team."
+ ],
  "飞书、Slack、Discord 与 Linear": [
   "Feishu, Slack, Discord and Linear",
   "Feishu, Slack, Discord und Linear"
- ],
- "在聊天里把事情交给 Bot。做完后先写好回复，由你检查后发回去。": [
-  "Hand work to a Bot from a chat. It drafts a reply when it is done, and you check it before it goes back.",
-  "Übergib einem Bot Arbeit aus einem Chat. Danach entwirft er eine Antwort, die du vor dem Senden prüfst."
- ],
- "在飞书里给 Bot 派活": [
-  "Give Bots work from Feishu",
-  "Bots aus Feishu beauftragen"
- ],
- "在飞书里给 Orkyn 发消息，或在群里 @它，任务就会到这台 Mac。先由你确认，再开始做。": [
-  "Message Orkyn in Feishu, or @mention it in a group, and the task arrives on this Mac. It starts after you confirm it.",
-  "Schreib Orkyn in Feishu oder erwähne es in einer Gruppe mit @. Die Aufgabe kommt dann auf diesem Mac an und beginnt, sobald du sie bestätigst."
  ],
  "用飞书扫码连接": [
   "Connect with a QR code",
@@ -9870,10 +9998,6 @@
  "用手机飞书扫一扫": [
   "Scan with Feishu on your phone",
   "Mit Feishu auf dem Telefon scannen"
- ],
- "在手机上确认，就会在你的飞书里建好一个叫 Orkyn 的机器人。它只能看到发给它的消息、群名和群成员的名字。": [
-  "Confirm on your phone to create a bot named Orkyn in your Feishu. It sees only messages sent to it, group names and the names of group members.",
-  "Bestätige auf dem Telefon, um in deinem Feishu einen Bot namens Orkyn anzulegen. Er sieht nur Nachrichten an ihn, Gruppennamen und die Namen der Gruppenmitglieder."
  ],
  "有些公司需要管理员批准。": [
   "Some companies require approval by an administrator.",
@@ -9895,25 +10019,9 @@
   "Create a custom app on the Feishu Open Platform, turn on the bot, subscribe to im.message.receive_v1 over a persistent connection, and publish it.",
   "Lege auf der Feishu Open Platform eine eigene App an, aktiviere den Bot, abonniere im.message.receive_v1 über eine dauerhafte Verbindung und veröffentliche sie."
  ],
- "已保存，但后台服务没有运行": [
-  "Saved, but the background service is not running",
-  "Gespeichert, aber der Hintergrunddienst läuft nicht"
- ],
  "飞书已连接": [
   "Feishu is connected",
   "Feishu ist verbunden"
- ],
- "下一步：在飞书里搜索 Orkyn，给它发一句话；或者把它拉进群里，@它说一句。收到后会显示在这里，由你决定交给谁。": [
-  "Next: search for Orkyn in Feishu and send it a message, or add it to a group and @mention it. It then shows up here, and you choose who takes it.",
-  "Nächster Schritt: Suche in Feishu nach Orkyn und schreib ihm, oder füge es einer Gruppe hinzu und erwähne es mit @. Die Nachricht erscheint dann hier, und du wählst, wer sie übernimmt."
- ],
- "断开飞书？": [
-  "Disconnect Feishu?",
-  "Feishu trennen?"
- ],
- "密钥会从此 Mac 移除。飞书里的机器人还在，要删除请到飞书开放平台。": [
-  "The key is removed from this Mac. The bot stays in Feishu until you delete it on the Feishu Open Platform.",
-  "Der Schlüssel wird von diesem Mac entfernt. Der Bot bleibt in Feishu, bis du ihn auf der Feishu Open Platform löschst."
  ],
  "有人找 Orkyn": [
   "Someone wrote to Orkyn",
@@ -9927,14 +10035,6 @@
   "Hand to",
   "Übergeben an"
  ],
- "以后你可以直接在这个私聊里派活。每件事仍要你在“待处理”里确认。": [
-  "From now on this direct chat can send work. You still confirm each task in Needs You.",
-  "Ab jetzt nimmt dieser direkte Chat Aufträge an. Du bestätigst weiterhin jede Aufgabe unter „Anfragen“."
- ],
- "以后这个人可以在这个群里 @Orkyn 派活。每件事仍要你在“待处理”里确认。": [
-  "From now on this person can @mention Orkyn in this group to send work. You still confirm each task in Needs You.",
-  "Ab jetzt kann diese Person Orkyn in dieser Gruppe mit @ beauftragen. Du bestätigst weiterhin jede Aufgabe unter „Anfragen“."
- ],
  "私聊": [
   "Direct chat",
   "Direkter Chat"
@@ -9942,10 +10042,6 @@
  "群聊": [
   "Group",
   "Gruppe"
- ],
- "可以派活的地方": [
-  "Chats that can send work",
-  "Chats mit Aufträgen"
  ],
  "没有 Bot 接手": [
   "No Bot takes it",
@@ -9963,14 +10059,6 @@
   "People allowed: %lld",
   "Personen erlaubt: %lld"
  ],
- "做完后直接把结果发回飞书，不再等你检查。": [
-  "Sends the result back to Feishu as soon as it is done, without waiting for your check.",
-  "Sendet das Ergebnis direkt nach Abschluss an Feishu, ohne auf deine Prüfung zu warten."
- ],
- "飞书里有人找 Orkyn，请到 Bots 页的“消息触发”查看": [
-  "Someone wrote to Orkyn in Feishu. See Message triggers on the Bots page.",
-  "Jemand hat Orkyn in Feishu geschrieben. Siehe „Nachrichten-Auslöser“ auf der Bots-Seite."
- ],
  "已允许，请到“待处理”确认这件事": [
   "Allowed. Confirm the task in Needs You.",
   "Erlaubt. Bestätige die Aufgabe unter „Anfragen“."
@@ -9983,25 +10071,9 @@
   "Feishu did not answer properly. Try again later.",
   "Feishu hat nicht richtig geantwortet. Versuche es später erneut."
  ],
- "在 Linear 的 Settings → Security & access → API keys 创建个人 API 密钥。回复会以你的账号发在原评论下。": [
-  "Create a personal API key in Linear under Settings → Security & access → API keys. Replies are posted under the original comment as you.",
-  "Erstelle in Linear unter Settings → Security & access → API keys einen persönlichen API-Schlüssel. Antworten erscheinen unter dem ursprünglichen Kommentar in deinem Namen."
- ],
- "API 密钥（lin_api_…）": [
-  "API key (lin_api_…)",
-  "API-Schlüssel (lin_api_…)"
- ],
  "团队 key，如 ENG": [
   "Team key, e.g. ENG",
   "Team-Schlüssel, z. B. ENG"
- ],
- "团队 key 是该团队 issue 编号的前缀，如 ENG-123 中的 ENG。在 issue 下评论 “!orkyn 修复导入时的重复照片”，Bot 会收到 issue 标题作为上下文，回复发在该评论下。": [
-  "The team key is the prefix of its issue IDs, such as ENG in ENG-123. Comment “!orkyn fix duplicate photos on import” on an issue; the Bot gets the issue title as context and the reply goes under that comment.",
-  "Der Team-Schlüssel ist das Präfix der Issue-IDs, etwa ENG in ENG-123. Kommentiere „!orkyn doppelte Fotos beim Import beheben“ unter einem Issue; der Bot erhält den Issue-Titel als Kontext, die Antwort erscheint unter dem Kommentar."
- ],
- "允许的成员在频道或 Linear 评论里以命令开头发消息，即可向绑定的 CLI Bot 提出请求。请求需你在“待处理”中确认。完成后先生成回复草稿，由你回复到原讨论串。": [
-  "Allowed members start a channel message or Linear comment with the command to request work from bound CLI Bots. You approve each request under Requests. The result becomes a reply draft that you post to the original thread.",
-  "Erlaubte Mitglieder beginnen eine Kanalnachricht oder einen Linear-Kommentar mit dem Befehl, um gebundene CLI-Bots zu beauftragen. Du bestätigst jede Anfrage unter „Anfragen“. Das Ergebnis wird ein Antwortentwurf, den du im ursprünglichen Thread veröffentlichst."
  ],
  "在 %@ 打开": [
   "Open in %@",
@@ -10010,34 +10082,6 @@
  "已发布到 %@": [
   "Posted to %@",
   "In %@ veröffentlicht"
- ],
- "尚无 CLI Bot 绑定此团队。请在 Bot 配置中添加 linear 连接器，目标填写团队 key。": [
-  "No CLI Bot is bound to this team. Add a linear connector with the team key as target in the Bot settings.",
-  "Kein CLI-Bot ist an dieses Team gebunden. Füge in den Bot-Einstellungen einen linear-Connector mit dem Team-Schlüssel als Ziel hinzu."
- ],
- "允许的成员邮箱，用逗号分隔": [
-  "Allowed member emails, comma-separated",
-  "Erlaubte Mitglieder-E-Mails, durch Kommas getrennt"
- ],
- "允许的成员邮箱": [
-  "Allowed member emails",
-  "Erlaubte Mitglieder-E-Mails"
- ],
- "添加团队": [
-  "Add team",
-  "Team hinzufügen"
- ],
- "已添加团队": [
-  "Team added",
-  "Team hinzugefügt"
- ],
- "密钥只保存在本机钥匙串，与 Linear 收件箱共用。Orkyn 每 30 秒拉取新评论，不需要公网地址。": [
-  "The key stays in this Mac's Keychain and is shared with the Linear inbox. Orkyn checks for new comments every 30 seconds; no public address is needed.",
-  "Der Schlüssel bleibt im Schlüsselbund dieses Macs und wird mit dem Linear-Eingang geteilt. Orkyn prüft alle 30 Sekunden auf neue Kommentare; keine öffentliche Adresse nötig."
- ],
- "还需要在 Bots 页的“消息触发”里连接服务并添加这个频道或团队。": [
-  "You also need to connect the service and add this channel or team under Message triggers on the Bots page.",
-  "Verbinde außerdem den Dienst und füge diesen Kanal oder dieses Team unter „Nachrichten-Auslöser“ auf der Bots-Seite hinzu."
  ],
  "在 Slack、Discord 或 Linear 评论里回答关于这个仓库的问题，附上文件位置，回复先给你过目。": [
   "Answers questions about this repo in Slack, Discord or Linear comments with file locations. You review each reply first.",
