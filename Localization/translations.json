@@ -371,6 +371,194 @@
   "Bot Name",
   "Bot-Name"
  ],
+ "例如：检查昨天的改动，找出可能的错误，写一份简短的报告。": [
+  "For example: Check yesterday’s changes, look for possible mistakes and write a short report.",
+  "Zum Beispiel: Prüfe die Änderungen von gestern, suche mögliche Fehler und schreibe einen kurzen Bericht."
+ ],
+ "定时": [
+  "Scheduled",
+  "Geplant"
+ ],
+ "每隔 %@": [
+  "Every %@",
+  "Im Abstand von %@"
+ ],
+ "只在你点“立即运行”时工作": [
+  "Works only when you click “Run Now”",
+  "Arbeitet nur, wenn du auf „Jetzt ausführen“ klickst"
+ ],
+ "%@，由 %@ 在 %@ 里完成。": [
+  "%@, done by %@ in %@.",
+  "%@, ausgeführt von %@ in %@."
+ ],
+ "执行命令时不再问你。": [
+  "It runs commands without asking you.",
+  "Befehle führt es ohne Rückfrage aus."
+ ],
+ "执行命令前先问你。": [
+  "It asks you before it runs a command.",
+  "Vor jedem Befehl fragt es dich."
+ ],
+ "到点直接开始，不再问你。": [
+  "It starts on time without asking you.",
+  "Es startet pünktlich, ohne zu fragen."
+ ],
+ "到点先放进“待处理”，你确认后才开始。": [
+  "At that time it waits in Needs You until you confirm.",
+  "Dann wartet es unter „Anfragen“, bis du bestätigst."
+ ],
+ "还没选项目": [
+  "Choose a project",
+  "Es fehlt noch ein Projekt"
+ ],
+ "至少选一天": [
+  "Choose at least one day",
+  "Wähle mindestens einen Tag"
+ ],
+ "Cron 时间写得不对": [
+  "The Cron time is not valid",
+  "Die Cron-Zeit ist ungültig"
+ ],
+ "电脑和 Orkyn 开着时才会按时运行。": [
+  "Runs on time while this Mac and Orkyn are on.",
+  "Läuft pünktlich, solange der Mac und Orkyn an sind."
+ ],
+ "当前打开的项目": [
+  "The project that is open",
+  "Das gerade offene Projekt"
+ ],
+ "请选择": [
+  "Choose",
+  "Auswählen"
+ ],
+ "由谁来做": [
+  "Done by",
+  "Ausgeführt von"
+ ],
+ "这台电脑上没有找到 %@，安装后才能运行。": [
+  "%@ was not found on this Mac. Install it to run this Bot.",
+  "%@ wurde auf diesem Mac nicht gefunden. Installiere es, damit der Bot läuft."
+ ],
+ "改动放在哪里": [
+  "Where changes go",
+  "Wohin mit Änderungen"
+ ],
+ "单独的副本（推荐）": [
+  "A separate copy (recommended)",
+  "In eine eigene Kopie (empfohlen)"
+ ],
+ "固定的工作区": [
+  "One fixed workspace",
+  "In einen festen Arbeitsbereich"
+ ],
+ "直接在项目文件夹里": [
+  "Directly in the project folder",
+  "Direkt in den Projektordner"
+ ],
+ "每次运行都用新的副本，你的文件夹保持不变。满意后再合并。": [
+  "Every run uses a new copy, so your folder stays as it is. Merge when you are happy with the result.",
+  "Jeder Lauf nutzt eine neue Kopie, dein Ordner bleibt unverändert. Übernimm das Ergebnis, wenn es passt."
+ ],
+ "每次都在同一个工作区里继续，改动会留在那里。": [
+  "Every run continues in the same workspace, and changes stay there.",
+  "Jeder Lauf macht im selben Arbeitsbereich weiter. Änderungen bleiben dort."
+ ],
+ "它会直接改这个文件夹里的文件。": [
+  "It changes the files in this folder directly.",
+  "Dateien in diesem Ordner werden direkt geändert."
+ ],
+ "Cron 时间": [
+  "Cron time",
+  "Cron-Zeit"
+ ],
+ "五段依次是分、时、日、月、星期。": [
+  "The five parts are minute, hour, day, month and weekday.",
+  "Die fünf Teile sind Minute, Stunde, Tag, Monat und Wochentag."
+ ],
+ "固定时间": [
+  "At set times",
+  "Feste Zeiten"
+ ],
+ "我点了才运行": [
+  "Only when I click",
+  "Nur auf Klick"
+ ],
+ "多久一次": [
+  "How often",
+  "Wie oft"
+ ],
+ "执行命令前": [
+  "Before running a command",
+  "Vor einem Befehl"
+ ],
+ "到点以后": [
+  "When it is time",
+  "Wenn es so weit ist"
+ ],
+ "要不要先问你": [
+  "Ask you first",
+  "Vorher fragen"
+ ],
+ "先问我": [
+  "Ask me first",
+  "Erst fragen"
+ ],
+ "直接执行": [
+  "Just run it",
+  "Gleich ausführen"
+ ],
+ "直接开始": [
+  "Just start",
+  "Gleich starten"
+ ],
+ "它可以在这台电脑上执行命令，不再逐次问你。只给信得过的任务打开。": [
+  "It can run commands on this Mac without asking each time. Use this only for tasks you trust.",
+  "Befehle laufen auf diesem Mac ohne Rückfrage. Nutze das nur für Aufgaben, denen du vertraust."
+ ],
+ "它要执行命令时会停下来，等你允许。": [
+  "It stops before each command and waits for your permission.",
+  "Vor jedem Befehl wird angehalten, bis du ihn erlaubst."
+ ],
+ "你不在时也会按时运行，结果留在运行记录里。": [
+  "It also runs on time while you are away. Results stay in the run history.",
+  "Läuft auch pünktlich, wenn du nicht da bist. Ergebnisse stehen im Verlauf."
+ ],
+ "请求会出现在“待处理”里。你没确认之前不会运行，也不会重复堆积。": [
+  "The request appears in Needs You. Nothing runs until you confirm, and requests do not pile up.",
+  "Die Anfrage erscheint unter „Anfragen“. Ohne Bestätigung läuft nichts, und Anfragen stapeln sich nicht."
+ ],
+ "运行时能做什么，由 %@ 自己的权限设置决定。GitHub 和聊天消息发来的请求始终先问你。": [
+  "What it may do while running is set by %@’s own permissions. Requests from GitHub and chat always ask you first.",
+  "Was dabei erlaubt ist, regeln die eigenen Berechtigungen von %@. Bei Anfragen aus GitHub und Chats wirst du immer erst gefragt."
+ ],
+ "一句话角色": [
+  "Role in a few words",
+  "Rolle in wenigen Worten"
+ ],
+ "自己写 Cron 时间": [
+  "Write the time as Cron",
+  "Zeit als Cron schreiben"
+ ],
+ "消息来源和通知": [
+  "Requests and notifications",
+  "Anfragen und Benachrichtigungen"
+ ],
+ "把结果发过去": [
+  "Sends results there",
+  "Sendet Ergebnisse dorthin"
+ ],
+ "从这里接收请求": [
+  "Takes requests from here",
+  "Nimmt Anfragen von hier an"
+ ],
+ "服务": [
+  "Service",
+  "Dienst"
+ ],
+ "填仓库、频道或团队，它就从那里接收请求；填 https 地址，运行结果会发到那里。接收请求还需要在 Bots 页连接对应的服务。": [
+  "Enter a repository, channel or team to take requests from it. Enter an https address to send results there. To take requests, also connect the service on the Bots page.",
+  "Gib ein Repository, einen Kanal oder ein Team an, um Anfragen von dort anzunehmen. An eine https-Adresse werden Ergebnisse gesendet. Für Anfragen muss der Dienst auch auf der Bots-Seite verbunden sein."
+ ],
  "Bot 绑定的工作区已改变，请重新创建任务。": [
   "The Bot’s workspace changed. Create a new request.",
   "Der Arbeitsbereich des Bots hat sich geändert. Erstelle eine neue Aufgabe."
@@ -422,14 +610,6 @@
  "ComfyUI 里没有找到 MiniMax H3 模型文件。请先在 Comfy Desktop 里下载 H3。": [
   "No MiniMax H3 model files found in ComfyUI. Please download H3 in Comfy Desktop first.",
   "Keine MiniMax-H3-Modelldateien in ComfyUI gefunden. Bitte H3 zuerst in Comfy Desktop laden."
- ],
- "Cron 表达式": [
-  "Cron Expression",
-  "Cron-Ausdruck"
- ],
- "Cron 计划": [
-  "Cron Schedule",
-  "Cron-Zeitplan"
  ],
  "Esc 关闭": [
   "Esc to close",
@@ -498,10 +678,6 @@
  "HTTP/SSE 服务未运行": [
   "HTTP/SSE service stopped",
   "HTTP/SSE-Dienst gestoppt"
- ],
- "Heartbeat 心跳": [
-  "Heartbeat",
-  "Heartbeat"
  ],
  "Intel 芯片的 Mac 不能在本机生成视频。其他功能都可以正常使用。": [
   "Intel Macs can't generate videos locally. Everything else works normally.",
@@ -702,10 +878,6 @@
  "Toolula 文件夹": [
   "Toolula folder",
   "Toolula-Ordner"
- ],
- "Worktree 隔离": [
-  "Worktree Isolation",
-  "Worktree-Isolation"
  ],
  "Worktree 隔离任务": [
   "Isolated Worktrees",
@@ -1083,10 +1255,6 @@
   "Subject",
   "Motiv"
  ],
- "主目录检查": [
-  "Main Checkout",
-  "Hauptverzeichnis"
- ],
  "主管 Bot 提出任务后，可在这里审阅和追踪结果。": [
   "Review assignments and track results here when this Bot proposes a task.",
   "Hier kannst du Vorschläge dieses Bots prüfen und Ergebnisse verfolgen."
@@ -1411,10 +1579,6 @@
   "Save (⌘S)",
   "Sichern (⌘S)"
  ],
- "保存 Bot": [
-  "Save Bot",
-  "Bot speichern"
- ],
  "保存图片…": [
   "Saving image…",
   "Bild wird gespeichert …"
@@ -1558,10 +1722,6 @@
  "允许 AI 操作电脑上的程序": [
   "Let the AI control apps on this Mac",
   "KI darf Apps auf diesem Mac steuern"
- ],
- "允许无确认执行文件与终端操作": [
-  "Allow file and shell actions without confirmation",
-  "Datei- und Shell-Aktionen ohne Bestätigung erlauben"
  ],
  "允许本轮": [
   "Allow for this turn",
@@ -2483,10 +2643,6 @@
   "Only files added after choosing the folder are processed. Their paths are appended to the task automatically.",
   "Nur Dateien, die nach der Ordnerauswahl hinzukommen, werden verarbeitet. Ihre Pfade werden automatisch an die Aufgabe angehängt."
  ],
- "只手动触发": [
-  "Manual Only",
-  "Nur manuell"
- ],
  "只手动运行": [
   "Manual only",
   "Nur manuell"
@@ -2710,10 +2866,6 @@
  "嘴唇气色": [
   "Lip color",
   "Lippenfarbe"
- ],
- "固定间隔": [
-  "Fixed Interval",
-  "Fester Intervall"
  ],
  "图片和 PDF 预览上限为 64 MB。": [
   "Image and PDF previews are limited to 64 MB.",
@@ -2990,10 +3142,6 @@
  "复古暖棕：暖棕色调，褪色感，柔和的老照片质感": [
   "Vintage brown: warm brown tones, faded look, soft old-photo feel",
   "Vintage-Braun: warme Brauntöne, verblasster Look, sanfte Altfoto-Anmutung"
- ],
- "复用绑定工作区": [
-  "Reuse Bound Worktree",
-  "Gebundenen Worktree wiederverwenden"
  ],
  "外观": [
   "Appearance",
@@ -4267,10 +4415,6 @@
   "Failed",
   "Fehlgeschlagen"
  ],
- "执行引擎": [
-  "Runner Engine",
-  "Ausführungs-Engine"
- ],
  "执行队列 (%lld)": [
   "Workers (%lld)",
   "Worker (%lld)"
@@ -4814,10 +4958,6 @@
  "新建技能": [
   "New Skill",
   "Neuer Skill"
- ],
- "新建持久化 Bot": [
-  "Create Persistent Bot",
-  "Dauerhaften Bot erstellen"
  ],
  "新建标签打开": [
   "Open in New Tab",
@@ -5591,10 +5731,6 @@
   "Crushed %@",
   "Abgesoffen %@"
  ],
- "每 %@ 秒巡检": [
-  "Every %@ s",
-  "Alle %@ Sek."
- ],
  "每 %lld 分钟": [
   "Every %lld minutes",
   "Alle %lld Minuten"
@@ -5646,10 +5782,6 @@
  "每张单独分析": [
   "Analyze each photo",
   "Jedes Foto einzeln analysieren"
- ],
- "每次新建 Child Worktree": [
-  "New Child Worktree per Run",
-  "Neuer Child-Worktree pro Lauf"
  ],
  "每次电脑从睡眠中唤醒时运行（例如：早上打开电脑时汇总今天的日程和待办）。": [
   "Runs every time the Mac wakes from sleep (e.g. summarize today's schedule and to-dos in the morning).",
@@ -6459,10 +6591,6 @@
   "The goal changed. Generate a new plan.",
   "Ziel geändert. Bitte neu planen."
  ],
- "目标项目": [
-  "Target Project",
-  "Zielprojekt"
- ],
  "盲选比较（不看名字选更好的）": [
   "Blind compare (pick the better one without names)",
   "Blindvergleich (ohne Namen das Bessere wählen)"
@@ -6915,10 +7043,6 @@
   "Edit",
   "Bearbeiten"
  ],
- "编辑 Bot 配置": [
-  "Edit Bot Configuration",
-  "Bot-Konfiguration bearbeiten"
- ],
  "编辑上限为 1 MB，预览上限为 8 MB。": [
   "Edit files up to 1 MB and preview files up to 8 MB.",
   "Bearbeitung bis 1 MB, Vorschau bis 8 MB."
@@ -6962,10 +7086,6 @@
  "翻译": [
   "Translate",
   "Übersetzen"
- ],
- "职责指令 / 人设规范": [
-  "Role Preamble & Instructions",
-  "Rollenvorgabe & Anweisungen"
  ],
  "聚焦搜索": [
   "Spotlight",
@@ -7235,10 +7355,6 @@
   "Role",
   "Rolle"
  ],
- "角色定位": [
-  "Role",
-  "Rolle"
- ],
  "解码画面…": [
   "Decoding frames…",
   "Bilder werden dekodiert…"
@@ -7257,10 +7373,6 @@
  ],
  "触发方式": [
   "Trigger",
-  "Auslöser"
- ],
- "触发策略": [
-  "Trigger Schedule",
   "Auslöser"
  ],
  "计划": [
@@ -8091,10 +8203,6 @@
   "Connect a cloud API",
   "Cloud-API verbinden"
  ],
- "连接器": [
-  "Connector",
-  "Connector"
- ],
  "连接失败": [
   "Connection failed",
   "Verbindung fehlgeschlagen"
@@ -8659,10 +8767,6 @@
   "The preset appears in Lightroom (Develop → Presets) and Photoshop (Camera Raw → Presets), in the Orkyn group.",
   "Die Vorgabe erscheint in Lightroom (Entwickeln → Vorgaben) und Photoshop (Camera Raw → Vorgaben) in der Gruppe Orkyn."
  ],
- "频道 / 仓库或 Webhook URL": [
-  "Channel / Repo or Webhook URL",
-  "Kanal / Repo oder Webhook-URL"
- ],
  "频道 / 仓库（可选，供 Phase 5 守护进程监听）": [
   "Channel / Repo (optional, for Phase 5 daemon)",
   "Kanal / Repo (optional, für Phase-5-Daemon)"
@@ -8786,10 +8890,6 @@
  "黑金：只保留暖黄和金色，其他颜色去饱和，暗部深沉": [
   "Black & gold: keep only warm yellows and golds, desaturate other colors, deep shadows",
   "Schwarz-Gold: nur warmes Gelb und Gold behalten, andere Farben entsättigen, tiefe Schatten"
- ],
- "默认当前项目": [
-  "Active Project",
-  "Aktuelles Projekt"
  ],
  "（%lld 性能 + %lld 能效）": [
   " (%1$lld performance + %2$lld efficiency)",
@@ -9374,14 +9474,6 @@
  "Bot Token": [
   "Bot Token",
   "Bot-Token"
- ],
- "频道 ID 或 Webhook URL": [
-  "Channel ID or webhook URL",
-  "Kanal-ID oder Webhook-URL"
- ],
- "owner/name 或 Webhook URL": [
-  "owner/name or webhook URL",
-  "owner/name oder Webhook-URL"
  ],
  "在 api.slack.com/apps 创建应用：开启 Socket Mode 并生成带 connections:write 的 App-Level Token；在 Event Subscriptions 订阅 message.channels（私有频道加 message.groups）；Bot Token 需要 chat:write 和 channels:history。把应用加入频道后粘贴两个令牌。": [
   "Create an app at api.slack.com/apps: turn on Socket Mode and generate an App-Level Token with connections:write; under Event Subscriptions subscribe to message.channels (add message.groups for private channels); the Bot Token needs chat:write and channels:history. Add the app to the channel, then paste both tokens.",

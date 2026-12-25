@@ -85,6 +85,7 @@ final class BotRuntimeTests: XCTestCase {
     func testWatcherAndAppDoNotDuplicateScheduledRun() throws {
         bot.scheduleKind = .interval
         bot.intervalMinutes = 1
+        bot.autoApprove = true
         try store.upsertBot(bot)
         let second = BotRuntime(store: try ToolulaDatabase(layout: layout), layout: layout)
         let now = bot.createdAt.addingTimeInterval(61)
@@ -93,6 +94,37 @@ final class BotRuntimeTests: XCTestCase {
         XCTAssertTrue(try second.scheduleDue(now: now.addingTimeInterval(61)).isEmpty)
         XCTAssertEqual(try runtime.runNext()?.status, .completed)
         XCTAssertEqual(try second.scheduleDue(now: now.addingTimeInterval(61)).count, 1)
+    }
+
+    func testScheduledRunWaitsForItsOwner() throws {
+        bot.scheduleKind = .interval
+        bot.intervalMinutes = 1
+        try store.upsertBot(bot)
+        XCTAssertFalse(bot.autoApprove)
+        let now = bot.createdAt.addingTimeInterval(61)
+        let run = try XCTUnwrap(runtime.scheduleDue(now: now).first)
+        XCTAssertFalse(try runtime.hasQueuedWork())
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try store.botRun(id: run.id)?.status, .queued)
+        // The next time comes and the question is still open: no second one.
+        XCTAssertTrue(try runtime.scheduleDue(now: now.addingTimeInterval(61)).isEmpty)
+        XCTAssertEqual(try store.listBotRuns(botId: bot.id).count, 1)
+        try runtime.approve(run.id)
+        XCTAssertEqual(try runtime.runNext()?.status, .completed)
+        // The time that passed meanwhile does not come back at once.
+        XCTAssertTrue(try runtime.scheduleDue(now: now.addingTimeInterval(62)).isEmpty)
+        let second = try XCTUnwrap(runtime.scheduleDue(now: now.addingTimeInterval(122)).first)
+        try runtime.reject(second.id)
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try runtime.scheduleDue(now: now.addingTimeInterval(183)).count, 1)
+    }
+
+    func testWeeklyTime() {
+        XCTAssertEqual(WeeklyTime(cron: "0 9 * * 1-5"), WeeklyTime(days: [2, 3, 4, 5, 6], minute: 540))
+        XCTAssertEqual(WeeklyTime(cron: "30 2 * * *")?.days.count, 7)
+        XCTAssertEqual(WeeklyTime(cron: "5 18 * * 0,3"), WeeklyTime(cron: "5 18 * * 7,3"))
+        for cron in ["0 9 * * 1-5", "30 2 * * *", "5 18 * * 0,3"] { XCTAssertEqual(WeeklyTime(cron: cron)?.cron, cron) }
+        for cron in ["*/15 * * * *", "0 9,18 * * *", "0 9 1 * *", "0 9 * 2 *", "0 24 * * *", "0 9 * *", ""] { XCTAssertNil(WeeklyTime(cron: cron), cron) }
     }
 
     func testChangedTargetAndMissingBinaryFailWithoutLaunching() throws {

@@ -588,18 +588,33 @@ final class BotOrchestrator: ObservableObject {
             // Skip triggering a duplicate run while the same bot already has one running
             let busy = runs.contains { $0.botId == bot.id && ($0.status == .running || $0.status == .needsUser) }
             guard !busy else { continue }
+            func start(_ reason: String) {
+                // A CLI cannot ask while it runs, so the question comes first.
+                guard bot.runner.executableName != nil, !bot.autoApprove else { _ = triggerBot(bot, reason: reason, chat: chat); return }
+                do {
+                    if !pendingRequests.contains(where: { $0.botId == bot.id && $0.triggerReason == reason }) {
+                        try db?.upsertBotRun(BotRunRecord(botId: bot.id, triggerReason: reason, worktreeId: bot.worktreeId, status: .queued, summary: bot.preamble, startedAt: now))
+                    }
+                    var next = bot
+                    next.lastRunAt = now
+                    if bot.scheduleKind == .heartbeat { next.lastHeartbeatAt = now }
+                    next.nextRunAt = Self.computeNextRun(for: next, from: now)
+                    try db?.upsertBot(next)
+                    reload()
+                } catch { lastError = error.localizedDescription }
+            }
 
             switch bot.scheduleKind {
             case .manual:
                 continue
             case .interval, .cron:
                 if let due = bot.nextRunAt, due <= now {
-                    _ = triggerBot(bot, reason: bot.scheduleKind.rawValue, chat: chat)
+                    start(bot.scheduleKind.rawValue)
                 }
             case .heartbeat:
                 let lastBeat = bot.lastHeartbeatAt ?? bot.createdAt
                 if now.timeIntervalSince(lastBeat) >= TimeInterval(max(30, bot.heartbeatSeconds)) {
-                    _ = triggerBot(bot, reason: "heartbeat", chat: chat)
+                    start("heartbeat")
                 }
             }
         }

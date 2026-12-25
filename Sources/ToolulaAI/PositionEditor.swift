@@ -2,7 +2,7 @@ import SwiftUI
 import ToolulaCore
 
 /// A job on one page: what it is for, when it works, what it may do and spend. The rarely needed settings are folded away.
-struct PositionEditor: View {
+struct PositionEditor: FormPage {
     private enum Source { case none, github, analytics }
     @State private var position: Position
     @State private var source: Source
@@ -15,7 +15,6 @@ struct PositionEditor: View {
     var height: CGFloat
     @ObservedObject private var center = PositionCenter.shared
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var writing: Bool
 
     init(position: Position, projects: [ProjectRecord], open: WorktreeRecord?, height: CGFloat = 720, advanced: Bool = false) {
         _asking = State(initialValue: position.name.isEmpty)
@@ -78,7 +77,7 @@ struct PositionEditor: View {
     /// The whole job in one or two plain sentences. It changes with every switch below.
     private var summary: String {
         let when = position.weekdays.isEmpty ? String(localized: "没有固定的上班时间")
-            : String(localized: "\(days) \(time.wrappedValue.formatted(date: .omitted, time: .shortened)) 上班")
+            : String(localized: "\(PlainTime.days(position.weekdays)) \(PlainTime.clock(position.minute)) 上班")
         let cost = String(localized: "每班最多 \(money(position.shiftUSD))，每月最多 \(money(position.monthUSD))")
         // Everything that leaves this Mac without a question is named.
         var alone: [String] = []
@@ -86,12 +85,6 @@ struct PositionEditor: View {
         if position.codes, position.opensPulls { alone.append(String(localized: "测试通过后它会自己开 PR，合并由你来。")) }
         if alone.isEmpty { alone = [String(localized: "对外的内容都先给你看。")] }
         return String(localized: "\(when)，\(cost)。\(alone.joined(separator: " "))")
-    }
-    private var days: String {
-        let days = position.weekdays
-        if days.count == 7 { return String(localized: "每天") }
-        if days == [2, 3, 4, 5, 6] { return String(localized: "工作日") }
-        return order.filter(days.contains).map { Calendar.current.shortStandaloneWeekdaySymbols[$0 - 1] }.formatted(.list(type: .and, width: .narrow))
     }
     private func money(_ value: Double) -> String { value.formatted(.currency(code: "USD").precision(.fractionLength(value == value.rounded() ? 0 : 2))) }
 
@@ -125,11 +118,7 @@ struct PositionEditor: View {
     private var mission: some View {
         SettingsPanel {
             title("它负责什么", "text.alignleft")
-            TextEditor(text: $position.mission).font(.body).lineSpacing(3).scrollContentBackground(.hidden).focused($writing)
-                .padding(.horizontal, 8).padding(.vertical, 10).frame(height: 150)
-                .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(writing ? PelorusTheme.accent : PelorusTheme.border))
-                .accessibilityLabel(Text("它负责什么"))
+            DutyField(name: "它负责什么", text: $position.mission)
             row(position.codes ? "所在项目" : "可以读的项目") {
                 Picker("", selection: $position.projectPath) {
                     Text("无").tag(String?.none)
@@ -145,21 +134,9 @@ struct PositionEditor: View {
             HStack {
                 title("什么时候上班", "clock")
                 Spacer()
-                DatePicker("几点", selection: time, displayedComponents: .hourAndMinute).labelsHidden()
+                DatePicker("几点", selection: PlainTime.picker($position.minute), displayedComponents: .hourAndMinute).labelsHidden()
             }
-            HStack(spacing: 8) {
-                ForEach(order, id: \.self) { day in
-                    let on = position.weekdays.contains(day)
-                    Button { if on { position.weekdays.remove(day) } else { position.weekdays.insert(day) } } label: {
-                        Text(verbatim: Calendar.current.shortStandaloneWeekdaySymbols[day - 1]).font(.callout.weight(on ? .semibold : .regular)).lineLimit(1)
-                            .foregroundStyle(on ? PelorusTheme.accentText : PelorusTheme.subtle)
-                            .frame(maxWidth: .infinity).frame(height: 34)
-                            .background(on ? PelorusTheme.navSelected : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
+            DayPills(days: $position.weekdays)
         }
     }
 
@@ -232,13 +209,7 @@ struct PositionEditor: View {
 
     private var more: some View {
         SettingsPanel {
-            Button { withAnimation(.easeOut(duration: 0.15)) { advanced.toggle() } } label: {
-                HStack {
-                    title("高级", "slider.horizontal.3")
-                    Spacer()
-                    Image(systemName: "chevron.right").rotationEffect(.degrees(advanced ? 90 : 0)).foregroundStyle(PelorusTheme.tertiary)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityValue(advanced ? Text("已展开") : Text("已收起"))
+            fold("高级", "slider.horizontal.3", $advanced)
             if advanced {
                 row("用哪个模型") {
                     Picker("", selection: $position.model) {
@@ -260,21 +231,6 @@ struct PositionEditor: View {
 
     // MARK: Pieces
 
-    private func title(_ text: LocalizedStringKey, _ icon: String) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: icon).foregroundStyle(PelorusTheme.accentText).frame(width: 18)
-            Text(text).font(TypeScale.section)
-        }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-    }
-    private func hint(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.callout).foregroundStyle(PelorusTheme.subtle).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-    }
-    private func row<Value: View>(_ name: LocalizedStringKey, @ViewBuilder _ value: () -> Value) -> some View {
-        HStack(spacing: 12) { Text(name); Spacer(minLength: 12); value() }.accessibilityElement(children: .contain)
-    }
-    private func field<Value: View>(_ name: LocalizedStringKey, @ViewBuilder _ value: () -> Value) -> some View {
-        VStack(alignment: .leading, spacing: 6) { Text(name).font(.callout).foregroundStyle(PelorusTheme.subtle).accessibilityHidden(true); value() }
-    }
     private func amount(_ name: LocalizedStringKey, _ value: Binding<Double>) -> some View {
         field(name) {
             HStack(spacing: 4) {
@@ -301,11 +257,6 @@ struct PositionEditor: View {
 
     // MARK: Values
 
-    private var order: [Int] { (0..<7).map { (Calendar.current.firstWeekday - 1 + $0) % 7 + 1 } }
-    private var time: Binding<Date> {
-        Binding { Calendar.current.date(bySettingHour: position.minute / 60, minute: position.minute % 60, second: 0, of: Date()) ?? Date() }
-        set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); position.minute = (c.hour ?? 9) * 60 + (c.minute ?? 0) }
-    }
     private var usesGit: Bool { position.projectPath.map { FileManager.default.fileExists(atPath: $0 + "/.git") } ?? false }
     private var paths: [(name: String, path: String)] {
         var out = projects.map { ($0.name, $0.rootPath) }.filter { !$0.1.contains("/Positions/") }

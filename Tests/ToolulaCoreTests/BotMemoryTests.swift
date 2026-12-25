@@ -97,6 +97,7 @@ final class BotMemoryTests: XCTestCase {
 
     func testMalformedMemoryDoesNotBlockOtherSchedules() throws {
         bot.scheduleKind = .interval
+        bot.autoApprove = true
         bot.nextRunAt = .distantPast
         try db.upsertBot(bot)
         var good = try XCTUnwrap(bot)
