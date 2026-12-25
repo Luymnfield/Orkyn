@@ -171,6 +171,16 @@ public struct SSHWorkspace: Sendable, Codable, Equatable {
         self.directory = directory
     }
 
+    /// Names from the person's SSH configuration. Patterns are not places.
+    public static func savedHosts(_ file: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ssh/config")) -> [String] {
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
+        var seen = Set<String>()
+        return text.split(whereSeparator: \.isNewline).flatMap { line -> [String] in
+            let words = line.split(whereSeparator: { $0.isWhitespace || $0 == "=" }).map(String.init)
+            return words.first?.lowercased() == "host" ? Array(words.dropFirst()) : []
+        }.filter { (try? SSHWorkspace(destination: $0, port: nil, directory: "")) != nil && seen.insert($0).inserted }
+    }
+
     public var arguments: [String] {
         var result = ["-t", "-o", "ServerAliveInterval=30", "-o", "ForwardAgent=no"]
         if let port { result += ["-p", String(port)] }

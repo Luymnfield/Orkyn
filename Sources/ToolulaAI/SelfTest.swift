@@ -412,6 +412,7 @@ extension AppDelegate {
             if args.contains("--polish-shots") { await ConversationSelfTest.polish(out: out) }
             if args.contains("--engineer-shots") { await ConversationSelfTest.engineer(out: out) }
             if args.contains("--support-shots") { await ConversationSelfTest.support(out: out) }
+            if args.contains("--phone-test") { await PhoneSelfTest.run(out: out) }
             if args.contains("--updates-test") { await UpdatesSelfTest.run(out: out, app: app) }
             if args.contains("--usage-test") { await UsageSelfTest.run(out: out, app: app) }
             if args.contains("--files-test") { await FilesSelfTest.run(out: out) }

@@ -9911,10 +9911,6 @@
   "Claude: account management is on, so background runs already use the accounts from Settings and the default login's quota no longer holds them.",
   "Claude: Kontoverwaltung ist an, Hintergrundläufe nutzen bereits die Konten aus den Einstellungen; das Kontingent des Standard-Logins hält sie nicht mehr an."
  ],
- "Agent 会话": [
-  "Agent session",
-  "Agent-Sitzung"
- ],
  "不共享": [
   "Do not share",
   "Nicht teilen"
@@ -9923,10 +9919,6 @@
   "Set separate colors for light mode, dark mode and the terminal.",
   "Wähle Farben für hellen Modus, dunklen Modus und Terminal."
  ],
- "主机或 SSH 别名": [
-  "Host or SSH alias",
-  "Host oder SSH-Alias"
- ],
  "从“前往”菜单可随时重新打开。": [
   "Reopen this guide from the Go menu.",
   "Über das Menü „Gehe zu“ erneut öffnen."
@@ -9934,18 +9926,6 @@
  "从本机文件夹或 Git 仓库开始。": [
   "Open a local folder or Git repository.",
   "Lokalen Ordner oder Git-Repository öffnen."
- ],
- "停止共享并撤销所有配对": [
-  "Stop sharing and revoke all devices",
-  "Freigabe beenden und alle Kopplungen aufheben"
- ],
- "允许发送消息、审批和操作所选终端": [
-  "Messaging, approvals and terminal control enabled",
-  "Nachrichten, Freigaben und Terminalsteuerung erlaubt"
- ],
- "允许手机操作和审批": [
-  "Allow actions and approvals from the phone",
-  "Aktionen und Freigaben vom Telefon erlauben"
  ],
  "关机": [
   "Shut down",
@@ -9967,10 +9947,6 @@
   "Uninstall plugin?",
   "Plug-in deinstallieren?"
  ],
- "只读共享": [
-  "Read-only sharing",
-  "Schreibgeschützte Freigabe"
- ],
  "可安装": [
   "Available",
   "Verfügbar"
@@ -9978,10 +9954,6 @@
  "在 Xcode 中安装 iOS 运行时，或在 Android Studio 创建设备并安装 platform-tools。": [
   "Install an iOS runtime in Xcode or create a device in Android Studio and install platform-tools.",
   "Installiere eine iOS-Laufzeit in Xcode oder erstelle ein Gerät in Android Studio und installiere platform-tools."
- ],
- "在手机 SSH 客户端将本地端口转发到 Mac 的同一回环端口，保持隧道连接，再用手机浏览器打开以下地址。": [
-  "In your phone’s SSH client, forward the local port to the same loopback port on the Mac. Keep the tunnel connected and open this address on the phone.",
-  "Leite im SSH-Client deines Telefons den lokalen Port auf denselben Loopback-Port des Mac weiter. Lass den Tunnel offen und öffne diese Adresse auf dem Telefon."
  ],
  "已安装 %@": [
   "Installed %@",
@@ -10003,10 +9975,6 @@
   "Apply",
   "Anwenden"
  ],
- "开始共享": [
-  "Start sharing",
-  "Freigabe starten"
- ],
  "快速开始": [
   "Get started",
   "Erste Schritte"
@@ -10018,14 +9986,6 @@
  "手动安装的插件请通过 CLI 或原入口管理。": [
   "Manage manual installs from the CLI or their original settings.",
   "Verwalte manuelle Installationen über die CLI oder ihre ursprünglichen Einstellungen."
- ],
- "手机配对": [
-  "Pair phone",
-  "Telefon koppeln"
- ],
- "打开 SSH 终端": [
-  "Open SSH terminal",
-  "SSH-Terminal öffnen"
  ],
  "插件市场": [
   "Plugin marketplace",
@@ -10083,10 +10043,6 @@
   "No simulators available",
   "Keine Simulatoren verfügbar"
  ],
- "生成配对码": [
-  "Generate pairing code",
-  "Kopplungscode erstellen"
- ],
  "用 ⌘K 搜索命令、项目和对话。": [
   "Press ⌘K to find commands, projects and conversations.",
   "Mit ⌘K findest du Befehle, Projekte und Unterhaltungen."
@@ -10094,10 +10050,6 @@
  "界面配色随深浅模式生效。终端配色独立设置。": [
   "App themes follow light and dark mode. Terminal colors are independent.",
   "App-Designs folgen dem hellen und dunklen Modus. Terminalfarben sind unabhängig."
- ],
- "登录和主机验证由系统 SSH 处理。目录留空时使用默认目录。文件树与 Git 仍指向本地工作区。": [
-  "System SSH handles login and host verification. Leave the directory blank to use the default. Files and Git stay local.",
-  "System-SSH übernimmt Anmeldung und Hostprüfung. Lass das Verzeichnis für den Standard leer. Dateien und Git bleiben lokal."
  ],
  "移除 %@ 和配色，保留插件设置。": [
   "Remove %@ and its themes? Settings will be kept.",
@@ -10119,25 +10071,209 @@
   "Remote & Devices",
   "Remote und Geräte"
  ],
- "远程目录": [
-  "Remote directory",
-  "Remote-Verzeichnis"
- ],
  "连接方式": [
   "Connection",
   "Verbindung"
  ],
+ "手机": [
+  "Phone",
+  "Telefon"
+ ],
+ "服务器": [
+  "Server",
+  "Server"
+ ],
+ "手机共享中": [
+  "Shared with phone",
+  "Mit Telefon geteilt"
+ ],
+ "查看或停止手机共享": [
+  "View or stop sharing with the phone",
+  "Freigabe ansehen oder beenden"
+ ],
+ "在手机上看什么": [
+  "What to see on the phone",
+  "Was das Telefon zeigt"
+ ],
+ "这个工作区还没有对话。先在主窗口开始一个，再回到这里。": [
+  "This workspace has no conversation yet. Start one in the main window, then come back.",
+  "Dieser Arbeitsbereich hat noch keine Unterhaltung. Starte eine im Hauptfenster und komm dann zurück."
+ ],
+ "手机可以做什么": [
+  "What the phone may do",
+  "Was das Telefon darf"
+ ],
+ "只能查看": [
+  "View only",
+  "Nur ansehen"
+ ],
+ "可以发消息和批准": [
+  "Send and approve",
+  "Senden und freigeben"
+ ],
+ "手机上只能看，不能发送任何东西。": [
+  "The phone can only look. It cannot send anything.",
+  "Das Telefon zeigt nur an und kann nichts senden."
+ ],
+ "手机可以继续这段对话，也可以批准或拒绝它的请求。": [
+  "The phone can continue this conversation and approve or decline its requests.",
+  "Das Telefon kann die Unterhaltung fortsetzen und Anfragen freigeben oder ablehnen."
+ ],
+ "手机还可以在这个终端里执行任何命令。只给自己的手机打开。": [
+  "The phone can also run any command in this terminal. Turn this on only for your own phone.",
+  "Das Telefon kann in diesem Terminal auch beliebige Befehle ausführen. Erlaube das nur deinem eigenen Telefon."
+ ],
+ "手机怎么连过来": [
+  "How the phone connects",
+  "So verbindet sich das Telefon"
+ ],
+ "已就绪": [
+  "Ready",
+  "Bereit"
+ ],
+ "用 Tailscale 连接。它让你自己的设备之间直接加密通信，在外面也能用。电脑和手机各装一个，登录同一个账号。": [
+  "Connects through Tailscale, an encrypted network between your own devices that also works away from home. Install it on the Mac and the phone and sign in to the same account.",
+  "Verbindet über Tailscale, ein verschlüsseltes Netz zwischen deinen Geräten, das auch unterwegs funktioniert. Installiere es auf Mac und Telefon und melde dich mit demselben Konto an."
+ ],
+ "下载 Tailscale": [
+  "Get Tailscale",
+  "Tailscale laden"
+ ],
+ "打开 Tailscale": [
+  "Open Tailscale",
+  "Tailscale öffnen"
+ ],
+ "这台电脑已经装了 Tailscale，还没登录。登录后，手机也用同一个账号登录。": [
+  "Tailscale is installed on this Mac but not signed in. Sign in, then use the same account on the phone.",
+  "Tailscale ist auf diesem Mac installiert, aber nicht angemeldet. Melde dich an und nutze am Telefon dasselbe Konto."
+ ],
+ "Tailscale 没有打开。打开后会自动继续。": [
+  "Tailscale is off. This continues by itself once it is on.",
+  "Tailscale ist aus. Sobald es läuft, geht es hier von selbst weiter."
+ ],
+ "通过你自己的 Tailscale 网络加密连接。手机上也要打开 Tailscale，并登录同一个账号。": [
+  "Encrypted, through your own Tailscale network. Tailscale must also be on and signed in to the same account on the phone.",
+  "Verschlüsselt über dein eigenes Tailscale-Netz. Auch am Telefon muss Tailscale mit demselben Konto laufen."
+ ],
+ "显示二维码": [
+  "Show QR code",
+  "QR-Code anzeigen"
+ ],
+ "不用 Tailscale": [
+  "Without Tailscale",
+  "Ohne Tailscale"
+ ],
+ "适合会用 SSH 的人：在手机的 SSH 应用里把一个端口转发到这台 Mac，再用手机浏览器打开。": [
+  "For people who know SSH: forward a port to this Mac in an SSH app on the phone, then open it in the phone’s browser.",
+  "Für alle, die SSH kennen: Leite in einer SSH-App am Telefon einen Port an diesen Mac weiter und öffne ihn im Browser des Telefons."
+ ],
+ "用 SSH 隧道开始": [
+  "Start with an SSH tunnel",
+  "Mit SSH-Tunnel starten"
+ ],
+ "正在共享": [
+  "Sharing",
+  "Freigabe läuft"
+ ],
+ "停止共享": [
+  "Stop sharing",
+  "Freigabe beenden"
+ ],
+ "关掉这个窗口也会继续，退出 Orkyn 时停止。电脑睡眠时手机连不上。": [
+  "Sharing goes on when you close this window and stops when you quit Orkyn. The phone cannot connect while the Mac sleeps.",
+  "Die Freigabe läuft weiter, wenn du dieses Fenster schließt, und endet mit Orkyn. Im Ruhezustand ist der Mac nicht erreichbar."
+ ],
+ "还要在 Tailscale 上允许一次": [
+  "Allow this once in Tailscale",
+  "Einmal in Tailscale erlauben"
+ ],
+ "Tailscale 需要你同意给这台电脑开一个加密网址。在打开的网页上点同意，这里会自动继续。这台电脑在 Tailscale 里的名字会因此出现在公开的证书记录里，内容不会公开。": [
+  "Tailscale needs your permission to give this Mac an encrypted address. Agree on the page that opens, and this continues by itself. The Mac’s Tailscale name then appears in the public certificate log; its contents do not.",
+  "Tailscale braucht deine Zustimmung für eine verschlüsselte Adresse dieses Macs. Stimme auf der Seite zu, dann geht es hier von selbst weiter. Der Tailscale-Name des Macs steht dann im öffentlichen Zertifikatsverzeichnis, Inhalte nicht."
+ ],
+ "正在准备二维码…": [
+  "Preparing the QR code…",
+  "QR-Code wird vorbereitet …"
+ ],
+ "连接手机的二维码": [
+  "QR code to connect the phone",
+  "QR-Code zum Verbinden des Telefons"
+ ],
+ "用手机相机扫一扫": [
+  "Scan with the phone’s camera",
+  "Mit der Telefonkamera scannen"
+ ],
+ "扫开就连上了，不用输入。手机上要先打开 Tailscale。": [
+  "Opening the link connects the phone, with nothing to type. Turn on Tailscale on the phone first.",
+  "Der geöffnete Link verbindet das Telefon, ganz ohne Eingabe. Schalte am Telefon zuerst Tailscale ein."
+ ],
+ "也可以打开网址，再输入配对码：": [
+  "Or open the address and enter the code:",
+  "Oder öffne die Adresse und gib den Code ein:"
+ ],
+ "用 SSH 隧道连接": [
+  "Connect with an SSH tunnel",
+  "Mit SSH-Tunnel verbinden"
+ ],
+ "把手机的本地端口转发到这台 Mac 的同一端口，保持连接，再打开网址并输入配对码。": [
+  "Forward the phone’s local port to the same port on this Mac and keep the connection open. Then open the address and enter the code.",
+  "Leite den lokalen Port des Telefons an denselben Port dieses Macs weiter und halte die Verbindung offen. Öffne dann die Adresse und gib den Code ein."
+ ],
+ "两分钟内有效，只能用一次。": [
+  "Valid for two minutes, for one phone.",
+  "Zwei Minuten gültig, für ein Telefon."
+ ],
+ "二维码已过期。": [
+  "The code has expired.",
+  "Der Code ist abgelaufen."
+ ],
+ "已连上。": [
+  "Connected.",
+  "Verbunden."
+ ],
+ "换一个新的": [
+  "New code",
+  "Neuer Code"
+ ],
+ "再连一台": [
+  "Connect another",
+  "Weiteres verbinden"
+ ],
+ "已连接的手机": [
+  "Connected phones",
+  "Verbundene Telefone"
+ ],
+ "Tailscale 停止了共享。%@": [
+  "Tailscale stopped sharing. %@",
+  "Tailscale hat die Freigabe beendet. %@"
+ ],
+ "在服务器上工作": [
+  "Work on a server",
+  "Auf einem Server arbeiten"
+ ],
+ "已保存的": [
+  "Saved",
+  "Gespeicherte"
+ ],
+ "打开哪个文件夹（可以不填）": [
+  "Folder to open (optional)",
+  "Ordner öffnen (optional)"
+ ],
+ "登录由系统自带的 SSH 处理，密码和密钥不经过 Orkyn。文件列表和 Git 仍然显示这台电脑上的内容。": [
+  "macOS signs in with its own SSH. Orkyn never sees passwords or keys. The file list and Git still show this Mac.",
+  "macOS meldet sich mit dem eigenen SSH an. Orkyn sieht weder Passwörter noch Schlüssel. Dateiliste und Git zeigen weiter diesen Mac."
+ ],
+ "打开终端": [
+  "Open terminal",
+  "Terminal öffnen"
+ ],
+ "请检查服务器、端口和文件夹。文件夹要以 / 开头。": [
+  "Check the server, port and folder. The folder must begin with /.",
+  "Prüfe Server, Port und Ordner. Der Ordner muss mit / beginnen."
+ ],
  "选择本地模型、对话引擎和创作工具。": [
   "Choose local models, chat engines and creative tools.",
   "Wähle lokale Modelle, Chat-Engines und Kreativwerkzeuge."
- ],
- "配对码两分钟内有效，仅可使用一次。": [
-  "Use this code once within two minutes.",
-  "Dieser Code ist einmalig zwei Minuten lang gültig."
- ],
- "配对设备能读取所选会话和终端的近期内容。允许操作后，设备可以发送请求、批准工具调用，并在所选终端运行命令。关闭此窗口即停止共享。": [
-  "Paired devices can read recent messages and terminal output. With control enabled, they can send requests, approve tools and run commands in the selected terminal. Closing this window stops sharing.",
-  "Gekoppelte Geräte sehen aktuelle Nachrichten und Terminalausgaben. Mit Steuerung können sie Anfragen senden, Werkzeuge genehmigen und Befehle im gewählten Terminal ausführen. Schließen beendet die Freigabe."
  ],
  "安装": [
   "Install",
