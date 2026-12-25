@@ -896,7 +896,7 @@ public final class PelorusDaemonServer: @unchecked Sendable {
             let summary = content.isEmpty ? "Discord webhook message" : content
             return (channel, explicitEvent.isEmpty ? "message" : explicitEvent, summary, "响应 Discord 消息：\(summary)")
 
-        case .webhook:
+        case .webhook, .feishu:
             let ev = explicitEvent.isEmpty ? "webhook" : explicitEvent
             let sum = explicitSummary.isEmpty ? "Incoming webhook payload" : explicitSummary
             return (explicitTarget, ev, sum, explicitSummary.isEmpty ? nil : sum)

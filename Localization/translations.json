@@ -9839,9 +9839,149 @@
   "Message triggers",
   "Nachrichten-Auslöser"
  ],
- "Slack、Discord 与 Linear": [
-  "Slack, Discord and Linear",
-  "Slack, Discord und Linear"
+ "飞书": [
+  "Feishu",
+  "Feishu"
+ ],
+ "飞书、Slack、Discord 与 Linear": [
+  "Feishu, Slack, Discord and Linear",
+  "Feishu, Slack, Discord und Linear"
+ ],
+ "在聊天里把事情交给 Bot。做完后先写好回复，由你检查后发回去。": [
+  "Hand work to a Bot from a chat. It drafts a reply when it is done, and you check it before it goes back.",
+  "Übergib einem Bot Arbeit aus einem Chat. Danach entwirft er eine Antwort, die du vor dem Senden prüfst."
+ ],
+ "在飞书里给 Bot 派活": [
+  "Give Bots work from Feishu",
+  "Bots aus Feishu beauftragen"
+ ],
+ "在飞书里给 Orkyn 发消息，或在群里 @它，任务就会到这台 Mac。先由你确认，再开始做。": [
+  "Message Orkyn in Feishu, or @mention it in a group, and the task arrives on this Mac. It starts after you confirm it.",
+  "Schreib Orkyn in Feishu oder erwähne es in einer Gruppe mit @. Die Aufgabe kommt dann auf diesem Mac an und beginnt, sobald du sie bestätigst."
+ ],
+ "用飞书扫码连接": [
+  "Connect with a QR code",
+  "Mit QR-Code verbinden"
+ ],
+ "连接飞书的二维码": [
+  "QR code to connect Feishu",
+  "QR-Code zum Verbinden von Feishu"
+ ],
+ "用手机飞书扫一扫": [
+  "Scan with Feishu on your phone",
+  "Mit Feishu auf dem Telefon scannen"
+ ],
+ "在手机上确认，就会在你的飞书里建好一个叫 Orkyn 的机器人。它只能看到发给它的消息、群名和群成员的名字。": [
+  "Confirm on your phone to create a bot named Orkyn in your Feishu. It sees only messages sent to it, group names and the names of group members.",
+  "Bestätige auf dem Telefon, um in deinem Feishu einen Bot namens Orkyn anzulegen. Er sieht nur Nachrichten an ihn, Gruppennamen und die Namen der Gruppenmitglieder."
+ ],
+ "有些公司需要管理员批准。": [
+  "Some companies require approval by an administrator.",
+  "In manchen Firmen muss die Administration zustimmen."
+ ],
+ "等你在手机上确认…": [
+  "Waiting for you to confirm on the phone…",
+  "Warte auf deine Bestätigung am Telefon …"
+ ],
+ "在浏览器里打开": [
+  "Open in browser",
+  "Im Browser öffnen"
+ ],
+ "使用自己建的应用": [
+  "Use an app you made yourself",
+  "Eigene App verwenden"
+ ],
+ "在飞书开放平台建一个企业自建应用，打开机器人功能，用长连接订阅 im.message.receive_v1，然后发布。": [
+  "Create a custom app on the Feishu Open Platform, turn on the bot, subscribe to im.message.receive_v1 over a persistent connection, and publish it.",
+  "Lege auf der Feishu Open Platform eine eigene App an, aktiviere den Bot, abonniere im.message.receive_v1 über eine dauerhafte Verbindung und veröffentliche sie."
+ ],
+ "已保存，但后台服务没有运行": [
+  "Saved, but the background service is not running",
+  "Gespeichert, aber der Hintergrunddienst läuft nicht"
+ ],
+ "飞书已连接": [
+  "Feishu is connected",
+  "Feishu ist verbunden"
+ ],
+ "下一步：在飞书里搜索 Orkyn，给它发一句话；或者把它拉进群里，@它说一句。收到后会显示在这里，由你决定交给谁。": [
+  "Next: search for Orkyn in Feishu and send it a message, or add it to a group and @mention it. It then shows up here, and you choose who takes it.",
+  "Nächster Schritt: Suche in Feishu nach Orkyn und schreib ihm, oder füge es einer Gruppe hinzu und erwähne es mit @. Die Nachricht erscheint dann hier, und du wählst, wer sie übernimmt."
+ ],
+ "断开飞书？": [
+  "Disconnect Feishu?",
+  "Feishu trennen?"
+ ],
+ "密钥会从此 Mac 移除。飞书里的机器人还在，要删除请到飞书开放平台。": [
+  "The key is removed from this Mac. The bot stays in Feishu until you delete it on the Feishu Open Platform.",
+  "Der Schlüssel wird von diesem Mac entfernt. Der Bot bleibt in Feishu, bis du ihn auf der Feishu Open Platform löschst."
+ ],
+ "有人找 Orkyn": [
+  "Someone wrote to Orkyn",
+  "Jemand hat Orkyn geschrieben"
+ ],
+ "还没有能做这件事的 Bot。先建一个，并给它选好项目和 Claude Code 或 Codex 这样的编程工具。": [
+  "No Bot can take this yet. Create one with a project and a coding tool such as Claude Code or Codex.",
+  "Noch kann kein Bot das übernehmen. Lege einen mit Projekt und einem Coding-Werkzeug wie Claude Code oder Codex an."
+ ],
+ "交给": [
+  "Hand to",
+  "Übergeben an"
+ ],
+ "以后你可以直接在这个私聊里派活。每件事仍要你在“待处理”里确认。": [
+  "From now on this direct chat can send work. You still confirm each task in Needs You.",
+  "Ab jetzt nimmt dieser direkte Chat Aufträge an. Du bestätigst weiterhin jede Aufgabe unter „Anfragen“."
+ ],
+ "以后这个人可以在这个群里 @Orkyn 派活。每件事仍要你在“待处理”里确认。": [
+  "From now on this person can @mention Orkyn in this group to send work. You still confirm each task in Needs You.",
+  "Ab jetzt kann diese Person Orkyn in dieser Gruppe mit @ beauftragen. Du bestätigst weiterhin jede Aufgabe unter „Anfragen“."
+ ],
+ "私聊": [
+  "Direct chat",
+  "Direkter Chat"
+ ],
+ "群聊": [
+  "Group",
+  "Gruppe"
+ ],
+ "可以派活的地方": [
+  "Chats that can send work",
+  "Chats mit Aufträgen"
+ ],
+ "没有 Bot 接手": [
+  "No Bot takes it",
+  "Kein Bot übernimmt"
+ ],
+ "由 %@ 接手": [
+  "Taken by %@",
+  "%@ übernimmt"
+ ],
+ "不再允许 %@": [
+  "Stop allowing %@",
+  "%@ nicht mehr erlauben"
+ ],
+ "%lld 人可以派活": [
+  "People allowed: %lld",
+  "Personen erlaubt: %lld"
+ ],
+ "做完后直接把结果发回飞书，不再等你检查。": [
+  "Sends the result back to Feishu as soon as it is done, without waiting for your check.",
+  "Sendet das Ergebnis direkt nach Abschluss an Feishu, ohne auf deine Prüfung zu warten."
+ ],
+ "飞书里有人找 Orkyn，请到 Bots 页的“消息触发”查看": [
+  "Someone wrote to Orkyn in Feishu. See Message triggers on the Bots page.",
+  "Jemand hat Orkyn in Feishu geschrieben. Siehe „Nachrichten-Auslöser“ auf der Bots-Seite."
+ ],
+ "已允许，请到“待处理”确认这件事": [
+  "Allowed. Confirm the task in Needs You.",
+  "Erlaubt. Bestätige die Aufgabe unter „Anfragen“."
+ ],
+ "飞书没有同意创建。可能是你取消了，或公司需要管理员批准。": [
+  "Feishu did not create the bot. You may have cancelled, or your company requires approval by an administrator.",
+  "Feishu hat den Bot nicht angelegt. Vielleicht wurde abgebrochen, oder die Administration deiner Firma muss zustimmen."
+ ],
+ "飞书没有正常回应，请稍后再试。": [
+  "Feishu did not answer properly. Try again later.",
+  "Feishu hat nicht richtig geantwortet. Versuche es später erneut."
  ],
  "在 Linear 的 Settings → Security & access → API keys 创建个人 API 密钥。回复会以你的账号发在原评论下。": [
   "Create a personal API key in Linear under Settings → Security & access → API keys. Replies are posted under the original comment as you.",

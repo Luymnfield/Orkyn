@@ -3,7 +3,7 @@ import Foundation
 /// Services whose messages may request work from bound CLI Bots.
 /// For Linear a "channel" is a team key and a member is an email address; requests are issue comments.
 public enum ChatPlatform: String, Codable, CaseIterable, Identifiable, Sendable {
-    case slack, discord, linear
+    case slack, discord, linear, feishu
 
     public var id: String { rawValue }
     public var title: String {
@@ -11,6 +11,7 @@ public enum ChatPlatform: String, Codable, CaseIterable, Identifiable, Sendable 
         case .slack: return "Slack"
         case .discord: return "Discord"
         case .linear: return "Linear"
+        case .feishu: return "Feishu"
         }
     }
     public var connector: BotConnectorKind {
@@ -18,6 +19,7 @@ public enum ChatPlatform: String, Codable, CaseIterable, Identifiable, Sendable 
         case .slack: return .slack
         case .discord: return .discord
         case .linear: return .linear
+        case .feishu: return .feishu
         }
     }
     /// Longest reply the service accepts in one message.
@@ -26,6 +28,8 @@ public enum ChatPlatform: String, Codable, CaseIterable, Identifiable, Sendable 
         case .slack: return 39_000
         case .discord: return 2_000
         case .linear: return 30_000
+        // 30 KB, and a Chinese character takes three bytes.
+        case .feishu: return 7_000
         }
     }
 
@@ -35,6 +39,7 @@ public enum ChatPlatform: String, Codable, CaseIterable, Identifiable, Sendable 
         case .slack: pattern = #"^[CG][A-Z0-9]{2,20}\z"#
         case .discord: pattern = #"^[0-9]{15,21}\z"#
         case .linear: pattern = #"^[A-Z][A-Z0-9]{0,9}\z"#
+        case .feishu: pattern = #"^oc_[A-Za-z0-9]{8,64}\z"#
         }
         return id.range(of: pattern, options: .regularExpression) != nil
     }
@@ -45,6 +50,7 @@ public enum ChatPlatform: String, Codable, CaseIterable, Identifiable, Sendable 
         case .slack: pattern = #"^[UW][A-Z0-9]{2,20}\z"#
         case .discord: pattern = #"^[0-9]{15,21}\z"#
         case .linear: pattern = #"^[^@\s<>"]{1,64}@[^@\s<>"]{1,190}\.[a-z]{2,24}\z"#
+        case .feishu: pattern = #"^ou_[A-Za-z0-9]{8,64}\z"#
         }
         return id.range(of: pattern, options: .regularExpression) != nil
     }
@@ -53,7 +59,7 @@ public enum ChatPlatform: String, Codable, CaseIterable, Identifiable, Sendable 
     func normalized(user id: String) -> String {
         switch self {
         case .slack: return id.uppercased()
-        case .discord: return id
+        case .discord, .feishu: return id
         case .linear: return id.lowercased()
         }
     }
@@ -87,12 +93,19 @@ public struct ChatInbound: Equatable, Sendable {
     public var fromBot: Bool
     /// What the message is attached to, such as a Linear issue. Shown to the Bot as untrusted context.
     public var context: String
+    /// Written to the app itself, so no command word is needed.
+    public var addressed: Bool
+    /// A conversation between one person and the app.
+    public var direct: Bool
+    /// The name of the channel, when the service told it.
+    public var place = ""
 
     public init(platform: ChatPlatform, workspace: String, channel: String, id: String, thread: String,
-                author: String, authorName: String, text: String, fromBot: Bool = false, context: String = "") {
+                author: String, authorName: String, text: String, fromBot: Bool = false, context: String = "",
+                addressed: Bool = false, direct: Bool = false) {
         self.platform = platform; self.workspace = workspace; self.channel = channel; self.id = id
         self.thread = thread; self.author = author; self.authorName = authorName; self.text = text; self.fromBot = fromBot
-        self.context = context
+        self.context = context; self.addressed = addressed; self.direct = direct
     }
 }
 
@@ -125,6 +138,8 @@ public struct ChatThread: Codable, Identifiable, Hashable, Sendable {
             // Linear threads keep the comment URL as their workspace.
             guard let url = URL(string: workspace), url.scheme == "https", url.host == "linear.app" else { return nil }
             return url
+        case .feishu:
+            return URL(string: "https://applink.\(workspace == "lark" ? "larksuite.com" : "feishu.cn")/client/chat/open?openChatId=\(channel)")
         }
     }
 }
@@ -183,6 +198,7 @@ extension ToolulaDatabase {
             case .slack: throw BotRuntime.Failure("Use a Slack channel ID such as C0123ABCD (channel details → About).")
             case .discord: throw BotRuntime.Failure("Use a Discord channel ID (Developer Mode → Copy Channel ID).")
             case .linear: throw BotRuntime.Failure("Use a Linear team key such as ENG (the prefix of its issue IDs).")
+            case .feishu: throw BotRuntime.Failure("Use a Feishu chat ID such as oc_….")
             }
         }
         let users = try Self.normalizedChatUsers(allowed, platform: platform)
@@ -251,7 +267,8 @@ extension ToolulaDatabase {
         guard !message.fromBot else { return .ignored("Message from a bot") }
         let trimmed = Self.plainChatText(message.text, platform: message.platform)
         let head = trimmed.prefix { !$0.isWhitespace }
-        guard head.caseInsensitiveCompare(trigger.command) == .orderedSame else { return .ignored("No command") }
+        let commanded = head.caseInsensitiveCompare(trigger.command) == .orderedSame
+        guard commanded || message.addressed else { return .ignored("No command") }
         guard trigger.allowed.contains(trigger.platform.normalized(user: message.author)) else {
             return .rejected("\(message.authorName.isEmpty ? message.author : message.authorName) is not allowed")
         }
@@ -259,7 +276,7 @@ extension ToolulaDatabase {
             return .rejected("Missing message ID")
         }
         return try db.transaction {
-            var rest = trimmed.dropFirst(head.count).trimmingCharacters(in: .whitespacesAndNewlines)
+            var rest = trimmed.dropFirst(commanded ? head.count : 0).trimmingCharacters(in: .whitespacesAndNewlines)
             let bound = try boundBots(platform: trigger.platform, channel: trigger.channel)
             guard !bound.isEmpty else { return .ignored("No enabled CLI Bot is bound to \(trigger.name)") }
             let named = bound.flatMap { bot in [bot.id, bot.name].map { (bot, $0) } }
@@ -292,7 +309,7 @@ extension ToolulaDatabase {
                 """, [.text(trigger.platform.rawValue), .text(trigger.channel)]).first?.int("n") ?? 0
             guard pending < Self.maxPendingChat else { return .ignored("Too many requests waiting for approval") }
             let who = message.authorName.isEmpty ? message.author : "\(message.authorName) (\(message.author))"
-            let place = trigger.platform == .linear ? "team \(trigger.name)" : "#\(trigger.name)"
+            let place = trigger.platform == .linear ? "team \(trigger.name)" : message.direct ? "a direct chat" : "#\(trigger.name)"
             let context = message.context.isEmpty ? "" : "\nOn: " + String(message.context.prefix(300))
             let prompt = """
                 \(trigger.platform.title) request from \(who) in \(place)\(context)
@@ -313,6 +330,31 @@ extension ToolulaDatabase {
                       .double(now.timeIntervalSince1970)])
             return .queued([run])
         }
+    }
+
+    /// The person may ask for work in this chat, and a Bot takes it.
+    func chatWelcomes(_ message: ChatInbound) throws -> Bool {
+        guard let trigger = try chatTrigger(platform: message.platform, channel: message.channel),
+              trigger.allowed.contains(trigger.platform.normalized(user: message.author)) else { return false }
+        return try !boundBots(platform: message.platform, channel: message.channel).isEmpty
+    }
+
+    /// One click for a chat Orkyn has just heard from: the person may ask there, the Bot listens, and the message itself goes in.
+    @discardableResult
+    public func welcome(_ knock: ChatKnock, bot id: String?, label: String) throws -> ChatIngest {
+        let message = knock.message, known = try chatTrigger(platform: message.platform, channel: message.channel)
+        try db.transaction {
+            if try boundBots(platform: message.platform, channel: message.channel).isEmpty {
+                guard let id, var bot = try listBots().first(where: { $0.id == id }), bot.enabled, bot.projectId != nil, bot.runner.executableName != nil else {
+                    throw BotRuntime.Failure("Choose a Bot with a project and a coding agent.")
+                }
+                bot.connectors.append(BotConnectorBinding(kind: message.platform.connector, target: message.channel))
+                try upsertBot(bot)
+            }
+            try saveChatTrigger(platform: message.platform, channel: message.channel, label: known?.label ?? label,
+                                allowed: (known?.allowed ?? []) + [message.author], command: known?.command ?? "!orkyn", autoReply: known?.autoReply ?? false)
+        }
+        return try ingestChat(message)
     }
 
     /// Slack escapes &, < and > and wraps mentions in angle brackets.

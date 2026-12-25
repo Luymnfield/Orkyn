@@ -14,6 +14,9 @@ final class DaemonBridge: ObservableObject {
     /// Live Slack and Discord connections owned by the embedded gateway.
     @Published private(set) var chatStates: [ChatPlatform: ChatGateway.State] = [:]
 
+    /// People who wrote to Orkyn and wait for a yes. Newest first.
+    @Published private(set) var chatKnocks: [ChatKnock] = []
+
     private var server: PelorusDaemonServer?
     @Published private(set) var sseClientCount = 0
 
@@ -88,6 +91,10 @@ final class DaemonBridge: ObservableObject {
             }
         }
 
+        srv.chat.onKnock = { [weak self] knock in
+            Task { @MainActor in self?.receive(knock) }
+        }
+
         let desc = try srv.start()
         self.server = srv
         self.descriptor = desc
@@ -98,6 +105,14 @@ final class DaemonBridge: ObservableObject {
 
     /// Applies token or channel changes now instead of at the next periodic check.
     func refreshChat() { server?.chat.refresh() }
+
+    func receive(_ knock: ChatKnock) {
+        let new = !chatKnocks.contains { $0.id == knock.id }
+        chatKnocks = Array(([knock] + chatKnocks.filter { $0.id != knock.id }).prefix(10))
+        if new { ToastCenter.shared.show("飞书里有人找 Orkyn，请到 Bots 页的“消息触发”查看", icon: "hand.wave") }
+    }
+
+    func dismiss(_ knock: ChatKnock) { chatKnocks.removeAll { $0.id == knock.id } }
 
     func stop() {
         chatStates = [:]

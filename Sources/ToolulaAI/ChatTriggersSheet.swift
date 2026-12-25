@@ -1,7 +1,7 @@
 import SwiftUI
 import ToolulaCore
 
-/// Slack, Discord and Linear: one outbound connection per service, then per-channel (or per-team) member lists.
+/// Feishu, Slack, Discord and Linear: one outbound connection per service, then per-channel (or per-team) member lists.
 struct ChatTriggersSheet: View {
     @ObservedObject var bots: BotOrchestrator
     @ObservedObject private var daemon = DaemonBridge.shared
@@ -23,17 +23,19 @@ struct ChatTriggersSheet: View {
                 Spacer()
                 SheetCloseButton()
             }
-            Text("允许的成员在频道或 Linear 评论里以命令开头发消息，即可向绑定的 CLI Bot 提出请求。请求需你在“待处理”中确认。完成后先生成回复草稿，由你回复到原讨论串。")
+            Text(platform == .feishu ? "在聊天里把事情交给 Bot。做完后先写好回复，由你检查后发回去。" : "允许的成员在频道或 Linear 评论里以命令开头发消息，即可向绑定的 CLI Bot 提出请求。请求需你在“待处理”中确认。完成后先生成回复草稿，由你回复到原讨论串。")
                 .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             Picker("", selection: $platform) {
-                ForEach(ChatPlatform.allCases) { Text(verbatim: $0.title).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 300)
+                ForEach([ChatPlatform.feishu, .slack, .discord, .linear]) { Text(verbatim: $0.name).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 380)
             AdaptiveScroll {
-                VStack(alignment: .leading, spacing: 12) {
-                    connection
-                    ForEach(triggers) { row($0) }
-                    addSection
-                }.padding(2)
+                if platform == .feishu { FeishuPage(bots: bots).padding(2) } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        connection
+                        ForEach(triggers) { row($0) }
+                        addSection
+                    }.padding(2)
+                }
             }
             if let error = issue ?? bots.lastError {
                 Text(verbatim: error).foregroundStyle(PelorusTheme.danger).font(.caption).textSelection(.enabled)
@@ -43,6 +45,12 @@ struct ChatTriggersSheet: View {
         .background(PelorusTheme.canvas).tint(PelorusTheme.accent)
         .toastHost()
         .onChange(of: platform) { botToken = ""; appToken = ""; channel = ""; label = ""; members = ""; issue = nil }
+    }
+
+    /// The service in use. Before that, the one people here are likely to have.
+    static func usual(_ bots: BotOrchestrator) -> ChatPlatform {
+        let here = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        return ChatPlatform.allCases.filter { $0 != .linear }.first { bots.chatConnected($0) } ?? (here ? .feishu : .slack)
     }
 
     // MARK: Connection
@@ -102,6 +110,7 @@ struct ChatTriggersSheet: View {
         switch platform {
         case .slack: return "在 api.slack.com/apps 创建应用：开启 Socket Mode 并生成带 connections:write 的 App-Level Token；在 Event Subscriptions 订阅 message.channels（私有频道加 message.groups）；Bot Token 需要 chat:write 和 channels:history。把应用加入频道后粘贴两个令牌。"
         case .discord: return "在 Discord Developer Portal 创建应用，于 Bot 页开启 Message Content Intent 并重置令牌；用 OAuth2 URL Generator 勾选 bot 与 Send Messages、Read Message History 邀请到服务器。"
+        case .feishu: return ""
         case .linear: return "在 Linear 的 Settings → Security & access → API keys 创建个人 API 密钥。回复会以你的账号发在原评论下。"
         }
     }
@@ -110,6 +119,7 @@ struct ChatTriggersSheet: View {
         switch platform {
         case .slack: return "Bot Token（xoxb-…）"
         case .discord: return "Bot Token"
+        case .feishu: return ""
         case .linear: return String(localized: "API 密钥（lin_api_…）")
         }
     }
@@ -200,6 +210,7 @@ struct ChatTriggersSheet: View {
         switch platform {
         case .slack: return String(localized: "频道 ID，如 C0123ABCD")
         case .discord: return String(localized: "频道 ID")
+        case .feishu: return ""
         case .linear: return String(localized: "团队 key，如 ENG")
         }
     }
@@ -208,6 +219,7 @@ struct ChatTriggersSheet: View {
         switch platform {
         case .slack: return "频道 ID 在频道详情底部；成员 ID 在个人资料 ⋯ → 复制成员 ID。消息以 !orkyn 开头，例如 “!orkyn 修复导入时的重复照片”。"
         case .discord: return "开启开发者模式后，右键频道或成员即可复制 ID。消息以 !orkyn 开头，例如 “!orkyn 修复导入时的重复照片”。"
+        case .feishu: return ""
         case .linear: return "团队 key 是该团队 issue 编号的前缀，如 ENG-123 中的 ENG。在 issue 下评论 “!orkyn 修复导入时的重复照片”，Bot 会收到 issue 标题作为上下文，回复发在该评论下。"
         }
     }

@@ -12,6 +12,7 @@ public struct ChatCredentials: Sendable {
         case x = "x.api"
         case google = "google.api"
         case social = "social.api"
+        case feishu = "feishu.app"
     }
 
     private let file: URL?
@@ -35,6 +36,7 @@ public struct ChatCredentials: Sendable {
         case .slack: return [.slackApp, .slackBot]
         case .discord: return [.discordBot]
         case .linear: return [.linear]
+        case .feishu: return [.feishu]
         }
     }
 
@@ -59,8 +61,17 @@ public struct ChatCredentials: Sendable {
                 throw BotRuntime.Failure("Paste a personal API key from Linear (Settings → Security & access → API keys).")
             }
             try write(.linear, bot)
+        case .feishu:
+            try setFeishu(FeishuKeys(id: (appToken ?? "").trimmingCharacters(in: .whitespacesAndNewlines), secret: bot))
         }
     }
+
+    public func setFeishu(_ keys: FeishuKeys) throws {
+        guard keys.valid else { throw BotRuntime.Failure("Feishu needs the App ID (cli_…) and the App Secret of your own app.") }
+        try write(.feishu, keys.token)
+    }
+
+    public func feishu() -> FeishuKeys? { read(.feishu).flatMap(FeishuKeys.init(token:)) }
 
     public func disconnect(_ platform: ChatPlatform) throws {
         for key in keys(platform) { try remove(key) }
@@ -188,6 +199,13 @@ public struct ChatHTTPPoster: ChatPoster {
                 "allowed_mentions": ["parse": [String]()],
                 "message_reference": ["message_id": thread, "fail_if_not_exists": false]
             ])
+        case .feishu:
+            guard let keys = credentials.feishu() else { throw ChatPostError.missingToken(.feishu) }
+            guard thread.wholeMatch(of: #/om_[A-Za-z0-9_-]{4,100}/#) != nil else { throw ChatPostError.failed("Missing Feishu message for this reply.") }
+            // Nothing has been posted yet, so a failure here is never uncertain.
+            guard let answer = try? FeishuAPI.read(Self.send(FeishuAPI.token(keys), session: session).0),
+                  let token = answer["tenant_access_token"] as? String else { throw ChatPostError.failed("Could not sign in to Feishu.") }
+            request = try FeishuAPI.request(keys, "/open-apis/im/v1/messages/\(thread)/reply", token: token, body: FeishuAPI.reply(text, to: thread))
         case .linear:
             guard let key = credentials.read(.linear) else { throw ChatPostError.missingToken(.linear) }
             let parts = thread.split(separator: "/").map(String.init)
@@ -217,6 +235,10 @@ public struct ChatHTTPPoster: ChatPoster {
                 if status >= 500 { throw ChatPostError.uncertain }
                 throw ChatPostError.failed("Discord returned HTTP \(status)" + ((json["message"] as? String).map { ": " + $0 } ?? "."))
             }
+            return nil
+        case .feishu:
+            guard status < 500, let code = json["code"] as? Int else { throw ChatPostError.uncertain }
+            guard code == 0 else { throw ChatPostError.failed("Feishu: \(json["msg"] as? String ?? "error") (\(code))") }
             return nil
         case .linear:
             if status >= 500 { throw ChatPostError.uncertain }
@@ -405,6 +427,8 @@ public final class ChatGateway: @unchecked Sendable {
     }
 
     public var onMessage: (@Sendable (ChatInbound, ChatIngest) -> Void)?
+    /// Someone wrote to the app who has no way in yet.
+    public var onKnock: (@Sendable (ChatKnock) -> Void)?
     public var onStateChange: (@Sendable (ChatPlatform, State) -> Void)?
 
     private let db: ToolulaDatabase
@@ -449,7 +473,8 @@ public final class ChatGateway: @unchecked Sendable {
         for platform in ChatPlatform.allCases {
             let values = credentials.keys(platform).compactMap { credentials.read($0) }
             let tokens: [String]? = values.count == credentials.keys(platform).count ? values : nil
-            let wanted = tokens != nil && !((try? db.chatTriggers(platform: platform)) ?? []).isEmpty
+            // Feishu listens at once: the first message is how a chat is chosen.
+            let wanted = tokens != nil && (platform == .feishu || !((try? db.chatTriggers(platform: platform)) ?? []).isEmpty)
             if let client = clients[platform], !wanted || client.tokens != tokens! {
                 client.stop()
                 clients[platform] = nil
@@ -460,6 +485,7 @@ public final class ChatGateway: @unchecked Sendable {
             switch platform {
             case .slack: client = SlackSocketClient(tokens: tokens, queue: queue)
             case .discord: client = DiscordGatewayClient(tokens: tokens, queue: queue)
+            case .feishu: client = FeishuSocketClient(tokens: tokens, queue: queue)
             case .linear: client = LinearPollClient(tokens: tokens, queue: queue) { [weak self] in
                     ((try? self?.db.chatTriggers(platform: .linear)) ?? []).map(\.channel)
                 }
@@ -480,6 +506,8 @@ public final class ChatGateway: @unchecked Sendable {
     private func deliver(_ message: ChatInbound) {
         let outcome: ChatIngest
         do { outcome = try db.ingestChat(message) } catch { outcome = .ignored("Could not record: \(error.localizedDescription)") }
+        if case .queued = outcome { clients[message.platform]?.accepted(message) }
+        if message.addressed, !message.fromBot, !message.text.isEmpty, (try? db.chatWelcomes(message)) == false { onKnock?(ChatKnock(message: message)) }
         guard outcome != .unconfigured else { return }
         onMessage?(message, outcome)
     }
@@ -506,6 +534,7 @@ class ChatSocketClient: @unchecked Sendable {
     func stop() {
         stopped = true
         generation += 1
+        ended()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
     }
@@ -523,6 +552,7 @@ class ChatSocketClient: @unchecked Sendable {
                     let task = URLSession.shared.webSocketTask(with: url)
                     self.task = task
                     task.resume()
+                    self.opened()
                     self.receive(task, generation: current)
                 case .failure(let error):
                     self.fail(error.localizedDescription, retry: !(error is FatalChatError))
@@ -534,7 +564,15 @@ class ChatSocketClient: @unchecked Sendable {
     /// Resolves the WebSocket URL.
     func open(_ done: @escaping (Result<URL, Error>) -> Void) {}
 
+    /// The socket was started, or is gone.
+    func opened() {}
+    func ended() {}
+
     func handle(_ text: String) {}
+    func handle(_ data: Data) { handle(String(decoding: data, as: UTF8.self)) }
+
+    /// The message became a request.
+    func accepted(_ message: ChatInbound) {}
 
     func connected() {
         backoff = 2
@@ -546,7 +584,10 @@ class ChatSocketClient: @unchecked Sendable {
         task?.send(.string(text)) { _ in }
     }
 
+    func send(_ data: Data) { task?.send(.data(data)) { _ in } }
+
     func reconnect(after delay: Double = 1) {
+        ended()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
         generation += 1
@@ -554,6 +595,7 @@ class ChatSocketClient: @unchecked Sendable {
     }
 
     func fail(_ reason: String, retry: Bool) {
+        ended()
         onState?(.failed(reason))
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
@@ -572,7 +614,7 @@ class ChatSocketClient: @unchecked Sendable {
                 case .success(.string(let text)):
                     self.handle(text)
                 case .success(.data(let data)):
-                    self.handle(String(decoding: data, as: UTF8.self))
+                    self.handle(data)
                 case .success:
                     break
                 case .failure:

@@ -29,6 +29,7 @@ public enum BotConnectorKind: String, Codable, Sendable, CaseIterable, Identifia
     case slack
     case linear
     case discord
+    case feishu
 
     public var id: String { rawValue }
 }

@@ -454,6 +454,20 @@ toolula github reply --run brun_1a2b3c4d --post     # or --dismiss
 
 Run `swift test --filter GitHubTriggerTests` for signatures, replay, allowlists, revocation, retries and reply states. After building both app variants, run `python3 scripts/check_github_trigger.py`. It signs comments the way GitHub does and sends them to a gateway in a temporary home. A local stand-in for Codex runs the Bot, and a stand-in `gh` records the published reply. The script captures light and dark views in `build/github-trigger-check/` and never contacts GitHub.
 
+## Work from a Feishu chat
+
+On the Bots board choose **Message triggers → Feishu** and scan the QR code with Feishu on your phone. Confirming creates a bot named Orkyn in your own Feishu, through Feishu's official app registration. You type no IDs and no keys.
+
+1. Send Orkyn a message in Feishu, or add it to a group and @mention it.
+2. The message appears under **Message triggers**. Choose which Bot takes it and select **Allow**.
+3. From then on that person can hand over work from that chat, without a command word. You still confirm each task in **Needs You**, and check each reply before it goes back, unless you turn on **Auto reply** for the chat.
+
+Orkyn keeps one outgoing connection to Feishu, so it needs no public address, and messages don't pass through any Toolula server. The bot can read messages sent to it, reply and react to them, and see group names and members. It ignores pictures and files. Your Mac must be awake with Orkyn running; Orkyn does not fetch messages it missed.
+
+Some companies require approval by an administrator. To use your own app instead, enter its App ID and App Secret under **Use an app you made yourself**. Accounts on Lark, the service outside China, are recognised during the scan. **Disconnect** removes the key from the Keychain; delete the bot itself on the Feishu Open Platform.
+
+`swift test --filter FeishuTests` covers the connection format, messages, replies, registration and access. With `ORKYN_LIVE_TASKS=1` it also asks the real servers for a code and checks that they refuse a made-up app.
+
 ## Slack, Discord and Linear triggers
 
 Let selected members of a Slack or Discord channel, or of a Linear team, request work from a Bot. As with GitHub, a message only creates a request: you approve it locally, and the reply goes back to the message's thread after you review it.

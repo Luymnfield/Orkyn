@@ -282,16 +282,16 @@ struct NeedsYouView: View {
     private func chatReplyCard(_ thread: ChatThread) -> some View {
         let bot = bots.bots.first { $0.id == thread.botID }?.name ?? thread.botID
         let channel = bots.chatTriggers.first { $0.platform == thread.platform && $0.channel == thread.channel }?.name ?? thread.channel
-        let author = thread.authorName.isEmpty ? thread.author : thread.authorName
-        let context = [thread.platform.title, author, thread.excerpt, thread.error].compactMap { $0 }.filter { !$0.isEmpty }
+        let author = thread.authorName.isEmpty && thread.platform != .feishu ? thread.author : thread.authorName
+        let context = [thread.platform.name, author, thread.excerpt, thread.error].compactMap { $0 }.filter { !$0.isEmpty }
             .joined(separator: " · ")
         let busy = bots.publishing.contains(thread.runID)
-        return card("bubble.left.and.bubble.right", "\(bot) → #\(channel)", context, thread.body ?? "") {
+        return card("bubble.left.and.bubble.right", "\(bot) → \(thread.platform == .feishu ? "" : "#")\(channel)", context, thread.body ?? "") {
             if thread.reply == .uncertain {
                 Text("发布结果未知，请先到频道里核对").font(.caption).foregroundStyle(PelorusTheme.amber)
             }
             if let link = thread.link {
-                Link("在 \(thread.platform.title) 打开", destination: link)
+                Link("在 \(thread.platform.name) 打开", destination: link)
                     .tint(PelorusTheme.accentText)
             }
             Button("忽略") { bots.dismissChatReply(thread) }.disabled(busy)
