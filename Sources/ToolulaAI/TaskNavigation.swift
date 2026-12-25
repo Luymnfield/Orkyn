@@ -7,19 +7,19 @@ struct TaskSession: Identifiable, Sendable {
     let tree: String
     let provider: NativeAgent
     let title: String
-    let linear: String?
+    let issue: String?
 
-    static func history(_ store: ToolulaDatabase, issue: UUID? = nil) throws -> [TaskSession] {
+    static func history(_ store: ToolulaDatabase, issue: String? = nil) throws -> [TaskSession] {
         let condition = issue == nil ? "" : "WHERE l.issue_id=?"
         return try store.db.query("""
             SELECT s.id,s.worktree_id,s.provider,s.title,l.identifier FROM agent_sessions s
             LEFT JOIN linear_sessions l ON l.session_id=s.id \(condition) ORDER BY s.updated_at DESC
-            """, issue.map { [.text($0.uuidString)] } ?? []).compactMap {
+            """, issue.map { [.text($0)] } ?? []).compactMap {
             guard let id = $0.string("id").flatMap(UUID.init(uuidString:)),
                   let tree = $0.string("worktree_id"),
                   let provider = $0.string("provider").flatMap(NativeAgent.init(rawValue:)),
                   let title = $0.string("title") else { return nil }
-            return TaskSession(id: id, tree: tree, provider: provider, title: title, linear: $0.string("identifier"))
+            return TaskSession(id: id, tree: tree, provider: provider, title: title, issue: $0.string("identifier"))
         }
     }
 }
@@ -58,7 +58,7 @@ struct TaskLink: Identifiable, Equatable {
     static func index(trees: [WorktreeRecord], projects: [ProjectRecord], sessions: [TaskSession],
                       active: [AgentRuntime.Active], runs: [FleetRunRecord], workers: [FleetWorkerRecord],
                       bots: [BotRecord], jobs: [BotRunRecord], background: Set<String>, waiting: Set<String>) -> [TaskLink] {
-        let linear = Dictionary(uniqueKeysWithValues: sessions.compactMap { item in item.linear.map { (item.id, $0) } })
+        let issues = Dictionary(uniqueKeysWithValues: sessions.compactMap { item in item.issue.map { (item.id, $0) } })
         let folders = Dictionary(uniqueKeysWithValues: trees.map { ($0.id, $0) })
         let names = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.name) })
         let assignments = Dictionary(grouping: workers, by: \.runId)
@@ -68,7 +68,7 @@ struct TaskLink: Identifiable, Equatable {
         func addSession(_ id: UUID, _ tree: String, _ provider: NativeAgent, _ title: String, _ state: AgentRuntime.Active.State?) {
             guard let wt = folders[tree], seen.insert(id).inserted else { return }
             let label = state == .waitingCredit ? String(localized: "等待余额") : state.map { status($0.rawValue) }
-            let context = [linear[id], provider.name, label, wt.branch ?? wt.name].compactMap { $0 }.joined(separator: " · ")
+            let context = [issues[id], provider.name, label, wt.branch ?? wt.name].compactMap { $0 }.joined(separator: " · ")
             links.append(TaskLink(id: "agent-\(id)", icon: state?.icon ?? "chevron.left.forwardslash.chevron.right",
                 title: title.isEmpty ? provider.name : title, detail: context,
                 keywords: "agent \(id) \(names[wt.projectId] ?? "") \(wt.name) \(state?.rawValue ?? "") \(state.map { status($0.rawValue) } ?? "")",

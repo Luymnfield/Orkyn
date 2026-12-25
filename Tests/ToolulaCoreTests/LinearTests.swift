@@ -30,7 +30,7 @@ final class LinearTests: XCTestCase {
             }
             let result = try await client.list(key: "test-only", mine: mine, after: "page1")
             XCTAssertEqual(result.next, "page2")
-            let item = try XCTUnwrap(result.issues.first)
+            let item = try XCTUnwrap(result.issues.first).task
             XCTAssertTrue(item.matches("pic-10 desktop alex"))
             XCTAssertFalse(item.matches("pic-10 closed"))
             XCTAssertNotNil(item.link)
@@ -63,7 +63,7 @@ final class LinearTests: XCTestCase {
         let page = try LinearClient.decode(Self.page(mine: true, node: node), status: 200, mine: true, after: nil)
         let issue = try XCTUnwrap(page.issues.first)
         XCTAssertNil(issue.link)
-        XCTAssertEqual(issue.draft.count, 8000)
+        XCTAssertEqual(issue.task.draft.count, 8000)
     }
 
     func testMigrationAndLinkDoesNotStartAgent() throws {
@@ -80,7 +80,7 @@ final class LinearTests: XCTestCase {
         XCTAssertEqual(try migrated.db.userVersion, 31)
         let result = try LinearClient.decode(Self.page(mine: true), status: 200, mine: true, after: nil)
         let issue = try XCTUnwrap(result.issues.first)
-        let session = try migrated.newLinearSession(issue, worktree: tree.id, provider: .codex)
+        let session = try migrated.newTaskSession(issue.task, worktree: tree.id, provider: .codex)
         let reopened = try ToolulaDatabase(layout: layout)
         XCTAssertEqual(try reopened.agentHistory(worktreeId: tree.id).count, 2)
         let row = try XCTUnwrap(reopened.db.query("SELECT * FROM linear_sessions").first)

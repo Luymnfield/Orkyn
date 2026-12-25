@@ -372,7 +372,7 @@ private struct LeafPaneView: View {
                     workbench: workbench
                 )
             case .linear:
-                LinearWorkspace(tree: worktree, leaf: leafId, workbench: workbench).id(tab.id)
+                TaskWorkspace(tree: worktree, leaf: leafId, workbench: workbench).id(tab.id)
             case .github:
                 GitHubWorkspace(tree: worktree, leaf: leafId, workbench: workbench,
                                 model: workbench.githubModel(tab.id)).id(tab.id)
@@ -513,7 +513,7 @@ struct TabChip: View {
         case .chat: return "bubble.left"
         case .terminal: return "terminal"
         case .browser: return "globe"
-        case .linear: return "circle.hexagongrid"
+        case .linear: return "checklist"
         case .github: return "point.3.connected.trianglepath.dotted"
         case .diff: return "doc.text.magnifyingglass"
         case .changes: return "rectangle.split.2x1"
@@ -586,8 +586,8 @@ private struct AddTabMenu: View {
                 Label("新对话", systemImage: "bubble.left.and.text.bubble.right")
             }
             AgentMenuItems(workbench: workbench, leafId: leafId)
-            Button { workbench.openLinear(inLeaf: leafId) } label: {
-                Label("Linear", systemImage: "circle.hexagongrid")
+            Button { workbench.openTasks(inLeaf: leafId) } label: {
+                Label("Linear、GitLab、Jira 任务", systemImage: "checklist")
             }
             if let tree = workbench.selectedWorktree, workbench.projects.contains(where: { $0.id == tree.projectId && $0.kind == .git }) {
                 Button { workbench.openGitHub(inLeaf: leafId) } label: {

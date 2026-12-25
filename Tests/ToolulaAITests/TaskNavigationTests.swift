@@ -35,10 +35,10 @@ final class TaskNavigationTests: XCTestCase {
         let tree = try XCTUnwrap(db.listWorktrees().first)
         let json = #"{"id":"12345678-9abc-4def-9123-456789abcdef","identifier":"PIC-124","title":"Gallery","team":{"name":"Desktop"},"state":{"name":"Open"},"url":"https://linear.app/studio/issue/PIC-124"}"#
         let issue = try JSONDecoder().decode(LinearIssue.self, from: Data(json.utf8))
-        let session = try db.newLinearSession(issue, worktree: tree.id, provider: .codex)
+        let session = try db.newTaskSession(issue.task, worktree: tree.id, provider: .codex)
         try db.saveAgentSession(AgentSession(worktreeId: tree.id, provider: .codex))
         let reopened = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try TaskSession.history(reopened, issue: issue.id).map(\.id), [session.id])
+        XCTAssertEqual(try TaskSession.history(reopened, issue: issue.task.id).map(\.id), [session.id])
         let links = TaskLink.index(trees: [tree], projects: [project], sessions: try TaskSession.history(reopened),
                                    active: [], runs: [], workers: [], bots: [], jobs: [], background: [], waiting: [])
         let cmds = links.map { link in

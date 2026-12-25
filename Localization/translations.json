@@ -547,10 +547,6 @@
   "Lightroom Classic (not installed)",
   "Lightroom Classic (nicht installiert)"
  ],
- "Linear API 密钥": [
-  "Linear API key",
-  "Linear-API-Schlüssel"
- ],
  "Linear 请求过于频繁，请稍后刷新。": [
   "Linear rate limit reached. Refresh later.",
   "Das Linear-Anfragelimit wurde erreicht. Aktualisiere die Ansicht später."
@@ -1391,10 +1387,6 @@
   "Use tool %2$@ from “%1$@”",
   "Werkzeug %2$@ von „%1$@“ verwenden"
  ],
- "使用个人 API 密钥读取任务。验证通过后，密钥仅保存在本机钥匙串。": [
-  "Use a personal API key to read issues. After verification, the key is stored only in this Mac’s Keychain.",
-  "Verwende einen persönlichen API-Schlüssel, um Aufgaben zu lesen. Nach der Prüfung wird er nur im lokalen Schlüsselbund gespeichert."
- ],
  "使用云端模型时，对话内容（包括图片和文件内容）会发送给对应的服务商；本地模型则完全不出这台电脑。": [
   "With cloud models, your chat (including images and file contents) is sent to that provider; local models never leave this Mac.",
   "Bei Cloud-Modellen wird der Chat (inklusive Bilder und Dateiinhalte) an den Anbieter gesendet; lokale Modelle verlassen diesen Mac nie."
@@ -1898,6 +1890,110 @@
  "分配给我": [
   "Assigned to me",
   "Mir zugewiesen"
+ ],
+ "Linear、GitLab、Jira 任务": [
+  "Linear, GitLab and Jira issues",
+  "Aufgaben aus Linear, GitLab und Jira"
+ ],
+ "任务来源": [
+  "Issue source",
+  "Aufgabenquelle"
+ ],
+ "我创建的": [
+  "Created by me",
+  "Von mir erstellt"
+ ],
+ "没有分配给你的未完成任务": [
+  "No open issues assigned to you",
+  "Dir sind keine offenen Aufgaben zugewiesen"
+ ],
+ "这里还没有任务": [
+  "No issues here yet",
+  "Hier gibt es noch keine Aufgaben"
+ ],
+ "交给 Agent": [
+  "Hand to an agent",
+  "An einen Agent geben"
+ ],
+ "内容会先放进输入框，由你检查后发送。": [
+  "The issue is placed in the message field first. You check it and send it.",
+  "Die Aufgabe steht zuerst im Eingabefeld. Du prüfst sie und sendest sie ab."
+ ],
+ "在 %@ 中打开": [
+  "Open in %@",
+  "In %@ öffnen"
+ ],
+ "重新连接 %@": [
+  "Reconnect %@",
+  "%@ neu verbinden"
+ ],
+ "连接后可以在这里查看任务，并直接交给 Agent。Orkyn 只读取，不会修改任务。": [
+  "Once connected, you can view issues here and hand them to an agent. Orkyn only reads issues and never changes them.",
+  "Danach siehst du deine Aufgaben hier und kannst sie an einen Agent geben. Orkyn liest sie nur und ändert nichts."
+ ],
+ "Jira 地址": [
+  "Jira address",
+  "Jira-Adresse"
+ ],
+ "GitLab 地址": [
+  "GitLab address",
+  "GitLab-Adresse"
+ ],
+ "登录 Jira 的邮箱": [
+  "Email you use for Jira",
+  "E-Mail-Adresse deines Jira-Kontos"
+ ],
+ "请填写以 atlassian.net 结尾的地址。暂不支持自己架设的 Jira。": [
+  "Enter an address that ends in atlassian.net. Self-hosted Jira is not supported yet.",
+  "Gib eine Adresse ein, die auf atlassian.net endet. Selbst gehostetes Jira wird noch nicht unterstützt."
+ ],
+ "请填写 https 地址，例如 gitlab.example.com。": [
+  "Enter an https address, such as gitlab.example.com.",
+  "Gib eine https-Adresse ein, zum Beispiel gitlab.example.com."
+ ],
+ "API 密钥": [
+  "API key",
+  "API-Schlüssel"
+ ],
+ "粘贴密钥": [
+  "Paste the key",
+  "Schlüssel einfügen"
+ ],
+ "密钥只保存在本机钥匙串": [
+  "The key stays in this Mac’s Keychain",
+  "Der Schlüssel bleibt im Schlüsselbund dieses Macs"
+ ],
+ "断开 %@？": [
+  "Disconnect %@?",
+  "%@ trennen?"
+ ],
+ "密钥会从此 Mac 移除。本地会话和任务关联将保留。": [
+  "The key is removed from this Mac. Local sessions and issue links stay.",
+  "Der Schlüssel wird von diesem Mac entfernt. Lokale Sitzungen und Aufgabenlinks bleiben erhalten."
+ ],
+ "无法访问 %@ 钥匙串条目，请检查授权。": [
+  "Check Keychain access for %@.",
+  "Prüfe den Schlüsselbundzugriff für %@."
+ ],
+ "Jira 没有接受这个邮箱和密钥。请检查两者是否属于同一个账号，以及密钥是否已过期。": [
+  "Jira did not accept this email and key. Check that both belong to the same account and that the key has not expired.",
+  "Jira hat E-Mail-Adresse und Schlüssel nicht akzeptiert. Prüfe, ob beide zum selben Konto gehören und ob der Schlüssel noch gültig ist."
+ ],
+ "%@ 没有接受这个密钥。它可能已过期，或缺少读取权限。": [
+  "%@ did not accept this key. It may have expired or lack read permission.",
+  "%@ hat diesen Schlüssel nicht akzeptiert. Er ist vielleicht abgelaufen oder hat keine Leserechte."
+ ],
+ "在这个地址没有找到 %@，请检查地址。": [
+  "%@ was not found at this address. Check the address.",
+  "Unter dieser Adresse wurde %@ nicht gefunden. Prüfe die Adresse."
+ ],
+ "%@ 请求过于频繁，请稍后刷新。": [
+  "%@ rate limit reached. Refresh later.",
+  "Das Anfragelimit von %@ wurde erreicht. Aktualisiere die Ansicht später."
+ ],
+ "无法读取完整的 %@ 任务，请稍后刷新。": [
+  "Could not load complete %@ issues. Refresh later.",
+  "%@-Aufgaben konnten nicht vollständig geladen werden. Aktualisiere die Ansicht später."
  ],
  "分钟": [
   "Minute",
@@ -4803,10 +4899,6 @@
   "Check Keychain access for this Claude account.",
   "Schlüsselbundzugriff für dieses Claude-Konto prüfen."
  ],
- "无法访问 Linear 钥匙串条目，请检查授权。": [
-  "Check Keychain access for Linear.",
-  "Prüfe den Schlüsselbundzugriff für Linear."
- ],
  "无法读取": [
   "Can’t read",
   "Nicht lesbar"
@@ -5146,10 +5238,6 @@
  "本地 AI 离线（LM Studio 没开）": [
   "Local AI offline (LM Studio isn’t running)",
   "Lokale KI offline (LM Studio läuft nicht)"
- ],
- "本地会话和任务关联将保留。": [
-  "Local sessions and issue links will be kept.",
-  "Lokale Sitzungen und Aufgabenverknüpfungen bleiben erhalten."
  ],
  "本地图文生图，几十秒出图": [
   "Local image generation in seconds",
@@ -6518,10 +6606,6 @@
  "移除执行器": [
   "Remove Worker Spec",
   "Worker entfernen"
- ],
- "移除此 Mac 上的 Linear 密钥？": [
-  "Remove the Linear key from this Mac?",
-  "Linear-Schlüssel von diesem Mac entfernen?"
  ],
  "移除草稿": [
   "Remove draft",
@@ -8002,10 +8086,6 @@
  "连接 GitHub 超时，请刷新。": [
   "GitHub timed out. Refresh to retry.",
   "GitHub-Zeitüberschreitung. Zum Wiederholen aktualisieren."
- ],
- "连接 Linear": [
-  "Connect Linear",
-  "Linear verbinden"
  ],
  "连接云端 API": [
   "Connect a cloud API",

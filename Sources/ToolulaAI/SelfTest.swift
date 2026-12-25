@@ -213,11 +213,12 @@ extension AppDelegate {
                 wb.showSidebar = true
                 wb.showInspector = false
                 wb.addProject(path: home + "/PhotoShelf", kind: .folder)
-                wb.openLinear()
+                if let i = args.firstIndex(of: "--task-source"), i + 1 < args.count { UserDefaults.standard.set(args[i + 1], forKey: "tasks.source") }
+                wb.openTasks()
                 try? await Task.sleep(for: .seconds(1))
                 if args.contains("--linear-draft"), let tree = wb.selectedWorktree,
-                   let issue = LinearInbox.shared.page?.issues.first {
-                    wb.openLinearDraft(issue, provider: .codex, tree: tree, leaf: wb.activeLayout.firstLeafId)
+                   let issue = TaskInbox.of(.linear).page?.issues.first {
+                    wb.openTaskDraft(issue, provider: .codex, tree: tree, leaf: wb.activeLayout.firstLeafId)
                 }
             }
             if args.contains("--terminal-test"),

@@ -700,16 +700,16 @@ final class WorkbenchState: ObservableObject {
         updateActiveLayout { $0.moving(path, to: target) }
     }
 
-    func openLinear(inLeaf preferredLeaf: UUID? = nil) {
+    func openTasks(inLeaf preferredLeaf: UUID? = nil) {
         showFleetBoard = false
         showBotsBoard = false
-        openTab(WorkspaceTab(title: "Linear", kind: .linear), inLeaf: preferredLeaf)
+        openTab(WorkspaceTab(title: String(localized: "任务"), kind: .linear), inLeaf: preferredLeaf)
     }
 
-    func openLinearDraft(_ issue: LinearIssue, provider: NativeAgent, tree: WorktreeRecord, leaf: UUID) {
+    func openTaskDraft(_ issue: TaskIssue, provider: NativeAgent, tree: WorktreeRecord, leaf: UUID) {
         guard selectedWorktreeId == tree.id, let store = CoreBridge.shared.database else { return }
         do {
-            let session = try store.newLinearSession(issue, worktree: tree.id, provider: provider)
+            let session = try store.newTaskSession(issue, worktree: tree.id, provider: provider)
             openAgent(provider, id: session.id, inLeaf: leaf, draft: issue.draft)
         } catch { lastError = error.localizedDescription }
     }
