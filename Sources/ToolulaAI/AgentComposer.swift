@@ -383,7 +383,7 @@ extension AgentController {
     }
 }
 
-private extension NSItemProvider {
+extension NSItemProvider {
     func data(_ type: UTType) async -> Data? {
         await withCheckedContinuation { done in
             _ = loadDataRepresentation(for: type) { data, _ in done.resume(returning: data) }

@@ -147,7 +147,7 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 Orkyn Remote Server 只监听回环地址，手机通过 SSH 隧道加密传输。手动选择一个原生 Agent 会话、一个终端或两者，默认只读。一次性配对码两分钟有效。打开操作权限后可续聊、审批、拒绝、输入单行命令和中断终端。每台设备的操作序号独立，重连先同步状态。可单独撤销，在关闭窗口、切换工作区或结束共享时撤销所有配对。
 
-模拟器面板通过 Xcode simctl 和 Android SDK 管理 iOS 模拟器和 Android 虚拟设备的启动、截屏与关机。本机没有可用的 iOS 运行时和 Android SDK，设备筛选使用模拟数据验证。
+模拟器页通过 Xcode 的 simctl 和 Android SDK 启动、关闭 iOS 模拟器和 Android 虚拟设备，显示实时画面，并可把画面放进对话、打开网址、安装 App、切换深浅色。缺少 iOS 系统时可以在页面里下载。Xcode 27 用 Device Hub 显示模拟器，旧版用 Simulator。本机没有 iOS 运行时和 Android SDK，以上流程用替身程序验证。
 
 **验收**　[本地 HTTP 与 PTY 测试](../Tests/ToolulaCoreTests/RemoteWorkspaceTests.swift)覆盖会话隔离、只读限制、重复投递和撤销。[手机端测试](../Tests/ToolulaAITests/RemotePageTests.swift)在 375 点宽的 WebKit 页面完成配对、续聊和拒绝审批。在同一台 Mac 上通过[真实 OpenSSH 转发](../scripts/check_remote.py)复测通过。跨设备网络及真机体验仍需实测。[使用与验证](../README.md#remote-workspaces-and-phone-pairing)
 
