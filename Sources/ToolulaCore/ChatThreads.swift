@@ -332,28 +332,40 @@ extension ToolulaDatabase {
         }
     }
 
-    /// The person may ask for work in this chat, and a Bot takes it.
-    func chatWelcomes(_ message: ChatInbound) throws -> Bool {
-        guard let trigger = try chatTrigger(platform: message.platform, channel: message.channel),
-              trigger.allowed.contains(trigger.platform.normalized(user: message.author)) else { return false }
-        return try !boundBots(platform: message.platform, channel: message.channel).isEmpty
+    /// Someone asks for work, but the person or the chat has no way in yet, or no Bot takes it.
+    func chatKnocks(_ message: ChatInbound) throws -> Bool {
+        let trigger = try chatTrigger(platform: message.platform, channel: message.channel)
+        let text = Self.plainChatText(message.text, platform: message.platform), head = text.prefix { !$0.isWhitespace }
+        guard !text.isEmpty, message.addressed || head.caseInsensitiveCompare(trigger?.command ?? "!orkyn") == .orderedSame else { return false }
+        guard let trigger, trigger.allowed.contains(trigger.platform.normalized(user: message.author)) else { return true }
+        return try boundBots(platform: message.platform, channel: message.channel).isEmpty
     }
 
-    /// One click for a chat Orkyn has just heard from: the person may ask there, the Bot listens, and the message itself goes in.
-    @discardableResult
-    public func welcome(_ knock: ChatKnock, bot id: String?, label: String) throws -> ChatIngest {
-        let message = knock.message, known = try chatTrigger(platform: message.platform, channel: message.channel)
+    /// Opens a chat to more people and gives it a Bot, unless one listens there already. Nobody loses access.
+    public func openChat(platform: ChatPlatform, channel: String, label: String = "", people: [String], bot id: String?) throws {
+        var channel = channel.trimmingCharacters(in: .whitespaces)
+        if platform == .linear { channel = channel.uppercased() }
+        let known = try chatTrigger(platform: platform, channel: channel)
         try db.transaction {
-            if try boundBots(platform: message.platform, channel: message.channel).isEmpty {
+            if try boundBots(platform: platform, channel: channel).isEmpty {
                 guard let id, var bot = try listBots().first(where: { $0.id == id }), bot.enabled, bot.projectId != nil, bot.runner.executableName != nil else {
                     throw BotRuntime.Failure("Choose a Bot with a project and a coding agent.")
                 }
-                bot.connectors.append(BotConnectorBinding(kind: message.platform.connector, target: message.channel))
+                bot.connectors.append(BotConnectorBinding(kind: platform.connector, target: channel))
                 try upsertBot(bot)
             }
-            try saveChatTrigger(platform: message.platform, channel: message.channel, label: known?.label ?? label,
-                                allowed: (known?.allowed ?? []) + [message.author], command: known?.command ?? "!orkyn", autoReply: known?.autoReply ?? false)
+            let name = label.trimmingCharacters(in: .whitespaces)
+            try saveChatTrigger(platform: platform, channel: channel, label: name.isEmpty ? known?.label ?? "" : name, allowed: (known?.allowed ?? []) + people,
+                                command: known?.command ?? "!orkyn", autoReply: known?.autoReply ?? false)
         }
+    }
+
+    /// One click for a chat Orkyn has just heard from. The message itself goes in as well.
+    @discardableResult
+    public func welcome(_ knock: ChatKnock, bot: String?, label: String) throws -> ChatIngest {
+        let message = knock.message
+        let known = try chatTrigger(platform: message.platform, channel: message.channel)
+        try openChat(platform: message.platform, channel: message.channel, label: known == nil ? label : "", people: [message.author], bot: bot)
         return try ingestChat(message)
     }
 

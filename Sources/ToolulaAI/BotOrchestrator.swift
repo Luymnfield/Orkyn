@@ -103,6 +103,13 @@ final class BotOrchestrator: ObservableObject {
         ToastCenter.shared.show("已允许，请到“待处理”确认这件事")
     }
 
+    func openChat(_ platform: ChatPlatform, channel: String, label: String, people: [String], bot: String?) throws {
+        defer { reload(); DaemonBridge.shared.refreshChat() }
+        try db?.openChat(platform: platform, channel: channel, label: label, people: people, bot: bot)
+    }
+
+    var discordInvite: URL? { chatCredentials.discordInvite() }
+
     /// Names of people, as far as their messages told them.
     var chatNames: [String: String] {
         let known = (try? db?.chatThreads()) ?? []
@@ -110,6 +117,7 @@ final class BotOrchestrator: ObservableObject {
     }
 
     func disconnectChat(_ platform: ChatPlatform) {
+        DaemonBridge.shared.dismiss(platform)
         do { try chatCredentials.disconnect(platform); lastError = nil } catch { lastError = error.localizedDescription }
         DaemonBridge.shared.refreshChat()
         objectWillChange.send()

@@ -109,9 +109,10 @@ final class DaemonBridge: ObservableObject {
     func receive(_ knock: ChatKnock) {
         let new = !chatKnocks.contains { $0.id == knock.id }
         chatKnocks = Array(([knock] + chatKnocks.filter { $0.id != knock.id }).prefix(10))
-        if new { ToastCenter.shared.show("飞书里有人找 Orkyn，请到 Bots 页的“消息触发”查看", icon: "hand.wave") }
+        if new { ToastCenter.shared.show("\(knock.message.platform.name)：有人找 Orkyn，请到 Bots 页的“聊天派活”查看", icon: "hand.wave") }
     }
 
+    func dismiss(_ platform: ChatPlatform) { chatKnocks.removeAll { $0.message.platform == platform } }
     func dismiss(_ knock: ChatKnock) { chatKnocks.removeAll { $0.id == knock.id } }
 
     func stop() {

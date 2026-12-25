@@ -417,7 +417,7 @@ struct PodPickerSheet: View {
             if !member.connectors.isEmpty {
                 Text(connector == .github
                      ? "还需要在 Bots 页的“GitHub 触发”里为这个仓库设置允许的账号。"
-                     : "还需要在 Bots 页的“消息触发”里连接服务并添加这个频道或团队。")
+                     : "还需要在 Bots 页的“聊天派活”里连接服务，并允许这个频道或团队。")
                     .font(.caption).foregroundStyle(PelorusTheme.tertiary)
             }
             footer(ready: !projectID.isEmpty && !installed.isEmpty) { hire(member) }
