@@ -754,6 +754,13 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(37)
             }
         }
+        if version < 38 {
+            try db.transaction {
+                try migrateRecoveriesToMultiHop()
+                try db.exec(Self.memoryDismissedSchema)
+                try db.setUserVersion(38)
+            }
+        }
     }
 
     // MARK: - Projects

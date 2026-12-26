@@ -42,6 +42,7 @@ final class AppState: ObservableObject {
     func newChat(_ chat: ChatStore) {
         let workbench = WorkbenchState.shared
         if section == .workspace, workbench.selectedWorktree != nil {
+            workbench.showTaskBoard = false
             workbench.showFleetBoard = false
             workbench.showBotsBoard = false
             workbench.openNewChat(chat: chat)
@@ -56,6 +57,7 @@ final class AppState: ObservableObject {
         if let tree = wb.worktrees.first(where: { $0.path == conversation.workDir }),
            conversation.workDir != NSHomeDirectory() {
             section = .workspace
+            wb.showTaskBoard = false
             wb.showFleetBoard = false
             wb.showBotsBoard = false
             wb.selectedWorktreeId = tree.id
@@ -139,6 +141,7 @@ struct RootView: View {
             if target != .workspace { workbench.revealInspector = false }
         }
         .onChange(of: workbench.focusedLeaf.activeTabId) { _, _ in workbench.revealInspector = false }
+        .onChange(of: workbench.showTaskBoard) { _, _ in workbench.revealInspector = false }
         .onChange(of: workbench.showFleetBoard) { _, _ in workbench.revealInspector = false }
         .onChange(of: workbench.showBotsBoard) { _, _ in workbench.revealInspector = false }
         .sheet(isPresented: $app.showGuide) {

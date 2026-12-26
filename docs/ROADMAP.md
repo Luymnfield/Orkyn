@@ -31,7 +31,8 @@
 | 7.5 预算 | 已支持主管建议、可选 Token 和美元上限、按 Agent 统计、超限暂停、调整后恢复与验收报告。主管建议须手动采纳。 |
 | 7.6 [任务交接](AGENT_HANDOFF.md) | [交接记录](../Sources/ToolulaCore/FleetHandoff.swift) 按任务保留已完成项、验证、阻塞和下一步。分配台显示最新记录，验收报告保留历史。用 `fleet context --json` 读当前任务、前置链和定向消息，用 `fleet checkpoint` 按版本更新。手动更换助手在首次发送时切换负责人，沿用工作区、预算与验收标准。自报进度不会触发合并。 |
 | 7.7 连续工作记录 | [自动进度](../Sources/ToolulaCore/AgentProgress.swift) 随原生编程事件更新，区分已回复、失败、中断和取消。分配台和验收报告显示进度，显式交接记录单独保留。[项目记忆](../Sources/ToolulaCore/ProjectMemory.swift) 由用户维护，跨同项目工作区共享，支持版本冲突检查和清空历史。 |
-| 7.8 故障接管 | [备用助手](../Sources/ToolulaCore/FleetRecovery.swift) 按计划启用，每项任务最多自动接手一次。沿用原分支、预算、审批和验收条件。取消、工具审批、结果未知或仍有排队输入时交给用户处理。运行中的进程不会被强制抢占。 |
+| 7.8 故障接管 | [备用助手](../Sources/ToolulaCore/FleetRecovery.swift) 按计划启用，支持多级备用顺序（如 Codex → Claude → Gemini，最多 4 个，兼容单备用），每个备用助手最多自动接手一次。遇到未安装的备用项可自动顺延，沿用原分支、预算、审批和验收条件。取消、工具审批、结果未知或仍有排队输入时交给用户处理。运行中的进程不会被强制抢占。 |
+| 7.9 统一任务看板与时间线 | [任务看板](../Sources/ToolulaAI/TaskHubView.swift) 跨项目汇总原生会话、Fleet 任务（含尚未启动的前置任务）、Bot 运行、PR 修复和待审批/余额等待，一眼看清谁在做、卡在哪里和下一步操作。支持状态筛选、类型与项目筛选、全局[时间线](../Sources/ToolulaCore/TaskTimeline.swift)（接管、中断、交接、验收、合并和记忆变更）及从已合并验收成果提取待确认的[项目记忆候选](../Sources/ToolulaCore/ProjectMemoryCandidates.swift)。 |
 
 本地验收用 [联调脚本](../scripts/check_fleet_plan.py) 模拟主管模型的流式响应和 Codex 执行。实际使用 Git、SQLite、应用和后台执行器。规划时只向模型发送目标和规划提示。独立审查开启后，审查请求还包括差异和测试日志。加上 `--failover` 可检查执行器异常退出后由备用助手继续完成未提交文件、复测和合并。真实模型的规划质量与账号策略需单独验证。
 

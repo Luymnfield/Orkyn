@@ -130,6 +130,7 @@ struct WorkbenchSidebar: View {
         let active = section == .home ? ![.workspace,.chat].contains(app.section) : app.section == section
         return Button {
             searchOpen = false
+            workbench.showTaskBoard = false
             workbench.showFleetBoard = false
             workbench.showBotsBoard = false
             app.section = section
@@ -241,6 +242,20 @@ struct WorkbenchSidebar: View {
             }
             if app.section == .workspace {
                 let count = fleet.activeWorkersCount + fleet.unresolvedMailboxCount
+                let approvalsOnly = chat.approvals.count + (automations.approval == nil ? 0 : 1)
+                    + bots.pendingRequests.count + bots.unpublishedReplies + fleet.pendingRequests.count
+                    + workbench.agentReviews.count + github.pendingRepairs.count
+                let hubCount = approvalsOnly + fleet.workers.filter { $0.status == .failed }.count
+                    + fleet.checks.values.filter { [.conflict, .failed, .changesRequested, .error].contains($0.state) }.count
+                let runningHub = workbench.activeAgents.filter { $0.state == .running }.count
+                    + bots.runs.filter { $0.status == .running }.count
+                let badge: String? = hubCount > 0 ? String(hubCount) : (runningHub > 0 ? String(runningHub) : nil)
+                SidebarNavRow(
+                    icon: "checklist", title: "任务看板", badge: badge, active: workbench.showTaskBoard
+                ) {
+                    searchOpen = false
+                    workbench.showTaskBoard = true
+                }
                 HStack(spacing: 0) {
                     SidebarNavRow(
                         icon: "square.stack.3d.up", title: "分配台", badge: count > 0 ? String(count) : nil, active: workbench.showFleetBoard
@@ -259,6 +274,7 @@ struct WorkbenchSidebar: View {
             } else if app.section == .chat {
                 SidebarNavRow(icon: "folder.badge.plus", title: "添加项目") {
                     if workbench.pickAndAddProject() {
+                        workbench.showTaskBoard = false
                         workbench.showFleetBoard = false
                         workbench.showBotsBoard = false
                         app.section = .workspace
@@ -510,6 +526,7 @@ private struct WorktreeTreeRow: View {
                     Button {
                         expanded = true
                         app.section = .workspace
+                        workbench.showTaskBoard = false
                         workbench.showFleetBoard = false
                         workbench.showBotsBoard = false
                         workbench.selectedWorktreeId = worktree.id
@@ -673,6 +690,7 @@ private struct WorktreeTreeRow: View {
                 if sessions.count > 3 {
                     Button {
                         app.section = .workspace
+                        workbench.showTaskBoard = false
                         workbench.showFleetBoard = false
                         workbench.showBotsBoard = false
                         workbench.selectedWorktreeId = worktree.id

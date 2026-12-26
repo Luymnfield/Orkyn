@@ -16,7 +16,12 @@ extension ToolulaDatabase {
 
     public func saveDraft(_ plan: FleetPlan, replacing previous: FleetPlan?) throws {
         try plan.budget?.validate()
-        guard plan.backup != plan.provider, try plan.proposal.validated() == plan.proposal,
+        let rawChain = plan.backups ?? (plan.backup.map { [$0] } ?? [])
+        guard !rawChain.contains(plan.provider),
+              Set(rawChain).count == rawChain.count,
+              rawChain.count <= FleetPlan.maxBackups,
+              plan.backup == nil || plan.backup != plan.provider,
+              try plan.proposal.validated() == plan.proposal,
               !plan.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw FleetPlanError.malformed }
         let payload = String(decoding: try JSONEncoder().encode(plan), as: UTF8.self)
         try db.transaction {

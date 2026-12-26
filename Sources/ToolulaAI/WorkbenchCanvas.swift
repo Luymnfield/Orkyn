@@ -12,7 +12,10 @@ struct WorkbenchCanvas: View {
         VStack(spacing: 0) {
             switch app.section {
             case .workspace:
-                if workbench.showFleetBoard {
+                if workbench.showTaskBoard {
+                    centerTopHeader
+                    TaskHubView(workbench: workbench)
+                } else if workbench.showFleetBoard {
                     centerTopHeader
                     FleetBoardView(workbench: workbench)
                 } else if workbench.showBotsBoard {
@@ -104,6 +107,7 @@ struct WorkbenchCanvas: View {
             if !workbench.showSidebar {
                 Button {
                     app.section = .workspace
+                    workbench.showTaskBoard = false
                     workbench.showFleetBoard = false
                     workbench.showBotsBoard = false
                 } label: {
@@ -164,8 +168,11 @@ struct WorkbenchCanvas: View {
                 .help(Text("显示左侧边栏"))
             }
 
-            if workbench.showFleetBoard || workbench.showBotsBoard {
-                Label(workbench.showFleetBoard ? "分配台" : "岗位与 Bots", systemImage: workbench.showFleetBoard ? "square.stack.3d.up" : "person.text.rectangle")
+            if workbench.showTaskBoard || workbench.showFleetBoard || workbench.showBotsBoard {
+                Label(
+                    workbench.showTaskBoard ? "任务看板" : (workbench.showFleetBoard ? "分配台" : "岗位与 Bots"),
+                    systemImage: workbench.showTaskBoard ? "checklist" : (workbench.showFleetBoard ? "square.stack.3d.up" : "person.text.rectangle")
+                )
                     .font(.callout.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
             } else if showTabStrip {
                 TabStrip(leafId: leaf.id, tabs: leaf.tabs, active: activeTab?.id, workbench: workbench)
@@ -178,7 +185,7 @@ struct WorkbenchCanvas: View {
 
             Spacer(minLength: 8)
 
-            if workbench.isSinglePane && workbench.selectedWorktree != nil && !workbench.showFleetBoard && !workbench.showBotsBoard {
+            if workbench.isSinglePane && workbench.selectedWorktree != nil && !workbench.showTaskBoard && !workbench.showFleetBoard && !workbench.showBotsBoard {
                 HStack(spacing: 6) {
                     AddTabMenu(leafId: leaf.id, workbench: workbench)
 

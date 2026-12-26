@@ -117,6 +117,7 @@ extension WorkbenchState {
             guard worktrees.contains(where: { $0.id == tree }) else { return }
             app.section = .workspace
             selectedWorktreeId = tree
+            showTaskBoard = false
             showFleetBoard = false
             showBotsBoard = false
         case .fleet(let id):

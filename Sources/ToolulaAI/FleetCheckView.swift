@@ -139,12 +139,20 @@ struct FleetReportButton: View {
     let runId: String
     @State private var visible = false
     @State private var report: FleetReport?
+    @State private var recoveries: [FleetRecoveryRecord] = []
+    @State private var showCandidates = false
+    @State private var projectId: String?
     @State private var error: String?
 
     var body: some View {
         Button {
             do {
-                report = try CoreBridge.shared.database?.acceptanceReport(runId: runId)
+                let db = CoreBridge.shared.database
+                report = try db?.acceptanceReport(runId: runId)
+                recoveries = (try db?.fleetRecoveries(runId: runId)) ?? []
+                if let parentId = report?.plan.parentId {
+                    projectId = try db?.worktree(id: parentId)?.projectId
+                }
                 visible = true
             } catch { self.error = error.localizedDescription }
         } label: {
@@ -156,6 +164,13 @@ struct FleetReportButton: View {
                     HStack {
                         Text("验收报告").font(.title2.bold())
                         Spacer()
+                        if projectId != nil, report.tasks.contains(where: { $0.worker?.status == .merged }) {
+                            Button { showCandidates = true } label: {
+                                Label("提炼项目记忆", systemImage: "sparkles")
+                            }
+                            .buttonStyle(.studioSoft)
+                            .controlSize(.small)
+                        }
                         Button("关闭") { visible = false }.keyboardShortcut(.cancelAction)
                     }
                     Text(verbatim: report.plan.proposal.title).font(.headline)
@@ -173,6 +188,22 @@ struct FleetReportButton: View {
                                     }
                                     Text(verbatim: item.task.acceptance).font(.callout)
                                     if let summary = item.summary { Text(verbatim: summary).foregroundStyle(.secondary) }
+                                    if let workerId = item.worker?.id {
+                                        let workerHops = recoveries.filter { $0.workerId == workerId }
+                                        ForEach(workerHops) { hop in
+                                            HStack(spacing: 6) {
+                                                Image(systemName: "arrow.triangle.swap")
+                                                    .foregroundStyle(hop.successor != nil ? PelorusTheme.live : PelorusTheme.amber)
+                                                Text(verbatim: "\(hop.sourceProvider?.name ?? "—") → \(hop.target.name) · #\(hop.hop) · \(hop.reason)")
+                                                Spacer()
+                                                Text(hop.successor != nil ? "已接管" : (hop.error != nil ? "接管失败" : "等待中"))
+                                                    .foregroundStyle(hop.successor != nil ? PelorusTheme.live : PelorusTheme.amber)
+                                            }
+                                            .font(.caption)
+                                            .padding(8)
+                                            .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
+                                        }
+                                    }
                                     ForEach(item.progress) { AutomaticProgressRow(item: $0) }
                                     ForEach(item.checkpoints, id: \.revision) { entry in
                                         FleetCheckpointRow(entry: entry)
@@ -183,6 +214,11 @@ struct FleetReportButton: View {
                         }.padding(2)
                     }
                 }.padding(24).frame(width: 620, height: 560)
+                .sheet(isPresented: $showCandidates) {
+                    if let pid = projectId, let db = CoreBridge.shared.database {
+                        ProjectMemoryCandidatesSheet(projectId: pid, db: db)
+                    }
+                }
             }
         }
         if let error { Text(verbatim: error).foregroundStyle(PelorusTheme.amber) }

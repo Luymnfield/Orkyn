@@ -104,8 +104,24 @@ public struct FleetPlan: Codable, Equatable, Sendable, Identifiable {
     public var budget: FleetBudget?
     public var planningUsage: FleetUsage?
     public var backup: NativeAgent?
+    public var backups: [NativeAgent]?
     public var autoAdvance: Bool?
     public var automatic: Bool { autoAdvance == true }
+    public static let maxBackups = 4
+
+    public var backupChain: [NativeAgent] {
+        let raw = backups ?? (backup.map { [$0] } ?? [])
+        var seen = Set<NativeAgent>()
+        return raw.filter { $0 != provider && seen.insert($0).inserted }
+    }
+
+    public mutating func setBackupChain(_ chain: [NativeAgent]) {
+        var seen = Set<NativeAgent>()
+        let normalized = chain.filter { $0 != provider && seen.insert($0).inserted }
+        // Keep single-backup plans wire-compatible with callers that assign `backup` directly.
+        backups = normalized.count > 1 ? normalized : nil
+        backup = normalized.first
+    }
 
     public init(parentId: String, goal: String, model: String, proposal: FleetProposal, provider: NativeAgent, autoAdvance: Bool? = nil) {
         id = "fleet_" + UUID().uuidString.lowercased()

@@ -358,6 +358,72 @@ extension AppDelegate {
                 }
                 try? await Task.sleep(for: .seconds(1.6))
             }
+            if args.contains("--task-hub-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               let db = CoreBridge.shared.database {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = true
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                if let tree = wb.selectedWorktree {
+                    let runtime = AgentRuntime(store: db)
+                    let approval = AgentSession(worktreeId: tree.id, provider: .claude)
+                    _ = try? runtime.submit(approval, prompt: "优化重复图片哈希检测", requireApproval: true)
+                    var paused = AgentSession(worktreeId: tree.id, provider: .claude)
+                    let entry = AgentEntry(.user, "修复导入缩略图缓存")
+                    paused.entries.append(entry)
+                    paused.busy = true
+                    try? db.db.transaction {
+                        try db.saveAgentSession(paused)
+                        try db.db.run("INSERT INTO agent_turns(session_id,turn_id,waiting_credit) VALUES(?,?,1)",
+                                      [.text(paused.id.uuidString), .text(entry.id.uuidString)])
+                    }
+                    var running = AgentSession(worktreeId: tree.id, provider: .codex)
+                    let runEntry = AgentEntry(.user, "补齐 SQLite 索引回归测试")
+                    running.entries.append(runEntry)
+                    running.busy = true
+                    try? db.db.transaction {
+                        try db.saveAgentSession(running)
+                        try db.db.run("INSERT INTO agent_turns(session_id,turn_id,owner_pid) VALUES(?,?,?)",
+                                      [.text(running.id.uuidString), .text(runEntry.id.uuidString), .int(Int64(getpid()))])
+                    }
+                    let proposalJSON = #"""
+                    {"title":"图片管理系统","suggestedTokens":60000,"tasks":[
+                      {"id":1,"role":"图库界面","task":"实现缩略图网格与搜索","acceptance":"键盘可浏览","dependsOn":[]},
+                      {"id":2,"role":"图片索引","task":"按内容哈希去重","acceptance":"重复导入仅一条记录","dependsOn":[]},
+                      {"id":3,"role":"集成验收","task":"联调搜索与去重","acceptance":"测试全部通过","dependsOn":[1,2]}
+                    ]}
+                    """#
+                    if let proposal = try? FleetProposal.parse(proposalJSON) {
+                        var plan = FleetPlan(parentId: tree.id, goal: "开发图片管理系统", model: "local", proposal: proposal, provider: .codex, autoAdvance: true)
+                        plan.setBackupChain([.claude, .gemini])
+                        try? db.saveDraft(plan, replacing: nil)
+                        let run = FleetRunRecord(id: plan.id, title: proposal.title, prompt: plan.goal, projectId: tree.projectId, parentWorktreeId: tree.id, strategy: .parallelTasks, status: .needsReview)
+                        try? db.upsertFleetRun(run)
+                        try? db.db.run("UPDATE fleet_plans SET run_id=id WHERE id=?", [.text(plan.id)])
+                        let w1 = FleetWorkerRecord(id: plan.workerId(1), runId: run.id, name: "ui", role: "图库界面", runner: .codex, worktreeId: tree.id, branch: "fleet/ui", status: .merged, summary: "网格搜索已采用内容哈希索引接口，并补齐键盘导航测试。", changedFileCount: 4, additions: 112, deletions: 18)
+                        let w2 = FleetWorkerRecord(id: plan.workerId(2), runId: run.id, name: "index", role: "图片索引", runner: .gemini, worktreeId: tree.id, branch: "fleet/index", status: .failed, summary: "旧库升级缺少哈希字段")
+                        try? db.upsertFleetWorker(w1)
+                        try? db.upsertFleetWorker(w2)
+                        try? db.db.run("INSERT INTO fleet_receipts(worker_id,head,summary) VALUES(?,?,?)",
+                                       [.text(w1.id), .text("8d68064d1b59c834910b6b96cdacc5cc2d6b7b87"),
+                                        .text("图片去重统一使用 SHA-256 内容哈希。\n移动或重命名后仍保持单条记录。")])
+                        let now = Date().timeIntervalSince1970
+                        try? db.db.run("""
+                            INSERT INTO fleet_recoveries(worker_id,hop,source_session,source_turn,source_provider,target,reason,error,created_at)
+                            VALUES(?,1,?,'t1','codex','claude','quota','请先安装并登录所选的命令行 Agent。',?)
+                            """, [.text(w2.id), .text(UUID().uuidString), .double(now - 90)])
+                        try? db.db.run("""
+                            INSERT INTO fleet_recoveries(worker_id,hop,source_session,source_turn,source_provider,target,reason,successor,successor_turn,created_at)
+                            VALUES(?,2,?,'t1','codex','gemini','quota',?,'t2',?)
+                            """, [.text(w2.id), .text(UUID().uuidString), .text(UUID().uuidString), .double(now - 60)])
+                    }
+                    wb.reload()
+                    FleetOrchestrator.shared.reload()
+                }
+                try? await Task.sleep(for: .milliseconds(800))
+                wb.showTaskBoard = true
+            }
             if args.contains("--task-search-test"),
                let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
                let db = CoreBridge.shared.database {
