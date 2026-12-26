@@ -122,7 +122,8 @@ struct GitHubTriggersSheet: FormPage {
                 }
             }
             FineRule()
-            fold("让 GitHub 连到这台 Mac", "link", open)
+            GitHubWatchControl(repo: trigger.repo, number: nil)
+            fold("高级设置 · Webhook 转发", "link", open)
             if open.wrappedValue {
                 hint("这里需要 GitHub 的命令行工具 gh，并且你是仓库的管理员。")
                 step(1, "只做一次：安装转发工具") { Button("复制命令") { copy("gh extension install cli/gh-webhook", "已复制，请粘贴到终端运行") } }
@@ -199,7 +200,7 @@ struct GitHubTriggersSheet: FormPage {
             _ = try bots.saveGitHubTrigger(repo: name, allowed: words(logins), command: "/orkyn", autoReply: false)
             if let bot { bots.assign(bot, repository: name) }
             issue = nil; repo = ""; logins = ""; adding = false
-            connecting = name.lowercased()
+            connecting = nil
         } catch { issue = error.localizedDescription }
     }
 

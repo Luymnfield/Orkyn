@@ -168,16 +168,30 @@ public struct AgentRuntime: Sendable {
         return next
     }
 
-    public func cancel(_ id: UUID) throws {
-        defer { AgentSignal.post(id) }
-        defer { try? Orchestration(store: store).cancelled(id) }
+    /// Steering can append more user messages within a turn. Only the original turn ID identifies it.
+    func currentTurn(_ session: UUID) throws -> UUID? {
+        let key = SQLValue.text(session.uuidString)
+        let rows = try sql.query("""
+            SELECT turn_id FROM agent_turns WHERE session_id=?
+            UNION ALL SELECT turn_id FROM agent_reviews WHERE session_id=? AND provider_key IS NULL
+            LIMIT 1
+            """, [key, key])
+        return rows.first?.string("turn_id").flatMap(UUID.init(uuidString:))
+    }
+
+    public func cancel(_ id: UUID, expectedTurn: UUID? = nil) throws {
         try sql.transaction {
             if let pending = try sql.query("SELECT * FROM agent_reviews WHERE session_id=? AND provider_key IS NULL",
                                            [.text(id.uuidString)]).first {
+                if let expectedTurn, pending.string("turn_id") != expectedTurn.uuidString { throw AgentRunError.wrongSession }
                 try interrupt(pending)
                 return
             }
-            guard let row = try sql.query("SELECT * FROM agent_turns WHERE session_id=?", [.text(id.uuidString)]).first else { return }
+            guard let row = try sql.query("SELECT * FROM agent_turns WHERE session_id=?", [.text(id.uuidString)]).first else {
+                if expectedTurn != nil { throw AgentRunError.wrongSession }
+                return
+            }
+            if let expectedTurn, row.string("turn_id") != expectedTurn.uuidString { throw AgentRunError.wrongSession }
             if row.int("owner_pid") == nil {
                 try interrupt(row)
             } else {
@@ -185,6 +199,8 @@ public struct AgentRuntime: Sendable {
                 try sql.run("DELETE FROM agent_reviews WHERE session_id=?", [.text(id.uuidString)])
             }
         }
+        try? Orchestration(store: store).cancelled(id)
+        AgentSignal.post(id)
     }
 
     func interrupt(_ row: SQLRow, declined: Bool = false) throws {

@@ -17,6 +17,15 @@ struct BotsBoardView: FormPage {
     @State private var editingBot: BotRecord?
     @State private var teamBot: BotRecord?
     @State private var journalBot: BotRecord?
+    @AppStorage("bots.organization.v1") private var organizationData = Data()
+    @State private var grouping: BotRecord?
+    @State private var folderName = ""
+    @State private var selectedFolder: String?
+    @State private var search = ""
+    private var organization: BotOrganization {
+        get { (try? JSONDecoder().decode(BotOrganization.self, from: organizationData)) ?? BotOrganization() }
+        nonmutating set { if let data = try? JSONEncoder().encode(newValue) { organizationData = data } }
+    }
     @State private var removal: BotRecord?
     @State private var showGitHub = false
     @State private var showChat = false
@@ -60,6 +69,30 @@ struct BotsBoardView: FormPage {
         .sheet(isPresented: $showCreateSheet) {
             BotEditor(existing: nil, projects: workbench.projects, project: workbench.selectedWorktree?.projectId, model: models.chatModel)
         }
+        .sheet(item: $grouping) { bot in
+            VStack(alignment: .leading, spacing: 14) {
+                Text(verbatim: bot.name).font(.headline)
+                HStack {
+                    TextField("分组名称，留空移出分组", text: $folderName)
+                    if !folderNames.isEmpty {
+                        Menu("已有分组") {
+                            ForEach(folderNames, id: \.self) { name in
+                                Button { folderName = name } label: { Text(verbatim: name) }
+                            }
+                        }.fixedSize()
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Button("取消") { grouping = nil }.keyboardShortcut(.cancelAction)
+                    Button("保存") {
+                        organization.move(bot.id, to: folderName)
+                        selectedFolder = nil
+                        grouping = nil
+                    }.keyboardShortcut(.defaultAction).disabled(folderName.count > 48)
+                }
+            }.padding(24).frame(width: 380)
+        }
         .sheet(item: $editingBot) { bot in
             BotEditor(existing: bot, projects: workbench.projects, project: nil, model: models.chatModel)
         }
@@ -82,7 +115,7 @@ struct BotsBoardView: FormPage {
         }
         .confirmationDialog(Text("删除 \(removal?.name ?? "")？"), isPresented: Binding { removal != nil } set: { if !$0 { removal = nil } },
                             titleVisibility: .visible, presenting: removal) { bot in
-            Button("删除 Bot", role: .destructive) { bots.deleteBot(bot) }
+            Button("删除 Bot", role: .destructive) { bots.deleteBot(bot); organization.forget(bot.id); selectedFolder = nil }
         } message: { _ in Text("它的设置和记忆会一起删除。只想让它休息，关掉开关就行。") }
         #if TOOLULA_SELFTEST
         .onAppear {
@@ -263,13 +296,35 @@ struct BotsBoardView: FormPage {
 
     // MARK: The Bots
 
-    private var roster: some View {
+    private var folderNames: [String] {
+        let layout = organization
+        return Set(bots.bots.compactMap { layout.folders[$0.id] }).sorted()
+    }
+
+    @ViewBuilder private var roster: some View {
+        let layout = organization
+        let folders = folderNames
+        let visible = layout.ordered(bots.bots, in: selectedFolder, matching: search)
+        if bots.bots.count > 3 || !folders.isEmpty || !search.isEmpty || selectedFolder != nil {
+            HStack {
+                TextField("搜索 Bot 或分组", text: $search).textFieldStyle(.roundedBorder)
+                Picker("分组", selection: $selectedFolder) {
+                    Text("全部分组").tag(String?.none)
+                    Text("未分组").tag(Optional(""))
+                    ForEach(folders, id: \.self) { Text(verbatim: $0).tag(Optional($0)) }
+                }.labelsHidden().frame(maxWidth: 180)
+            }
+        }
+        if visible.isEmpty { Text("没有匹配的 Bot").foregroundStyle(PelorusTheme.subtle) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 14, alignment: .top)], spacing: 14) {
-            ForEach(bots.bots) { bot in
+            ForEach(visible) { bot in
                 let run = working.first { $0.botId == bot.id && $0.status == .running } ?? working.first { $0.botId == bot.id }
-                BotCard(bot: bot, run: run, asks: asking.contains { $0.botId == bot.id }, queue: run.flatMap(queueNote),
+                BotCard(bot: bot, run: run, requestCount: asking.filter { $0.botId == bot.id }.count,
+                        pinned: layout.pins.contains(bot.id), folder: layout.folders[bot.id], queue: run.flatMap(queueNote),
                         project: workbench.projects.first { $0.id == bot.projectId }?.name, localNote: localNote(bot)) { action in
                     switch action {
+                    case .pin: organization.togglePin(bot.id)
+                    case .folder: folderName = layout.folders[bot.id] ?? ""; grouping = bot
                     case .start: if bot.inBackground { bots.runInBackground(bot) } else { _ = bots.triggerBot(bot, reason: "manual", chat: chat) }
                     case .watch: _ = bots.triggerBot(bot, reason: "manual", chat: chat)
                     case .check: _ = bots.triggerBot(bot, reason: "heartbeat", chat: chat)

@@ -106,3 +106,18 @@ extension CodeEditorTests {
         XCTAssertTrue(editor.scroll.isFindBarVisible)
     }
 }
+
+extension CodeEditorTests {
+    @MainActor func testToggleCommentPreservesUnicodeCRLFAndStopsBeforeNextLine() {
+        _ = NSApplication.shared
+        let editor = CodeEditor(tab: UUID(), tree: "test", root: URL(fileURLWithPath: "/tmp"), path: "example.swift")
+        let before = "  let icon = \"📷\"\r\n\r\n\tlet 文件 = 2\r\n"
+        editor.view.string = before + "next"
+        editor.view.isEditable = true
+        editor.view.setSelectedRange(NSRange(location: 0, length: before.utf16.count))
+        editor.toggleComment()
+        XCTAssertEqual(editor.view.string, "  // let icon = \"📷\"\r\n\r\n\t// let 文件 = 2\r\nnext")
+        editor.toggleComment()
+        XCTAssertEqual(editor.view.string, before + "next")
+    }
+}

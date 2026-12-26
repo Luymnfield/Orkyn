@@ -52,11 +52,14 @@ struct RunText: View {
 
 /// One Bot: what it does, how it is and one button to start it.
 struct BotCard: View {
-    enum Action { case start, watch, check, toggle, edit, team, memory, tool, delete }
+    enum Action { case start, watch, check, toggle, edit, team, memory, tool, delete, pin, folder }
 
     let bot: BotRecord
     let run: BotRunRecord?
-    let asks: Bool
+    let requestCount: Int
+    let pinned: Bool
+    let folder: String?
+    private var asks: Bool { requestCount > 0 }
     let queue: LocalizedStringKey?
     let project: String?
     let localNote: String?
@@ -71,7 +74,11 @@ struct BotCard: View {
             HStack(spacing: 12) {
                 BotFace(bot: bot, size: 40)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: bot.name).font(TypeScale.section).lineLimit(1)
+                    HStack(spacing: 5) {
+                        if pinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(PelorusTheme.accentText) }
+                        Text(verbatim: bot.name).font(TypeScale.section).lineLimit(1).layoutPriority(1)
+                        if let folder { Text(verbatim: folder).lineLimit(1).font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                    }
                     HStack(spacing: 6) {
                         StatusDot(color: color, size: 7, pulsing: run?.status == .running)
                         state.font(.callout).foregroundStyle(asks ? PelorusTheme.amber : PelorusTheme.subtle).lineLimit(1)
@@ -98,6 +105,9 @@ struct BotCard: View {
                 }
                 Spacer()
                 Menu {
+                    Button(pinned ? "取消置顶" : "置顶") { act(.pin) }
+                    Button("移到分组…") { act(.folder) }
+                    Divider()
                     if !local {
                         if bot.inBackground { Button("开始，并看着它做") { act(.watch) }.disabled(!bot.enabled) }
                         Button("快速检查一次") { act(.check) }.disabled(!bot.enabled)
@@ -121,7 +131,7 @@ struct BotCard: View {
     }
 
     private var state: Text {
-        if asks { return Text("在等你决定") }
+        if asks { return Text("\(requestCount) 件事在等你") }
         if run?.status == .running { return Text("正在干活") }
         if let queue { return Text(queue) }
         guard bot.enabled else { return Text("正在休息") }

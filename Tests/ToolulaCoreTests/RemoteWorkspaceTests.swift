@@ -91,9 +91,53 @@ final class RemoteWorkspaceTests: XCTestCase {
         }
     }
 
+    func testOnlyWritableDeviceCanQueueAndStopTheExactSharedTurn() throws {
+        let runtime = AgentRuntime(store: db)
+        let current = try runtime.submit(agent, prompt: "first", requireApproval: true)
+        let turn = try XCTUnwrap(current.entries.last?.id).uuidString
+        for writable in [false, true] {
+            let share = try RemoteWorkspace(db: db, worktree: tree.id, session: agent.id, terminal: nil, writable: writable)
+            let pair = try JSONSerialization.data(withJSONObject: ["action":"pair","name":"mobile","code":share.invite()])
+            let credentials = try JSONDecoder().decode([String:String].self, from: share.request(pair, authorization: nil))
+            let auth = "Bearer " + (try XCTUnwrap(credentials["token"]))
+            func request(_ action: String, _ sequence: Int, id: String = "") throws -> [String: Any] {
+                let body = try JSONSerialization.data(withJSONObject: ["action":action,"turn":id.isEmpty ? turn : id,
+                                                                        "sequence":sequence,"text":"next"])
+                let data = try share.request(body, authorization: auth)
+                return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            }
+            if !writable {
+                XCTAssertNil(try request("sync", 0)["turn"])
+                XCTAssertThrowsError(try request("queue", 1))
+                XCTAssertThrowsError(try request("stopTurn", 1))
+                continue
+            }
+            XCTAssertEqual(try request("sync", 0)["turn"] as? String, turn)
+            XCTAssertThrowsError(try request("queue", 1, id: UUID().uuidString))
+            _ = try request("queue", 1)
+            _ = try request("queue", 1)
+            XCTAssertEqual(try request("sync", 0)["queued"] as? Int, 1)
+            XCTAssertThrowsError(try request("stopTurn", 2, id: UUID().uuidString))
+            XCTAssertEqual(try runtime.reviews().count, 1)
+            _ = try request("stopTurn", 2)
+            XCTAssertTrue(try runtime.reviews().isEmpty)
+            let idle = try XCTUnwrap(db.agentSession(id: agent.id, worktreeId: tree.id))
+            _ = try runtime.submit(idle, prompt: "new", requireApproval: true)
+            XCTAssertThrowsError(try request("stopTurn", 3))
+            XCTAssertEqual(try runtime.reviews().count, 1)
+        }
+    }
+
     func testSSHArgumentsAndWorkspaceScope() throws {
         let ssh = try SSHWorkspace(destination: "dev@work", port: 2222, directory: "/one user's folder")
         XCTAssertEqual(ssh.arguments.suffix(3), ["--", "dev@work", "cd '/one user'\\''s folder' && exec \"$SHELL\" -l"])
+        XCTAssertFalse(ssh.arguments.contains("-L"))
+        let tunnel = try SSHWorkspace.Forward(local: 8090, remote: 80)
+        let args = ssh.arguments(forward: tunnel)
+        XCTAssertTrue(args.contains("127.0.0.1:8090:127.0.0.1:80"))
+        XCTAssertTrue(args.contains("ExitOnForwardFailure=yes"))
+        XCTAssertThrowsError(try SSHWorkspace.Forward(local: 80, remote: 80))
+        XCTAssertThrowsError(try SSHWorkspace.Forward(local: 8090, remote: 65536))
         XCTAssertThrowsError(try SSHWorkspace(destination: "-v", port: nil, directory: ""))
         XCTAssertThrowsError(try SSHWorkspace(destination: "work", port: 0, directory: ""))
         XCTAssertThrowsError(try RemoteWorkspace(db: db, worktree: "other", session: agent.id, terminal: nil, writable: true))

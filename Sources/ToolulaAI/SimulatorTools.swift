@@ -181,6 +181,48 @@ struct SimulatorTools: Sendable {
         return image
     }
 
+    enum AndroidInput: Sendable {
+        case back, home, recent
+        case touch(from: CGPoint, to: CGPoint, preview: CGSize)
+
+        func arguments(width: Int, height: Int) throws -> [String] {
+            switch self {
+            case .back: return ["keyevent", "KEYCODE_BACK"]
+            case .home: return ["keyevent", "KEYCODE_HOME"]
+            case .recent: return ["keyevent", "KEYCODE_APP_SWITCH"]
+            case let .touch(start, end, size):
+                guard (1...32768).contains(width), (1...32768).contains(height),
+                      size.width > 0, size.height > 0,
+                      abs(size.width / size.height - CGFloat(width) / CGFloat(height)) < 0.02,
+                      [start, end].allSatisfy({ (0...size.width).contains($0.x) && (0...size.height).contains($0.y) })
+                else { throw Failure(text: String(localized: "画面已变化或操作超出屏幕，请重试。")) }
+                func point(_ p: CGPoint) -> [String] {
+                    [String(min(width - 1, Int(p.x / size.width * CGFloat(width)))),
+                     String(min(height - 1, Int(p.y / size.height * CGFloat(height))))]
+                }
+                if hypot(end.x - start.x, end.y - start.y) < 4 { return ["tap"] + point(start) }
+                return ["swipe"] + point(start) + point(end) + ["300"]
+            }
+        }
+    }
+
+    func input(_ input: AndroidInput, on device: SimulatorDevice) throws {
+        guard device.platform == .android, device.state == .running,
+              device.serial.wholeMatch(of: #/emulator-[0-9]+/#) != nil else { throw CocoaError(.featureUnsupported) }
+        var width = 0, height = 0
+        if case .touch = input {
+            // The thumbnail is downsampled and Android can rotate between frames.
+            guard let source = CGImageSourceCreateWithData(try picture(device) as CFData, nil),
+                  let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let w = properties[kCGImagePropertyPixelWidth] as? Int,
+                  let h = properties[kCGImagePropertyPixelHeight] as? Int else { throw CocoaError(.fileReadCorruptFile) }
+            width = w
+            height = h
+        }
+        let args = try input.arguments(width: width, height: height)
+        _ = try adb(device, ["shell", "input"] + args, timeout: 5)
+    }
+
     func switchAppearance(_ device: SimulatorDevice) throws {
         if device.platform == .ios {
             let now = String(decoding: try simctl(["ui", device.serial, "appearance"]), as: UTF8.self)

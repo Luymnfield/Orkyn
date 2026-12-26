@@ -33,7 +33,7 @@ final class BotOrchestrator: ObservableObject {
 
     func removeGitHubTrigger(_ repo: String) {
         defer { reload() }
-        do { try db?.removeGitHubTrigger(repo: repo); lastError = nil } catch { lastError = error.localizedDescription }
+        do { try db?.removeGitHubTrigger(repo: repo); GitHubMonitor.shared.stop(repo.lowercased()); lastError = nil } catch { lastError = error.localizedDescription }
     }
 
     func githubSecret(_ repo: String) -> String? {

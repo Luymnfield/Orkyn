@@ -451,19 +451,19 @@ enum Tools {
 
         case "web_search":
             let q = a["query"] as? String ?? ""
-            return truncate(await BrowserController.shared.search(q), 8000)
+            return truncate(await BrowserController.browser(for: ctx.browserSession).search(q), 8000)
 
         case "browser_open":
-            return truncate(await BrowserController.shared.open(a["url"] as? String ?? ""), 16000)
+            return truncate(await BrowserController.browser(for: ctx.browserSession).open(a["url"] as? String ?? ""), 16000)
 
         case "browser_read":
-            return truncate(await BrowserController.shared.readPage(), 16000)
+            return truncate(await BrowserController.browser(for: ctx.browserSession).readPage(), 16000)
 
         case "browser_back":
-            return truncate(await BrowserController.shared.back(), 16000)
+            return truncate(await BrowserController.browser(for: ctx.browserSession).back(), 16000)
 
         case "browser_click":
-            let b = BrowserController.shared
+            let b = BrowserController.browser(for: ctx.browserSession)
             guard let id = a["element_id"] as? Int else { return String(localized: "错误：缺少 element_id") }
             if b.clickNeedsApproval(id) {
                 guard await ctx.approve(call, String(localized: "在网页上点击 \(b.describe(id))")) else { return String(localized: "用户拒绝了这次点击。") }
@@ -471,7 +471,7 @@ enum Tools {
             return truncate(await b.click(id), 16000)
 
         case "browser_type":
-            let b = BrowserController.shared
+            let b = BrowserController.browser(for: ctx.browserSession)
             guard let id = a["element_id"] as? Int, let text = a["text"] as? String else { return String(localized: "错误：缺少参数") }
             if b.isPassword(id) { return String(localized: "不能替用户输入密码。请让用户自己在 Orkyn 浏览器里登录。") }
             let submit = a["submit"] as? Bool ?? false

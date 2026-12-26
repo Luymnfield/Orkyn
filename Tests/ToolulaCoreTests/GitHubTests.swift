@@ -140,6 +140,24 @@ final class GitHubTests: XCTestCase {
         return try await client.detail(XCTUnwrap(first))
     }
 
+    func testReviewVerdictsAreBoundToTheReviewedCommit() async throws {
+        let detail = try await pull(#""user":{"login":"alice"}"#)
+        try await client.comment("", on: detail, tree: tree, head: sha, as: "demo", review: .approve)
+        XCTAssertEqual(try response("posted")["event"] as? String, "APPROVE")
+        XCTAssertNil(try response("posted")["body"])
+        try await client.comment("Please test", on: detail, tree: tree, head: sha, as: "demo", review: .changes)
+        XCTAssertEqual(try response("posted")["event"] as? String, "REQUEST_CHANGES")
+        XCTAssertEqual(try response("posted")["commit_id"] as? String, sha)
+        do { try await client.comment(" ", on: detail, tree: tree, head: sha, as: "demo", review: .changes); XCTFail() }
+        catch GitHubIssue.invalid {}
+        let own = try await pull(#""user":{"login":"DEMO"}"#)
+        do { try await client.comment("", on: own, tree: tree, head: sha, as: "demo", review: .approve); XCTFail() }
+        catch GitHubIssue.invalid {}
+        _ = try await pull(#""draft":true,"user":{"login":"alice"}"#)
+        do { try await client.comment("", on: detail, tree: tree, head: sha, as: "demo", review: .approve); XCTFail() }
+        catch GitHubIssue.stale {}
+    }
+
     func testMergeOnlyWhatTheUserHasSeen() async throws {
         let options = try await client.mergeOptions()
         XCTAssertEqual(options.methods, [.squash, .rebase])
@@ -275,5 +293,40 @@ final class GitHubOwnerTests: XCTestCase {
         XCTAssertEqual(try git.githubOwner(), "team")
         _ = try git.git(["remote", "set-url", "upstream", "https://github.com/team/renamed"])
         XCTAssertEqual(try git.githubOwner(), "me")
+    }
+}
+
+extension GitHubTests {
+    func testWatchUsesOnlyGraphQLReadsAndReportsTransitionsOnce() async throws {
+        try data("gh", """
+        #!/bin/sh
+        cd "$(dirname "$0")"
+        [ "$8" = graphql ] || exit 1
+        cat > posted
+        grep -q 'query OrkynWatch' posted || exit 1
+        cat snapshot
+        """)
+        func read(_ state: String = "OPEN", merge: String = "MERGEABLE", checks: String = "PENDING",
+                  review: String = "REVIEW_REQUIRED", comments: String = "[]") async throws -> PullRequestWatch {
+            try data("snapshot", #"""
+            {"data":{"repository":{"pullRequest":{"state":"\#(state)","isDraft":false,"headRefOid":"head",
+            "mergeable":"\#(merge)","reviewDecision":"\#(review)","comments":{"nodes":\#(comments)},
+            "reviews":{"nodes":[]},"reviewThreads":{"totalCount":0},
+            "commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"\#(checks)"}}}]}}}}}
+            """#)
+            return try await client.watchSnapshot(number: 42)
+        }
+        let first = try await read()
+        XCTAssertTrue(first.changes(since: nil).isEmpty)
+        let failure = try await read(merge: "CONFLICTING", checks: "FAILURE", review: "CHANGES_REQUESTED", comments: #"[{"id":"abc"}]"#)
+        XCTAssertEqual(failure.changes(since: first), [.conflict, .failed, .changesRequested, .comment])
+        let unknown = try await read(merge: "UNKNOWN", checks: "FAILURE", review: "CHANGES_REQUESTED", comments: #"[{"id":"abc"}]"#)
+        XCTAssertTrue(failure.changes(since: unknown.baseline(after: failure)).isEmpty)
+        let passed = try await read(checks: "SUCCESS", review: "APPROVED")
+        XCTAssertEqual(passed.changes(since: failure), [.passed, .approved])
+        let done = try await read("MERGED")
+        XCTAssertEqual(done.changes(since: passed), [.merged])
+        XCTAssertTrue(done.finished)
+        XCTAssertTrue(done.changes(since: done).isEmpty)
     }
 }
