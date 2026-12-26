@@ -14918,5 +14918,65 @@
  "负责回答用户在 GitHub 上提的问题，让他们尽快解决问题。\n先在项目的代码和文档里查清楚再回答，不猜。缺少信息时，一次问全。\n确认是 Bug 时，写清楚怎么重现，交给工程师。很多人问同一件事时，建议补充文档。\n语气友好、简短，用提问者的语言。": [
   "Answer the questions users ask on GitHub and help them solve their problem quickly.\nLook things up in the project's code and documents before answering, never guess. If something is missing, ask for all of it at once.\nWhen it is a bug, describe how to reproduce it and hand it to the engineer. When many people ask the same thing, suggest an addition to the documents.\nBe friendly and brief, and use the language of the person asking.",
   "Beantworte die Fragen, die Nutzer auf GitHub stellen, und hilf ihnen, ihr Problem schnell zu lösen.\nSieh vor jeder Antwort im Code und in den Dokumenten des Projekts nach, rate nie. Fehlt etwas, frage alles auf einmal.\nIst es ein Fehler, beschreibe, wie man ihn auslöst, und gib ihn an den Ingenieur weiter. Fragen viele dasselbe, schlage eine Ergänzung der Dokumente vor.\nSchreibe freundlich und kurz, in der Sprache der fragenden Person."
+ ],
+ "AI 浏览器": [
+  "AI browser",
+  "KI-Browser"
+ ],
+ "Ego Lite 没有完成操作。请检查安装、首次设置和任务空间，确认页面状态后再继续。": [
+  "Ego Lite could not complete the action. Check the installation, setup and task space, then verify the page before continuing.",
+  "Ego Lite konnte die Aktion nicht abschließen. Prüfe Installation, Einrichtung, Aufgabenbereich und Seitenzustand, bevor du fortfährst."
+ ],
+ "下载 Ego Lite": [
+  "Download Ego Lite",
+  "Ego Lite laden"
+ ],
+ "交还 Ego Lite 控制权": [
+  "Return control of Ego Lite",
+  "Steuerung von Ego Lite zurückgeben"
+ ],
+ "使用 Chrome 当前的登录状态。请开启操作电脑，并在 Chrome 的开发者菜单中允许 Apple 事件中的 JavaScript。": [
+  "Uses your current Chrome logins. Enable computer control and allow JavaScript from Apple Events in Chrome’s Developer menu.",
+  "Verwendet deine Chrome-Anmeldungen. Aktiviere die Computersteuerung und erlaube im Entwicklermenü von Chrome JavaScript aus Apple-Events."
+ ],
+ "允许这个对话用 Ego Lite 打开网页并读取内容？独立标签页会沿用浏览器的登录状态，网页内容会发给当前模型。": [
+  "Allow this conversation to open and read pages in Ego Lite? Its separate tabs share your browser logins. Page content goes to the current model.",
+  "Darf dieser Chat Seiten in Ego Lite öffnen und lesen? Die separaten Tabs nutzen deine Browser-Anmeldungen. Seiteninhalte gehen an das aktuelle Modell."
+ ],
+ "内置浏览器": [
+  "Built-in",
+  "Integriert"
+ ],
+ "在 Orkyn 窗口中查看 AI 打开的网页。你也可以在这里登录。": [
+  "View pages the AI opens in an Orkyn window. You can sign in there too.",
+  "Im Orkyn-Fenster siehst du die von der KI geöffneten Seiten und kannst dich dort anmelden."
+ ],
+ "对话中的网页操作": [
+  "Browser for conversations",
+  "Browser für Chats"
+ ],
+ "打开 Ego Lite": [
+  "Open Ego Lite",
+  "Ego Lite öffnen"
+ ],
+ "更改后请开始新一轮对话。不会改变默认浏览器或自动化任务。": [
+  "Send a new message to apply changes. Your default browser and automations stay the same.",
+  "Die Änderung gilt ab der nächsten Nachricht. Standardbrowser und Automationen bleiben unverändert."
+ ],
+ "请先打开 Ego Lite 完成首次设置。": [
+  "Open Ego Lite and complete the initial setup first.",
+  "Öffne zuerst Ego Lite und schließe die Einrichtung ab."
+ ],
+ "请在 Ego Lite 完成登录或验证，完成后点「允许」让 AI 继续读取当前页面。拒绝后页面仍由你控制。": [
+  "Complete sign-in or verification in Ego Lite. Then select Allow so the AI can read the page again. Deny to keep control.",
+  "Schließe die Anmeldung oder Prüfung in Ego Lite ab. Mit „Erlauben“ kann die KI die Seite wieder lesen. Mit „Ablehnen“ behältst du die Kontrolle."
+ ],
+ "请在「设置 → 操作电脑」中安装并设置 Ego Lite。": [
+  "Install and set up Ego Lite in Settings → Control Mac.",
+  "Installiere Ego Lite unter Einstellungen → Mac steuern und richte es ein."
+ ],
+ "首次使用前请打开 Ego Lite 完成设置。每个对话有独立的标签页，但会共享登录状态。遇到验证时，请在浏览器中完成后回到对话点「允许」。": [
+  "Open Ego Lite to finish setup before first use. Conversations have separate tabs and share logins. Complete verification in the browser, then return to the conversation and select Allow.",
+  "Öffne Ego Lite vor der ersten Nutzung und schließe die Einrichtung ab. Chats haben separate Tabs und teilen Anmeldungen. Schließe Prüfungen im Browser ab und wähle dann im Chat „Erlauben“."
  ]
 }

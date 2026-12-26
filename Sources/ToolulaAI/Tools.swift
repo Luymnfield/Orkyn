@@ -4,6 +4,7 @@ import Foundation
 /// AI 可以调用的本地工具
 struct ToolContext {
     var workDir: URL
+    var browserSession: UUID?
     /// 需要用户确认时调用 (返回 true = 允许)
     var approve: @MainActor (ToolCall, String) async -> Bool
     var photoStore: Store?
@@ -25,7 +26,7 @@ enum Tools {
     /// 旧的工具名照样可以调用 (旧对话、自定义模型不受影响)。
     /// automation: 自动化任务才提供 notify_user
     @MainActor
-    static func definitions(photo: Bool, automation: Bool = false, delegate: Bool = false, computer: Bool? = nil) -> [[String: Any]] {
+    static func definitions(photo: Bool, automation: Bool = false, delegate: Bool = false, computer: Bool? = nil, browser: AgentBrowser = .builtIn) -> [[String: Any]] {
         func fn(_ name: String, _ desc: String, _ props: [String: Any], _ required: [String] = []) -> [String: Any] {
             var params: [String: Any] = ["type": "object", "properties": props]
             if !required.isEmpty { params["required"] = required }
@@ -77,11 +78,16 @@ enum Tools {
                            ["prompt": str, "aspect": choice(["1:1", "16:9", "9:16", "4:3", "3:4"]), "count": int, "high_res": bool], ["prompt"]))
         }
         // 浏览器 (不变的部分放前面: 提示词缓存从开头算起, 开关「操作电脑」只影响后面)
-        defs += [
-            fn("web_search", "上网搜索，返回前 10 条结果", ["query": str], ["query"]),
-            fn("browser_open", "内置浏览器打开网页，返回正文和编号元素；url 留空=重读当前页，\"back\"=后退", ["url": str]),
-            fn("browser_click", "点网页编号元素；给了 text 就改为输入", ["element_id": int, "text": str, "submit": bool], ["element_id"]),
-        ]
+        defs.append(fn("web_search", "上网搜索，返回前 10 条结果", ["query": str], ["query"]))
+        if browser == .ego && !automation {
+            defs.append(fn("ego_open", "Ego Lite 独立空间。传 url 打开网页，留空重读。登录或人机验证用 handoff 交给用户，任务完成用 finish 关闭本任务页面。",
+                           ["url": str, "action": choice(["open", "read", "back", "handoff", "finish"])]))
+            defs.append(fn("ego_click", "点击 Ego Lite 当前页编号元素，给了 text 就改为输入。不要输入密码、验证码或付款信息。",
+                           ["element_id": int, "text": str, "submit": bool], ["element_id"]))
+        } else if browser != .chrome || automation || !(computer ?? ComputerControl.shared.enabled) {
+            defs.append(fn("browser_open", "内置浏览器打开网页，返回正文和编号元素；url 留空=重读当前页，\"back\"=后退", ["url": str]))
+            defs.append(fn("browser_click", "点网页编号元素；给了 text 就改为输入", ["element_id": int, "text": str, "submit": bool], ["element_id"]))
+        }
         if MemoryStore.shared.enabled {
             defs.append(fn("memory_save", "记下一条关于用户的长期信息；给 delete_id 则删除该条", ["text": str, "delete_id": str]))
         }
@@ -405,6 +411,11 @@ enum Tools {
             guard await ctx.approve(call, String(localized: "在截图位置 (\(Int(x)), \(Int(y))) 点击")) else { return String(localized: "用户没有同意。") }
             cc.begin(NSWorkspace.shared.frontmostApplication?.localizedName ?? "", String(localized: "点击"))
             return cc.clickAt(x: x, y: y, double: (a["double"] as? Bool) ?? false, right: (a["right"] as? Bool) ?? false)
+
+        case "ego_open", "ego_click":
+            guard let session = ctx.browserSession, AgentBrowser.selected == .ego else { return "Ego Lite is disabled for this task." }
+            guard EgoCLI.application != nil else { return String(localized: "请在「设置 → 操作电脑」中安装并设置 Ego Lite。") }
+            return await EgoBrowser.shared.perform(call, session: session, approve: ctx.approve)
 
         case "chrome_tabs":
             ComputerControl.shared.begin("Google Chrome", String(localized: "读取标签页"))
