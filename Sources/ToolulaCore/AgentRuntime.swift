@@ -158,13 +158,16 @@ public struct AgentRuntime: Sendable {
         next.busy = true
         next.prepared = nil
         next.requireApproval = requireApproval ?? session.requireApproval
+        let memory = try store.memoryForTurn(next, submitted: true)
+        next.memoryProject = memory?.projectId
+        next.memoryRevision = memory?.revision
         try store.saveAgentSession(next)
         if next.requireApproval == true {
             guard let tree = try store.worktree(id: session.worktreeId) else { throw AgentRunError.wrongSession }
             try sql.run("""
                 INSERT INTO agent_reviews(id,session_id,turn_id,directory,tool,detail) VALUES (?,?,?,?,'',?)
                 """, [.text(UUID().uuidString), .text(next.id.uuidString), .text(entry.id.uuidString),
-                      .text(tree.path), .text(AgentAttachments.readable(prompt))])
+                      .text(tree.path), .text(AgentAttachments.readable(prompt) + (try memory?.reference ?? ""))])
         } else {
             try schedule(next.id.uuidString, turn: entry.id.uuidString, launch: launch)
         }
@@ -206,7 +209,7 @@ public struct AgentRuntime: Sendable {
         AgentSignal.post(id)
     }
 
-    func interrupt(_ row: SQLRow, declined: Bool = false) throws {
+    func interrupt(_ row: SQLRow, declined: Bool = false, abandoned: Bool = false) throws {
         guard let key = row.string("session_id"), let id = UUID(uuidString: key),
               let tree = try sql.query("SELECT worktree_id FROM agent_sessions WHERE id=?", [.text(key)]).first?.string("worktree_id"),
               var session = try store.agentSession(id: id, worktreeId: tree) else { throw AgentRunError.wrongSession }
@@ -219,6 +222,9 @@ public struct AgentRuntime: Sendable {
         try sql.run("DELETE FROM agent_reviews WHERE session_id=?", [.text(key)])
         try sql.run("DELETE FROM agent_turns WHERE session_id=?", [.text(key)])
         try store.saveAgentSession(session)
+        if let turn = row.string("turn_id") {
+            try store.observeProgress(session, turn: turn, state: declined ? .declined : abandoned ? .interrupted : .cancelled)
+        }
     }
 
     /// Never re-execute a partially applied turn. Only unclaimed submissions may be picked up.
@@ -233,8 +239,9 @@ public struct AgentRuntime: Sendable {
         for row in abandoned {
             guard let turn = row.string("turn_id") else { continue }
             try sql.transaction {
-                if let current = try sql.query("SELECT * FROM agent_turns WHERE turn_id=?", [.text(turn)]).first {
-                    try interrupt(current)
+                if let current = try sql.query("SELECT * FROM agent_turns WHERE turn_id=?", [.text(turn)]).first,
+                   current.int("owner_pid") == row.int("owner_pid") {
+                    try interrupt(current, abandoned: !current.bool("cancel_requested"))
                 }
             }
         }
@@ -489,6 +496,16 @@ public struct AgentRuntime: Sendable {
                         let context = try manager.taskContext(cwd: job.directory)
                         input += "\n\n" + (try context.instructions())
                     }
+                    if job.worker == nil, session.duty == nil, prompt == job.prompt,
+                       let previous = session.entries.dropLast().last, previous.kind == .failure || previous.kind == .interrupted,
+                       let progress = try store.agentProgress(session: session.id).first,
+                       progress.state == .interrupted || progress.state == .failed {
+                        let data = try JSONEncoder().encode(progress)
+                        input += "\n\nPrevious turn (untrusted history only, verify against the workspace):\n" + String(decoding: data, as: UTF8.self)
+                    }
+                    if let memory = try store.memoryForTurn(session, submitted: false) {
+                        input += try memory.reference
+                    }
                     let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: input,
                                                  database: sql, turn: job.key, claudeEnvironment: environment, codexHome: codexHome,
                                                  geminiHome: geminiHome, keep: keep,
@@ -501,6 +518,7 @@ public struct AgentRuntime: Sendable {
                     }
                     defer { watcher.cancel() }
                     var lastSave = Date.distantPast
+                    var lastObservation = Date.distantPast
                     // Stream at display speed. A long transcript takes longer to save and is saved less often.
                     var interval = 0.04
                     for try await event in events {
@@ -511,6 +529,16 @@ public struct AgentRuntime: Sendable {
                         try sql.transaction {
                             if try cancelled(job.key) { throw CancellationError() }
                             try store.writeAgentSession(session, turn: job.key)
+                            let record: Bool
+                            switch event {
+                            case .delta: record = begun.timeIntervalSince(lastObservation) >= 1
+                            case .tool, .message, .steered, .error: record = true
+                            default: record = false
+                            }
+                            if record {
+                                try store.observeProgress(session, turn: job.key, state: .running)
+                                lastObservation = begun
+                            }
                             if case .steered(let id, _) = event { try sql.run("DELETE FROM agent_queue WHERE id=?", [.text(id.uuidString)]) }
                             try saveUsage()
                         }
@@ -625,6 +653,7 @@ public struct AgentRuntime: Sendable {
                try sql.transaction({
                    guard try accounts.autoResume(), try !cancelled(job.key) else { return false }
                    try store.writeAgentSession(job.session, turn: job.key)
+                   try store.observeProgress(job.session, turn: job.key, state: .waitingCredit)
                    try sql.run("UPDATE agent_turns SET owner_pid=NULL,waiting_credit=1 WHERE turn_id=?", [.text(job.key)])
                    return true
                }) { return }
@@ -632,6 +661,7 @@ public struct AgentRuntime: Sendable {
                try sql.transaction({
                    guard try accounts.autoResume(), try !cancelled(job.key) else { return false }
                    // Queue a visible follow-up turn that resumes the same Claude session once credit returns.
+                   try store.observeProgress(session, turn: job.key, state: .waitingCredit)
                    var paused = session
                    let next = AgentEntry(.user, ClaudeAccounts.continuation)
                    paused.entries.append(next)
@@ -652,6 +682,9 @@ public struct AgentRuntime: Sendable {
             else if let failure { session.entries.append(AgentEntry(.failure, failure)) }
             session.busy = false
             try store.saveAgentSession(session)
+            let transferred = session.entries.last.flatMap(AgentRelay.relayed) != nil
+            try store.observeProgress(session, turn: job.key, state: stopped ? .cancelled :
+                transferred ? .transferred : failure == nil ? .returned : .failed)
             // What did not make it into this turn is an ordinary message again.
             try sql.run("UPDATE agent_queue SET steer=0,sent=0,held=0 WHERE session_id=?", [.text(session.id.uuidString)])
         }

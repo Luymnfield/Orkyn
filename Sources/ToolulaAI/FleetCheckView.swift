@@ -173,6 +173,7 @@ struct FleetReportButton: View {
                                     }
                                     Text(verbatim: item.task.acceptance).font(.callout)
                                     if let summary = item.summary { Text(verbatim: summary).foregroundStyle(.secondary) }
+                                    ForEach(item.progress) { AutomaticProgressRow(item: $0) }
                                     ForEach(item.checkpoints, id: \.revision) { entry in
                                         FleetCheckpointRow(entry: entry)
                                     }

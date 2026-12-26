@@ -202,6 +202,9 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     public var entries: [AgentEntry] = []
     public var busy = false
     public var requireApproval: Bool?
+    // Pin the reviewed project and revision, never the contents, to this turn.
+    var memoryProject: String?
+    var memoryRevision: Int?
     public private(set) var terminalOwner: Int32?
 
     static func validEffort(_ value: String) -> Bool {

@@ -721,6 +721,30 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(35)
             }
         }
+        if version < 36 {
+            try db.transaction {
+                try db.exec("""
+                CREATE TABLE IF NOT EXISTS agent_progress (
+                    turn_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    worker_id TEXT REFERENCES fleet_workers(id) ON DELETE CASCADE,
+                    payload TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS progress_session ON agent_progress(session_id);
+                CREATE INDEX IF NOT EXISTS progress_worker ON agent_progress(worker_id) WHERE worker_id IS NOT NULL;
+                CREATE TRIGGER IF NOT EXISTS cleanup_session_progress AFTER DELETE ON agent_sessions
+                    BEGIN DELETE FROM agent_progress WHERE session_id=OLD.id AND worker_id IS NULL; END;
+                CREATE TABLE IF NOT EXISTS project_memory (
+                    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                    revision INTEGER NOT NULL,
+                    body TEXT NOT NULL,
+                    updated_at REAL NOT NULL,
+                    PRIMARY KEY(project_id, revision)
+                );
+                """)
+                try db.setUserVersion(36)
+            }
+        }
     }
 
     // MARK: - Projects

@@ -27,6 +27,7 @@ final class FleetOrchestrator: ObservableObject {
     @Published var lastError: String?
     @Published var plans: [String: FleetPlan] = [:]
     @Published var dispatching = false
+    @Published var progress: [String: AgentProgress] = [:]
     @Published var checkpoints: [String: FleetCheckpoint] = [:]
     @Published var checks: [String: FleetCheck] = [:]
     @Published var meters: [String: FleetMeter] = [:]
@@ -171,6 +172,7 @@ final class FleetOrchestrator: ObservableObject {
             try db.syncFleetSessions()
             advanceErrors = try db.fleetAdvanceErrors()
             checks = try db.latestChecks()
+            progress = try db.latestFleetProgress()
             checkpoints = try db.latestFleetCheckpoints()
             runs = try db.listFleetRuns()
             plans = try Dictionary(uniqueKeysWithValues: runs.compactMap { run in
@@ -333,6 +335,8 @@ final class FleetOrchestrator: ObservableObject {
         if !plans.isEmpty {
             do {
                 try db.syncFleetSessions()
+                let observations = try db.latestFleetProgress()
+                if observations != progress { progress = observations }
                 let updates = try db.latestFleetCheckpoints()
                 if updates != checkpoints { checkpoints = updates }
                 let latest = try db.latestChecks()

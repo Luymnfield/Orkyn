@@ -59,6 +59,7 @@ struct FleetPlannerView: View {
                     Label(parent.name + " · " + (parent.branch ?? "HEAD"), systemImage: "arrow.triangle.branch")
                         .lineLimit(1).help(parent.path)
                     Spacer()
+                    ProjectMemoryButton(projectId: parent.projectId)
                     Picker("主管模型", selection: $chosenModel) {
                         Text(verbatim: models.model(models.chatModel)?.displayName ?? models.chatModel).tag("")
                         ForEach(models.chatModels.filter { $0.id != models.chatModel }) { model in
@@ -251,8 +252,13 @@ struct ActiveFleetPlan: View {
             }
             ProgressView(value: Double(done), total: Double(total)).tint(PelorusTheme.accent)
             ForEach(workers) { worker in
-                if worker.status != .merged, worker.status != .discarded, let checkpoint = fleet.checkpoints[worker.id] {
-                    FleetCheckpointRow(entry: checkpoint, role: worker.role)
+                if worker.status != .merged, worker.status != .discarded {
+                    if let checkpoint = fleet.checkpoints[worker.id] {
+                        FleetCheckpointRow(entry: checkpoint, role: worker.role)
+                    }
+                    if let progress = fleet.progress[worker.id] {
+                        AutomaticProgressRow(item: progress, role: worker.role)
+                    }
                 }
             }
             let meter = fleet.meters[plan.id] ?? FleetMeter(plan: plan)

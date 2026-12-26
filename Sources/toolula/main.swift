@@ -52,7 +52,7 @@ private struct ParsedArgs {
     }
 
     private static func isBoolFlag(_ name: String) -> Bool {
-        ["json", "help", "include-hidden", "no-parent", "unread", "read", "force", "staged", "rm", "unresolved", "auto-approve", "disabled", "refresh", "execute-schedules", "require-approval", "rotate", "post", "dismiss", "checked", "all"].contains(name)
+        ["json", "help", "save", "clear", "include-hidden", "no-parent", "unread", "read", "force", "staged", "rm", "unresolved", "auto-approve", "disabled", "refresh", "execute-schedules", "require-approval", "rotate", "post", "dismiss", "checked", "all"].contains(name)
     }
 
     func requireOption(_ name: String) throws -> String {
@@ -425,6 +425,31 @@ private enum ToolulaCLI {
     private static func handleProject(_ args: ParsedArgs, manager: WorkspaceManager) throws {
         let sub = args.positionals.dropFirst().first ?? "list"
         switch sub {
+        case "memory":
+            let tree = try manager.resolveWorktree(args.options["worktree"] ?? "current")
+            let db = manager.store
+            let memory: ProjectMemory
+            if args.flags.contains("save") || args.flags.contains("clear") {
+                guard args.flags.contains("save") != args.flags.contains("clear"),
+                      let revision = Int(try args.requireOption("revision")) else {
+                    throw CLIError("Use --save or --clear with --revision N.")
+                }
+                var body = ""
+                if args.flags.contains("save") {
+                    let bytes = FileHandle.standardInput.readDataToEndOfFile()
+                    guard let text = String(data: bytes, encoding: .utf8),
+                          !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        throw CLIError("Expected UTF-8 text on stdin. Use --clear to erase memory.")
+                    }
+                    body = text
+                }
+                memory = try db.saveProjectMemory(body, projectId: tree.projectId, revision: revision)
+            } else {
+                memory = try db.projectMemory(projectId: tree.projectId)
+            }
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: memory)) }
+            else { print("Project \(memory.projectId) · revision \(memory.revision)\n\(memory.text)") }
+
         case "list":
             let list = try manager.listProjects(includeHidden: args.flags.contains("include-hidden"))
             if args.isJSON {
@@ -1255,6 +1280,12 @@ private enum ToolulaCLI {
                 }
             }
             return
+        case "agent-progress":
+            guard let id = UUID(uuidString: try args.requireOption("session")) else { throw CLIError("Invalid session UUID.") }
+            let items = try db.agentProgress(session: id)
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: items)) }
+            else { printJSON(items) }
+            return
         case "agent-status", "agent-cancel":
             let agents = AgentRuntime(store: db)
             try agents.recover()
@@ -1686,7 +1717,7 @@ private enum ToolulaCLI {
           status                               Show runtime database and index status
           sync                                 Index legacy ~/Toolula JSON data into SQLite
           agent-context                        Print machine-readable command schema
-          project list|add|show                Manage registered Git & folder projects
+          project list|add|show|memory                Manage registered Git & folder projects
           worktree list|current|show|create|set|rm|changes|diff|merge
                                                Manage isolated worktrees, diffs & merges
           fleet runners|plan|list|workers|context|checkpoint|send|inbox|mailbox|post|resolve|check|budget|report|adopt
@@ -1712,6 +1743,7 @@ private enum ToolulaCLI {
           runtime agent-requests
           runtime agent-approve|agent-reject --request <uuid>
           runtime agent-status [--session <uuid>]
+          runtime agent-progress --session <uuid>
           runtime agent-cancel --session <uuid>
           runtime submit --bot <name> [--prompt <text>]
           runtime approve|reject|cancel|retry|status --run <id>
@@ -1746,6 +1778,8 @@ private struct AgentContextSchema: Encodable {
         commands: [
             .init(name: "status", summary: "Show Orkyn SQLite database and counts"),
             .init(name: "sync", summary: "Index legacy ~/Toolula JSON files into SQLite + FTS5"),
+            .init(name: "project memory", summary: "Show notes for [--worktree SELECTOR], --save from stdin or --clear with --revision N"),
+            .init(name: "runtime agent-progress", summary: "Latest 30 automatic observations for --session UUID"),
             .init(name: "project list", summary: "List registered Git repositories and folder workspaces"),
             .init(name: "project add", summary: "Register a Git repository or folder workspace"),
             .init(name: "project show", summary: "Show one registered project"),
