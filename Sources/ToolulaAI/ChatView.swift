@@ -948,8 +948,9 @@ struct ToolCallCard: View {
         case "notify_user": return String(localized: "发送通知") + "  " + (a["title"] as? String ?? "")
         case "web_search": return String(localized: "上网搜索") + "  " + (a["query"] as? String ?? "")
         case "generate_video": return String(localized: "生成视频") + "  " + (a["prompt"] as? String ?? "")
+        case "ego_open": return "Ego Lite · " + (a["url"] as? String ?? a["action"] as? String ?? String(localized: "读取网页"))
         case "browser_open": return String(localized: "打开网页") + "  " + (a["url"] as? String ?? "")
-        case "browser_click": return String(localized: "点击网页元素") + "  #\(a["element_id"] as? Int ?? 0)"
+        case "browser_click", "ego_click": return String(localized: "点击网页元素") + "  #\(a["element_id"] as? Int ?? 0)"
         case "browser_type": return String(localized: "在网页输入") + "  " + (a["text"] as? String ?? "")
         case "browser_back": return String(localized: "返回上一页")
         case "browser_read": return String(localized: "读取网页")
@@ -1074,7 +1075,9 @@ struct ApprovalCard: View {
             HStack {
                 Button("允许") { chat.answerApproval(approval.id, true) }.keyboardShortcut(chat.approvals.count == 1 ? KeyboardShortcut(.return, modifiers: []) : nil)
                     .buttonStyle(.pelorusPrimary)
-                Button("本对话都允许") { chat.answerApproval(approval.id, true, always: true) }
+                if !approval.call.name.hasPrefix("ego_") {
+                    Button("本对话都允许") { chat.answerApproval(approval.id, true, always: true) }
+                }
                 Button("拒绝", role: .cancel) { chat.answerApproval(approval.id, false) }.keyboardShortcut(chat.approvals.count == 1 ? KeyboardShortcut(.escape, modifiers: []) : nil)
             }
         }
