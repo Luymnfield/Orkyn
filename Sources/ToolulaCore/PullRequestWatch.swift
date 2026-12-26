@@ -16,6 +16,19 @@ public struct PullRequestWatch: Codable, Equatable, Sendable {
     let threads: Int
     public var finished: Bool { state == "MERGED" || state == "CLOSED" }
 
+    public init(state: String, isDraft: Bool, headRefOid: String, mergeable: String,
+                reviewDecision: String?, checks: String?, comment: String?, review: String?, threads: Int) {
+        self.state = state
+        self.isDraft = isDraft
+        self.headRefOid = headRefOid
+        self.mergeable = mergeable
+        self.reviewDecision = reviewDecision
+        self.checks = checks
+        self.comment = comment
+        self.review = review
+        self.threads = threads
+    }
+
     public func changes(since old: Self?) -> [Change] {
         if finished { return old?.state == state ? [] : [state == "MERGED" ? .merged : .closed] }
         guard let old else { return [] }

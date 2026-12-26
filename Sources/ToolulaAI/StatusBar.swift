@@ -13,6 +13,8 @@ struct StatusBar: View {
     @ObservedObject private var bots = BotOrchestrator.shared
     @ObservedObject private var fleet = FleetOrchestrator.shared
     @ObservedObject private var daemon = DaemonBridge.shared
+    @ObservedObject private var github = GitHubMonitor.shared
+    @ObservedObject private var positions = PositionCenter.shared
 
     struct Tool: Identifiable {
         let id: UsageAgentKind
@@ -51,7 +53,7 @@ struct StatusBar: View {
 
     private var pending: Int {
         chat.approvals.count + (automations.approval == nil ? 0 : 1) + bots.pendingRequests.count + bots.unpublishedReplies
-            + fleet.pendingRequests.count + workbench.agentReviews.count
+            + fleet.pendingRequests.count + workbench.agentReviews.count + github.pendingRepairs.count
     }
 
     var body: some View {
@@ -76,6 +78,17 @@ struct StatusBar: View {
 
             PhoneShareNotice()
             AgentUpdateNotice()
+            if positions.autonomyPaused {
+                Button {
+                    app.closeSettings()
+                    app.section = .workspace
+                    workbench.showPositions = true
+                    workbench.showBotsBoard = true
+                } label: {
+                    Label("自治已暂停", systemImage: "pause.circle.fill").foregroundStyle(PelorusTheme.amber)
+                }
+                .buttonStyle(.plain).focusEffectDisabled().help(Text("前往岗位页恢复自治"))
+            }
             if running > 0 {
                 Label { Text("\(String(running)) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
                     .foregroundStyle(PelorusTheme.subtle)

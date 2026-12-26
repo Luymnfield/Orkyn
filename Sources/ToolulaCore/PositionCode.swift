@@ -252,7 +252,9 @@ extension Positions {
 
     private func client(_ tree: WorktreeRecord) throws -> GitHubClient {
         guard let repo = try GitWorkbench(root: tree.path).githubRepositories().first else { throw Failure("The project has no GitHub repository.") }
-        return github?(repo) ?? GitHubClient(repo: repo)
+        if let github { return github(repo) }
+        guard let binary = ToolulaDatabase.replyCLI() else { throw GitHubIssue.missingCLI }
+        return GitHubClient(repo: repo, binary: binary)
     }
 
     /// Pushes the branch and opens its pull request, or adds to the one that is open. Returns its address.
@@ -284,20 +286,88 @@ extension Positions {
         try proposals(limit: 10_000).filter { $0.channel == Self.pullRequest && $0.status == .published && $0.waits }
     }
 
-    /// Looks up whether the owner has merged or closed them.
-    public func follow(_ pulls: [PositionProposal]) async throws {
+    /// Looks up PR status, records event-driven wake triggers, and applies L2 low-risk auto-merge when enabled.
+    public func follow(_ pulls: [PositionProposal], now: Date = Date()) async throws {
         for (id, own) in Dictionary(grouping: pulls, by: \.position) {
             guard let position = try position(id), let tree = try workspace(position) else { continue }
-            let found = try await client(tree).pullRequests(branches: own.compactMap(\.branch))
+            let client = try client(tree)
+            let found = try await client.pullRequests(branches: own.compactMap(\.branch))
             for pull in own {
-                guard let now = found.first(where: { $0.url.absoluteString == pull.url }) else { continue }
+                guard let pr = found.first(where: { $0.url.absoluteString == pull.url }) else { continue }
                 let state: String
-                switch now.state {
+                switch pr.state {
                 case .merged: state = "merged"
                 case .closed: state = "closed"
-                case .open, .draft: state = now.checks == .failed ? "failed" : now.conflicting ? "conflict" : now.checks == .running ? "running" : now.checks == .passed ? "passed" : "open"
+                case .open, .draft: state = pr.checks == .failed ? "failed" : pr.conflicting ? "conflict" : pr.checks == .running ? "running" : pr.checks == .passed ? "passed" : "open"
                 }
                 try sql.run("UPDATE position_proposals SET stats=? WHERE id=?", [.text(state), .int(pull.id)])
+                guard position.active, position.codes, pr.live else { continue }
+
+                if position.wakePolicy.enabled, let sha = pr.head, GitHubClient.validSHA(sha) {
+                    if position.wakePolicy.onCIFailure, pr.checks == .failed {
+                        try recordWakeEvent(
+                            positionId: position.id,
+                            eventKey: "ci:\(pr.number):\(sha)",
+                            kind: .ciFailed,
+                            summary: "PR #\(pr.number) 检查未通过（\(String(sha.prefix(8)))）",
+                            now: now
+                        )
+                    }
+                    if position.wakePolicy.onReviewComment, pr.review == .changesRequested {
+                        try recordWakeEvent(
+                            positionId: position.id,
+                            eventKey: "review:\(pr.number):changes:\(sha)",
+                            kind: .reviewComment,
+                            summary: "PR #\(pr.number) 评审要求修改（\(String(sha.prefix(8)))）",
+                            now: now
+                        )
+                    }
+                }
+
+                if position.wakePolicy.enabled, position.wakePolicy.onReviewComment,
+                   let item = try? await client.item(number: pr.number),
+                   let detail = try? await client.detail(item),
+                   let latest = detail.comments.last(where: { $0.fromTeam && (($0.body ?? "").isEmpty == false || $0.state == "CHANGES_REQUESTED") }) {
+                    try recordWakeEvent(
+                        positionId: position.id,
+                        eventKey: "review:\(pr.number):c:\(latest.id)",
+                        kind: .reviewComment,
+                        summary: "PR #\(pr.number) 收到团队评审或评论（@\(latest.user?.login ?? "team")）",
+                        detail: String((latest.body ?? "").prefix(300)),
+                        now: now
+                    )
+                }
+
+                if position.codeAutonomy == .autoMergeLowRisk, pr.state == .open {
+                    if pr.checks == .passed && !pr.conflicting {
+                        _ = try? await evaluateAutoMerge(for: position, pull: pull, client: client, now: now)
+                    } else if let sha = pr.head, GitHubClient.validSHA(sha), pr.checks == .failed || pr.conflicting {
+                        let reason = pr.conflicting ? String(localized: "PR 存在冲突，已拦截自动合并") : String(localized: "存在未通过的 GitHub 检查，已拦截自动合并")
+                        try recordAutoMergeDecision(
+                            positionId: position.id, prNumber: pr.number, headSHA: sha,
+                            summary: "PR #\(pr.number)（\(String(sha.prefix(8)))）· 风险阻断",
+                            status: .blocked, detail: reason, now: now
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /// Checks `orkyn`-labeled GitHub issues for active coding positions with event waking enabled.
+    public func pollIssueEvents(now: Date = Date()) async throws {
+        for position in try needsGitHubPolling() where position.wakePolicy.enabled && position.wakePolicy.onLabeledIssue {
+            guard let tree = try workspace(position), let client = try? client(tree) else { continue }
+            let issues = try await client.issues(label: Self.issueLabel)
+            for issue in issues {
+                guard let number = issue.number else { continue }
+                try recordWakeEvent(
+                    positionId: position.id,
+                    eventKey: "issue:\(number)",
+                    kind: .labeledIssue,
+                    summary: "新标签 Issue #\(number)：\(String(issue.heading.prefix(120)))",
+                    now: now
+                )
             }
         }
     }

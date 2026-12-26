@@ -8,7 +8,7 @@
 
 ## 先做什么
 
-1. **让 PR 提醒接上审批和修复**。让后台服务保存事件游标，按仓库、PR、提交和事件去重。检查失败时只生成一条待处理任务，用户批准后在隔离工作区修复和复测。换提交、关 PR、撤回权限时停止。Orca 的 [watch-pr](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) 负责等事件，修复行为仍取决于任务和授权。
+1. **验证真实 GitHub 与后台常驻的 PR 自动修复**。PR 跟踪游标、去重待审批修复卡片、批准后隔离修复以及换提交/关闭/合并/撤回停止的逻辑已接入 SQLite（schema v32）、应用和 `toolula serve --execute-schedules`，并通过替身测试。仍需用真实仓库、真实 CI 失败及退出应用后的后台进程实测。 Orca 的 [watch-pr](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) 负责等事件，修复行为仍取决于任务和授权。
 2. **打通远端工作区**。用一台 SSH Linux 主机验证文件树、保存、Git、终端和助手都指向同一远端目录。中途断网再连接，草稿不丢、命令不重复、本机仓库保持原状。
 3. **让手机完成代码验收**。先做只读差异与测试结果，再做按文件授权的编辑、提交和推送。用两台手机验证过期页面、撤销设备和弱网重试。
 4. **把并行任务变得可追踪**。给 Claude 子调用关联父任务、用量和日志，让多个工作区运行同一组测试。选择结果前展示差异，取消后检查资源回收。
@@ -23,11 +23,11 @@
 
 ## 本轮复测入口
 
-- [PR 审查和跟踪](../Tests/ToolulaCoreTests/GitHubTests.swift)与[评论派活](../Tests/ToolulaCoreTests/GitHubTriggerTests.swift)。只读查询另用真实 PR #27 核对。评审写入、权限错误、过期提交和重复评论使用替身。PR 跟踪按分钟读取快照，忽略轮询间已消失的变化，不能保证覆盖同一审查串的每条回复。轮询派活首次跳过旧评论，单次最多检查十页，积压过多会报错并保留游标。
+- [PR 审查、跟踪和自动修复](../Tests/ToolulaCoreTests/GitHubTests.swift)、[PR 自动修复状态机](../Tests/ToolulaCoreTests/GitHubRepairTests.swift)与[评论派活](../Tests/ToolulaCoreTests/GitHubTriggerTests.swift)。只读查询另用真实 PR #27 核对。评审写入、权限错误、过期提交、重复评论、CI 失败去重、待审批修复卡片、批准前复核与隔离执行使用替身。PR 跟踪按分钟读取快照并持久化到 SQLite（`github_watches` / `github_repairs`），`toolula serve --execute-schedules` 会同步轮询并在检查失败时广播 SSE 事件及生成待审批任务；仍忽略轮询间已消失的变化，不能保证覆盖同一审查串的每条回复。轮询派活首次跳过旧评论，单次最多检查十页，积压过多会报错并保留游标。
 - [工作台体验](../Tests/ToolulaAITests/WorkbenchParityTests.swift)与[编辑器](../Tests/ToolulaAITests/CodeEditorTests.swift)。验证对话历史、Bot 顺序、WebKit 页面隔离、建议条件和行注释。对话恢复限当前进程，浏览器按对话分开页面，登录资料仍共享。
 - [手机网页](../Tests/ToolulaAITests/RemotePageTests.swift)、[远程权限](../Tests/ToolulaCoreTests/RemoteWorkspaceTests.swift)和[模拟器](../Tests/ToolulaAITests/SimulatorTests.swift)。手机使用 WebKit 视口和本地 HTTP 测试，SSH 新增项测试参数，Android 测试坐标映射和替身命令。真实网络、设备、延迟和耗电待测。
 
-本轮编译后的两个 XCTest 套件共 607 项，600 项通过，7 项按配置跳过，0 项失败。跳过项涉及真实 CLI 更新、Codex 和 Claude 会话数据、用量日志、飞书与外部任务平台。主翻译表检查 2831 条，英德译文无缺失。另七种语言的独立词表仍有回退英文的条目。
+本轮完成 PR 自动修复（`GitHubRepairTests` 6/6）、L2 风险分级及 Position 事件唤醒（`PositionAutonomyTests` 5/5、`PositionsTests` 25/25）、常驻守护进程 `Position` 调度与全局自治总开关（`AutonomyControlTests` 4/4），并修复 `DaemonServer` 在显式端口下向 `requiredLocalEndpoint` 与 `NWListener(using:on:)` 重复传参导致的 `EINVAL`。完整两个 XCTest 套件共 **622** 项，**615** 项通过，**7** 项按配置跳过，**0** 项失败（其中 `ToolulaCoreTests` 401 项 / 7 跳过，`ToolulaAITests` 221 项），修复 `DaemonServer` 端口问题后已复跑 `DaemonServerTests|AutonomyControlTests`（12/12）及隔离目录 `toolula serve --port 49557` / `toolula autonomy` 端到端检查。主翻译表检查 **2883** 条，英德译文无缺失。另七种语言的独立词表仍有回退英文的条目。
 
 ## 分组统计
 
@@ -87,7 +87,7 @@
 | 已有 | 查看检查与失败步骤 | [Orkyn](../Sources/ToolulaCore/GitHubClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/github/client/check/get-pr-checks.ts) | 检查失败步骤可带入修复草稿。 |
 | 已有 | 通过检查后自动合并 | [Orkyn](../Sources/ToolulaCore/GitHubClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/github/client/merge/pr-auto-merge.ts) | 受仓库设置约束，复核目标、合并方式与取消。 |
 | 已有 | 隔离修复 | [Orkyn](../Sources/ToolulaAI/GitHubReader.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/shared/source-control/checks/pr-checks-fix-prompt.ts) | 版本吻合后可创建隔离任务，需批准。 |
-| 部分 | 按 PR 事件唤醒任务 | [Orkyn](../Sources/ToolulaAI/GitHubMonitor.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) | 本轮增加持久化只读提醒。未在退出应用后唤醒 Bot，不保证收到轮询间的每条事件。 |
+| 部分 | 按 PR 事件唤醒任务 | [Orkyn](../Sources/ToolulaCore/GitHubRepairs.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) | 跟踪游标和待审批修复任务已持久化到 SQLite（schema v32），支持 `toolula serve --execute-schedules` 轮询；开启自动修复后按 `(repo, PR, SHA)` 去重生成待处理卡片，批准后才创建隔离工作区，换提交/关闭/合并/撤回自动停止。真实 GitHub 写入与退出应用后实测仍待验收。 |
 | 部分 | GitHub Issue 正文编辑 | [Orkyn](../Sources/ToolulaCore/GitHubClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/github/issues/issue-update.ts) | 可评论，仍需正文局部更新、并发修改合并与冲突预览。 |
 | 部分 | Linear 读写 | [Orkyn](../Sources/ToolulaCore/LinearClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/runtime/integrations/linear/linear-save-update.ts) | 已有任务读取与评论触发，需补字段写回、权限错误和并发编辑。 |
 | 部分 | GitLab 任务 | [Orkyn](../Sources/ToolulaCore/TaskSources.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/gitlab/issues/issue-update.ts) | 已有读取与草稿，补写回、状态冲突与评论。 |

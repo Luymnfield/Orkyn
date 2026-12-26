@@ -15182,5 +15182,233 @@
  "审查当前改动，按严重程度列出可能的回归、文件位置和缺少的测试。先不要改文件。": [
   "Review these changes for regressions and missing tests. Report findings by severity with file locations. Leave files unchanged for now.",
   "Prüfe die Änderungen auf Regressionen und fehlende Tests. Nenne die Fundstellen nach Schweregrad. Lass die Dateien zunächst unverändert."
+ ],
+ "CI 失败时生成修复任务": [
+  "Create repair task on CI failure",
+  "Reparaturaufgabe bei CI-Fehler erstellen"
+ ],
+ "CI 未通过，已生成待审批修复任务（%@）": [
+  "CI failed; repair task awaiting approval (%@)",
+  "CI fehlgeschlagen; Reparaturaufgabe wartet auf Freigabe (%@)"
+ ],
+ "修复任务启动失败（%@）": [
+  "Repair task failed to start (%@)",
+  "Reparaturaufgabe konnte nicht gestartet werden (%@)"
+ ],
+ "修复任务已中断": [
+  "Repair task interrupted",
+  "Reparaturaufgabe unterbrochen"
+ ],
+ "修复任务已完成": [
+  "Repair task completed",
+  "Reparaturaufgabe abgeschlossen"
+ ],
+ "修复任务排队中": [
+  "Repair task queued",
+  "Reparaturaufgabe in Warteschlange"
+ ],
+ "修复任务未完成": [
+  "Repair task did not finish",
+  "Reparaturaufgabe nicht abgeschlossen"
+ ],
+ "修复任务等待余额恢复": [
+  "Repair task waiting for balance",
+  "Reparaturaufgabe wartet auf Guthaben"
+ ],
+ "修复任务等待工具审批": [
+  "Repair task awaiting tool approval",
+  "Reparaturaufgabe wartet auf Werkzeugfreigabe"
+ ],
+ "已启动隔离修复任务": [
+  "Isolated repair task started",
+  "Isolierte Reparaturaufgabe gestartet"
+ ],
+ "已在隔离工作区开始修复": [
+  "Started repair in an isolated workspace",
+  "Reparatur im isolierten Arbeitsbereich gestartet"
+ ],
+ "批准并隔离修复": [
+  "Approve & fix in isolation",
+  "Genehmigen & isoliert reparieren"
+ ],
+ "检查失败时只生成一条待审批任务；批准后再创建隔离工作区修复并复测。换提交、合并、关闭或关闭开关会自动停止。": [
+  "Creates one pending task per failing commit; approves before creating an isolated workspace to fix and retest. Stops on new commits, merge, close, or turning this off.",
+  "Erstellt pro fehlgeschlagenem Commit eine Aufgabe zur Freigabe; ein isolierter Arbeitsbereich für Korrektur und Nachtest entsteht erst nach Freigabe. Stoppt bei neuen Commits, Merge, Schließen oder Deaktivieren."
+ ],
+ "检查未通过，已生成待审批修复任务": [
+  "Checks failed; repair task queued for approval",
+  "Prüfungen fehlgeschlagen; Reparaturaufgabe wartet auf Freigabe"
+ ],
+ "检查未通过，批准后将拉取失败日志并在隔离工作区修复和复测。": [
+  "Checks failed. After approval, Orkyn fetches failure logs and fixes and retests in an isolated workspace.",
+  "Prüfungen fehlgeschlagen. Nach Freigabe lädt Orkyn die Fehlerprotokolle und behebt sowie testet in einem isolierten Arbeitsbereich."
+ ],
+ "正在停止修复任务": [
+  "Stopping repair task",
+  "Reparaturaufgabe wird gestoppt"
+ ],
+ "正在隔离工作区修复并复测": [
+  "Fixing and retesting in isolated workspace",
+  "Korrektur und Nachtest im isolierten Arbeitsbereich"
+ ],
+ "正在验证 PR 并创建隔离工作区（%@）": [
+  "Validating PR and creating isolated workspace (%@)",
+  "PR wird geprüft und isolierter Arbeitsbereich erstellt (%@)"
+ ],
+ "%@ 分钟": [
+  "%@ min",
+  "%@ Min."
+ ],
+ "%@ 次": [
+  "%@ times",
+  "%@ Mal"
+ ],
+ "CI 失败": [
+  "CI failure",
+  "CI-Fehler"
+ ],
+ "L1 · 先问我": [
+  "L1 · Ask first",
+  "L1 · Erst fragen"
+ ],
+ "L1 · 自动开 PR": [
+  "L1 · Open PR",
+  "L1 · PR öffnen"
+ ],
+ "L2 · 低风险自动合并": [
+  "L2 · Auto-merge low risk",
+  "L2 · Niedriges Risiko automatisch mergen"
+ ],
+ "L2 自动合并已开启：命中允许路径且测试与检查全绿会自动合并。": [
+  "L2 auto-merge enabled: low-risk PRs inside allowed paths merge automatically when tests and checks pass.",
+  "L2-Auto-Merge aktiv: risikoarme PRs in erlaubten Pfaden werden bei grünen Tests und Checks automatisch gemergt."
+ ],
+ "事件与自动合并": [
+  "Events & auto-merge",
+  "Ereignisse & Auto-Merge"
+ ],
+ "事件唤醒已开启：冷却 %@ 分钟，每天最多 %@ 次。": [
+  "Event wakeup enabled: %@ min cooldown, up to %@ shifts/day.",
+  "Ereignis-Weckruf aktiv: %@ Min. Abklingzeit, max. %@ Schichten/Tag."
+ ],
+ "事件唤醒（CI 失败、评审、orkyn Issue）": [
+  "Event wakeup (CI failure, reviews, orkyn issues)",
+  "Ereignis-Weckruf (CI-Fehler, Reviews, orkyn-Issues)"
+ ],
+ "代码权限": [
+  "Code autonomy",
+  "Code-Autonomie"
+ ],
+ "低风险改动在测试与检查全绿后会自动合并。": [
+  "Low-risk changes auto-merge once tests and checks pass.",
+  "Risikoarme Änderungen werden nach bestandenen Tests und Checks automatisch gemergt."
+ ],
+ "修问题、加测试，支持分级自治": [
+  "Fix issues and add tests with tiered autonomy",
+  "Probleme beheben und Tests mit abgestufter Autonomie ergänzen"
+ ],
+ "允许自动合并的路径前缀（逗号分隔）": [
+  "Allowed path prefixes for auto-merge (comma-separated)",
+  "Erlaubte Pfadpräfixe für Auto-Merge (kommagetrennt)"
+ ],
+ "允许的路径": [
+  "Allowed paths",
+  "Erlaubte Pfade"
+ ],
+ "冷却时间": [
+  "Cooldown",
+  "Abklingzeit"
+ ],
+ "同一事件只唤醒一次，并受冷却时间、每日上限与月预算约束。": [
+  "Each event wakes once, bounded by cooldown, daily cap, and monthly budget.",
+  "Jedes Ereignis weckt einmal, begrenzt durch Abklingzeit, Tageslimit und Monatsbudget."
+ ],
+ "团队评审": [
+  "Team reviews",
+  "Team-Reviews"
+ ],
+ "已唤醒": [
+  "Woken",
+  "Geweckt"
+ ],
+ "已开启自动合并": [
+  "Auto-merge enabled",
+  "Auto-Merge aktiviert"
+ ],
+ "已拦截": [
+  "Blocked",
+  "Blockiert"
+ ],
+ "已自动合并": [
+  "Auto-merged",
+  "Automatisch gemergt"
+ ],
+ "待唤醒": [
+  "Queued",
+  "Wartend"
+ ],
+ "最多 %@ 文件": [
+  "Max %@ files",
+  "Max. %@ Dateien"
+ ],
+ "最多 %@ 行": [
+  "Max %@ lines",
+  "Max. %@ Zeilen"
+ ],
+ "每天 %@ 次": [
+  "%@ / day",
+  "%@ / Tag"
+ ],
+ "每天最多唤醒": [
+  "Max wakes per day",
+  "Max. Weckrufe pro Tag"
+ ],
+ "测试通过后会先问你，再开 PR。": [
+  "Asks before opening a PR after tests pass.",
+  "Fragt nach bestandenen Tests vor dem Öffnen eines PR."
+ ],
+ "测试通过才会提交和开 PR；启用 L2 后还需命中允许路径且 GitHub 检查全绿才会自动合并。测试在隔离环境里运行，读不到你的个人文件。": [
+  "Commits and opens PRs only after tests pass; L2 auto-merge also requires allowed paths and green GitHub checks. Tests run in a sandbox without access to personal files.",
+  "Committet und öffnet PRs erst nach bestandenen Tests; L2-Auto-Merge erfordert zudem erlaubte Pfade und grüne GitHub-Checks. Tests laufen isoliert ohne Zugriff auf persönliche Dateien."
+ ],
+ "路径留空时不会自动合并任何 PR。凡涉及 workflow、依赖/构建/签名脚本、密钥、删除测试、超过 48 KB、无通过检查或本地测试未通过都会自动拦截。": [
+  "An empty path list never auto-merges any PR. Changes touching workflows, dependency/build/signing scripts, secrets, deleted tests, diffs over 48 KB, missing/failing checks, or unverified local tests are always blocked.",
+  "Bei leerer Pfadliste wird kein PR automatisch gemergt. Änderungen an Workflows, Abhängigkeits-/Build-/Signierungsskripten, Geheimnissen, gelöschten Tests, Diffs über 48 KB, fehlenden/fehlgeschlagenen Checks oder ungeprüften lokalen Tests werden immer blockiert."
+ ],
+ "遇到 CI 失败、评审意见或 orkyn Issue 会自动唤醒。": [
+  "Wakes automatically on CI failures, team reviews, or orkyn issues.",
+  "Wacht bei CI-Fehlern, Team-Reviews oder orkyn-Issues automatisch auf."
+ ],
+ "全局自治已暂停：定时 Bot、岗位排班、事件唤醒、PR 修复建卡和 L2 自动合并都已停止。": [
+  "Global autonomy is paused: scheduled Bots, Position shifts, event wakes, PR repair proposals, and L2 auto-merges are stopped.",
+  "Globale Autonomie ist pausiert: geplante Bots, Stellenschichten, Ereignis-Weckrufe, PR-Reparaturvorschläge und L2-Auto-Merges sind gestoppt."
+ ],
+ "前往岗位页恢复自治": [
+  "Open Positions to resume autonomy",
+  "Stellen öffnen, um Autonomie fortzusetzen"
+ ],
+ "已恢复自治调度": [
+  "Autonomy scheduling resumed",
+  "Autonomie-Planung fortgesetzt"
+ ],
+ "已暂停全部自治调度": [
+  "All autonomy scheduling paused",
+  "Gesamte Autonomie-Planung pausiert"
+ ],
+ "恢复自治": [
+  "Resume autonomy",
+  "Autonomie fortsetzen"
+ ],
+ "暂停自治": [
+  "Pause autonomy",
+  "Autonomie pausieren"
+ ],
+ "正在合并": [
+  "Merging",
+  "Wird gemergt"
+ ],
+ "自治已暂停": [
+  "Autonomy paused",
+  "Autonomie pausiert"
  ]
 }
