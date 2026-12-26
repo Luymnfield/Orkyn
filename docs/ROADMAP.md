@@ -25,10 +25,11 @@
 | 阶段 | 进度与验收 |
 | --- | --- |
 | 7.1 主管规划 | 已接入 Orkyn 本地和云端对话模型。输入目标后生成 1 至 6 项分工，支持编辑角色、任务、验收标准和前置任务。检查重复、缺失和循环依赖。草稿按工作区保存，确认前不创建分支。 |
-| 7.2 隔离执行 | 已接入 Phase 6 后台队列。用户选定一个 CLI 并确认后，按就绪任务创建独立 Git 工作区与原生会话。每次最多并行执行两项。支持取消、查看 Diff 和手动合并。 |
+| 7.2 隔离执行 | 已接入 Phase 6 后台队列。用户选定一个 CLI 并确认后，按就绪任务创建独立 Git 工作区与原生会话。与其他原生会话共享并发上限，默认 6 项，可设为 1 至 12 项。支持取消、查看 Diff 和手动合并。 |
 | 7.3 任务依赖与通信 | 前置任务经用户采纳后可自动推进，分支缺少已采纳提交时暂停。按任务编号投递消息，后续任务接收合并提交和结果摘要。支持关闭自动推进、派发失败后显式重试。旧计划默认手动。 |
 | 7.4 测试与整合 | 已接入 Git 合并预演、临时目录集成测试、独立审查与验收报告。测试、模型审查和每项最多一次的修复均需在派发前开启。自动测试在后台执行，模型审查需要 Orkyn 运行，合并由用户确认。 |
 | 7.5 预算 | 已支持主管建议、可选 Token 和美元上限、按 Agent 统计、超限暂停、调整后恢复与验收报告。主管建议须手动采纳。 |
+| 7.6 任务交接 | [交接记录](../Sources/ToolulaCore/FleetHandoff.swift) 按任务保留已完成项、验证、阻塞和下一步。分配台显示最新记录，验收报告保留历史。用 `fleet context --json` 读当前任务、前置链和定向消息，用 `fleet checkpoint` 按版本更新。手动更换助手在首次发送时切换负责人，沿用工作区、预算与验收标准。自报进度不会触发合并。 |
 
 本地验收用 [联调脚本](../scripts/check_fleet_plan.py) 模拟主管模型的流式响应和 Codex 执行。实际使用 Git、SQLite、应用和后台执行器。规划时只向模型发送目标和规划提示。独立审查开启后，审查请求还包括差异和测试日志。真实模型的规划质量与账号策略需单独验证。
 
@@ -188,7 +189,7 @@ Orkyn Remote Server 只监听回环地址，手机通过 SSH 隧道或 Tailscale
 - **Claude 中途耗尽**：保留已完成的步骤，用下一个 API Key 续接同一会话；全部耗尽时排队等待并自动续接。[测试](../Tests/ToolulaCoreTests/ClaudeAccountsTests.swift)
 - **Codex 自动换号**：两轮之间按各身份自己的用量选号；中途收到 `usage_limit_exceeded` 时，用写时复制把线程放到下一个身份并续接。上下文超过 50K 改用本地交接说明。[测试](../Tests/ToolulaCoreTests/CodexSwitchingTests.swift) · [真实 CLI 联调](../scripts/check_codex_switching.py)
 - **导入本机 Claude Code 会话**：编程会话历史列出在当前工作区目录启动的会话，导入后用 `claude --resume` 继续，不修改原文件。[测试](../Tests/ToolulaCoreTests/ClaudeSessionImportTests.swift)
-- **交接给其他助手**：本地生成不超过 12,000 字的交接说明，放进新会话的输入框，发送前可修改。
+- **交接给其他助手**：本地生成不超过 12,000 字的交接说明，放进新会话的输入框，发送前可修改。连续交接保留原始目标、最近指示与精简的历次进度，工具失败和中断会提示接手者先核实现场。[接力测试](../Tests/ToolulaCoreTests/AgentHandoffTests.swift) · [任务归属与并发测试](../Tests/ToolulaCoreTests/FleetPlanTests.swift)
 - **跨助手自动接力**（默认关闭）：一个助手的所有账号都没额度时，按设定顺序交给下一个已安装的助手，原会话留下链接。[测试](../Tests/ToolulaCoreTests/AgentRelayTests.swift)
 - **每个会话选模型**：省钱档与强力档，或任意模型名，从下一轮起在同一会话中生效。Codex 通过协议传递模型，已用真实 CLI 验证。
 - **导入 Codex 会话**：扫描系统登录和每个 Codex 身份的线程，导入后在原身份下继续。[测试](../Tests/ToolulaCoreTests/CodexSessionImportTests.swift)

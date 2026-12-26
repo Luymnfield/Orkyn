@@ -144,6 +144,7 @@ extension ToolulaDatabase {
             let worker = workers.first { $0.id == plan.workerId(task.id) }
             let receipt = try receipt(for: plan.workerId(task.id))
             return .init(task: task, worker: worker, mergedCommit: receipt?.head, summary: receipt?.summary,
+                         checkpoints: try fleetCheckpoints(workerId: plan.workerId(task.id)),
                          checks: try checkHistory(workerId: plan.workerId(task.id)))
         }
         return FleetReport(plan: plan, tasks: tasks, meter: try fleetMeter(plan), completed: tasks.allSatisfy { $0.worker?.status == .merged })
@@ -156,6 +157,7 @@ public struct FleetReport: Codable, Sendable {
         public let worker: FleetWorkerRecord?
         public let mergedCommit: String?
         public let summary: String?
+        public let checkpoints: [FleetCheckpoint]
         public let checks: [FleetCheck]
     }
     public let plan: FleetPlan

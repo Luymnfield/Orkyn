@@ -40,7 +40,7 @@ final class AutonomyControlTests: XCTestCase {
         try store.setKeepsAwake(false)
         try store.db.setUserVersion(33)
         let upgraded = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try upgraded.db.userVersion, 34)
+        XCTAssertEqual(try upgraded.db.userVersion, 35)
         XCTAssertFalse(try upgraded.autonomyPaused())
         try upgraded.setAutonomyPaused(true)
         XCTAssertTrue(try upgraded.autonomyPaused())

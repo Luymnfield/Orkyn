@@ -250,6 +250,11 @@ struct ActiveFleetPlan: View {
                 Text("主管计划 · 已合并 \(String(done))/\(String(total))").font(.callout.weight(.medium))
             }
             ProgressView(value: Double(done), total: Double(total)).tint(PelorusTheme.accent)
+            ForEach(workers) { worker in
+                if worker.status != .merged, worker.status != .discarded, let checkpoint = fleet.checkpoints[worker.id] {
+                    FleetCheckpointRow(entry: checkpoint, role: worker.role)
+                }
+            }
             let meter = fleet.meters[plan.id] ?? FleetMeter(plan: plan)
             FleetBudgetView(plan: plan, meter: meter) { fleet.setBudget($0, for: plan) }
             if workers.count < total {

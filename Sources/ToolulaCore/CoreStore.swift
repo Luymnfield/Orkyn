@@ -708,6 +708,19 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(34)
             }
         }
+        if version < 35 {
+            try db.transaction {
+                try db.exec("""
+                CREATE TABLE IF NOT EXISTS fleet_checkpoints (
+                    worker_id TEXT NOT NULL REFERENCES fleet_workers(id) ON DELETE CASCADE,
+                    revision INTEGER NOT NULL,
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY(worker_id, revision)
+                );
+                """)
+                try db.setUserVersion(35)
+            }
+        }
     }
 
     // MARK: - Projects

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -141,20 +142,26 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert len((folder / "launches").read_text().splitlines()) == 2
     print("PASS  serialized checkout, queued cancellation, running cancellation")
 
-    # Hold the first two turns open so the third checkout has to wait for capacity.
-    checkouts = [home / f"Checkout{i}" for i in range(3)]
+    # Saturate the actual scheduler in this disposable home before submitting one more turn.
+    database, = home.glob("*/Data/toolula-core.sqlite")
+    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        capacity, = db.execute("SELECT capacity FROM agent_limits WHERE id=1").fetchone()
+    db.close()
+    assert 2 <= capacity <= 12, capacity
+    checkouts = [home / f"Checkout{i}" for i in range(capacity + 1)]
     sessions = []
     for path in checkouts:
         path.mkdir()
         call("project", "add", "--path", str(path), "--kind", "folder")
         sessions.append(submit(path))
-        if len(sessions) <= 2:
+        if len(sessions) <= capacity:
             until(lambda: (path / "launches").exists())
-    assert [job["state"] for job in call("runtime", "agent-status")] == ["running", "running", "queued"]
-    assert not (checkouts[2] / "launches").exists()
+    states = {job["id"]: job["state"] for job in call("runtime", "agent-status")}
+    assert [states[key] for key in sessions] == ["running"] * capacity + ["queued"], states
+    assert not (checkouts[-1] / "launches").exists()
     (checkouts[0] / "advance").touch()
     (checkouts[0] / "finish").touch()
-    until(lambda: (checkouts[2] / "launches").exists())
+    until(lambda: (checkouts[-1] / "launches").exists())
     for path in checkouts[1:]:
         (path / "advance").touch()
         (path / "finish").touch()
@@ -162,7 +169,7 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     for path, key in zip(checkouts, sessions):
         assert (path / "launches").read_text().splitlines() == ["started"]
         assert call("runtime", "agent-status", "--session", key)["entries"][-1]["kind"] == "assistant"
-    print("PASS  two worktrees in parallel, automatic pickup of the third")
+    print(f"PASS  {capacity} worktrees in parallel, automatic pickup of the waiting turn")
     # Verify both directions with the GUI and scheduling daemon absent.
     call("bots", "create", "--name", "Reviewer", "--runner", "codex", "--project", "RuntimeDemo",
          "--workspace-mode", "main", "--prompt", "test")
@@ -193,7 +200,7 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     # request remains pending and holds no checkout or worker slot.
     (folder / "end-bot").unlink()
     call("bots", "create", "--name", "Scheduled", "--runner", "codex", "--project", "RuntimeDemo",
-         "--workspace-mode", "main", "--prompt", "test", "--schedule", "cron", "--cron", "* * * * *")
+         "--workspace-mode", "main", "--prompt", "test", "--schedule", "cron", "--cron", "* * * * *", "--auto-approve")
     sid = call("runtime", "agent-submit", "--provider", "codex", "--worktree", "path:" + str(folder),
                "--require-approval", prompt="wait for approval")["sessionId"]
     watcher = subprocess.Popen([cli, "runtime", "watch"], env=env, stdin=subprocess.DEVNULL)
@@ -212,4 +219,4 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
 
 
 with tempfile.TemporaryDirectory(prefix="pelorus-runtime-") as tmp:
-    run(Path(tmp))
+    run(Path(tmp).resolve())

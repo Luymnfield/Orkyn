@@ -1696,5 +1696,11 @@
  "操作「%@」": "Contrôler « %@ »",
  "查看屏幕": "Voir l’écran",
  "注意：这个程序能执行任意命令。": "Attention : cette app peut exécuter n’importe quelle commande.",
- "让对话里的 Agent 使用 Orkyn 工具": "Autoriser les agents à utiliser les outils d’Orkyn"
+ "让对话里的 Agent 使用 Orkyn 工具": "Autoriser les agents à utiliser les outils d’Orkyn",
+ "交接记录 #%@": "Relais nº %@",
+ "下一步": "Prochaine étape",
+ "阻塞原因": "Blocage",
+ "验证记录": "Vérifications",
+ "交接说明": "Note de passation",
+ "发送后，此助手将接手原 Fleet 任务，沿用工作区、预算与验收标准。": "À l’envoi, le nouvel agent reprend cette tâche Fleet avec le même espace de travail, le même budget et les mêmes critères d’acceptation."
 }

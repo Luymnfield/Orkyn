@@ -134,10 +134,13 @@ public struct AgentRuntime: Sendable {
 
     /// Publishing the user entry and scheduling it are atomic. A failed launch leaves the draft intact.
     public func submit(_ session: AgentSession, prompt: String, requireApproval: Bool? = nil,
-                       launch: (() throws -> Void)? = nil) throws -> AgentSession {
+                       takingOver transfer: FleetTransfer? = nil, launch: (() throws -> Void)? = nil) throws -> AgentSession {
         let next = try sql.transaction {
-            try enqueue(session, prompt: prompt, requireApproval: requireApproval, launch: launch)
+            var approval = requireApproval
+            if let transfer, try store.transferFleetWorker(transfer, to: session) { approval = true }
+            return try enqueue(session, prompt: prompt, requireApproval: approval, launch: launch)
         }
+        if let transfer { AgentSignal.post(transfer.source) }
         AgentSignal.post(next.id)
         return next
     }
@@ -478,7 +481,15 @@ public struct AgentRuntime: Sendable {
                 let keep = standby != nil && account == nil
                 do {
                     if try cancelled(job.key) { throw CancellationError() }
-                    let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: prompt,
+                    // Retries and repairs can start with an old or compacted thread. Refresh at
+                    // launch without writing generated context back as another user message.
+                    var input = prompt
+                    if job.worker != nil, session.entries.count > 1 || prompt != job.prompt || AgentHandoff.originalGoal(prompt) != nil {
+                        let manager = WorkspaceManager(store: store, layout: store.layout)
+                        let context = try manager.taskContext(cwd: job.directory)
+                        input += "\n\n" + (try context.instructions())
+                    }
+                    let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: input,
                                                  database: sql, turn: job.key, claudeEnvironment: environment, codexHome: codexHome,
                                                  geminiHome: geminiHome, keep: keep,
                                                  message: index == 0 && !job.retrying && prompt == job.prompt ? UUID(uuidString: job.key) : nil)
