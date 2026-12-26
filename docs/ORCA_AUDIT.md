@@ -9,7 +9,7 @@
 ## 先做什么
 
 1. **验证真实 GitHub 与后台常驻的 PR 自动修复**。PR 跟踪游标、去重待审批修复卡片、批准后隔离修复以及换提交/关闭/合并/撤回停止的逻辑已接入 SQLite（schema v32）、应用和 `toolula serve --execute-schedules`，并通过替身测试。仍需用真实仓库、真实 CI 失败及退出应用后的后台进程实测。 Orca 的 [watch-pr](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) 负责等事件，修复行为仍取决于任务和授权。
-2. **打通远端工作区**。用一台 SSH Linux 主机验证文件树、保存、Git、终端和助手都指向同一远端目录。中途断网再连接，草稿不丢、命令不重复、本机仓库保持原状。
+2. **用真实远程 Linux 主机实测远端工作区**。已补齐 `SSHRemoteClient`（远端探测、文件树、SHA-256 防冲突原子保存、Git 状态/差异/暂存/提交、多端口回环转发、断线保留草稿重连）与 `RemoteWorkspaceView`，并通过 `fake-ssh` 和本机 `asyncssh` OpenSSH 回环校验。仍需在真实 SSH Linux 主机上验证长连接断线重连与远端 Agent 进程托管。
 3. **让手机完成代码验收**。先做只读差异与测试结果，再做按文件授权的编辑、提交和推送。用两台手机验证过期页面、撤销设备和弱网重试。
 4. **把并行任务变得可追踪**。给 Claude 子调用关联父任务、用量和日志，让多个工作区运行同一组测试。选择结果前展示差异，取消后检查资源回收。
 5. **补平台与生态**。Android 和 iOS 分别跑启动、操作、截图、安装和异常恢复。插件目录需校验版本、权限变化和回滚。Windows 与 Linux 应先建立独立构建和测试通道。
@@ -27,7 +27,7 @@
 - [工作台体验](../Tests/ToolulaAITests/WorkbenchParityTests.swift)与[编辑器](../Tests/ToolulaAITests/CodeEditorTests.swift)。验证对话历史、Bot 顺序、WebKit 页面隔离、建议条件和行注释。对话恢复限当前进程，浏览器按对话分开页面，登录资料仍共享。
 - [手机网页](../Tests/ToolulaAITests/RemotePageTests.swift)、[远程权限](../Tests/ToolulaCoreTests/RemoteWorkspaceTests.swift)和[模拟器](../Tests/ToolulaAITests/SimulatorTests.swift)。手机使用 WebKit 视口和本地 HTTP 测试，SSH 新增项测试参数，Android 测试坐标映射和替身命令。真实网络、设备、延迟和耗电待测。
 
-本轮完成 PR 自动修复（`GitHubRepairTests` 6/6）、L2 风险分级及 Position 事件唤醒（`PositionAutonomyTests` 5/5、`PositionsTests` 25/25）、常驻守护进程 `Position` 调度与全局自治总开关（`AutonomyControlTests` 4/4），并修复 `DaemonServer` 在显式端口下向 `requiredLocalEndpoint` 与 `NWListener(using:on:)` 重复传参导致的 `EINVAL`。完整两个 XCTest 套件共 **622** 项，**615** 项通过，**7** 项按配置跳过，**0** 项失败（其中 `ToolulaCoreTests` 401 项 / 7 跳过，`ToolulaAITests` 221 项），修复 `DaemonServer` 端口问题后已复跑 `DaemonServerTests|AutonomyControlTests`（12/12）及隔离目录 `toolula serve --port 49557` / `toolula autonomy` 端到端检查。主翻译表检查 **2883** 条，英德译文无缺失。另七种语言的独立词表仍有回退英文的条目。
+本轮完成合并后健康检查与自动开 Revert PR（`PositionRevertTests` 7/7，覆盖回滚冲突清理、4 父提交 octopus 拒绝、非 `main` 分支与复用已有回滚 PR），并实现 SSH 远端工作区第一阶段（`SSHRemoteClientTests` 4/4、真实 `asyncssh` OpenSSH ED25519 回环检验）。完整两个 XCTest 套件共 **633** 项，**626** 项通过，**7** 项按配置跳过，**0** 项失败（`ToolulaCoreTests` 412 项 / 7 跳过，`ToolulaAITests` 221 项）。已重打 `Orkyn.app --selftest`（`Scripts/check_github.py` 4/4 截图通过并已目检）及 `Orkyn Beta.app`（本地签名校验通过）。主翻译表检查 **2902** 条，英德译文无缺失。另七种语言的独立词表仍有回退英文的条目。
 
 ## 分组统计
 
@@ -131,8 +131,8 @@
 
 | 状态 | 工作流 | 源码对照 | 当前边界和验收重点 |
 | --- | --- | --- | --- |
-| 部分 | SSH 端口转发 | [Orkyn](../Sources/ToolulaAI/RemoteView.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ssh/port-forwarding/ssh-port-forward.ts) | 本轮增加单个 IPv4 回环端口映射，仍需多端口、健康状态和断线重连。 |
-| 缺口 | 远端工作区服务 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspace.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/managed-server/lifecycle/orcad-managed-start-listener.ts) | 目前 SSH 打开远端终端，文件、Git 和助手仍在本地。需远程运行时统一目录与权限。 |
+| 部分 | SSH 端口转发 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ssh/port-forwarding/ssh-port-forward.ts) | 已支持逗号分隔的多端口 IPv4 回环映射与重复/越界校验，仍需端口健康状态与自动重连。 |
+| 部分 | 远端工作区服务 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/managed-server/lifecycle/orcad-managed-start-listener.ts) | 已打通基于系统 SSH 的远端文件树、UTF-8 读写（SHA-256 防冲突原子保存、符号链接越界拦截）、Git 状态/差异/暂存/提交和终端入口，断线保留草稿。远端常驻 Agent 服务与真实 Linux 实测仍待完成。 |
 | 缺口 | 临时虚拟机 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspace.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ipc/ephemeral-vm/ephemeral-vm.ts) | 需提供商凭证授权、预算、过期回收和残留资源检查。 |
 | 部分 | 手机审批与继续任务 | [Orkyn](../Sources/ToolulaCore/RemotePage.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/bots/items/MobileBotWorkerApprovalAnswers.tsx) | 本轮支持共享对话排队和停止指定轮次，多 Bot 审批和完整结构化回答仍有差距。 |
 | 已有 | 手机终端输入 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspace.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/terminal/input-delivery/mobile-terminal-input-owner.ts) | 限定共享终端，可写授权与重试去重，仍需真机弱网测试。 |

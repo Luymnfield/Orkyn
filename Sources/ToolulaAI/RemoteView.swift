@@ -38,7 +38,7 @@ struct RemoteView: View {
     }
 }
 
-/// A terminal on another computer, through the SSH that macOS brings along.
+/// Unified remote server workspace: SSH terminal, multi-port loopback forwards, remote file editor, and remote Git.
 private struct ServerPage: FormPage {
     @ObservedObject var workbench: WorkbenchState
     @EnvironmentObject var app: AppState
@@ -46,40 +46,45 @@ private struct ServerPage: FormPage {
     @State private var port = ""
     @State private var path = ""
     @State private var forwarding = false
-    @State private var localPort = "3000"
-    @State private var remotePort = "3000"
+    @State private var forwardsSpec = "3000:3000"
     @State private var known: [String] = []
+    @State private var connectedProfile: SSHWorkspace?
     @State private var error: String?
 
     var body: some View {
         ScrollView {
-            SettingsPanel {
-                title("在服务器上工作", "server.rack")
-                field("服务器") {
-                    HStack(spacing: 8) {
-                        TextField("服务器", text: $host, prompt: Text(verbatim: "user@example.com")).studioField().onSubmit(open)
-                        if !known.isEmpty {
-                            Menu("已保存的") { ForEach(known, id: \.self) { name in Button { host = name; port = "" } label: { Text(verbatim: name) } } }.fixedSize()
+            VStack(alignment: .leading, spacing: 12) {
+                SettingsPanel {
+                    title("在服务器上工作", "server.rack")
+                    field("服务器") {
+                        HStack(spacing: 8) {
+                            TextField("服务器", text: $host, prompt: Text(verbatim: "user@example.com")).studioField().onSubmit(open)
+                            if !known.isEmpty {
+                                Menu("已保存的") { ForEach(known, id: \.self) { name in Button { host = name; port = "" } label: { Text(verbatim: name) } } }.fixedSize()
+                            }
                         }
                     }
-                }
-                HStack(spacing: 14) {
-                    field("打开哪个文件夹（可以不填）") { TextField("打开哪个文件夹（可以不填）", text: $path, prompt: Text(verbatim: "/home/me/project")).studioField().onSubmit(open) }
-                    field("端口") { TextField("端口", text: $port, prompt: Text(verbatim: "22")).studioField().onSubmit(open) }.frame(width: 90)
-                }
-                Toggle("转发远端端口到本机", isOn: $forwarding).toggleStyle(.switch).controlSize(.small)
-                if forwarding {
-                    HStack {
-                        field("本机端口") { TextField("本机端口", text: $localPort).studioField() }
-                        field("远端端口") { TextField("远端端口", text: $remotePort).studioField() }
+                    HStack(spacing: 14) {
+                        field("打开哪个文件夹（可以不填）") { TextField("打开哪个文件夹（可以不填）", text: $path, prompt: Text(verbatim: "/home/me/project")).studioField().onSubmit(open) }
+                        field("端口") { TextField("端口", text: $port, prompt: Text(verbatim: "22")).studioField().onSubmit(open) }.frame(width: 90)
                     }
-                    hint("连接后在本机访问 127.0.0.1 和本机端口。关闭 SSH 会话后停止转发。")
+                    Toggle("转发远端端口到本机", isOn: $forwarding).toggleStyle(.switch).controlSize(.small)
+                    if forwarding {
+                        field("端口映射（本机:远端，逗号分隔）") {
+                            TextField("端口映射", text: $forwardsSpec, prompt: Text(verbatim: "3000:3000, 5173:5173")).studioField()
+                        }
+                        hint("连接后在本机访问 127.0.0.1 对应端口；支持多端口，关闭 SSH 会话后停止转发。")
+                    }
+                    if let error { Text(verbatim: error).foregroundStyle(PelorusTheme.danger) }
+                    HStack(alignment: .bottom) {
+                        hint("登录由系统自带的 SSH 处理，密码和密钥不经过 Orkyn。填入远端绝对路径后可直接管理远端文件与 Git。")
+                        Spacer(minLength: 16)
+                        Button("连接文件与 Git") { connectWorkspace() }.buttonStyle(.studioSoft).disabled(host.isEmpty || path.isEmpty)
+                        Button("打开终端", action: open).buttonStyle(.pelorusPrimary).disabled(host.isEmpty || workbench.selectedWorktree == nil)
+                    }
                 }
-                if let error { Text(verbatim: error).foregroundStyle(PelorusTheme.danger) }
-                HStack(alignment: .bottom) {
-                    hint("登录由系统自带的 SSH 处理，密码和密钥不经过 Orkyn。文件列表和 Git 仍然显示这台电脑上的内容。")
-                    Spacer(minLength: 16)
-                    Button("打开终端", action: open).buttonStyle(.pelorusPrimary).disabled(host.isEmpty || workbench.selectedWorktree == nil)
+                if let connectedProfile {
+                    RemoteWorkspaceView(workspace: connectedProfile, onOpenTerminal: open)
                 }
             }.padding(.bottom, 20)
         }
@@ -91,27 +96,36 @@ private struct ServerPage: FormPage {
             port = saved?.port.map(String.init) ?? ""
             path = saved?.directory ?? ""
             forwarding = false
+            connectedProfile = nil
             error = nil
         }
     }
 
-    private func open() {
-        guard !host.isEmpty, workbench.selectedWorktree != nil else { return }
+    private func validatedProfile() -> SSHWorkspace? {
         guard let profile = try? SSHWorkspace(destination: host.trimmingCharacters(in: .whitespaces), port: port.isEmpty ? nil : (Int(port) ?? 0), directory: path) else {
             error = String(localized: "请检查服务器、端口和文件夹。文件夹要以 / 开头。")
+            return nil
+        }
+        return profile
+    }
+
+    private func connectWorkspace() {
+        guard let profile = validatedProfile(), !profile.directory.isEmpty else {
+            error = String(localized: "请先填写以 / 开头的远端文件夹。")
             return
         }
+        error = nil
+        connectedProfile = profile
+        if let id = workbench.selectedWorktreeId, let encoded = try? JSONEncoder().encode(profile) {
+            UserDefaults.standard.set(encoded, forKey: "sshWorkspace." + id)
+        }
+    }
+
+    private func open() {
+        guard !host.isEmpty, workbench.selectedWorktree != nil, let profile = validatedProfile() else { return }
         do {
-            var tunnel: SSHWorkspace.Forward?
-            if forwarding {
-                guard let local = Int(localPort), let remote = Int(remotePort),
-                      let valid = try? SSHWorkspace.Forward(local: local, remote: remote) else {
-                    error = String(localized: "本机端口应为 1024–65535，远端端口应为 1–65535。")
-                    return
-                }
-                tunnel = valid
-            }
-            try workbench.openSSH(profile, forward: tunnel)
+            let tunnels = forwarding ? try SSHWorkspace.parseForwards(forwardsSpec) : []
+            try workbench.openSSH(profile, forwards: tunnels)
             if let id = workbench.selectedWorktreeId {
                 UserDefaults.standard.set(try JSONEncoder().encode(profile), forKey: "sshWorkspace." + id)
             }

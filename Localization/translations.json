@@ -15410,5 +15410,97 @@
  "自治已暂停": [
   "Autonomy paused",
   "Autonomie pausiert"
+ ],
+ "合并后 CI 失败时自动开 Revert PR": [
+  "Open a revert PR if post-merge CI fails",
+  "Revert-PR öffnen, wenn CI nach dem Merge fehlschlägt"
+ ],
+ "合并后 CI 失败，已自动开 Revert PR": [
+  "Post-merge CI failed; revert PR opened",
+  "CI nach dem Merge fehlgeschlagen; Revert-PR geöffnet"
+ ],
+ "合并后通过": [
+  "Healthy after merge",
+  "Nach Merge bestanden"
+ ],
+ "已开回滚 PR": [
+  "Revert PR opened",
+  "Revert-PR geöffnet"
+ ],
+ "已保存到远端（SHA-256 校验通过）": [
+  "Saved to remote host (SHA-256 verified)",
+  "Auf Remote-Host gespeichert (SHA-256 geprüft)"
+ ],
+ "已在远端提交（%@）": [
+  "Committed on remote (%@)",
+  "Auf Remote committed (%@)"
+ ],
+ "提交": [
+  "Commit",
+  "Commit"
+ ],
+ "此远端目录不是 Git 仓库。": [
+  "This remote directory is not a Git repository.",
+  "Dieses Remote-Verzeichnis ist kein Git-Repository."
+ ],
+ "登录由系统自带的 SSH 处理，密码和密钥不经过 Orkyn。填入远端绝对路径后可直接管理远端文件与 Git。": [
+  "Authentication is handled by system SSH; passwords and keys never pass through Orkyn. Enter an absolute remote path to browse and edit remote files and Git.",
+  "Die Anmeldung erfolgt über das System-SSH; Passwörter und Schlüssel laufen nicht über Orkyn. Gib einen absoluten Remote-Pfad an, um Dateien und Git direkt zu verwalten."
+ ],
+ "端口映射": [
+  "Port mappings",
+  "Portweiterleitungen"
+ ],
+ "端口映射（本机:远端，逗号分隔）": [
+  "Port mappings (local:remote, comma-separated)",
+  "Portweiterleitungen (lokal:remote, kommagetrennt)"
+ ],
+ "筛选远端文件": [
+  "Filter remote files",
+  "Remote-Dateien filtern"
+ ],
+ "请先保存或重载当前远端文件的修改。": [
+  "Save or reload changes in the current remote file first.",
+  "Speichere oder lade zuerst die Änderungen in der aktuellen Remote-Datei neu."
+ ],
+ "请先填写以 / 开头的远端文件夹。": [
+  "Enter a remote directory starting with / first.",
+  "Gib zuerst ein Remote-Verzeichnis ein, das mit / beginnt."
+ ],
+ "远端 Git": [
+  "Remote Git",
+  "Remote-Git"
+ ],
+ "远端工作区干净。": [
+  "Remote working tree is clean.",
+  "Remote-Arbeitsverzeichnis ist sauber."
+ ],
+ "远端提交说明": [
+  "Remote commit message",
+  "Remote-Commit-Nachricht"
+ ],
+ "远端文件": [
+  "Remote files",
+  "Remote-Dateien"
+ ],
+ "远端视图": [
+  "Remote view",
+  "Remote-Ansicht"
+ ],
+ "连接后在本机访问 127.0.0.1 对应端口；支持多端口，关闭 SSH 会话后停止转发。": [
+  "Access forwarded ports on 127.0.0.1 after connecting. Supports multiple ports; stops when the SSH session closes.",
+  "Nach der Verbindung sind die weitergeleiteten Ports unter 127.0.0.1 erreichbar. Mehrere Ports werden unterstützt; endet beim Schließen der SSH-Sitzung."
+ ],
+ "连接文件与 Git": [
+  "Connect files & Git",
+  "Dateien & Git verbinden"
+ ],
+ "选择左侧文件开始查看或编辑。保存前会校验远端 SHA-256，防止覆盖外部修改。": [
+  "Select a file on the left to view or edit. Orkyn checks the remote SHA-256 before saving to prevent overwriting external edits.",
+  "Wähle links eine Datei zum Anzeigen oder Bearbeiten. Vor dem Speichern prüft Orkyn die Remote-SHA-256, um externe Änderungen nicht zu überschreiben."
+ ],
+ "重载": [
+  "Reload",
+  "Neu laden"
  ]
 }

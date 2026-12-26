@@ -239,6 +239,10 @@ struct PositionEditor: FormPage {
                                 set: { v in var p = position.riskPolicy; p.maxAutoMergesPerDay = v; position.riskPolicy = p }
                             ), in: 1...10).fixedSize()
                         }.font(.caption)
+                        Toggle("合并后 CI 失败时自动开 Revert PR", isOn: Binding(
+                            get: { position.riskPolicy.autoRevertOnPostMergeFailure },
+                            set: { on in var p = position.riskPolicy; p.autoRevertOnPostMergeFailure = on; position.riskPolicy = p }
+                        )).toggleStyle(.checkbox).font(.callout)
                         hint("路径留空时不会自动合并任何 PR。凡涉及 workflow、依赖/构建/签名脚本、密钥、删除测试、超过 48 KB、无通过检查或本地测试未通过都会自动拦截。")
                     }
                 }.padding(.leading, 40)

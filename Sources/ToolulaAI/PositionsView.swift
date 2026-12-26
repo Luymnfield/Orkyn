@@ -241,10 +241,15 @@ final class PositionCenter: ObservableObject {
         guard !pulls.isEmpty || !watchers.isEmpty else { return }
         followAgain = Date().addingTimeInterval(watchers.isEmpty ? 300 : 120)
         Task {
-            try? await Task.detached {
-                if !pulls.isEmpty { try await core.follow(pulls) }
-                if !watchers.isEmpty { try await core.pollIssueEvents() }
+            let outcomes = await Task.detached { () -> [PostMergeHealthOutcome] in
+                if !pulls.isEmpty { try? await core.follow(pulls) }
+                if !watchers.isEmpty { try? await core.pollIssueEvents() }
+                return (try? await core.checkPostMergeHealth()) ?? []
             }.value
+            for item in outcomes where item.status == .revertOpened {
+                Notifier.send(title: "PR #\(item.prNumber)", body: String(localized: "合并后 CI 失败，已自动开 Revert PR"),
+                              link: "toolula://positions/\(item.positionId)")
+            }
             reload()
         }
     }
@@ -552,8 +557,8 @@ struct PositionsView: View {
             VStack(spacing: 8) {
                 ForEach(center.detail.events.prefix(12)) { event in
                     HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: event.kind == .autoMerge ? "arrow.triangle.merge" : "bolt.fill")
-                            .foregroundStyle(event.status == .blocked || event.status == .failed ? PelorusTheme.amber : PelorusTheme.live)
+                        Image(systemName: event.kind == .postMerge ? "arrow.uturn.backward.circle.fill" : event.kind == .autoMerge ? "arrow.triangle.merge" : "bolt.fill")
+                            .foregroundStyle(event.status == .blocked || event.status == .failed || event.status == .revertOpened ? PelorusTheme.amber : PelorusTheme.live)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
@@ -579,6 +584,8 @@ struct PositionsView: View {
         case .attempting: return String(localized: "正在合并")
         case .merged: return String(localized: "已自动合并")
         case .autoMergeEnabled: return String(localized: "已开启自动合并")
+        case .healthy: return String(localized: "合并后通过")
+        case .revertOpened: return String(localized: "已开回滚 PR")
         case .blocked: return String(localized: "已拦截")
         case .failed: return String(localized: "失败")
         }

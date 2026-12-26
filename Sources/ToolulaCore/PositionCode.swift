@@ -250,7 +250,7 @@ extension Positions {
 
     // MARK: GitHub
 
-    private func client(_ tree: WorktreeRecord) throws -> GitHubClient {
+    func positionGitHubClient(_ tree: WorktreeRecord) throws -> GitHubClient {
         guard let repo = try GitWorkbench(root: tree.path).githubRepositories().first else { throw Failure("The project has no GitHub repository.") }
         if let github { return github(repo) }
         guard let binary = ToolulaDatabase.replyCLI() else { throw GitHubIssue.missingCLI }
@@ -265,7 +265,7 @@ extension Positions {
         do {
             let repo = try Repository(tree), base = try repo.base()
             guard let remote = base.remote, branch.hasPrefix(Self.branchPrefix) else { throw Failure("The project has no server to push to.") }
-            let client = try client(tree), head = try repo.run(["rev-parse", "--verify", "refs/heads/" + branch])
+            let client = try positionGitHubClient(tree), head = try repo.run(["rev-parse", "--verify", "refs/heads/" + branch])
             try repo.run(["push", "--no-force", "--no-follow-tags", "--recurse-submodules=no", "--", remote, "\(head):refs/heads/\(branch)"], network: .pushFailed)
             let url: String
             if let open = try await client.pullRequests(branches: [branch]).first(where: \.live) { url = open.url.absoluteString } else {
@@ -290,7 +290,7 @@ extension Positions {
     public func follow(_ pulls: [PositionProposal], now: Date = Date()) async throws {
         for (id, own) in Dictionary(grouping: pulls, by: \.position) {
             guard let position = try position(id), let tree = try workspace(position) else { continue }
-            let client = try client(tree)
+            let client = try positionGitHubClient(tree)
             let found = try await client.pullRequests(branches: own.compactMap(\.branch))
             for pull in own {
                 guard let pr = found.first(where: { $0.url.absoluteString == pull.url }) else { continue }
@@ -357,7 +357,7 @@ extension Positions {
     /// Checks `orkyn`-labeled GitHub issues for active coding positions with event waking enabled.
     public func pollIssueEvents(now: Date = Date()) async throws {
         for position in try needsGitHubPolling() where position.wakePolicy.enabled && position.wakePolicy.onLabeledIssue {
-            guard let tree = try workspace(position), let client = try? client(tree) else { continue }
+            guard let tree = try workspace(position), let client = try? positionGitHubClient(tree) else { continue }
             let issues = try await client.issues(label: Self.issueLabel)
             for issue in issues {
                 guard let number = issue.number else { continue }
@@ -389,7 +389,7 @@ extension Positions {
     private func remote(_ position: Position, _ tree: WorktreeRecord) async -> String {
         do {
             try? await follow(openPulls().filter { $0.position == position.id })
-            let client = try client(tree)
+            let client = try positionGitHubClient(tree)
             var parts = ["# Your pull requests"]
             for pull in try openPulls().filter({ $0.position == position.id }).prefix(5) {
                 guard let number = Int(pull.url.split(separator: "/").last ?? "") else { continue }

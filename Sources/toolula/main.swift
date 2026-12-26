@@ -1406,6 +1406,20 @@ private enum ToolulaCLI {
                     hadError = true
                     FileHandle.standardError.write(Data("Positions issues: \(error.localizedDescription)\n".utf8))
                 }
+                do {
+                    let health = try await positions.checkPostMergeHealth()
+                    for outcome in health where outcome.status == .revertOpened {
+                        server.broadcastSSE(event: "position.revert.opened", data: [
+                            "positionId": .string(outcome.positionId),
+                            "number": .number(Double(outcome.prNumber)),
+                            "mergeSHA": .string(outcome.mergeSHA),
+                            "url": .string(outcome.revertURL ?? "")
+                        ])
+                    }
+                } catch {
+                    hadError = true
+                    FileHandle.standardError.write(Data("Positions health: \(error.localizedDescription)\n".utf8))
+                }
                 server.broadcastSSE(event: "position.events.updated", data: [
                     "hadError": .bool(hadError)
                 ])
