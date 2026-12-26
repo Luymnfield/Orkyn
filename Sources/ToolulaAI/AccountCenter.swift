@@ -96,7 +96,7 @@ struct RelaySettings: View {
                         set: {
                             relay.enabled = $0; save()
                         }))
-                Caption("某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务不参与接力。")
+                Caption("某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务在分配台单独设置备用助手。")
             }
             PreferenceGroup("接力顺序", "list.number") {
                 ForEach(Array(relay.order.enumerated()), id: \.element) { index, agent in

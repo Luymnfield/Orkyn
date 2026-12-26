@@ -72,6 +72,13 @@ final class FleetOrchestrator: ObservableObject {
     }
     @Published var advanceErrors: [String: String] = [:]
 
+    func setBackup(_ provider: NativeAgent?, for plan: FleetPlan) {
+        do {
+            try db?.setFleetBackup(provider, for: plan)
+            reload()
+        } catch { lastError = error.localizedDescription }
+    }
+
     func setAutomatic(_ enabled: Bool, for plan: FleetPlan) {
         do {
             try db?.setAutomatic(enabled, for: plan)

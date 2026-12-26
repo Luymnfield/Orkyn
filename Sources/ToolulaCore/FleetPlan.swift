@@ -103,6 +103,7 @@ public struct FleetPlan: Codable, Equatable, Sendable, Identifiable {
     public var checks: FleetCheckPolicy?
     public var budget: FleetBudget?
     public var planningUsage: FleetUsage?
+    public var backup: NativeAgent?
     public var autoAdvance: Bool?
     public var automatic: Bool { autoAdvance == true }
 

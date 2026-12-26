@@ -265,7 +265,7 @@ If the next identity cannot resume the moved thread, Orkyn retries once from a b
 
 ### Handoff between assistants
 
-**Settings → Cross-assistant relay** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Automatic quota relay excludes Fleet workers. You can hand off an idle supervisor task manually from its session header.
+**Settings → Cross-assistant relay** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Fleet has a separate per-plan **Failover** setting. You can also hand off an idle supervisor task manually from its session header.
 
 ### Supervisor plans and isolated workers
 
@@ -311,6 +311,24 @@ New supervisor plans preview Git integration by default. Under **Pre-merge check
 "$cli" fleet report --run "$run_id" --json
 ```
 
+#### Project memory and automatic progress
+
+[中文交接指南](docs/AGENT_HANDOFF.md)
+
+Use the book button in a native coding conversation or **Project memory** in the planner to record conventions, decisions and verification commands. All worktrees of the same registered project share this document. It starts empty. New native coding turns, including Fleet workers and their replacements, share the saved text with the selected assistant. Planner requests, Bots and duty shifts do not receive it through this feature. Avoid secrets. Saving requires the current revision, and you can load a previous version into your draft. Limits are 4,096 characters, 16 KiB and 20 versions.
+
+A submitted turn uses the version selected at submission only if it is still current at launch. Changing or clearing the document while a turn waits for approval suppresses that attachment. Clearing removes its version history. It cannot recall copies already sent to a provider or included in an existing approval preview. The runtime treats the text as reference material and never promotes transcripts into project memory automatically.
+
+From a registered worktree, read the current revision before replacing the document. These examples assume a new document.
+
+```sh
+toolula project memory --json
+printf '%s' 'Keep public names stable. Run swift test before review.' | toolula project memory --save --revision 0
+toolula project memory --clear --revision 1
+```
+
+Open **Automatic progress** in the conversation header or run `toolula runtime agent-progress --session UUID --json` for the latest 30 observations. The runtime updates one record per turn as events arrive, including a bounded reply excerpt, reported file edits, tool outcomes and interruption state. Records omit raw tool output. A process can exit before it reports a change. Check the actual diff and tests even when the assistant replied successfully. An interrupted or failed turn can supply context for a follow-up. Stopped or failed turns still hold queued messages until you release them.
+
 #### Hand off a supervisor task
 
 Open the worker’s conversation and use the arrow in its header to choose another assistant. Review the draft, then send it. The first successful submission moves the worker to the new session and leaves a link in the old one. The branch, worktree, budget, approval requirement and acceptance criteria stay with the task. Opening a draft leaves ownership unchanged. Finish or remove queued messages first. If another agent takes over or the source conversation or checkpoint changes, reopen the current worker and prepare a fresh draft.
@@ -327,6 +345,18 @@ toolula fleet checkpoint --revision 0 --done 'Added the photo index in Index.swi
 Each field takes up to 1,024 UTF-8 bytes. Omit `--blocker` when resolved. If a revision conflicts, read the current context and reconcile the reports before writing again. The active plan shows the latest update. **Acceptance report** and `fleet report --run ID --json` show previous revisions, newest first.
 
 The runtime prompts workers to save updates. A worker that stops before saving can leave an incomplete record. Check the actual branch and test results. Agent reports cannot approve a merge or release a dependency. Dependent tasks receive the latest checkpoints, recorded commits, final summaries and check results along their dependency chain. Directed notes go only to their recipient. The model may see this information, so keep secrets out of reports and notes.
+
+**Failover** defaults to off. Pick a backup in the draft or active plan. The CLI can show or change an active plan’s setting.
+
+```sh
+toolula fleet backup --run ID
+toolula fleet backup --run ID --provider claude
+toolula fleet backup --run ID --provider off
+```
+
+If the runtime detects a dead helper, an unavailable or unexpectedly terminated CLI, or exhausted quota, it can transfer each worker once to the configured backup. Managed Claude credit waiting takes precedence when enabled. The replacement uses the same checkout and receives its assignment, acceptance criteria, recent progress, checkpoint, dependency evidence and directed notes. Check **Team activity** for the outcome. Both turns count against the plan budget. The original conversation links to the replacement. Existing approval requirements still apply.
+
+Cancellation, a tool permission request, an unresolved tool result, queued user input, a paused budget or the global stop can prevent automatic transfer. A live but unresponsive helper is left alone. Check the workspace yourself in these cases. Changing the backup affects future transfers. Stop an already submitted replacement from its conversation.
 
 #### Team notes
 
@@ -349,7 +379,7 @@ cli="$PWD/build/Orkyn.app/Contents/MacOS/toolula"
 "$cli" fleet workers --run "$run_id"
 ```
 
-For an isolated end-to-end check, run `./build_app.sh --selftest` then `python3 scripts/check_fleet_plan.py`. The test uses a loopback model fixture, a scripted Codex process and a real disposable Git repository. It checks draft restoration, parallel dispatch, two-way notes, checkpoint revision conflicts and scoped handoffs, a real failing unittest, a single scripted repair, automatic retesting, isolated model review, reviewed merges, and automatic continuation with the GUI closed. UI captures go to `build/fleet-check`.
+For an isolated end-to-end check, run `./build_app.sh --selftest` then `python3 scripts/check_fleet_plan.py`. Add `--failover`, `--failover quota` or `--failover empty` to simulate a CLI crash, quota exhausted mid-turn or no credit at the start. A scripted Claude process checks the handoff and finishes the task. The test uses a loopback model fixture, a scripted Codex process and a real disposable Git repository. It checks draft restoration, parallel dispatch, two-way notes, checkpoint revision conflicts and scoped handoffs, a real failing unittest, a single scripted repair, automatic retesting, isolated model review, reviewed merges, and automatic continuation with the GUI closed. UI captures go to `build/fleet-check`.
 
 ### Detached Chat turns
 
