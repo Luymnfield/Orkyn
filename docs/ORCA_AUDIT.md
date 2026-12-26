@@ -1,6 +1,6 @@
 # Orkyn 与 Orca 工作流对照
 
-2026-12-26 复核。本次选取 72 条工作流，其中 33 条已有入口，25 条部分覆盖，14 条仍有缺口。这些工作流规模不同，未加权，也未覆盖两个产品的全部功能。数字只用于跟踪这份清单，不能换算成产品完成率。
+2026-12-26 复核。本次选取 72 条工作流，其中 35 条已有入口，25 条部分覆盖，12 条仍有缺口。这些工作流规模不同，未加权，也未覆盖两个产品的全部功能。数字只用于跟踪这份清单，不能换算成产品完成率。
 
 **版本范围**　Orca 以当天抓取的 [main 快照 d6769dd](https://github.com/stablyai/orca/commit/d6769dd0a1f69b43753536e2936da3129ea3cd06) 为准。提交时间为 14 时 39 分 UTC。对照时的[稳定版 v1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) 和本机 1.4.320 与这个快照不同。Orkyn 从[主线 f05e6db](https://github.com/Luymnfield/Orkyn/commit/f05e6db06469fde4fecf86e473040f1503c24493) 加上 [Ego Lite 分支 #27](https://github.com/Luymnfield/Orkyn/pull/27) 和当前分支的改动评估。正式版用户尚不能据此推断功能已经发布。
 
@@ -10,7 +10,7 @@
 
 1. **验证真实 GitHub 与后台常驻的 PR 自动修复**。PR 跟踪游标、去重待审批修复卡片、批准后隔离修复以及换提交/关闭/合并/撤回停止的逻辑已接入 SQLite（schema v32）、应用和 `toolula serve --execute-schedules`，并通过替身测试。仍需用真实仓库、真实 CI 失败及退出应用后的后台进程实测。 Orca 的 [watch-pr](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) 负责等事件，修复行为仍取决于任务和授权。
 2. **用真实远程 Linux 主机实测远端工作区**。已补齐 `SSHRemoteClient`（远端探测、文件树、SHA-256 防冲突原子保存、Git 状态/差异/暂存/提交、多端口回环转发、断线保留草稿重连）与 `RemoteWorkspaceView`，并通过 `fake-ssh` 和本机 `asyncssh` OpenSSH 回环校验。仍需在真实 SSH Linux 主机上验证长连接断线重连与远端 Agent 进程托管。
-3. **让手机完成代码验收**。先做只读差异与测试结果，再做按文件授权的编辑、提交和推送。用两台手机验证过期页面、撤销设备和弱网重试。
+3. **继续完善手机端验收与多设备实测**。已实现默认关闭的独立 `allowFiles` / `allowGit` 授权，支持手机端浏览与编辑文件（`openat` + `O_NOFOLLOW` 防越界、敏感/受保护路径拦截、强制 SHA-256 防冲突、冲突保留草稿）、查看 Git 差异、暂存/取消暂存及确认后提交（不在手机端直接推送），并通过 375pt WebKit 与 OpenSSH 回环测试。仍需补手机端新建工作区、原推送通知，并用两台真机在弱网/过期页面下实测。
 4. **把并行任务变得可追踪**。给 Claude 子调用关联父任务、用量和日志，让多个工作区运行同一组测试。选择结果前展示差异，取消后检查资源回收。
 5. **补平台与生态**。Android 和 iOS 分别跑启动、操作、截图、安装和异常恢复。插件目录需校验版本、权限变化和回滚。Windows 与 Linux 应先建立独立构建和测试通道。
 
@@ -27,7 +27,7 @@
 - [工作台体验](../Tests/ToolulaAITests/WorkbenchParityTests.swift)与[编辑器](../Tests/ToolulaAITests/CodeEditorTests.swift)。验证对话历史、Bot 顺序、WebKit 页面隔离、建议条件和行注释。对话恢复限当前进程，浏览器按对话分开页面，登录资料仍共享。
 - [手机网页](../Tests/ToolulaAITests/RemotePageTests.swift)、[远程权限](../Tests/ToolulaCoreTests/RemoteWorkspaceTests.swift)和[模拟器](../Tests/ToolulaAITests/SimulatorTests.swift)。手机使用 WebKit 视口和本地 HTTP 测试，SSH 新增项测试参数，Android 测试坐标映射和替身命令。真实网络、设备、延迟和耗电待测。
 
-本轮完成合并后健康检查与自动开 Revert PR（`PositionRevertTests` 7/7，覆盖回滚冲突清理、4 父提交 octopus 拒绝、非 `main` 分支与复用已有回滚 PR），并实现 SSH 远端工作区第一阶段（`SSHRemoteClientTests` 4/4、真实 `asyncssh` OpenSSH ED25519 回环检验）。完整两个 XCTest 套件共 **633** 项，**626** 项通过，**7** 项按配置跳过，**0** 项失败（`ToolulaCoreTests` 412 项 / 7 跳过，`ToolulaAITests` 221 项）。已重打 `Orkyn.app --selftest`（`Scripts/check_github.py` 4/4 截图通过并已目检）及 `Orkyn Beta.app`（本地签名校验通过）。主翻译表检查 **2902** 条，英德译文无缺失。另七种语言的独立词表仍有回退英文的条目。
+本轮完成 SSH 远端工作区第二阶段（`ServerAliveCountMax=3`、兼容旧版 Git 的 `listFiles`、`runCommand` 1 MiB 优雅截断、非阻塞 `SSHPortHealth` 回环端口健康探测、切换主机隔离重置、内联新建文件与“命令”执行页，并逐张目检浅/深色 6 张截图）、修复合并后健康检查在无未关闭 PR/无 issue 唤醒时被提前跳过的问题（`hasPendingPostMergeChecks()` + `Scripts/check_autonomy_daemon.py` 无头 `toolula serve --execute-schedules` 端到端通过），并交付默认关闭的手机端差异查看、防冲突文件编辑与显式提交（`RemoteWorkspaceDev.swift`、`RemotePage.swift`、`PhoneShare.swift`）。完整两个 XCTest 套件共 **639** 项，**632** 项通过，**7** 项按配置跳过，**0** 项失败（`ToolulaCoreTests` 417 项 / 7 跳过，`ToolulaAITests` 222 项）。`uv run --with asyncssh python Scripts/check_remote.py` 通过真实 OpenSSH ED25519 回环测试（2/2）。主翻译表检查 **2916** 条，英德译文无缺失。另七种语言的独立词表仍有 2197 条回退英文的条目。
 
 ## 分组统计
 
@@ -38,7 +38,7 @@
 | 编辑、Git 和任务平台 | 7 | 6 | 0 |
 | 网页、电脑和模拟器 | 3 | 5 | 2 |
 | Bots、自动化与插件 | 9 | 3 | 2 |
-| 远程、手机和平台 | 1 | 2 | 7 |
+| 远程、手机和平台 | 3 | 2 | 5 |
 
 ## 工作区、终端和界面
 
@@ -131,13 +131,13 @@
 
 | 状态 | 工作流 | 源码对照 | 当前边界和验收重点 |
 | --- | --- | --- | --- |
-| 部分 | SSH 端口转发 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ssh/port-forwarding/ssh-port-forward.ts) | 已支持逗号分隔的多端口 IPv4 回环映射与重复/越界校验，仍需端口健康状态与自动重连。 |
-| 部分 | 远端工作区服务 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/managed-server/lifecycle/orcad-managed-start-listener.ts) | 已打通基于系统 SSH 的远端文件树、UTF-8 读写（SHA-256 防冲突原子保存、符号链接越界拦截）、Git 状态/差异/暂存/提交和终端入口，断线保留草稿。远端常驻 Agent 服务与真实 Linux 实测仍待完成。 |
+| 部分 | SSH 端口转发 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ssh/port-forwarding/ssh-port-forward.ts) | 已支持逗号分隔的多端口 IPv4 回环映射、重复/越界校验、`ServerAliveCountMax=3` 及非阻塞本机端口健康探测（监听中/未监听），仍缺隧道自动重连托管。 |
+| 部分 | 远端工作区服务 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/managed-server/lifecycle/orcad-managed-start-listener.ts) | 已打通基于系统 SSH 的远端文件树、新建文件、UTF-8 读写（SHA-256 防冲突原子保存、符号链接越界拦截）、Git 状态/差异/暂存/提交、显式命令执行页（1 MiB 优雅截断、超时与历史）及终端入口，断线保留草稿。远端常驻 Agent 服务与真实 Linux 实测仍待完成。 |
 | 缺口 | 临时虚拟机 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspace.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ipc/ephemeral-vm/ephemeral-vm.ts) | 需提供商凭证授权、预算、过期回收和残留资源检查。 |
 | 部分 | 手机审批与继续任务 | [Orkyn](../Sources/ToolulaCore/RemotePage.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/bots/items/MobileBotWorkerApprovalAnswers.tsx) | 本轮支持共享对话排队和停止指定轮次，多 Bot 审批和完整结构化回答仍有差距。 |
 | 已有 | 手机终端输入 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspace.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/terminal/input-delivery/mobile-terminal-input-owner.ts) | 限定共享终端，可写授权与重试去重，仍需真机弱网测试。 |
-| 缺口 | 手机修改文件 | [Orkyn](../Sources/ToolulaCore/RemotePage.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/files/preview/mobile-worktree-file-save.ts) | 需独立文件授权、版本冲突检查、预览和撤销。 |
-| 缺口 | 手机提交代码 | [Orkyn](../Sources/ToolulaCore/RemotePage.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/source-control/git/send-mobile-git-commit.ts) | 需按文件选择、复核提交内容和账号，推送单独确认。 |
+| 已有 | 手机修改文件 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspaceDev.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/files/preview/mobile-worktree-file-save.ts) | 独立 `allowFiles` 开关（默认关闭）；`openat` + `O_NOFOLLOW` 防越界，拦截 `.git`/`.env`/密钥与受保护目录，强制 SHA-256 防冲突原子保存并在冲突时保留草稿。已通过 375pt WebKit 与 OpenSSH 回环测试；真机弱网待测。 |
+| 已有 | 手机提交代码 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspaceDev.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/source-control/git/send-mobile-git-commit.ts) | 独立 `allowGit` 开关（默认关闭）；支持只读差异、按文件暂存/取消暂存及确认后提交（禁用 hooks、不支持从手机直接推送）。已通过 375pt WebKit 与 OpenSSH 回环测试；真机弱网待测。 |
 | 缺口 | 手机新建工作区 | [Orkyn](../Sources/ToolulaCore/RemotePage.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/new-workspace/creation/worktree-create-capability.ts) | 需手机端工作区列表、权限边界和创建进度。 |
 | 缺口 | 原生手机推送 | [Orkyn](../Sources/ToolulaAI/PhoneShare.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/notifications/push-registration/push-token.ts) | 网页配对已可用，需原生客户端注册、撤销、离线投递。 |
 | 缺口 | Windows 和 WSL | [Orkyn](../Package.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/store/slices/wsl/wsl-hosts.ts) | 需抽离 AppKit、进程、路径和密钥接口，再建立 Windows 构建及 WSL 验收。 |

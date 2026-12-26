@@ -97,6 +97,25 @@ extension Positions {
             """, [.text(positionId), .text(key)]).isEmpty
     }
 
+    /// True when any active low-risk auto-merge Position still has a PR within the 24-hour post-merge watch window
+    /// that has not settled as healthy, revert-opened, failed, or intentionally blocked (when auto-revert is off).
+    public func hasPendingPostMergeChecks(now: Date = Date()) throws -> Bool {
+        for position in try all() where position.active && position.codes && position.codeAutonomy == .autoMergeLowRisk {
+            let numbers = try pendingPostMergeChecks(positionId: position.id, now: now)
+            for number in numbers {
+                let terminal = position.riskPolicy.autoRevertOnPostMergeFailure
+                    ? "('healthy','revert_opened','failed')"
+                    : "('healthy','revert_opened','failed','blocked')"
+                let settled = try !sql.query("""
+                    SELECT 1 FROM position_events
+                    WHERE position_id=? AND kind='post_merge' AND event_key LIKE ? AND status IN \(terminal)
+                    """, [.text(position.id), .text("health:\(number):%")]).isEmpty
+                if !settled { return true }
+            }
+        }
+        return false
+    }
+
     private static func safeBranchName(_ name: String) -> Bool {
         !name.isEmpty && !name.hasPrefix("-") && !name.hasPrefix("/") && !name.hasSuffix("/")
             && !name.hasSuffix(".lock") && !name.contains("..") && !name.contains("//")

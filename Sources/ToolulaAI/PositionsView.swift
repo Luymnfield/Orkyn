@@ -238,8 +238,9 @@ final class PositionCenter: ObservableObject {
         guard now || Date() > followAgain, let core else { return }
         let pulls = (try? core.openPulls()) ?? []
         let watchers = (try? core.needsGitHubPolling()) ?? []
-        guard !pulls.isEmpty || !watchers.isEmpty else { return }
-        followAgain = Date().addingTimeInterval(watchers.isEmpty ? 300 : 120)
+        let healthDue = (try? core.hasPendingPostMergeChecks()) ?? false
+        guard !pulls.isEmpty || !watchers.isEmpty || healthDue else { return }
+        followAgain = Date().addingTimeInterval((watchers.isEmpty && !healthDue) ? 300 : 120)
         Task {
             let outcomes = await Task.detached { () -> [PostMergeHealthOutcome] in
                 if !pulls.isEmpty { try? await core.follow(pulls) }

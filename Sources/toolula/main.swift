@@ -1381,16 +1381,16 @@ private enum ToolulaCLI {
         func pollPositionGitHubIfDue() {
             guard positionTask == nil, Date() >= nextPositionPoll else { return }
             guard (try? db.autonomyPaused()) == false else {
-                nextPositionPoll = Date().addingTimeInterval(60)
                 return
             }
             let pulls = (try? positions.openPulls()) ?? []
             let watchers = (try? positions.needsGitHubPolling()) ?? []
-            guard !pulls.isEmpty || !watchers.isEmpty else {
+            let healthDue = (try? positions.hasPendingPostMergeChecks()) ?? false
+            guard !pulls.isEmpty || !watchers.isEmpty || healthDue else {
                 nextPositionPoll = Date().addingTimeInterval(120)
                 return
             }
-            let interval: TimeInterval = watchers.isEmpty ? 300 : 120
+            let interval: TimeInterval = (watchers.isEmpty && !healthDue) ? 300 : 120
             nextPositionPoll = Date().addingTimeInterval(interval)
             positionTask = Task {
                 var hadError = false

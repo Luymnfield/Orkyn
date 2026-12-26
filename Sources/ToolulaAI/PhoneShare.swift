@@ -29,13 +29,15 @@ final class PhoneShare: ObservableObject {
     }
 
     /// `direct` uses Tailscale. Otherwise the owner brings an SSH tunnel.
-    func start(tree: WorktreeRecord, session: AgentHistoryItem?, handle: String?, writable: Bool, direct: Bool) {
+    func start(tree: WorktreeRecord, session: AgentHistoryItem?, handle: String?, writable: Bool,
+               allowFiles: Bool = false, allowGit: Bool = false, direct: Bool) {
         stop()
         guard let db = CoreBridge.shared.database else { return }
         do {
             let terminal = handle.flatMap { TerminalManager.shared.session(handle: $0) }
             guard terminal?.handle == handle else { throw AgentRunError.wrongSession }
-            let scope = try RemoteWorkspace(db: db, worktree: tree.id, session: session?.id, terminal: terminal, writable: writable)
+            let scope = try RemoteWorkspace(db: db, worktree: tree.id, session: session?.id, terminal: terminal,
+                                            writable: writable, allowFiles: allowFiles, allowGit: allowGit)
             let listener = PelorusDaemonServer(db: db, layout: CoreBridge.shared.layout, port: 0, remote: scope)
             _ = try listener.start()
             server = listener
@@ -120,6 +122,8 @@ struct PhonePage: FormPage {
     @State private var session: UUID?
     @State private var handle: String?
     @State private var writable = false
+    @State private var allowFiles = false
+    @State private var allowGit = false
     @State private var other = false
 
     var body: some View {
@@ -154,14 +158,14 @@ struct PhonePage: FormPage {
     // MARK: Before
 
     private var ready: Bool { if case .ready = phone.network { true } else { false } }
-    private var nothing: Bool { session == nil && handle == nil || workbench.selectedWorktree == nil }
+    private var nothing: Bool { session == nil && handle == nil && !allowFiles && !allowGit || workbench.selectedWorktree == nil }
     private var terminals: [TerminalInfo] { workbench.terminals.filter(\.running) }
 
     private var choice: some View {
         SettingsPanel {
             title("在手机上看什么", "iphone")
             if sessions.isEmpty && terminals.isEmpty {
-                hint("这个工作区还没有对话。先在主窗口开始一个，再回到这里。")
+                hint("这个工作区还没有对话或终端，可仅开启文件或 Git 差异访问。")
             } else {
                 row("对话") {
                     Picker("对话", selection: $session) {
@@ -177,12 +181,14 @@ struct PhonePage: FormPage {
                         }.labelsHidden().frame(maxWidth: 300, alignment: .trailing)
                     }
                 }
-                Picker("手机可以做什么", selection: $writable) {
-                    Text("只能查看").tag(false)
-                    Text("可以发消息和批准").tag(true)
-                }.pickerStyle(.segmented).labelsHidden()
-                hint(!writable ? "手机上只能看，不能发送任何东西。" : handle == nil ? "手机可以继续这段对话，也可以批准或拒绝它的请求。" : "手机还可以在这个终端里执行任何命令。只给自己的手机打开。")
             }
+            Picker("手机可以做什么", selection: $writable) {
+                Text("只能查看").tag(false)
+                Text("可以发消息和批准").tag(true)
+            }.pickerStyle(.segmented).labelsHidden()
+            Toggle("允许手机访问文件", isOn: $allowFiles).controlSize(.small)
+            Toggle("允许手机查看 Git 差异", isOn: $allowGit).controlSize(.small)
+            hint(!writable ? "手机上只能看，不能发送或修改任何东西。" : (allowFiles || allowGit) ? "手机可在授权范围内编辑文件或提交暂存改动（不直接推送到远端）。只给自己的手机打开。" : handle == nil ? "手机可以继续这段对话，也可以批准或拒绝它的请求。" : "手机还可以在这个终端里执行任何命令。只给自己的手机打开。")
         }
     }
 
@@ -223,7 +229,8 @@ struct PhonePage: FormPage {
 
     private func start(direct: Bool) {
         guard let tree = workbench.selectedWorktree else { return }
-        phone.start(tree: tree, session: sessions.first { $0.id == session }, handle: handle, writable: writable, direct: direct)
+        phone.start(tree: tree, session: sessions.first { $0.id == session }, handle: handle,
+                    writable: writable, allowFiles: allowFiles, allowGit: allowGit, direct: direct)
     }
 
     private func openTailscale() {

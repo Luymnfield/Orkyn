@@ -15502,5 +15502,77 @@
  "重载": [
   "Reload",
   "Neu laden"
+ ],
+ "监听中": [
+  "Listening",
+  "Lauscht"
+ ],
+ "未监听": [
+  "Not listening",
+  "Nicht erreichbar"
+ ],
+ "检测端口": [
+  "Check ports",
+  "Ports prüfen"
+ ],
+ "新建文件路径": [
+  "New file path",
+  "Neuer Dateipfad"
+ ],
+ "已在远端创建文件": [
+  "Created file on remote host",
+  "Datei auf Remote-Host erstellt"
+ ],
+ "输入要在远端目录执行的命令": [
+  "Enter a command to run in the remote directory",
+  "Befehl für das Remote-Verzeichnis eingeben"
+ ],
+ "超时": [
+  "Timeout",
+  "Zeitlimit"
+ ],
+ "命令通过系统 SSH 在远端目录以你的远端账号权限执行。": [
+  "Commands run via system SSH in the remote directory with your remote account's permissions.",
+  "Befehle laufen über System-SSH im Remote-Verzeichnis mit den Rechten deines Remote-Kontos."
+ ],
+ "输出已截断（最多 1 MiB）": [
+  "Output truncated (1 MiB limit)",
+  "Ausgabe gekürzt (1 MiB Limit)"
+ ],
+ "复制输出": [
+  "Copy output",
+  "Ausgabe kopieren"
+ ],
+ "已复制命令输出": [
+  "Copied command output",
+  "Befehlsausgabe kopiert"
+ ],
+ "无输出": [
+  "No output",
+  "Keine Ausgabe"
+ ],
+ "输入命令后点击“运行”查看远端退出码与输出。": [
+  "Enter a command and click Run to view the remote exit code and output.",
+  "Gib einen Befehl ein und klicke auf Ausführen, um Exit-Code und Ausgabe zu sehen."
+ ],
+ "这个工作区还没有对话或终端，可仅开启文件或 Git 差异访问。": [
+  "This workspace has no conversations or terminals yet; you can still share files or Git diffs.",
+  "Dieser Workspace hat noch keine Chats oder Terminals; du kannst trotzdem Dateien oder Git-Diffs freigeben."
+ ],
+ "允许手机访问文件": [
+  "Allow phone to access files",
+  "Dateizugriff für Telefon erlauben"
+ ],
+ "允许手机查看 Git 差异": [
+  "Allow phone to view Git diffs",
+  "Git-Diffs für Telefon erlauben"
+ ],
+ "手机上只能看，不能发送或修改任何东西。": [
+  "The phone can only view and cannot send or modify anything.",
+  "Das Telefon kann nur ansehen und nichts senden oder ändern."
+ ],
+ "手机可在授权范围内编辑文件或提交暂存改动（不直接推送到远端）。只给自己的手机打开。": [
+  "The phone can edit allowed files or commit staged changes (never pushes directly). Enable only for your own phone.",
+  "Das Telefon darf erlaubte Dateien bearbeiten oder gestagte Änderungen committen (kein direkter Push). Nur für das eigene Telefon aktivieren."
  ]
 }

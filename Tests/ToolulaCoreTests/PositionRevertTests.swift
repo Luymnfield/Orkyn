@@ -315,4 +315,29 @@ final class PositionRevertTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("opened_pr").path))
         XCTAssertEqual(try git(bare, "show", "\(revertBranch):guide.md"), "hello")
     }
+
+    func testHasPendingPostMergeChecksTracksUnsettledAndBlockedStates() throws {
+        let mergeSHA = try git(repo, "rev-parse", "HEAD")
+        var pos = try makeEngineer(autoRevert: false)
+        let core = Positions(store: store)
+        XCTAssertFalse(try core.hasPendingPostMergeChecks())
+
+        try seedAutoMerge(position: pos, prNumber: 77, headSHA: mergeSHA)
+        XCTAssertTrue(try core.hasPendingPostMergeChecks())
+
+        // Blocked row with autoRevert disabled stops polling so we don't spam GitHub.
+        try core.recordPostMergeEvent(positionId: pos.id, prNumber: 77, mergeSHA: mergeSHA,
+                                      summary: "blocked", status: .blocked, detail: "off")
+        XCTAssertFalse(try core.hasPendingPostMergeChecks())
+
+        // Re-enabling autoRevert resumes polling so the blocked PR can be re-evaluated.
+        pos.riskPolicy.autoRevertOnPostMergeFailure = true
+        try core.save(pos)
+        XCTAssertTrue(try core.hasPendingPostMergeChecks())
+
+        // Terminal healthy state stops polling permanently.
+        try core.recordPostMergeEvent(positionId: pos.id, prNumber: 77, mergeSHA: mergeSHA,
+                                      summary: "ok", status: .healthy, detail: "all passed")
+        XCTAssertFalse(try core.hasPendingPostMergeChecks())
+    }
 }

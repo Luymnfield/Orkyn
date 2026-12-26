@@ -15,19 +15,25 @@ public final class RemoteWorkspace: @unchecked Sendable {
     private let session: UUID?
     private let terminal: TerminalSession?
     private let writable: Bool
+    private let allowFiles: Bool
+    private let allowGit: Bool
     private var grants = [Data: Device]()
     private var invitation: (code: String, expires: Date, attempts: Int)?
 
-    public init(db: ToolulaDatabase, worktree: String, session: UUID?, terminal: TerminalSession?, writable: Bool) throws {
-        guard session != nil || terminal != nil,
+    public init(db: ToolulaDatabase, worktree: String, session: UUID?, terminal: TerminalSession?,
+                writable: Bool, allowFiles: Bool = false, allowGit: Bool = false) throws {
+        guard session != nil || terminal != nil || allowFiles || allowGit,
               terminal == nil || terminal?.worktreeId == worktree,
-              try session.map({ try db.agentSession(id: $0, worktreeId: worktree) != nil }) ?? true
+              try session.map({ try db.agentSession(id: $0, worktreeId: worktree) != nil }) ?? true,
+              try (!allowFiles && !allowGit) || db.worktree(id: worktree) != nil
         else { throw AgentRunError.wrongSession }
         self.db = db
         self.worktree = worktree
         self.session = session
         self.terminal = terminal
         self.writable = writable
+        self.allowFiles = allowFiles
+        self.allowGit = allowGit
     }
 
     public var devices: [Device] {
@@ -59,15 +65,17 @@ public final class RemoteWorkspace: @unchecked Sendable {
 
     struct Request: Decodable {
         let action: String
-        let code, name, text: String?
+        let code, name, text, path, expectedSHA256, message: String?
         let sequence: Int?
         let review, turn: UUID?
-        let allow: Bool?
+        let allow, staged: Bool?
     }
 
     struct Snapshot: Encodable {
         let sequence: Int
         let writable: Bool
+        let filesAllowed: Bool
+        let gitAllowed: Bool
         let title: String?
         let busy: Bool
         let turn: UUID?
@@ -76,13 +84,16 @@ public final class RemoteWorkspace: @unchecked Sendable {
         let reviews: [AgentRuntime.Review]
         let terminal: String?
         let running: Bool
+        let filePaths: [String]?
+        let git: MobileGitSummary?
     }
 
     private func digest(_ token: String) -> Data { Data(SHA256.hash(data: Data(token.utf8))) }
 
     func request(_ body: Data, authorization: String?) throws -> Data {
-        guard body.count <= 64 * 1024 else { throw URLError(.badURL) }
+        guard body.count <= 512 * 1024 else { throw URLError(.badURL) }
         let input = try JSONDecoder().decode(Request.self, from: body)
+        if input.action != "fileSave" && body.count > 64 * 1024 { throw URLError(.badURL) }
         let encoder = JSONEncoder()
         return try lock.withLock {
             if input.action == "pair" {
@@ -113,6 +124,21 @@ public final class RemoteWorkspace: @unchecked Sendable {
             func reviews() throws -> [AgentRuntime.Review] {
                 guard let session else { return [] }
                 return try runtime.reviews().filter { $0.sessionId == session }
+            }
+
+            func worktreeRoot() throws -> String {
+                guard let root = try db.worktree(id: worktree)?.path else { throw AgentRunError.wrongSession }
+                return root
+            }
+
+            if input.action == "fileRead" {
+                guard allowFiles, let path = input.path else { throw URLError(.noPermissionsToReadFile) }
+                return try encoder.encode(readMobileFile(rootPath: worktreeRoot(), rawPath: path))
+            }
+            if input.action == "gitDiff" {
+                guard allowGit else { throw URLError(.noPermissionsToReadFile) }
+                let diff = try mobileGitDiff(rootPath: worktreeRoot(), rawPath: input.path, staged: input.staged == true)
+                return try encoder.encode(["path": input.path ?? "", "diff": diff])
             }
 
             if input.action != "sync" {
@@ -151,6 +177,27 @@ public final class RemoteWorkspace: @unchecked Sendable {
                 case "interrupt":
                     guard let terminal, terminal.info.running else { throw AgentRunError.wrongSession }
                     terminal.interrupt()
+                case "fileSave":
+                    guard allowFiles, let path = input.path, let text = input.text,
+                          let expected = input.expectedSHA256 else { throw URLError(.noPermissionsToReadFile) }
+                    struct SaveReply: Encodable { let sequence: Int; let sha256: String }
+                    let sha = try saveMobileFile(rootPath: worktreeRoot(), rawPath: path, content: text, expectedSHA256: expected)
+                    device.sequence = seq
+                    grants[key] = device
+                    return try encoder.encode(SaveReply(sequence: seq, sha256: sha))
+                case "gitStage":
+                    guard allowGit, let path = input.path else { throw URLError(.noPermissionsToReadFile) }
+                    try mobileGitStage(rootPath: worktreeRoot(), rawPath: path)
+                case "gitUnstage":
+                    guard allowGit, let path = input.path else { throw URLError(.noPermissionsToReadFile) }
+                    try mobileGitUnstage(rootPath: worktreeRoot(), rawPath: path)
+                case "gitCommit":
+                    guard allowGit, let message = input.message else { throw URLError(.noPermissionsToReadFile) }
+                    struct CommitReply: Encodable { let sequence: Int; let commit: String }
+                    let sha = try mobileGitCommit(rootPath: worktreeRoot(), message: message)
+                    device.sequence = seq
+                    grants[key] = device
+                    return try encoder.encode(CommitReply(sequence: seq, commit: sha))
                 default: throw URLError(.badURL)
                 }
                 device.sequence = seq
@@ -166,10 +213,15 @@ public final class RemoteWorkspace: @unchecked Sendable {
             }
             let turn = try writable && current?.busy == true ? current.flatMap { try runtime.currentTurn($0.id) } : nil
             let queued = try writable ? current.map { try runtime.queue($0.id).count } ?? 0 : 0
-            return try encoder.encode(Snapshot(sequence: device.sequence, writable: writable, title: current?.title,
+            let root = (allowFiles || allowGit) ? (try? worktreeRoot()) : nil
+            return try encoder.encode(Snapshot(sequence: device.sequence, writable: writable,
+                                               filesAllowed: allowFiles, gitAllowed: allowGit,
+                                               title: current?.title,
                                                busy: current?.busy ?? false, turn: turn, queued: queued, entries: entries, reviews: reviews(),
                                                terminal: terminal.map { String(($0.screenText ?? $0.fullText()).suffix(16000)) },
-                                               running: terminal?.info.running ?? false))
+                                               running: terminal?.info.running ?? false,
+                                               filePaths: (allowFiles ? root.map { mobileFilePaths(rootPath: $0) } : nil),
+                                               git: (allowGit ? root.flatMap { mobileGitStatus(rootPath: $0) } : nil)))
         }
     }
 }

@@ -75,6 +75,75 @@ public struct RemoteCommandResult: Equatable, Sendable {
     public let exitCode: Int32
     public let stdout: String
     public let stderr: String
+    public let truncated: Bool
+
+    public init(exitCode: Int32, stdout: String, stderr: String, truncated: Bool = false) {
+        self.exitCode = exitCode
+        self.stdout = stdout
+        self.stderr = stderr
+        self.truncated = truncated
+    }
+}
+
+public struct SSHPortStatus: Equatable, Identifiable, Sendable {
+    public var id: Int { local }
+    public let local: Int
+    public let remote: Int
+    public let listening: Bool
+
+    public init(local: Int, remote: Int, listening: Bool) {
+        self.local = local
+        self.remote = remote
+        self.listening = listening
+    }
+}
+
+/// Non-blocking IPv4 loopback health probes for SSH `-L` forwarded local ports.
+public enum SSHPortHealth {
+    public static func probePort(localPort: Int, timeout: TimeInterval = 0.25) -> Bool {
+        guard (1...65535).contains(localPort) else { return false }
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+
+        let flags = fcntl(fd, F_GETFL, 0)
+        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else { return false }
+
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = in_port_t(localPort).bigEndian
+        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+
+        let result = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        if result == 0 { return true }
+        guard errno == EINPROGRESS else { return false }
+
+        var descriptor = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+        let waitMs = Int32(max(50, min(timeout * 1000, 5000)))
+        let polled = Darwin.poll(&descriptor, 1, waitMs)
+        guard polled > 0 else { return false }
+
+        var socketError: Int32 = 0
+        var errorLen = socklen_t(MemoryLayout<Int32>.size)
+        guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &errorLen) == 0 else { return false }
+        return socketError == 0
+    }
+
+    public static func probe(forwards: [SSHWorkspace.Forward], timeout: TimeInterval = 0.25) async -> [SSHPortStatus] {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                let statuses = forwards.map {
+                    SSHPortStatus(local: $0.local, remote: $0.remote, listening: probePort(localPort: $0.local, timeout: timeout))
+                }
+                continuation.resume(returning: statuses)
+            }
+        }
+    }
 }
 
 extension SSHWorkspace {
@@ -97,7 +166,7 @@ extension SSHWorkspace {
     }
 
     public func arguments(forwards: [Forward]) -> [String] {
-        var result = ["-t", "-o", "ServerAliveInterval=30", "-o", "ForwardAgent=no"]
+        var result = ["-t", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "-o", "ForwardAgent=no"]
         if let port { result += ["-p", String(port)] }
         if !forwards.isEmpty {
             result += ["-o", "ExitOnForwardFailure=yes"]
@@ -164,7 +233,8 @@ public struct SSHRemoteClient: Sendable {
         """
 
     private func execRemote(_ script: String, stdin: Data? = nil, maxBytes: Int = 2 * 1024 * 1024,
-                            overrideTimeout: TimeInterval? = nil) async throws -> (code: Int32, out: Data, err: Data) {
+                            truncateOutput: Bool = false,
+                            overrideTimeout: TimeInterval? = nil) async throws -> (code: Int32, out: Data, err: Data, truncated: Bool) {
         guard FileManager.default.isExecutableFile(atPath: sshBinary) else {
             throw SSHRemoteError.missingSSH
         }
@@ -174,7 +244,8 @@ public struct SSHRemoteClient: Sendable {
         return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(with: Result {
-                    try Self.runProcess(binary: binary, arguments: args, stdin: stdin, maxBytes: maxBytes, timeout: limit)
+                    try Self.runProcess(binary: binary, arguments: args, stdin: stdin,
+                                        maxBytes: maxBytes, truncateOutput: truncateOutput, timeout: limit)
                 })
             }
         }
@@ -186,7 +257,8 @@ public struct SSHRemoteClient: Sendable {
             "-o", "BatchMode=yes",
             "-o", "ForwardAgent=no",
             "-o", "ConnectTimeout=10",
-            "-o", "ServerAliveInterval=30"
+            "-o", "ServerAliveInterval=30",
+            "-o", "ServerAliveCountMax=3"
         ]
         if let port = workspace.port { args += ["-p", String(port)] }
         args += ["--", workspace.destination, script]
@@ -194,7 +266,8 @@ public struct SSHRemoteClient: Sendable {
     }
 
     private static func runProcess(binary: String, arguments: [String], stdin: Data?,
-                                   maxBytes: Int, timeout: TimeInterval) throws -> (code: Int32, out: Data, err: Data) {
+                                   maxBytes: Int, truncateOutput: Bool,
+                                   timeout: TimeInterval) throws -> (code: Int32, out: Data, err: Data, truncated: Bool) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
         process.arguments = arguments
@@ -229,14 +302,23 @@ public struct SSHRemoteClient: Sendable {
         }
 
         let outSize = try output.seekToEnd()
-        guard outSize <= UInt64(maxBytes) else { throw SSHRemoteError.tooLarge }
+        let truncated: Bool
+        if outSize > UInt64(maxBytes) {
+            if truncateOutput {
+                truncated = true
+            } else {
+                throw SSHRemoteError.tooLarge
+            }
+        } else {
+            truncated = false
+        }
         try output.seek(toOffset: 0)
-        let outData = try output.readToEnd() ?? Data()
+        let outData = try (truncateOutput ? output.read(upToCount: maxBytes) : output.readToEnd()) ?? Data()
 
-        _ = try diagnostic.seekToEnd()
+        let errSize = try diagnostic.seekToEnd()
         try diagnostic.seek(toOffset: 0)
         let errData = try diagnostic.read(upToCount: 65536) ?? Data()
-        return (process.terminationStatus, outData, errData)
+        return (process.terminationStatus, outData, errData, truncated || errSize > 65536)
     }
 
     private func throwOnFailure(_ code: Int32, err: Data) throws {
@@ -292,7 +374,7 @@ public struct SSHRemoteClient: Sendable {
             set -eu
             cd -- \(Self.quote(dir))
             if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-              git ls-files -z --cached --others --exclude-standard --deduplicate
+              git ls-files -z --cached --others --exclude-standard
             else
               find . \\( -name .git -o -name node_modules \\) -prune -o -type f -print0 | sed 's|^./||'
             fi
@@ -508,11 +590,12 @@ public struct SSHRemoteClient: Sendable {
             return RemoteCommandResult(exitCode: 0, stdout: "", stderr: "")
         }
         let script = "cd -- \(Self.quote(dir))\n" + trimmed
-        let res = try await execRemote(script, maxBytes: 1024 * 1024, overrideTimeout: timeout)
+        let res = try await execRemote(script, maxBytes: 1024 * 1024, truncateOutput: true, overrideTimeout: timeout)
         return RemoteCommandResult(
             exitCode: res.code,
             stdout: String(decoding: res.out, as: UTF8.self),
-            stderr: String(decoding: res.err, as: UTF8.self)
+            stderr: String(decoding: res.err, as: UTF8.self),
+            truncated: res.truncated
         )
     }
 }

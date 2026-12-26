@@ -216,4 +216,78 @@ final class SSHRemoteClientTests: XCTestCase {
             XCTAssertEqual(err, .timeout)
         }
     }
+
+    func testRunCommandTruncatesOversizedOutputGracefully() async throws {
+        // Generate > 1 MiB stdout and verify truncation flag rather than throwing .tooLarge.
+        let result = try await client.runCommand("yes orkyn-line | head -c 1200000")
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertTrue(result.truncated)
+        XCTAssertEqual(result.stdout.utf8.count, 1024 * 1024)
+    }
+
+    func testSSHPortHealthDetectsListeningAndClosedLoopbackPorts() async throws {
+        let serverFD = socket(AF_INET, SOCK_STREAM, 0)
+        XCTAssertGreaterThanOrEqual(serverFD, 0)
+        defer { close(serverFD) }
+
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = 0
+        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+        let bound = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(serverFD, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        XCTAssertEqual(bound, 0)
+        XCTAssertEqual(Darwin.listen(serverFD, 16), 0)
+
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let gotName = withUnsafeMutablePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getsockname(serverFD, $0, &len)
+            }
+        }
+        XCTAssertEqual(gotName, 0)
+        let openPort = Int(UInt16(bigEndian: addr.sin_port))
+
+        // Grab a second ephemeral port and immediately close it so it is guaranteed unreachable.
+        let closedFD = socket(AF_INET, SOCK_STREAM, 0)
+        var closedAddr = addr
+        closedAddr.sin_port = 0
+        _ = withUnsafePointer(to: &closedAddr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(closedFD, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        var closedLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &closedAddr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getsockname(closedFD, $0, &closedLen)
+            }
+        }
+        let closedPort = Int(UInt16(bigEndian: closedAddr.sin_port))
+        close(closedFD)
+
+        let statuses = await SSHPortHealth.probe(forwards: [
+            try SSHWorkspace.Forward(local: openPort, remote: 3000),
+            try SSHWorkspace.Forward(local: closedPort, remote: 5173)
+        ], timeout: 0.3)
+        XCTAssertEqual(statuses.count, 2)
+        XCTAssertTrue(statuses[0].listening)
+        XCTAssertFalse(statuses[1].listening)
+    }
+
+    func testSSHArgumentsIncludeServerAliveCountMaxAndListFilesWorks() async throws {
+        let ws = try SSHWorkspace(destination: "dev@host", port: 2222, directory: remoteRoot.path)
+        let args = ws.arguments(forwards: [])
+        XCTAssertTrue(args.contains("ServerAliveCountMax=3"))
+        let batchArgs = client.batchArguments(script: "true")
+        XCTAssertTrue(batchArgs.contains("ServerAliveCountMax=3"))
+
+        let files = try await client.listFiles()
+        XCTAssertTrue(files.contains("README.md"))
+        XCTAssertEqual(Set(files).count, files.count)
+    }
 }

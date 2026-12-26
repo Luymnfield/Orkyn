@@ -84,7 +84,11 @@ private struct ServerPage: FormPage {
                     }
                 }
                 if let connectedProfile {
-                    RemoteWorkspaceView(workspace: connectedProfile, onOpenTerminal: open)
+                    RemoteWorkspaceView(
+                        workspace: connectedProfile,
+                        forwards: forwarding ? ((try? SSHWorkspace.parseForwards(forwardsSpec)) ?? []) : [],
+                        onOpenTerminal: open
+                    )
                 }
             }.padding(.bottom, 20)
         }
