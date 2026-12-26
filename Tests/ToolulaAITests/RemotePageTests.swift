@@ -51,6 +51,9 @@ final class RemotePageTests: XCTestCase {
         try await wait("!$('main').hidden && !busy")
         _ = try await web.evaluateJavaScript("$('prompt').value='Review <file>'; $('send').click()")
         try await wait("$('reviews').children.length===1 && !busy")
+        try await wait("!$('stopTurn').hidden && !$('compose').hidden")
+        _ = try await web.evaluateJavaScript("$('prompt').value='Also test'; $('send').click()")
+        try await wait("!busy && !$('pending').hidden && $('prompt').value===''")
         if let folder = ProcessInfo.processInfo.environment["ORKYN_PREVIEW_DIR"] {
             for dark in [false, true] {
                 web.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)

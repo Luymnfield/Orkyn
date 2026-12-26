@@ -38,6 +38,11 @@ public struct GitHubItem: Decodable, Identifiable, Sendable {
     public let autoMerge: AutoMerge?
     public struct AutoMerge: Decodable, Sendable { public let mergeMethod: String? }
     public var sha: String? { head?.sha ?? headSha }
+    public func canReview(as account: String) -> Bool {
+        guard let author = user?.login, !author.isEmpty, !account.isEmpty else { return false }
+        return head != nil && state == "open" && merged != true && draft != true
+            && author.lowercased() != account.lowercased()
+    }
     public var heading: String { title ?? displayTitle ?? name ?? "CI" }
     public var section: GitHubSection { head != nil ? .pulls : number != nil ? .issues : .actions }
     public var reference: String { "#\(number ?? runNumber ?? id)" }
@@ -330,14 +335,23 @@ public struct GitHubClient: Sendable {
         return user.login
     }
 
-    public func comment(_ body: String, on detail: GitHubDetail, tree: WorktreeRecord, head: String, as account: String) async throws {
+    public enum Review: String, Sendable {
+        case comment = "COMMENT", approve = "APPROVE", changes = "REQUEST_CHANGES"
+    }
+
+    public func comment(_ body: String, on detail: GitHubDetail, tree: WorktreeRecord, head: String,
+                        as account: String, review: Review = .comment) async throws {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.utf8.count <= 60000, let number = detail.item.number else { throw GitHubIssue.invalid }
+        guard review == .approve || !text.isEmpty, text.utf8.count <= 60000,
+              review == .comment || detail.item.canReview(as: account),
+              let number = detail.item.number else { throw GitHubIssue.invalid }
         try await validate(detail, tree: tree, head: head)
         guard try await login() == account else { throw GitHubIssue.auth }
         if let sha = detail.item.head?.sha {
-            let _: Receipt = try await request("\(root)/pulls/\(number)/reviews",
-                payload: ["event": "COMMENT", "commit_id": sha, "body": text])
+            guard Self.validSHA(sha) else { throw GitHubIssue.invalid }
+            var fields = ["event": review.rawValue, "commit_id": sha]
+            if !text.isEmpty { fields["body"] = text }
+            let _: Receipt = try await request("\(root)/pulls/\(number)/reviews", payload: fields)
         } else {
             let _: Receipt = try await request("\(root)/issues/\(number)/comments", payload: ["body": text])
         }

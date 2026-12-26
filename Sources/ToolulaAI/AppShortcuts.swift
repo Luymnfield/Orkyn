@@ -43,13 +43,13 @@ struct KeyChord: Equatable {
 enum MenuAction: String, CaseIterable, Identifiable {
     case newChat, palette, taskSearch, openFile, searchText, sidebar, inspector
     case fleet, bots, changes, files, terminal, browser, usage
-    case approvals, remote, market, resources, guide
+    case reopenChat, approvals, remote, market, resources, guide
     case addPhoto, aiEdit, copyLook, pasteLook, export
 
     static let groups: [(title: LocalizedStringKey, items: [MenuAction])] = [
         ("常用", [.newChat, .palette, .taskSearch, .openFile, .searchText, .sidebar, .inspector]),
         ("工作台", [.fleet, .bots, .changes, .files, .terminal, .browser, .usage]),
-        ("窗口", [.approvals, .remote, .market, .resources, .guide]),
+        ("窗口", [.reopenChat, .approvals, .remote, .market, .resources, .guide]),
         ("修图", [.addPhoto, .aiEdit, .copyLook, .pasteLook, .export])
     ]
 
@@ -75,7 +75,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
         case .copyLook: return String(localized: "复制设置")
         case .pasteLook: return String(localized: "粘贴设置")
         case .export: return String(localized: "导出 JPEG…")
-        case .approvals, .remote, .market, .resources, .guide: return WorkspaceCommand(rawValue: rawValue)?.title ?? rawValue
+        case .reopenChat, .approvals, .remote, .market, .resources, .guide: return WorkspaceCommand(rawValue: rawValue)?.title ?? rawValue
         }
     }
 
@@ -96,6 +96,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
         case .terminal: return "⌘J"
         case .browser: return "⇧⌘B"
         case .usage: return "⇧⌘M"
+        case .reopenChat: return "⇧⌘T"
         case .approvals: return "⌥⌘J"
         case .remote: return "⌥⌘R"
         case .market: return "⌥⌘P"

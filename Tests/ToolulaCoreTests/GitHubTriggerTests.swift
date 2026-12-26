@@ -210,3 +210,32 @@ final class GitHubTriggerTests: XCTestCase {
         XCTAssertEqual(try store.listConnectorEvents(limit: 5).first?.summary, "Awaiting approval")
     }
 }
+
+extension GitHubTriggerTests {
+    func testPollingSkipsHistoryAndEditsAndSharesWebhookApprovalAndDeduplication() async throws {
+        let file = layout.root.appendingPathComponent("rows")
+        let path = layout.root.appendingPathComponent("gh").path
+        try tool("gh", """
+        [ "$5" = GET ]
+        case "$8" in repos/octo/photos/issues/comments?*) cat '\(file.path)';; *) exit 1;; esac
+        """)
+        let client = GitHubClient(repo: try XCTUnwrap(GitHubRepository(remote: "https://github.com/" + repo)), binary: path)
+        func row(_ id: Int, _ login: String = "alice", _ updated: String = "today", _ repository: String = "octo/photos") -> String {
+            #"{"id":\#(id),"user":{"login":"\#(login)"},"body":"/orkyn test","created_at":"today","updated_at":"\#(updated)","html_url":"https://github.com/\#(repository)/pull/12#issuecomment-\#(id)"}"#
+        }
+        try "[\(row(70))]".write(to: file, atomically: true, encoding: .utf8)
+        let initial = try await client.newComments(after: nil)
+        XCTAssertEqual(initial.cursor, 70)
+        XCTAssertEqual(try store.ingestGitHub(initial), 0)
+        let rows = [row(79, "alice", "today", "other/photos"), row(78, "eve"), row(77), row(76,"alice","later"), row(70)]
+        try ("[" + rows.joined(separator: ",") + "]").write(to: file, atomically: true, encoding: .utf8)
+        let next = try await client.newComments(after: initial.cursor)
+        XCTAssertEqual(next.cursor, 79)
+        XCTAssertEqual(try store.ingestGitHub(next), 1)
+        XCTAssertEqual(try store.ingestGitHub(next), 0)
+        XCTAssertEqual(try ingest(payload("/orkyn test")), .ignored("Comment already queued"))
+        XCTAssertNil(try runtime.runNext())
+        XCTAssertEqual(try store.listBotRuns().count, 1)
+        XCTAssertTrue(try XCTUnwrap(store.githubThreads().first).pull)
+    }
+}

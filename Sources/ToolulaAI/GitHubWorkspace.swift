@@ -163,6 +163,7 @@ struct GitHubWorkspace: View {
                         .menuStyle(.borderlessButton).tint(PelorusTheme.ink).frame(maxWidth: 250, alignment: .leading)
                 } else { Text(verbatim: "GitHub").font(.headline) }
                 Spacer(minLength: 0)
+                GitHubWatchMenu()
                 if model.loading { ProgressView().controlSize(.mini) }
                 if let repo = model.repo, let snapshot = workbench.gitSnapshot, snapshot.root == tree.path {
                     Button { composer = .init(repo: repo, state: snapshot, kind: .draft) } label: {
