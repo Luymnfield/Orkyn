@@ -61,7 +61,7 @@ public final class RemoteWorkspace: @unchecked Sendable {
         let action: String
         let code, name, text: String?
         let sequence: Int?
-        let review: UUID?
+        let review, turn: UUID?
         let allow: Bool?
     }
 
@@ -70,6 +70,8 @@ public final class RemoteWorkspace: @unchecked Sendable {
         let writable: Bool
         let title: String?
         let busy: Bool
+        let turn: UUID?
+        let queued: Int
         let entries: [AgentEntry]
         let reviews: [AgentRuntime.Review]
         let terminal: String?
@@ -127,6 +129,20 @@ public final class RemoteWorkspace: @unchecked Sendable {
                 case "send":
                     guard let current = try conversation(), let prompt = input.text else { throw AgentRunError.wrongSession }
                     _ = try runtime.submit(current, prompt: prompt)
+                case "queue", "stopTurn":
+                    guard let current = try conversation(), current.busy, let turn = input.turn else {
+                        throw AgentRunError.wrongSession
+                    }
+                    if input.action == "stopTurn" {
+                        try runtime.cancel(current.id, expectedTurn: turn)
+                    } else {
+                        try db.db.transaction {
+                            guard let text = input.text, let live = try conversation(), live.busy,
+                                  try runtime.currentTurn(live.id) == turn,
+                                  try runtime.queue(live.id).count < 30 else { throw AgentRunError.wrongSession }
+                            try runtime.addToQueue(live.id, text: text)
+                        }
+                    }
                 case "write":
                     guard let terminal, terminal.info.running, let line = input.text,
                           !line.isEmpty, line.utf8.count <= 4096,
@@ -148,8 +164,10 @@ public final class RemoteWorkspace: @unchecked Sendable {
                 copy.detail = ""
                 return copy
             }
+            let turn = try writable && current?.busy == true ? current.flatMap { try runtime.currentTurn($0.id) } : nil
+            let queued = try writable ? current.map { try runtime.queue($0.id).count } ?? 0 : 0
             return try encoder.encode(Snapshot(sequence: device.sequence, writable: writable, title: current?.title,
-                                               busy: current?.busy ?? false, entries: entries, reviews: reviews(),
+                                               busy: current?.busy ?? false, turn: turn, queued: queued, entries: entries, reviews: reviews(),
                                                terminal: terminal.map { String(($0.screenText ?? $0.fullText()).suffix(16000)) },
                                                running: terminal?.info.running ?? false))
         }
@@ -181,9 +199,23 @@ public struct SSHWorkspace: Sendable, Codable, Equatable {
         }.filter { (try? SSHWorkspace(destination: $0, port: nil, directory: "")) != nil && seen.insert($0).inserted }
     }
 
-    public var arguments: [String] {
+    public struct Forward: Sendable {
+        public let local, remote: Int
+        public init(local: Int, remote: Int) throws {
+            guard (1024...65535).contains(local), (1...65535).contains(remote) else { throw URLError(.badURL) }
+            self.local = local
+            self.remote = remote
+        }
+    }
+
+    public var arguments: [String] { arguments(forward: nil) }
+
+    public func arguments(forward: Forward?) -> [String] {
         var result = ["-t", "-o", "ServerAliveInterval=30", "-o", "ForwardAgent=no"]
         if let port { result += ["-p", String(port)] }
+        if let forward {
+            result += ["-o", "ExitOnForwardFailure=yes", "-L", "127.0.0.1:\(forward.local):127.0.0.1:\(forward.remote)"]
+        }
         result += ["--", destination]
         if !directory.isEmpty {
             let quoted = directory.replacingOccurrences(of: "'", with: "'\\''")

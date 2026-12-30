@@ -34,6 +34,18 @@ final class SimulatorTests: XCTestCase {
         for bad in ["", "-x", "two words"] { XCTAssertNil(SimulatorTools.address(bad)) }
     }
 
+    func testTouchMapsPreviewPixelsAndRejectsRotationAndOutOfBounds() throws {
+        let start = CGPoint(x: 50, y: 100)
+        let size = CGSize(width: 100, height: 200)
+        let tap = SimulatorTools.AndroidInput.touch(from: start, to: start, preview: size)
+        XCTAssertEqual(try tap.arguments(width: 1080, height: 2160), ["tap", "540", "1080"])
+        XCTAssertThrowsError(try tap.arguments(width: 2160, height: 1080))
+        let swipe = SimulatorTools.AndroidInput.touch(from: start, to: CGPoint(x: 100, y: 200), preview: size)
+        XCTAssertEqual(try swipe.arguments(width: 1080, height: 2160), ["swipe", "540", "1080", "1079", "2159", "300"])
+        let outside = SimulatorTools.AndroidInput.touch(from: start, to: CGPoint(x: -1, y: 170), preview: size)
+        XCTAssertThrowsError(try outside.arguments(width: 1080, height: 2160))
+    }
+
     func testProgressOfTheDownload() {
         XCTAssertEqual(SimulatorTools.progress("Downloading iOS 27.2: 11.0% (1 GB of 9 GB)\rDownloading iOS 27.2: 12.5% (…)") ?? 0, 0.125, accuracy: 0.0001)
         XCTAssertNil(SimulatorTools.progress("Finding content..."))
@@ -68,6 +80,10 @@ final class SimulatorTests: XCTestCase {
         _ = try log()
 
         let ios = SimulatorDevice(platform: .ios, serial: phone, name: "Phone", system: "iOS 27.2")
+        XCTAssertThrowsError(try tools.input(.back, on: ios))
+        XCTAssertThrowsError(try tools.input(.back, on: android[1]))
+        try tools.input(.home, on: android[0])
+        XCTAssertEqual(try log(), ["adb -s emulator-5554 shell input keyevent KEYCODE_HOME"])
         try tools.start(ios)
         XCTAssertEqual(try log(), ["xcrun simctl boot " + phone, "open devices://device/open?id=" + phone], "Already on is fine, and Xcode 27 has Device Hub")
         try FileManager.default.createDirectory(atPath: tools.xcode! + "/Applications/Simulator.app", withIntermediateDirectories: true)

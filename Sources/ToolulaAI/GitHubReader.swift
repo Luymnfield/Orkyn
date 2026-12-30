@@ -21,6 +21,9 @@ struct GitHubReader: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 overview
+                if item.state == "open", item.head != nil, let number = item.number {
+                    GitHubWatchControl(repo: detail.repository.name, number: number)
+                }
                 if let state, let head = state.head { actions(state, head: head) }
                 if !detail.warnings.isEmpty {
                     Text(verbatim: detail.warnings.joined(separator: "\n")).font(.caption).foregroundStyle(PelorusTheme.amber)
@@ -64,7 +67,7 @@ struct GitHubReader: View {
     private func actions(_ snapshot: GitSnapshot, head: String) -> some View {
         let matches = item.section == .issues || item.sha == head
         return VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            FlowLayout(spacing: 8) {
                 Menu {
                     ForEach(AgentPreferences.offered, id: \.self) { provider in
                         Button {
@@ -84,7 +87,7 @@ struct GitHubReader: View {
                     } label: { Label("在这里修复", systemImage: "wrench.and.screwdriver") }.fixedSize().disabled(!matches)
                 }
                 if item.number != nil {
-                    Button("写评论") { composer = .init(repo: detail.repository, state: snapshot, kind: .comment(detail)) }
+                    Button(item.head == nil ? "写评论" : "审查或评论") { composer = .init(repo: detail.repository, state: snapshot, kind: .comment(detail)) }
                 }
                 if item.section == .pulls, item.state == "open" {
                     if item.draft == true {
@@ -94,7 +97,6 @@ struct GitHubReader: View {
                             .disabled(item.mergeable == false)
                     }
                 }
-                Spacer(minLength: 0)
                 Button("隔离修复") { composer = .init(repo: detail.repository, state: snapshot, kind: .repair(detail)) }
                     .buttonStyle(.pelorusPrimary).disabled(!matches)
             }.controlSize(.small)
@@ -281,6 +283,7 @@ struct GitHubComposer: View {
     @State private var confirm = false
     @State private var asDraft = true
     @State private var writing = false
+    @State private var verdict = GitHubClient.Review.comment
     @State private var methods: [GitHubClient.MergeMethod] = []
     @State private var method: GitHubClient.MergeMethod?
     /// The repository lets GitHub merge later, and whether the user wants that.
@@ -293,7 +296,7 @@ struct GitHubComposer: View {
         case .merge: return account == nil || method == nil
         case .ready: return account == nil
         case .draft: return account == nil || writing || branch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || branch == context.state.branch || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .comment, .reply: return account == nil || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .comment, .reply: return account == nil || verdict != .approve && message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
 
@@ -336,6 +339,13 @@ struct GitHubComposer: View {
                 case .merge(let detail): mergeOptions(detail)
                 case .ready: Text("审查者会收到通知，之后可以合并。").font(.callout)
                 default:
+                    if case .comment(let detail) = context.kind, let account, detail.item.canReview(as: account) {
+                        Picker("审查意见", selection: $verdict) {
+                            Text("仅评论").tag(GitHubClient.Review.comment)
+                            Text("批准").tag(GitHubClient.Review.approve)
+                            Text("要求修改").tag(GitHubClient.Review.changes)
+                        }.pickerStyle(.segmented)
+                    }
                     TextEditor(text: $message).font(.body).frame(height: 145).padding(6)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(PelorusTheme.borderStrong))
                 }
@@ -389,6 +399,8 @@ struct GitHubComposer: View {
         switch context.kind {
         case .merge: return later ? "通过后自动合并" : "合并"
         case .ready: return "标为可审查"
+        case .comment where verdict == .approve: return "批准"
+        case .comment where verdict == .changes: return "要求修改"
         default: return "发布到 GitHub"
         }
     }
@@ -396,6 +408,8 @@ struct GitHubComposer: View {
         switch context.kind {
         case .merge: return later ? "通过后自动合并这个 PR？" : "合并这个 PR？"
         case .ready: return "标为可审查？"
+        case .comment where verdict == .approve: return "批准这个 PR？"
+        case .comment where verdict == .changes: return "要求修改这个 PR？"
         default: return "确认发布到 GitHub？"
         }
     }
@@ -442,6 +456,9 @@ struct GitHubComposer: View {
         let author = "@" + (account ?? "") + "  →  " + context.repo.name
         switch context.kind {
         case .draft: return author + "\n" + (context.state.branch ?? "") + " → " + branch + "\n" + title
+        case .comment(let detail) where verdict != .comment:
+            return author + " " + detail.item.reference + " @" + (detail.item.user?.login ?? "")
+                + "\n" + (detail.item.sha ?? "") + "\n" + String(message.prefix(160))
         case .comment(let detail), .reply(let detail, _): return author + " " + detail.item.reference + "\n" + String(message.prefix(160))
         case .merge(let detail): return author + " " + detail.item.reference + " → " + (detail.item.base?.ref ?? "") + "\n" + (method.map(name) ?? "")
         case .ready(let detail): return author + " " + detail.item.reference
@@ -464,7 +481,7 @@ struct GitHubComposer: View {
                                                         ready: !asDraft, snapshot: context.state, as: account ?? "")
                     published(item.url(in: context.repo))
                 case .comment(let detail):
-                    try await client.comment(message, on: detail, tree: tree, head: head, as: account ?? "")
+                    try await client.comment(message, on: detail, tree: tree, head: head, as: account ?? "", review: verdict)
                     published(detail.item.url(in: context.repo))
                 case .reply(let detail, let comment):
                     try await client.reply(message, to: comment, on: detail, as: account ?? "")

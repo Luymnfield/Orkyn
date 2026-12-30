@@ -297,6 +297,7 @@ final class ChatStore: ObservableObject {
     func delete(_ id: UUID) {
         stop(id)
         EgoBrowser.shared.forget(id)
+        BrowserController.forget(id)
         conversations.removeAll { $0.id == id }
         if selected == id { selected = conversations.first?.id }
         if syncCoreIndex { CoreBridge.shared.removeConversation(id: id) }

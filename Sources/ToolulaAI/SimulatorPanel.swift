@@ -137,6 +137,7 @@ private struct AwakeDevice: View {
     @State private var address = ""
     @State private var dropping = false
     @State private var stopping = false
+    @State private var interactive = false
 
     private var busy: Bool { model.busy[device.id] != nil }
 
@@ -168,6 +169,16 @@ private struct AwakeDevice: View {
                     Button("存截图") { Task { await save() } }.buttonStyle(.studioSoft)
                     if device.platform == .ios { Button("打开窗口") { Task { await model.show(device) } }.buttonStyle(.studioSoft) }
                 }.lineLimit(1).fixedSize()
+                if device.platform == .android {
+                    HStack(spacing: 8) {
+                        Toggle("触控预览", isOn: $interactive).toggleStyle(.switch).controlSize(.small)
+                        Spacer()
+                        Button("返回") { Task { await model.input(.back, on: device) } }
+                        Button("主屏幕") { Task { await model.input(.home, on: device) } }
+                        Button("最近任务") { Task { await model.input(.recent, on: device) } }
+                    }.controlSize(.small)
+                    if interactive { Text("在画面上点按或拖动。").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                }
                 HStack(spacing: 8) {
                     TextField("打开网址", text: $address, prompt: Text("打开网址，例如 localhost:3000")).studioField().onSubmit(visit)
                     Button("打开", action: visit).buttonStyle(.studioSoft).disabled(address.isEmpty)
@@ -205,7 +216,24 @@ private struct AwakeDevice: View {
         return ratio > 210 / 320 ? CGSize(width: 210, height: 210 / ratio) : CGSize(width: 320 * ratio, height: 320)
     }
 
-    private var screen: some View {
+    @ViewBuilder private var screen: some View {
+        if device.platform == .android, interactive, let picture = model.pictures[device.id] {
+            let preview = size
+            Image(decorative: picture, scale: 1).resizable().scaledToFit()
+                .frame(width: preview.width, height: preview.height)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(PelorusTheme.accent, lineWidth: 2))
+                .contentShape(RoundedRectangle(cornerRadius: 18))
+                .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                    guard !busy else { return }
+                    let action = SimulatorTools.AndroidInput.touch(from: value.startLocation, to: value.location, preview: preview)
+                    Task { await model.input(action, on: device) }
+                })
+                .accessibilityLabel(Text("触控预览"))
+        } else { still }
+    }
+
+    private var still: some View {
         Button { Task { await model.show(device) } } label: {
             Group {
                 if let picture = model.pictures[device.id] {

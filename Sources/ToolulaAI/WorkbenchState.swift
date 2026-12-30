@@ -635,11 +635,11 @@ final class WorkbenchState: ObservableObject {
         openTab(WorkspaceTab(title: title, kind: .chat(conversationId: conv.id)), inLeaf: preferredLeaf)
     }
 
-    func openSSH(_ profile: SSHWorkspace) throws {
+    func openSSH(_ profile: SSHWorkspace, forward: SSHWorkspace.Forward? = nil) throws {
         guard let wt = selectedWorktree else { throw AgentRunError.wrongSession }
-        let title = "SSH · " + profile.destination
+        let title = "SSH · " + profile.destination + (forward.map { " · localhost:\($0.local)" } ?? "")
         let session = try TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path,
-            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments)
+            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments(forward: forward))
         terminals = TerminalManager.shared.list(worktreeId: wt.id)
         showFleetBoard = false
         showBotsBoard = false
@@ -771,8 +771,35 @@ final class WorkbenchState: ObservableObject {
         }
     }
 
+    private var closedChats = ClosedChats()
+
+    func reopenChat() -> Bool {
+        guard let tree = selectedWorktreeId else { return false }
+        while let entry = closedChats.pop(in: tree) {
+            switch entry.tab.kind {
+            case .chat(let id):
+                guard AppDelegate.current?.chat?.conversations.contains(where: { $0.id == id }) == true else { continue }
+            case .agent(let id):
+                guard (try? CoreBridge.shared.database?.agentSession(id: id, worktreeId: tree)) != nil else { continue }
+            default: continue
+            }
+            showFleetBoard = false
+            showBotsBoard = false
+            if let existing = activeLayout.location(of: entry.tab.kind) {
+                selectTab(existing.tab, inLeaf: existing.leaf)
+            } else {
+                openTab(entry.tab, inLeaf: entry.leaf)
+            }
+            return true
+        }
+        return false
+    }
+
     func closeTab(_ tabId: UUID, inLeaf leafId: UUID) {
         guard EditorRegistry.shared.close([tabId]) else { return }
+        if let tab = findLeaf(in: activeLayout, id: leafId)?.1.first(where: { $0.id == tabId }) {
+            closedChats.record([tab], leaf: leafId, worktree: selectedWorktreeId)
+        }
         githubModels[tabId] = nil
         changesModels[tabId] = nil
         updateActiveLayout { node in
@@ -818,6 +845,7 @@ final class WorkbenchState: ObservableObject {
         guard activeLayout.id != leafId else { return }
         let tabs = findLeaf(in: activeLayout, id: leafId)?.1 ?? []
         guard EditorRegistry.shared.close(tabs.map(\.id)) else { return }
+        closedChats.record(tabs, leaf: leafId, worktree: selectedWorktreeId)
         for tab in tabs {
             githubModels[tab.id] = nil
             changesModels[tab.id] = nil
@@ -848,12 +876,7 @@ extension WorkbenchState {
 
 extension WorkspacePaneNode {
     func agentTab(_ id: UUID) -> (UUID, UUID)? {
-        switch self {
-        case .leaf(let leaf, let tabs, _):
-            return tabs.first { $0.kind == .agent(sessionId: id) }.map { (leaf, $0.id) }
-        case .split(_, _, _, let first, let second):
-            return first.agentTab(id) ?? second.agentTab(id)
-        }
+        location(of: .agent(sessionId: id))
     }
 }
 

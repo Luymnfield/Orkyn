@@ -29,13 +29,16 @@ extension RemoteWorkspace {
     <nav><small id="access"></small><button class="secondary" id="leave" data-t="断开"></button></nav>
     <div id="reviews"></div>
     <section id="chat"><h2 id="title"></h2><div id="messages"></div>
-    <div id="compose"><textarea id="prompt" rows="3" data-t="继续这段对话"></textarea><button id="send" data-t="发送"></button></div></section>
+    <p id="pending" hidden></p>
+    <div id="compose"><textarea id="prompt" rows="3" data-t="继续这段对话"></textarea><nav><button id="send" data-t="发送"></button><button id="stopTurn" class="secondary" hidden data-t="停止本轮"></button></nav></div></section>
     <section id="shell"><h2 data-t="终端"></h2><pre id="screen"></pre>
     <div id="editor"><input data-t="输入一行命令" id="line" autocapitalize="off" autocomplete="off" spellcheck="false">
     <nav><button id="interrupt" class="secondary">Ctrl+C</button><button id="write" data-t="执行"></button></nav></div></section>
     </main>
     <script>
     const words={
+    "加入队列":["Queue","Einreihen"],"停止本轮":["Stop turn","Runde stoppen"],"停止当前任务？":["Stop the current task?","Aktuelle Aufgabe stoppen?"],
+    "队列中的消息":["Messages in queue","Nachrichten in der Warteschlange"],
     "连接这台 Mac":["Connect to this Mac","Mit diesem Mac verbinden"],
     "两分钟内输入 Mac 上的配对码":["Enter the code from the Mac within two minutes","Gib den Code vom Mac innerhalb von zwei Minuten ein"],
     "这台手机叫什么":["Name of this phone","Name dieses Telefons"],"连接":["Connect","Verbinden"],"断开":["Disconnect","Trennen"],
@@ -54,12 +57,12 @@ extension RemoteWorkspace {
     const $=id=>document.getElementById(id), statusText=s=>$("status").textContent=t(s)
     const store={get:()=>{try{return localStorage.getItem("grant")}catch{return null}},set:v=>{try{v?localStorage.setItem("grant",v):localStorage.removeItem("grant")}catch{}}}
     const agent=navigator.userAgent;$("device").value=/iPhone/.test(agent)?"iPhone":/iPad/.test(agent)?"iPad":/Android/.test(agent)?"Android":"Phone"
-    let token=store.get(), seq=0, busy=false, reviews="", shown="", uncertain=null
+    let turn=null, token=store.get(), seq=0, busy=false, reviews="", shown="", uncertain=null
     statusText("等待连接")
     function clear(){
       token=null;store.set(null);$("main").hidden=true;$("pairing").hidden=false
       for(const id of ["prompt","line","code"])$(id).value=""
-      for(const id of ["messages","screen","reviews","title"])$(id).textContent=""
+      for(const id of ["messages","screen","reviews","title","pending"])$(id).textContent=""
       reviews=shown="";statusText("请重新连接")
     }
     async function request(data){
@@ -77,7 +80,11 @@ extension RemoteWorkspace {
       seq=s.sequence;$("main").hidden=false;$("pairing").hidden=true
       statusText("已连接");$("access").textContent=t(s.writable?"可以操作":"只能查看")
       $("chat").hidden=s.title==null;$("shell").hidden=s.terminal==null
-      $("compose").hidden=!s.writable||s.busy;$("editor").hidden=!s.writable||!s.running
+      turn=s.turn||null
+      $("stopTurn").hidden=!s.writable||!turn
+      $("pending").hidden=!s.queued;$("pending").textContent=s.queued?t("队列中的消息")+" · "+s.queued:""
+      $("send").textContent=t(s.busy?"加入队列":"发送")
+      $("compose").hidden=!s.writable||(s.busy&&!turn);$("editor").hidden=!s.writable||!s.running
       $("title").textContent=(s.title||"")+(s.busy?" · "+t("进行中"):"")
       const list=JSON.stringify(s.entries.map(e=>[e.kind,e.text]))
       if(shown!==list){shown=list;output($("messages"),()=>$("messages").replaceChildren(...s.entries.filter(e=>e.text).map(e=>{
@@ -127,7 +134,8 @@ extension RemoteWorkspace {
     }
     $("pair").onclick=pair
     $("leave").onclick=()=>clear()
-    $("send").onclick=()=>run({action:"send",text:$("prompt").value},"prompt")
+    $("stopTurn").onclick=()=>{if(turn&&confirm(t("停止当前任务？")))run({action:"stopTurn",turn})}
+    $("send").onclick=()=>run({action:turn?"queue":"send",turn,text:$("prompt").value},"prompt")
     $("interrupt").onclick=()=>run({action:"interrupt"})
     $("write").onclick=()=>{if(confirm(t("在共享的终端里执行这行命令？")))run({action:"write",text:$("line").value},"line")}
     // The code follows the # sign, so it is never sent to a server as part of the address.

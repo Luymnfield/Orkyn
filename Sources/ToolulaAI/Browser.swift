@@ -4,7 +4,34 @@ import WebKit
 /// Orkyn 自带的浏览器: AI 通过工具操作它, 用户可以在窗口里看着 (也可以自己登录网站)
 @MainActor
 final class BrowserController: NSObject, WKNavigationDelegate {
-    static let shared = BrowserController()
+    private static let unscoped = BrowserController()
+    private static var sessions: [UUID: BrowserController] = [:]
+    private var lastUse = Date()
+
+    /// Keep the person's WebKit sign-ins but never reuse a different chat's document or DOM handles.
+    static func browser(for id: UUID?) -> BrowserController {
+        guard let id else { return unscoped }
+        if let known = sessions[id] { known.lastUse = Date(); return known }
+        let hidden = sessions.filter { $0.value.window?.isVisible != true && !$0.value.webView.isLoading }
+        if hidden.count >= 6, let oldest = hidden.min(by: { $0.value.lastUse < $1.value.lastUse }) {
+            forget(oldest.key)
+        }
+        let browser = BrowserController()
+        browser.windowSuffix = " · " + id.uuidString.prefix(6)
+        sessions[id] = browser
+        return browser
+    }
+
+    static func forget(_ id: UUID) {
+        guard let old = sessions.removeValue(forKey: id) else { return }
+        old.webView.stopLoading()
+        old.finishLoad()
+        old.elements.removeAll()
+        old.window?.close()
+    }
+
+    private var windowSuffix = ""
+    private var timeoutTask: Task<Void, Never>?
 
     let webView: WKWebView
     private var window: NSWindow?
@@ -25,7 +52,7 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 780),
                              styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-            w.title = String(localized: "Orkyn 浏览器")
+            w.title = String(localized: "Orkyn 浏览器") + windowSuffix
             w.contentView = webView
             w.isReleasedWhenClosed = false
             w.center()
@@ -36,22 +63,28 @@ final class BrowserController: NSObject, WKNavigationDelegate {
 
     // MARK: 加载
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        elements.removeAll()
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finishLoad() }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finishLoad() }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finishLoad() }
 
     private func finishLoad() {
+        timeoutTask?.cancel()
+        timeoutTask = nil
         loadContinuation?.resume()
         loadContinuation = nil
     }
 
     private func waitForLoad(timeout: Double = 25) async {
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-            loadContinuation?.resume()
+            finishLoad()
             loadContinuation = c
-            Task { @MainActor in
+            timeoutTask = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(timeout))
-                self.finishLoad()
+                if !Task.isCancelled { self?.finishLoad() }
             }
         }
         // 给用 JavaScript 渲染的网页一点时间
@@ -175,6 +208,7 @@ final class BrowserController: NSObject, WKNavigationDelegate {
     func isPassword(_ id: Int) -> Bool { elements[id]?.type == "password" }
 
     func click(_ id: Int) async -> String {
+        guard elements[id] != nil else { return String(localized: "找不到编号 \(id) 的元素，请先重新读取页面") }
         let r = try? await webView.evaluateJavaScript(Self.clickJS(id)) as? String
         if r != "ok" { return String(localized: "找不到编号 \(id) 的元素，请先重新读取页面") }
         try? await Task.sleep(for: .milliseconds(600))
@@ -183,7 +217,7 @@ final class BrowserController: NSObject, WKNavigationDelegate {
     }
 
     func type(_ id: Int, text: String, submit: Bool) async -> String {
-        guard let js = Self.typeJS(id, text: text, submit: submit) else { return String(localized: "无法输入") }
+        guard elements[id] != nil, !isPassword(id), let js = Self.typeJS(id, text: text, submit: submit) else { return String(localized: "无法输入") }
         let r = try? await webView.evaluateJavaScript(js) as? String
         if r != "ok" { return String(localized: "找不到编号 \(id) 的输入框，请先重新读取页面") }
         try? await Task.sleep(for: .milliseconds(600))
