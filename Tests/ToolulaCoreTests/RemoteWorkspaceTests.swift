@@ -162,4 +162,142 @@ extension RemoteWorkspaceTests {
         }
         XCTAssertEqual(try db.agentSession(id: agent.id, worktreeId: tree.id)?.entries.count, 0)
     }
+
+    func testMobileFilesAndGitCapabilitiesConflictSafetyAndIsolation() throws {
+        let repo = layout.root.appendingPathComponent("repo")
+        let outside = layout.root.appendingPathComponent("outside")
+        try FileManager.default.createDirectory(at: repo.appendingPathComponent(".github/workflows"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        @discardableResult func git(_ args: String...) throws -> String {
+            try WorkspaceManager.runGit(args, cwd: repo.path)
+        }
+        try git("init", "-q", "-b", "main")
+        try git("config", "user.name", "Mobile Tester")
+        try git("config", "user.email", "mobile@example.invalid")
+        try git("config", "commit.gpgSign", "false")
+        try Data("hello\n".utf8).write(to: repo.appendingPathComponent("README.md"))
+        try Data("SECRET=1\n".utf8).write(to: repo.appendingPathComponent(".env"))
+        try Data("name: ci\n".utf8).write(to: repo.appendingPathComponent(".github/workflows/ci.yml"))
+        try Data("secret\n".utf8).write(to: outside.appendingPathComponent("secret.txt"))
+        try FileManager.default.createSymbolicLink(at: repo.appendingPathComponent("link.txt"),
+                                                   withDestinationURL: outside.appendingPathComponent("secret.txt"))
+        try git("add", "README.md", ".github/workflows/ci.yml")
+        try git("commit", "-q", "-m", "initial")
+
+        let gitProject = try WorkspaceManager(store: db, layout: layout).addProject(path: repo.path, kind: .git)
+        let gitTree = try XCTUnwrap(db.listWorktrees(projectId: gitProject.id).first)
+
+        func pair(_ share: RemoteWorkspace) throws -> String {
+            let body = try JSONSerialization.data(withJSONObject: ["action": "pair", "name": "Phone", "code": share.invite()])
+            let decoded = try JSONDecoder().decode([String: String].self, from: share.request(body, authorization: nil))
+            return "Bearer " + (try XCTUnwrap(decoded["token"]))
+        }
+        func call(_ share: RemoteWorkspace, _ auth: String, _ payload: [String: Any]) throws -> [String: Any] {
+            let data = try share.request(try JSONSerialization.data(withJSONObject: payload), authorization: auth)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+
+        // 1. Default-off: files & Git are completely denied when toggles are false.
+        XCTAssertThrowsError(try RemoteWorkspace(db: db, worktree: gitTree.id, session: nil, terminal: nil, writable: true,
+                                                 allowFiles: false, allowGit: false))
+        let chatOnly = AgentSession(worktreeId: gitTree.id, provider: .codex)
+        try db.saveAgentSession(chatOnly)
+        let defaultShare = try RemoteWorkspace(db: db, worktree: gitTree.id, session: chatOnly.id, terminal: nil, writable: true)
+        let defaultAuth = try pair(defaultShare)
+        let defaultSync = try call(defaultShare, defaultAuth, ["action": "sync"])
+        XCTAssertEqual(defaultSync["filesAllowed"] as? Bool, false)
+        XCTAssertEqual(defaultSync["gitAllowed"] as? Bool, false)
+        XCTAssertThrowsError(try call(defaultShare, defaultAuth, ["action": "fileRead", "path": "README.md"]))
+        XCTAssertThrowsError(try call(defaultShare, defaultAuth, ["action": "gitDiff", "path": "README.md"]))
+
+        let request: [String:Any] = ["action":"newWorkspace", "sequence":1, "text":"Verify checkout"]
+        XCTAssertThrowsError(try call(defaultShare, defaultAuth, request))
+        let isolated = try RemoteWorkspace(db: db, worktree: gitTree.id, session: chatOnly.id, terminal: nil,
+                                           writable: true, allowWorkspace: true)
+        let creator = try pair(isolated)
+        let device = try XCTUnwrap(isolated.devices.first)
+        isolated.setWritable(false, for: device.id)
+        XCTAssertThrowsError(try call(isolated, creator, request))
+        isolated.setWritable(true, for: device.id)
+        _ = try call(isolated, creator, request)
+        _ = try call(isolated, creator, request)
+        XCTAssertEqual(try db.listWorktrees(projectId: gitProject.id).count, 2)
+        XCTAssertThrowsError(try call(isolated, creator, ["action":"newWorkspace", "sequence":2, "text":"Again"]))
+        let sibling = try pair(isolated)
+        XCTAssertNil(try call(isolated, sibling, ["action":"sync"])["createdWorkspace"])
+        let pending = try XCTUnwrap(AgentRuntime(store: db).reviews().first)
+        XCTAssertThrowsError(try call(isolated, creator, ["action":"decide","sequence":2,"allow":true,"review":pending.id.uuidString]))
+        _ = try call(isolated, creator, ["action":"leave"])
+        XCTAssertThrowsError(try call(isolated, creator, ["action":"sync"]))
+
+        // 2. Read-only with allowFiles + allowGit: can read & diff, cannot save/stage/commit.
+        let roShare = try RemoteWorkspace(db: db, worktree: gitTree.id, session: nil, terminal: nil,
+                                          writable: false, allowFiles: true, allowGit: true)
+        let roAuth = try pair(roShare)
+        roShare.setWritable(true, for: try XCTUnwrap(roShare.devices.first?.id))
+        let roSync = try call(roShare, roAuth, ["action": "sync"])
+        XCTAssertEqual(roSync["writable"] as? Bool, false)
+        XCTAssertEqual(roSync["filesAllowed"] as? Bool, true)
+        XCTAssertEqual(roSync["gitAllowed"] as? Bool, true)
+        let listed = try XCTUnwrap(roSync["filePaths"] as? [String])
+        XCTAssertTrue(listed.contains("README.md"))
+        XCTAssertFalse(listed.contains(".env"))
+        XCTAssertFalse(listed.contains("link.txt"))
+        let readRO = try call(roShare, roAuth, ["action": "fileRead", "path": "README.md"])
+        let origSHA = try XCTUnwrap(readRO["sha256"] as? String)
+        XCTAssertEqual(readRO["content"] as? String, "hello\n")
+        XCTAssertThrowsError(try call(roShare, roAuth, ["action": "fileSave", "sequence": 1, "path": "README.md", "text": "x", "expectedSHA256": origSHA]))
+        XCTAssertThrowsError(try call(roShare, roAuth, ["action": "gitStage", "sequence": 1, "path": "README.md"]))
+
+        // 3. Writable with allowFiles + allowGit: security boundaries, conflict detection, save, diff, stage, unstage, commit.
+        let rwShare = try RemoteWorkspace(db: db, worktree: gitTree.id, session: nil, terminal: nil,
+                                          writable: true, allowFiles: true, allowGit: true)
+        let rwAuth = try pair(rwShare)
+        // Sensitive & protected & symlink paths must all be blocked.
+        for bad in [".env", ".git/config", "../outside/secret.txt", "link.txt"] {
+            XCTAssertThrowsError(try call(rwShare, rwAuth, ["action": "fileRead", "path": bad]), bad)
+        }
+        let ciRead = try call(rwShare, rwAuth, ["action": "fileRead", "path": ".github/workflows/ci.yml"])
+        XCTAssertEqual(ciRead["editable"] as? Bool, false)
+        XCTAssertThrowsError(try call(rwShare, rwAuth, [
+            "action": "fileSave", "sequence": 1, "path": ".github/workflows/ci.yml",
+            "text": "hacked\n", "expectedSHA256": try XCTUnwrap(ciRead["sha256"] as? String)
+        ]))
+        XCTAssertThrowsError(try call(rwShare, rwAuth, ["action": "gitStage", "sequence": 1, "path": ".github/workflows/ci.yml"]))
+
+        // Simulate external edit before save -> conflict preserves external file.
+        try Data("external\n".utf8).write(to: repo.appendingPathComponent("README.md"))
+        XCTAssertThrowsError(try call(rwShare, rwAuth, [
+            "action": "fileSave", "sequence": 1, "path": "README.md", "text": "stale\n", "expectedSHA256": origSHA
+        ]))
+        XCTAssertEqual(try String(contentsOf: repo.appendingPathComponent("README.md"), encoding: .utf8), "external\n")
+
+        // Fresh SHA saves cleanly and retrying same sequence is idempotent.
+        let fresh = try call(rwShare, rwAuth, ["action": "fileRead", "path": "README.md"])
+        let freshSHA = try XCTUnwrap(fresh["sha256"] as? String)
+        let saveReply = try call(rwShare, rwAuth, [
+            "action": "fileSave", "sequence": 1, "path": "README.md", "text": "from mobile\n", "expectedSHA256": freshSHA
+        ])
+        XCTAssertEqual(saveReply["sequence"] as? Int, 1)
+        XCTAssertEqual((saveReply["sha256"] as? String)?.utf8.count, 64)
+        _ = try call(rwShare, rwAuth, [
+            "action": "fileSave", "sequence": 1, "path": "README.md", "text": "duplicate\n", "expectedSHA256": freshSHA
+        ])
+        XCTAssertEqual(try String(contentsOf: repo.appendingPathComponent("README.md"), encoding: .utf8), "from mobile\n")
+
+        // Diff, stage, unstage, stage, commit (zero push).
+        let diff = try call(rwShare, rwAuth, ["action": "gitDiff", "path": "README.md"])
+        XCTAssertTrue((diff["diff"] as? String)?.contains("+from mobile") == true)
+        _ = try call(rwShare, rwAuth, ["action": "gitStage", "sequence": 2, "path": "README.md"])
+        _ = try call(rwShare, rwAuth, ["action": "gitUnstage", "sequence": 3, "path": "README.md"])
+        let afterUnstage = try XCTUnwrap((try call(rwShare, rwAuth, ["action": "sync"]))["git"] as? [String: Any])
+        XCTAssertEqual(afterUnstage["stagedCount"] as? Int, 0)
+        _ = try call(rwShare, rwAuth, ["action": "gitStage", "sequence": 4, "path": "README.md"])
+        let commitReply = try call(rwShare, rwAuth, ["action": "gitCommit", "sequence": 5, "message": "Mobile edit"])
+        XCTAssertEqual((commitReply["commit"] as? String)?.utf8.count, 40)
+        XCTAssertEqual(try git("log", "-1", "--format=%s").trimmingCharacters(in: .whitespacesAndNewlines), "Mobile edit")
+        let cleanSync = try XCTUnwrap((try call(rwShare, rwAuth, ["action": "sync"]))["git"] as? [String: Any])
+        let cleanEntries = try XCTUnwrap(cleanSync["entries"] as? [[String: Any]])
+        XCTAssertEqual(cleanEntries.compactMap { $0["path"] as? String }.sorted(), [".env", "link.txt"])
+    }
 }

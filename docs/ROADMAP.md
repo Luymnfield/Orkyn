@@ -194,6 +194,34 @@ Orkyn Remote Server 只监听回环地址，手机通过 SSH 隧道加密传输�
 
 真实账号的计费、订阅额度和 Claude 续接需在实际使用中验证。
 
+## 手机协同
+
+手机可按需获得文件和 Git 权限，两者默认关闭。可以浏览和编辑文件，查看差异，暂存并在确认后提交，不会推送。敏感路径不可读，受保护路径不可写，保存时校验 SHA-256。
+
+- **[多设备](../Sources/ToolulaAI/PhoneShare.swift)**　共享上限为八台设备。可操作的共享可以换发只读码，或为新设备单独生成只读码。每台设备可独立调整权限和断开，不能超过本次共享的权限。最近 15 秒有请求的设备显示在线。页面每两秒同步，未修改的文件跟随更新，草稿遇到外部改动时保留并提示。提交变更依旧需要用户确认。
+
+### 手机创建隔离工作区
+
+在「远程与设备 → 手机」选择 Git 项目中的普通原生会话，选择「可以发消息和批准」，再开启「允许每台设备创建一个隔离工作区」。每份可写设备授权可从当前提交创建一个工作区。工作区不带未提交改动，新任务等 Mac 批准。手机仅获得名称与状态，原来的授权范围不扩展到新会话、文件或终端。断线后先同步请求序号，在线时点「断开」会撤销该设备的访问权。若离线退出，请在 Mac 端撤销残留授权。
+
+[真机验收工具](../scripts/check_phone_device.swift)只在回环地址提供临时测试仓库，五分钟后超时。使用手机 SSH 客户端将相同端口转发至 Mac 的回环地址，再用手机浏览器在两分钟内打开工具显示的一次性链接。创建隔离工作区，等到显示 Mac 待批准后点断开。工具核对提交隔离、审批数量和撤权，不记录配对码或设备令牌。命令行通过只能证明客户端流程，需另外记录手机型号和网络环境才能计作真机验收。
+
+```sh
+swift build --product toolula
+mkdir -p build
+swiftc -parse-as-library -I .build/debug scripts/check_phone_device.swift .build/debug/ToolulaCore.o .build/debug/SwiftTerm.o -lsqlite3 -o build/phone-check
+build/phone-check
+```
+
+iPhone 用 USB 连接并解锁后，可以改用 [USB 自动验收](../scripts/check_phone_usb.py)。它需要先按上面的命令编译 `build/phone-check`，只经 USB 私有通道访问同一个临时仓库，不开启局域网共享。
+
+```sh
+python3 scripts/check_phone_usb.py
+python3 scripts/check_phone_usb.py --sleep-check  # 另需手动锁屏约 20 秒再解锁
+```
+
+2026-12-30 在 iPhone 16 Pro Max（iOS 27.2.1，Safari，USB）通过完整流程：回执丢失后保留草稿并恢复、重复提交不多建工作区、Mac 与手机同时改文件时拒绝覆盖、手机保存并提交、断开后旧令牌失效。手动锁屏后页面隐藏约 76 秒，解锁后恢复同步，请求序号与待批准状态不变。测试由页面脚本驱动，不包含手指触控、蜂窝网络和局域网。
+
 ## 各阶段保留的 Toolula 能力
 
 保留本地 MLX 和云端模型、AI 修图、Lightroom、图片与视频生成、ComfyUI、文档分析、桌面自动化、MCP、语音输入、长期记忆和快捷指令。逐步让 Agent Runtime 调用这些能力，保留原入口、已有数据与权限控制。

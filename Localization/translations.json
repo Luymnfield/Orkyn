@@ -15182,5 +15182,41 @@
  "审查当前改动，按严重程度列出可能的回归、文件位置和缺少的测试。先不要改文件。": [
   "Review these changes for regressions and missing tests. Report findings by severity with file locations. Leave files unchanged for now.",
   "Prüfe die Änderungen auf Regressionen und fehlende Tests. Nenne die Fundstellen nach Schweregrad. Lass die Dateien zunächst unverändert."
+ ],
+ "允许手机查看 Git 差异": [
+  "Allow phone to view Git diffs",
+  "Git-Diffs für Telefon erlauben"
+ ],
+ "允许手机访问文件": [
+  "Allow phone to access files",
+  "Dateizugriff für Telefon erlauben"
+ ],
+ "手机上只能看，不能发送或修改任何东西。": [
+  "The phone can only view and cannot send or modify anything.",
+  "Das Telefon kann nur ansehen und nichts senden oder ändern."
+ ],
+ "手机可在授权范围内编辑文件或提交暂存改动（不直接推送到远端）。只给自己的手机打开。": [
+  "The phone can edit allowed files or commit staged changes (never pushes directly). Enable only for your own phone.",
+  "Das Telefon darf erlaubte Dateien bearbeiten oder gestagte Änderungen committen (kein direkter Push). Nur für das eigene Telefon aktivieren."
+ ],
+ "这个工作区还没有对话或终端，可仅开启文件或 Git 差异访问。": [
+  "This workspace has no conversations or terminals yet; you can still share files or Git diffs.",
+  "Dieser Workspace hat noch keine Chats oder Terminals; du kannst trotzdem Dateien oder Git-Diffs freigeben."
+ ],
+ "只读配对码": [
+  "Read-only pairing code",
+  "Kopplungscode mit Lesezugriff"
+ ],
+ "换成只读配对码": [
+  "Replace with a read-only code",
+  "Durch Code mit Lesezugriff ersetzen"
+ ],
+ "允许每台设备创建一个隔离工作区": [
+  "Allow one isolated workspace per device",
+  "Einen isolierten Arbeitsbereich pro Gerät erlauben"
+ ],
+ "只使用当前提交。新任务需在 Mac 上批准。": [
+  "Uses only the current commit. Approve new tasks on your Mac.",
+  "Nur der aktuelle Commit wird verwendet. Neue Aufgaben am Mac freigeben."
  ]
 }
