@@ -662,6 +662,12 @@ private enum ToolulaCLI {
             else { print("\(check.state.rawValue)  \(check.detail)\n\(check.log)") }
         case "report":
             let report = try db.acceptanceReport(runId: args.requireOption("run"))
+            if !args.isJSON, args.options["format"] == "markdown" {
+                print(report.progressSummary)
+                print()
+                print(report.markdownTable)
+                return
+            }
             if args.isJSON { printJSON(CLIEnvelope(ok: true, result: report)) }
             else {
                 print(report.plan.proposal.title, report.completed ? "[completed]" : "[open]")
@@ -1575,7 +1581,7 @@ private struct AgentContextSchema: Encodable {
             .init(name: "fleet inbox", summary: "Read messages for the current worker checkout"),
             .init(name: "fleet check", summary: "Recheck the integration snapshot for --worker <id>"),
             .init(name: "fleet budget", summary: "Show or update --run <id> [--tokens N|off] [--usd N|off] [--rate USD-per-million|off]"),
-            .init(name: "fleet report", summary: "Acceptance criteria, verification history and merges for --run <id>"),
+            .init(name: "fleet report", summary: "Acceptance criteria, verification history and merges for --run <id> [--format markdown]"),
             .init(name: "fleet plan", summary: "Show a supervisor draft (--worktree) or a dispatched plan (--run)"),
             .init(name: "fleet list", summary: "List orchestrated fleet runs"),
             .init(name: "fleet workers", summary: "List isolated workers and diff metrics"),
