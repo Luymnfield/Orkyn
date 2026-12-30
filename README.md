@@ -161,6 +161,14 @@ The workspace opens PDFs in a continuous native PDF view. Use the magnifier butt
 
 Run `swift test --filter WorkspacePreviewTests` and `python3 scripts/check_previews.py` with the self-test app. PDFKit draws pages in a separate layer. The script checks the visible page text in the window and verifies that the files remain unchanged.
 
+### Browser for AI conversations
+
+Choose **Settings → Control Mac → AI browser**. The built-in browser is the default. Chrome uses your existing tabs and needs computer control enabled for the local assistant. Changing this setting leaves workspace previews, scheduled automations and your macOS default browser alone.
+
+For **Ego Lite**, install the [official Mac app](https://www.egolite.ai/) in Applications, open it and complete setup. Start a new conversation if an existing agent has cached its tools. Each conversation gets separate tabs in the active Ego Lite profile. They can share signed-in sessions, and page content goes to the selected model. Choose a dedicated profile if needed.
+
+Orkyn asks before opening a space and before each click or input. When Ego Lite hands control to you, complete the step in its window and select **Allow** in Orkyn to resume. **Deny** leaves control with you. Orkyn controls the original task tab and does not automatically follow pop-ups. If you quit Orkyn, change browsers or reset permissions, close any leftover tabs in Ego Lite.
+
 ### Browser design mode
 
 In a workspace browser tab, choose the pointer with rays and click an element in the main page. The panel shows its position in the document, size, colors, spacing, font size and top-left radius. Try font size or corner radius changes on the page. Select another element, choose **Restore** or close the panel to undo the preview. The tool does not write these edits to project files.

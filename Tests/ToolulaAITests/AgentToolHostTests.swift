@@ -100,6 +100,26 @@ final class AgentToolHostTests: XCTestCase {
         XCTAssertNotNil(byID[3]?["error"])
     }
 
+    func testEgoToolsFollowTheBrowserPreferenceOnTheSocket() async throws {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: AgentBrowser.key)
+        defer { defaults.set(previous, forKey: AgentBrowser.key) }
+        let list: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": "tools/list"]
+        for mode in [AgentBrowser.ego, .builtIn, .chrome] {
+            defaults.set(mode.rawValue, forKey: AgentBrowser.key)
+            let reply = try await exchange([list], replies: 1).first
+            let tools = try XCTUnwrap((reply?["result"] as? [String: Any])?["tools"] as? [[String: Any]])
+            let names = Set(tools.compactMap { $0["name"] as? String })
+            XCTAssertEqual(names.contains("ego_open"), mode == .ego)
+            XCTAssertEqual(names.contains("ego_click"), mode == .ego)
+            XCTAssertEqual(names.contains("browser_open"), mode == .builtIn)
+            XCTAssertTrue(names.contains("chrome_open"))
+        }
+        try beginTurn()
+        let denied = try await exchange([call(2, "ego_open", ["url": "https://example.org"])], replies: 1)
+        XCTAssertTrue(text(denied.first).contains("Unknown tool"))
+    }
+
     func testToolsNeedARunningTurn() async throws {
         let reply = try await exchange([call(1, "open_app")], replies: 1).first
         XCTAssertEqual((reply?["result"] as? [String: Any])?["isError"] as? Bool, true)

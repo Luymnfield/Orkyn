@@ -90,7 +90,7 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         if (!vis(el) || (el.tagName === 'INPUT' && el.type === 'hidden')) continue;
         n++; el.setAttribute('data-tid', String(n));
         els.push({ id: n, tag: el.tagName.toLowerCase(), type: el.type || el.getAttribute('role') || '',
-          text: (el.innerText || el.value || el.getAttribute('aria-label') || el.title || el.alt || '').trim().replace(/\\s+/g, ' ').slice(0, 80),
+          text: (el.matches('input[type=password],input[autocomplete~="one-time-code"],input[autocomplete*="cc-"]') ? '' : el.innerText || el.value || el.getAttribute('aria-label') || el.title || el.alt || '').trim().replace(/\\s+/g, ' ').slice(0, 80),
           href: el.href || '', ph: el.placeholder || '' });
       }
       const text = (document.body ? document.body.innerText : '').replace(/\\n{3,}/g, '\\n\\n').slice(0, 12000);
@@ -146,6 +146,7 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         guard let data = try? JSONSerialization.data(withJSONObject: [text]), let arr = String(data: data, encoding: .utf8) else { return nil }
         return """
         (() => { const el = document.querySelector('[data-tid="\(id)"]'); if (!el) return 'notfound';
+          if (el.matches('input[type=password],input[type=file],input[autocomplete~="one-time-code"],input[autocomplete*="cc-"]')) return 'protected';
           const v = \(arr)[0]; el.focus();
           const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : (el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype);
           const setter = Object.getOwnPropertyDescriptor(proto, 'value'); if (setter && setter.set) setter.set.call(el, v); else el.value = v;
