@@ -19,9 +19,15 @@ enum StartSelfTest {
             workbench.addProject(path: folder, kind: .folder)
         }
         func pause(_ seconds: Double = 1.2) async { try? await Task.sleep(for: .seconds(seconds)) }
-        await pause()
         guard let first = workbench.selectedWorktree else { return check("project", false) }
-        check("an empty project shows the page", task.model?.session.worktreeId == first.id)
+        // The window may still be opening on a busy Mac.
+        let begin = Date()
+        while task.model?.session.worktreeId != first.id, Date().timeIntervalSince(begin) < 8 { await pause(0.1) }
+        check("an empty project shows the page (\(String(format: "%.1f", Date().timeIntervalSince(begin))) s)", task.model?.session.worktreeId == first.id)
+        await pause()
+        task.lose()
+        await pause(0.5)
+        check("a missing field comes back by itself", task.model?.session.worktreeId == first.id)
         OrchestrationSelfTest.shoot(out, "empty")
 
         workbench.openNewChat(chat: chat)

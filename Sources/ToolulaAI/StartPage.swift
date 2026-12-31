@@ -6,6 +6,8 @@ import ToolulaCore
 final class NewTask: ObservableObject {
     static let shared = NewTask()
     @Published private(set) var model: AgentController?
+    /// Why there is no field to write in.
+    @Published private(set) var problem: String?
     private(set) var tree: WorktreeRecord?
     private var last: (agent: NativeAgent, model: String?, effort: String?)?
 
@@ -14,7 +16,8 @@ final class NewTask: ObservableObject {
         let old = model, offered = AgentPreferences.offered
         let provider = agent ?? old?.session.provider ?? last?.agent ?? offered.first ?? AgentPreferences.standard
         if let old, old.session.worktreeId == tree.id, old.session.provider == provider { return }
-        guard let database = CoreBridge.shared.database else { return }
+        problem = nil
+        guard let database = CoreBridge.shared.database else { return problem = String(localized: "打不开 Orkyn 的数据。请重新启动应用后再试。") }
         var session = AgentSession(worktreeId: tree.id, provider: provider)
         // Hidden from the history until the first message.
         session.prepared = true
@@ -35,7 +38,7 @@ final class NewTask: ObservableObject {
             }
             self.tree = tree
             model = next
-        } catch { WorkbenchState.shared.lastError = error.localizedDescription }
+        } catch { problem = error.localizedDescription }
     }
 
     func choose(_ id: String) {
@@ -50,10 +53,19 @@ final class NewTask: ObservableObject {
     func open(in workbench: WorkbenchState) {
         guard let session = model?.session, !session.entries.isEmpty else { return }
         last = (session.provider, session.model, session.effort)
-        model = nil
-        tree = nil
+        // The page goes first. While it is showing it would get the next conversation ready.
         workbench.openAgent(session.provider, id: session.id)
+        Task {
+            guard model?.session.id == session.id else { return }
+            model = nil
+            tree = nil
+        }
     }
+
+    #if TOOLULA_SELFTEST
+    /// As if getting ready had never happened.
+    func lose() { model = nil; tree = nil }
+    #endif
 
     /// Up to `limit` projects in their usual order. The chosen one is always among them.
     nonisolated static func shown(_ projects: [ProjectRecord], chosen: String?, limit: Int = 3) -> [ProjectRecord] {
@@ -91,6 +103,16 @@ struct StartPage: View {
                         StartProjects(worktree: worktree, workbench: workbench)
                         if let model = task.model, model.session.worktreeId == worktree.id {
                             StartComposer(model: model, worktree: worktree, workbench: workbench).id(model.session.id)
+                        } else {
+                            // Whatever the reason the field is missing, showing this gets it ready.
+                            VStack(spacing: 10) {
+                                if let problem = task.problem {
+                                    Text(verbatim: problem).font(.callout).foregroundStyle(PelorusTheme.amber).textSelection(.enabled)
+                                    Button("重试") { task.prepare(worktree) }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 80).padding(16).orkComposer()
+                            .onAppear { task.prepare(worktree) }.id(worktree.id)
                         }
                         StartPlace(worktree: worktree, workbench: workbench)
                     }
@@ -101,8 +123,6 @@ struct StartPage: View {
             }
         }
         .background(PelorusTheme.canvas)
-        .onAppear { task.prepare(worktree) }
-        .onChange(of: worktree.id) { _, _ in task.prepare(worktree) }
     }
 }
 

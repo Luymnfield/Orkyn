@@ -424,8 +424,8 @@ private struct LeafPaneView: View {
     }
 
     @ViewBuilder private var paneEmpty: some View {
-        // Beside other panes there is only room for the short list.
-        if workbench.isSinglePane { StartPage(worktree: worktree, workbench: workbench, recent: true) }
+        // Beside other panes there is only room for the short list. A window of another project must not take the message along.
+        if workbench.isSinglePane, worktree.id == workbench.selectedWorktreeId { StartPage(worktree: worktree, workbench: workbench, recent: true) }
         else { ConversationLauncherFallback(worktree: worktree, leafId: leafId, workbench: workbench) }
     }
 }

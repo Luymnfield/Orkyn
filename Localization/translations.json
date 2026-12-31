@@ -16290,5 +16290,9 @@
  "描述任务，@ 引用文件": [
   "Describe the task, @ to mention files",
   "Aufgabe beschreiben, @ für Dateien"
+ ],
+ "打不开 Orkyn 的数据。请重新启动应用后再试。": [
+  "Orkyn's data could not be opened. Restart the app and try again.",
+  "Die Daten von Orkyn lassen sich nicht öffnen. Starte die App neu und versuche es noch einmal."
  ]
 }
