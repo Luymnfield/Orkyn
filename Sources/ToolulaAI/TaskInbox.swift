@@ -18,12 +18,9 @@ private actor TaskKeychain {
     }
 
     func read() throws -> TaskAccount? {
-        var request = query
-        request[kSecReturnData as String] = true
-        var value: CFTypeRef?
-        let status = SecItemCopyMatching(request as CFDictionary, &value)
+        let (status, data) = KeychainItems.copy(query)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = value as? Data else { throw Failure(source: source) }
+        guard status == errSecSuccess, let data else { throw Failure(source: source) }
         // The Linear key is shared with the Bot triggers, which expect the key alone.
         if source == .linear { return String(data: data, encoding: .utf8).map { TaskAccount(site: TaskInbox.linear, token: $0) } }
         guard let account = try? JSONDecoder().decode(TaskAccount.self, from: data) else { throw Failure(source: source) }

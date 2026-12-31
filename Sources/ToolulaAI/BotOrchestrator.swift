@@ -115,7 +115,12 @@ final class BotOrchestrator: ObservableObject {
         try db?.openChat(platform: platform, channel: channel, label: label, people: people, bot: bot)
     }
 
-    var discordInvite: URL? { chatCredentials.discordInvite() }
+    /// Its address comes from the saved token, so it is read once the page needs it.
+    @Published private(set) var discordInvite: URL?
+    func loadInvite() async {
+        let credentials = chatCredentials
+        discordInvite = await KeychainItems.load { credentials.discordInvite() }
+    }
 
     /// Names of people, as far as their messages told them.
     var chatNames: [String: String] {

@@ -143,7 +143,7 @@ private struct ServicePage: FormPage {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            header.task(id: connected) { if platform == .discord, connected { await bots.loadInvite() } }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if let text = issue ?? (platform == .feishu ? feishu.error : nil) { problem(text) }

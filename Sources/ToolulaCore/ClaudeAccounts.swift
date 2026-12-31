@@ -44,11 +44,7 @@ private struct SystemVault: ClaudeVault {
     }
 
     func read(_ id: UUID) throws -> String {
-        var item = query(id)
-        item[kSecReturnData as String] = true
-        var output: CFTypeRef?
-        guard SecItemCopyMatching(item as CFDictionary, &output) == errSecSuccess,
-              let data = output as? Data, let value = String(data: data, encoding: .utf8), !value.isEmpty
+        guard let data = KeychainItems.copy(query(id)).data, let value = String(data: data, encoding: .utf8), !value.isEmpty
         else { throw ClaudeAccounts.Failure.keychain }
         return value
     }
@@ -178,6 +174,9 @@ public struct ClaudeAccounts: Sendable {
         guard try candidates(cloud: cloud, retrying: retrying).contains(account) else { throw Failure.unavailable }
         return try vault.read(account.id)
     }
+
+    /// Whether a new terminal gets a saved key. Reads no key.
+    public var managesTerminal: Bool { (try? candidates().isEmpty) != true }
 
     public func terminalEnvironment() throws -> [String: String] {
         guard let account = try candidates().first else { return [:] }

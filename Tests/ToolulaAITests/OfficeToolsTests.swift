@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import ToolulaAI
 @testable import ToolulaCore
@@ -26,6 +27,7 @@ final class OfficeToolsTests: XCTestCase {
     override func setUp() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        if let home = TestProcess.home { try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true) }
         store = ChatStore(root: root)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [OfficeWeb.self]
@@ -67,6 +69,40 @@ final class OfficeToolsTests: XCTestCase {
         XCTAssertNil(account.error)
         XCTAssertEqual(account.keys?.channel, "me@example.com")
         XCTAssertEqual(account.client + account.secret, "")
+    }
+
+    func testTheSavedSignInIsReadOnceAndTheAppStaysAwake() async throws {
+        let saved = try GoogleKeys(client: "1-a.apps.googleusercontent.com", secret: "GOCSPX-abcdefgh", refresh: "r", channel: "me@example.com")
+        try ChatCredentials().setOffice(saved)
+        let account = OfficeAccount()
+        defer { account.disconnect() }
+        XCTAssertTrue(account.connected)
+        XCTAssertNil(account.keys)
+
+        // macOS asks for the password and nobody answers yet.
+        let answer = DispatchSemaphore(value: 0), reads = OSAllocatedUnfairLock(initialState: 0)
+        let read: @Sendable () -> GoogleKeys? = { reads.withLock { $0 += 1 }; answer.wait(); return saved }
+        let first = Task { await account.load(read) }, second = Task { await account.load(read) }
+        for _ in 0..<200 where reads.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        try await Task.sleep(for: .milliseconds(20))
+        XCTAssertNil(account.keys)
+        answer.signal()
+        let found = await [first.value, second.value]
+        XCTAssertEqual(found, [saved, saved])
+        XCTAssertEqual(reads.withLock { $0 }, 1)
+    }
+
+    func testARefusedReadStaysConnectedAndCanBeTriedAgain() async throws {
+        let saved = try GoogleKeys(client: "1-a.apps.googleusercontent.com", secret: "GOCSPX-abcdefgh", refresh: "r", channel: "me@example.com")
+        try ChatCredentials().setOffice(saved)
+        let account = OfficeAccount()
+        defer { account.disconnect() }
+        let refused = await account.load { nil }
+        XCTAssertNil(refused)
+        XCTAssertTrue(account.connected && account.locked)
+        let again = await account.load()
+        XCTAssertEqual(again, saved)
+        XCTAssertFalse(account.locked)
     }
 
     func testReadingAsksOnceAndSendingEveryTime() async throws {

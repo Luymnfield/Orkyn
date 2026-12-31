@@ -59,9 +59,17 @@ extension WorkbenchState {
     func startAgent(_ provider: NativeAgent, inLeaf leaf: UUID? = nil) {
         guard AgentPreferences.mode(for: provider) == .terminal, let executable = provider.executable, let tree = selectedWorktree,
               let database = CoreBridge.shared.database else { return openAgent(provider, inLeaf: leaf) }
+        let accounts = ClaudeAccounts(database)
+        guard provider == .claude, accounts.managesTerminal else { return startAgent(provider, executable, tree, keys: [:], inLeaf: leaf) }
+        Task {
+            do { startAgent(provider, executable, tree, keys: try await KeychainItems.load { try accounts.terminalEnvironment() }, inLeaf: leaf) } catch { lastError = error.localizedDescription }
+        }
+    }
+
+    private func startAgent(_ provider: NativeAgent, _ executable: String, _ tree: WorktreeRecord, keys: [String: String], inLeaf leaf: UUID?) {
         do {
             var environment = AgentProcess.environment
-            if provider == .claude { environment.merge(try ClaudeAccounts(database).terminalEnvironment()) { _, new in new } }
+            environment.merge(keys) { _, new in new }
             let session = try TerminalManager.shared.createSession(worktreeId: tree.id, workDir: tree.path, title: provider.name,
                                                                    shell: executable, arguments: AgentPreferences.arguments(provider), extraEnv: environment,
                                                                    keeps: true, agent: provider.rawValue)

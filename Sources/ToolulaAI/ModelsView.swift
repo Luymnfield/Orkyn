@@ -512,7 +512,7 @@ struct ProviderCard: View {
                             Button("保存") {
                                 Keychain.set(key.trimmingCharacters(in: .whitespacesAndNewlines), for: providerId)
                                 key = ""
-                                keySaved = Keychain.get(providerId) != nil
+                                keySaved = Keychain.has(providerId)
                                 Task { await refreshModels() }
                             }
                             .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loading || URL(string: p.baseURL)?.host == nil)
@@ -583,7 +583,7 @@ struct ProviderCard: View {
                 }
             }
             .onChange(of: expanded == p.id, initial: true) { _, open in
-                if open && p.needsKey { keySaved = Keychain.get(providerId) != nil }
+                if open && p.needsKey { keySaved = Keychain.has(providerId) }
                 if !open { key = "" }
             }
         }

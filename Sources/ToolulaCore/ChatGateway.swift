@@ -29,7 +29,7 @@ public struct ChatCredentials: Sendable {
     }
 
     public func connected(_ platform: ChatPlatform) -> Bool {
-        keys(platform).allSatisfy { read($0) != nil }
+        keys(platform).allSatisfy(has)
     }
 
     func keys(_ platform: ChatPlatform) -> [Key] {
@@ -108,6 +108,11 @@ public struct ChatCredentials: Sendable {
 
     public func google() -> GoogleKeys? { read(.google).flatMap { try? JSONDecoder().decode(GoogleKeys.self, from: Data($0.utf8)) } }
 
+    public var hasOffice: Bool { has(.office) }
+    public var hasGoogle: Bool { has(.google) }
+    /// Whether any place to publish is saved.
+    public var hasServices: Bool { has(.x) || has(.google) || has(.social) }
+
     /// Mail and calendar. A separate permission of its own.
     public func office() -> GoogleKeys? { read(.office).flatMap { try? JSONDecoder().decode(GoogleKeys.self, from: Data($0.utf8)) } }
 
@@ -140,16 +145,15 @@ public struct ChatCredentials: Sendable {
         try write(.x, String(decoding: JSONEncoder().encode(keys), as: UTF8.self))
     }
 
+    /// Whether something is saved. Never makes macOS ask for a password.
+    func has(_ key: Key) -> Bool { file == nil ? KeychainItems.exists(query(key)) : read(key) != nil }
+
     func read(_ key: Key) -> String? {
         if let file {
             let values = (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))) ?? [:]
             return values[key.rawValue]
         }
-        var item = query(key)
-        item[kSecReturnData as String] = true
-        var output: CFTypeRef?
-        guard SecItemCopyMatching(item as CFDictionary, &output) == errSecSuccess, let data = output as? Data,
-              let value = String(data: data, encoding: .utf8), !value.isEmpty else { return nil }
+        guard let data = KeychainItems.copy(query(key)).data, let value = String(data: data, encoding: .utf8), !value.isEmpty else { return nil }
         return value
     }
 

@@ -287,6 +287,8 @@ final class AgentController: ObservableObject {
         }
     }
 
+    private var fetchingKey = false
+
     func openTerminal() {
         guard let id = session.ownRemoteID, let executable, !session.busy, terminal == nil, observation == nil else { return }
         warning = nil
@@ -299,11 +301,24 @@ final class AgentController: ObservableObject {
             }
             return
         }
+        let accounts = ClaudeAccounts(database)
+        guard session.provider == .claude, accounts.managesTerminal else { return openTerminal(id, executable, keys: [:]) }
+        guard !fetchingKey else { return }
+        fetchingKey = true
+        Task {
+            defer { fetchingKey = false }
+            do {
+                let keys = try await KeychainItems.load { try accounts.terminalEnvironment() }
+                guard !session.busy, terminal == nil, observation == nil else { return }
+                openTerminal(id, executable, keys: keys)
+            } catch { warning = error.localizedDescription }
+        }
+    }
+
+    private func openTerminal(_ id: UUID, _ executable: String, keys: [String: String]) {
         do {
             var environment = AgentProcess.environment
-            if session.provider == .claude {
-                environment.merge(try ClaudeAccounts(database).terminalEnvironment()) { _, value in value }
-            }
+            environment.merge(keys) { _, value in value }
             if session.provider == .gemini, let profile = session.geminiProfile,
                let home = try GeminiProfiles(layout: CoreBridge.shared.layout).home(for: profile) {
                 environment.merge(GeminiProfiles.environment(for: home.path, inheriting: [:])) { _, value in value }
