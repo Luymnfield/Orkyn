@@ -56,7 +56,7 @@ enum SelfTestKeys {
 }
 
 enum SelfTestAX {
-    struct Report { var total = 0; var unnamed: [String] = []; var named: [String] = [] }
+    struct Report { var total = 0; var unnamed: [String] = []; var named: [String] = []; var mixed: [String] = [] }
     static func attr(_ e: AXUIElement, _ k: String) -> String? {
         var v: CFTypeRef?
         guard AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success else { return nil }
@@ -91,6 +91,9 @@ enum SelfTestAX {
                 if !sub.contains("CloseButton") && !sub.contains("MinimizeButton") && !sub.contains("ZoomButton") && !sub.contains("FullScreenButton")
                     && !sub.contains("Increment") && !sub.contains("Decrement") {   // 滚动条的箭头, 系统自己处理
                     r.total += 1
+                    // An icon's own name gets in the way of the name that was given to its menu.
+                    if role == "AXMenuButton", let title = attr(e, kAXTitleAttribute), let own = attr(e, kAXDescriptionAttribute),
+                       !title.isEmpty, !own.isEmpty, title != own { r.mixed.append("\(title) / \(own)") }
                     if let name, !name.contains(".") || name.contains(" ") { r.named.append("\(role) \(name)") }
                     else {
                         var pos: CFTypeRef?; var pt = CGPoint.zero
@@ -1323,7 +1326,7 @@ extension AppDelegate {
                 // 和 VoiceOver 读到的一样: 遍历自己的辅助功能树, 找没有名字的按钮
                 try? await Task.sleep(for: .seconds(1))
                 let report = SelfTestAX.audit()
-                log += "ax: buttons=\(report.total) unnamed=\(report.unnamed.count)\n" + report.unnamed.map { "  ax unnamed: \($0)\n" }.joined()
+                log += "ax: buttons=\(report.total) unnamed=\(report.unnamed.count) mixed=\(report.mixed.count)\n" + report.mixed.map { "  ax mixed: \($0)\n" }.joined() + report.unnamed.map { "  ax unnamed: \($0)\n" }.joined()
                 log += report.named.prefix(200).map { "  ax: \($0)\n" }.joined()
             }
             if let spec = val("--keys") {

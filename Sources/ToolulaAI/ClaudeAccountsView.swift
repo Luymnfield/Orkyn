@@ -82,8 +82,8 @@ struct ClaudeAccountsView: View {
             Menu {
                 if account.kind == .api { Button("设为首选") { perform { try $0.prefer(account.id) } } }
                 Button("移除", role: .destructive) { removal = account }
-            } label: { Image(systemName: "ellipsis") }
-            .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("管理账号"))
+            } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("管理账号")) }
+            .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize()
         }.padding(.vertical, 12).padding(.horizontal, 6)
     }
 

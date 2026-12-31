@@ -156,7 +156,7 @@ private struct StartProjects: View {
                     Divider()
                     Button("添加项目…") { add() }
                 } label: {
-                    HStack(spacing: 5) { Text("另有 \(String(rest.count)) 个"); Image(systemName: "chevron.down").font(.caption2) }
+                    HStack(spacing: 5) { Text("另有 \(String(rest.count)) 个"); Image(systemName: "chevron.down").font(.caption2).accessibilityHidden(true) }
                         .padding(.horizontal, 8).frame(height: 32).contentShape(Rectangle())
                 }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().foregroundStyle(PelorusTheme.subtle)
             }
@@ -302,7 +302,7 @@ private struct StartPlace: View {
                     }
                 }
             } label: { label(Text(verbatim: name(worktree)), "arrow.triangle.branch") }
-                .help(Text(verbatim: worktree.path)).accessibilityLabel(Text("工作区"))
+                .help(Text(verbatim: worktree.path)).accessibilityLabel(Text("工作区")).accessibilityValue(Text(verbatim: name(worktree)))
             Spacer(minLength: 8)
             icon("terminal", "终端") { workbench.openNewTerminal() }
             icon("globe", "浏览器") { workbench.openBrowserTab() }
@@ -317,9 +317,9 @@ private struct StartPlace: View {
 
     private func label(_ title: Text, _ symbol: String) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol)
+            Image(systemName: symbol).accessibilityHidden(true)
             title.lineLimit(1).truncationMode(.middle).frame(maxWidth: 220).fixedSize(horizontal: true, vertical: false)
-            Image(systemName: "chevron.down").font(.caption2)
+            Image(systemName: "chevron.down").font(.caption2).accessibilityHidden(true)
         }.frame(height: 26).contentShape(Rectangle())
     }
 

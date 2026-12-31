@@ -124,6 +124,7 @@ struct GitChangesView: View {
                 } label: {
                     Label { Text(verbatim: state.branch ?? "HEAD").lineLimit(1).truncationMode(.middle) }
                         icon: { Image(systemName: "arrow.triangle.branch") }
+                        .accessibilityLabel(Text(verbatim: state.branch ?? "HEAD"))
                 }.menuStyle(.borderlessButton).tint(PelorusTheme.ink).disabled(state.paused)
                 if workbench.gitBusy { ProgressView().controlSize(.mini) }
             }

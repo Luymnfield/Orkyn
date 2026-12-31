@@ -493,9 +493,8 @@ struct MCPServerRow: View {
                     if !tools.isEmpty { Button(showTools ? "隐藏工具列表" : "显示工具列表") { showTools.toggle() } }
                     Divider()
                     Button("删除", role: .destructive) { mcp.remove(name) }
-                } label: { Image(systemName: "ellipsis.circle") }
+                } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(Text("更多")) }
                 .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize()
-                .accessibilityLabel(Text("更多"))
             }
             Text(verbatim: cfg?.summary ?? "").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             if case .failed(let m) = st { Text(verbatim: m).font(.caption).foregroundStyle(PelorusTheme.danger).lineLimit(3).textSelection(.enabled) }

@@ -762,7 +762,7 @@ private struct UnclaimedSessionsSection: View {
             if expanded {
                 ForEach(showAll ? all : Array(all.prefix(6))) { folder in
                     HStack(spacing: 8) {
-                        Image(systemName: "folder").font(.system(size: 11)).foregroundStyle(PelorusTheme.subtle).frame(width: 16)
+                        Image(systemName: "folder").accessibilityHidden(true).font(.system(size: 11)).foregroundStyle(PelorusTheme.subtle).frame(width: 16)
                         Text(verbatim: folder.title).font(.callout).foregroundStyle(PelorusTheme.ink).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 4)
                         Button {

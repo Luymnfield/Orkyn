@@ -274,8 +274,8 @@ struct BotsBoardView: FormPage {
                     if background, link == nil {
                         Menu {
                             Button("开始，并看着它做") { bots.startQueuedRun(run, chat: chat) }.disabled(!ready)
-                        } label: { Image(systemName: "ellipsis.circle") }
-                            .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("更多"))
+                        } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(Text("更多")) }
+                            .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize()
                     }
                     Button("不做") { bots.rejectQueuedRun(run) }.buttonStyle(.studioSoft)
                     if background || link == nil {

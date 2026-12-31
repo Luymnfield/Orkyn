@@ -709,9 +709,9 @@ private struct TabStrip: View {
                         Label(displayTab(tab).title, systemImage: tab.id == active ? "checkmark" : "rectangle")
                     }
                 }
-            } label: { Image(systemName: "chevron.down") }
+            } label: { Image(systemName: "chevron.down").accessibilityLabel(Text("所有标签页")) }
             .menuStyle(.borderlessButton).tint(PelorusTheme.ink).menuIndicator(.hidden).fixedSize()
-            .accessibilityLabel(Text("所有标签页")).help(Text("所有标签页"))
+            .help(Text("所有标签页"))
         }
     }
 

@@ -159,8 +159,8 @@ private struct AwakeDevice: View {
                         Button("切换浅色和深色") { Task { await model.switchAppearance(device) } }
                         Divider()
                         Button("关机…") { stopping = true }
-                    } label: { Image(systemName: "ellipsis.circle").foregroundStyle(PelorusTheme.subtle) }
-                        .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("更多操作"))
+                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(Text("更多操作")).foregroundStyle(PelorusTheme.subtle) }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize()
                 }
                 HStack(spacing: 8) {
                     Button { Task { await showAgent() } } label: { Label("给 AI 看", systemImage: "sparkles") }.buttonStyle(.pelorusPrimary)
