@@ -46,5 +46,80 @@ enum PhoneSelfTest {
         phone.stop()
         await shoot("server", 0)
     }
+
+    static func runWorkspace(out: URL) async {
+        guard let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty else { return }
+        let root = URL(fileURLWithPath: home).appendingPathComponent("remote-demo")
+        let repo = root.appendingPathComponent("repo")
+        func git(_ args: [String]) {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+            p.arguments = args
+            p.currentDirectoryURL = repo
+            p.standardOutput = FileHandle.nullDevice
+            p.standardError = FileHandle.nullDevice
+            try? p.run()
+            p.waitUntilExit()
+        }
+        try? FileManager.default.createDirectory(at: repo.appendingPathComponent("Sources"), withIntermediateDirectories: true)
+        git(["init", "-q", "-b", "main"])
+        git(["config", "user.name", "Demo"])
+        git(["config", "user.email", "demo@example.invalid"])
+        try? Data("struct PhotoShelf {\n    let version = 2\n}\n".utf8).write(to: repo.appendingPathComponent("Sources/App.swift"))
+        try? Data("# PhotoShelf\n\nRemote workspace check.\n".utf8).write(to: repo.appendingPathComponent("README.md"))
+        git(["add", "."])
+        git(["commit", "-q", "-m", "Initial"])
+        try? Data("struct PhotoShelf {\n    let version = 3\n}\n".utf8).write(to: repo.appendingPathComponent("Sources/App.swift"))
+
+        let fakeSSH = root.appendingPathComponent("fake-ssh")
+        let script = """
+        #!/bin/sh
+        set -eu
+        cmd=""
+        saw=0
+        for arg in "$@"; do
+          if [ "$arg" = "--" ]; then saw=1; continue; fi
+          if [ "$saw" = "1" ]; then saw=2; continue; fi
+          if [ "$saw" = "2" ]; then cmd="$arg"; saw=3; fi
+        done
+        exec /bin/sh -c "$cmd"
+        """
+        try? Data(script.utf8).write(to: fakeSSH)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fakeSSH.path)
+
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        var openPort = 0
+        if fd >= 0 {
+            var addr = sockaddr_in()
+            addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_port = 0
+            addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+            let bound = withUnsafePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+            if bound == 0 && Darwin.listen(fd, 16) == 0 {
+                var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+                _ = withUnsafeMutablePointer(to: &addr) {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) }
+                }
+                openPort = Int(UInt16(bigEndian: addr.sin_port))
+            }
+        }
+        defer { if fd >= 0 { close(fd) } }
+        let deadPort = (openPort == 49888) ? 49889 : 49888
+        guard let ws = try? SSHWorkspace(destination: "dev@example.invalid", port: 2222, directory: repo.path),
+              let f1 = try? SSHWorkspace.Forward(local: openPort > 0 ? openPort : 49887, remote: 3000),
+              let f2 = try? SSHWorkspace.Forward(local: deadPort, remote: 5173) else { return }
+
+        for (name, tab) in [("remote-files", 0), ("remote-git", 1), ("remote-command", 2)] {
+            let view = RemoteWorkspaceView(workspace: ws, forwards: [f1, f2], sshBinary: fakeSSH.path, initialTab: tab) {}
+                .padding(16)
+                .background(PelorusTheme.canvas)
+            await ConversationSelfTest.picture(view, CGSize(width: 660, height: 420), out, name)
+        }
+    }
 }
 #endif

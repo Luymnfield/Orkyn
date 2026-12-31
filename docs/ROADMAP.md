@@ -74,6 +74,8 @@
 
 [核心测试](../Tests/ToolulaCoreTests/GitHubTests.swift)、[自动修复测试](../Tests/ToolulaCoreTests/GitHubRepairTests.swift) 和 [界面检查](../scripts/check_github.py) 使用临时 Git 仓库和本机模拟的 gh 响应。测试覆盖账号、版本和目标变更、发布请求内容、CI 失败去重、待审批卡片、撤回/换提交/关闭/合并停止、本地检出不一致保护、并发审批防护、修复任务审批与余额恢复。未向真实仓库写入数据。[使用说明](../README.md#github-in-the-workspace)
 
+岗位（Position）自治链路现已接入 L2 低风险自动合并策略、事件唤醒、全局急停开关（`toolula autonomy pause|resume` 与 `GET/POST /v1/autonomy`）、`toolula serve --execute-schedules` 后台调度，以及合并后 24 小时 CI 健康检查与自动开 Revert PR（[风险与唤醒测试](../Tests/ToolulaCoreTests/PositionAutonomyTests.swift)、[急停测试](../Tests/ToolulaCoreTests/AutonomyControlTests.swift)、[回滚 PR 测试](../Tests/ToolulaCoreTests/PositionRevertTests.swift)、[无头守护进程端到端验证](../Scripts/check_autonomy_daemon.py)）。真实 GitHub 写入与退出应用后的长期驻留运行仍待实测。
+
 ### 8.5 任务导航与待处理中心（本地验收）
 
 按 ⇧⌘K 搜索任务，也可以在 ⌘K 命令面板输入关键词。支持按项目、分支、Agent 会话标题、运行状态、Fleet 成员和角色检索，回车打开对应会话、工作区、协作任务或 Bot 运行记录。待处理中心分开显示待审批请求和等待 Claude 余额的任务，查看任务不会触发审批或重试。
@@ -145,9 +147,9 @@ Markdown 源码与渲染视图共享编辑器草稿，支持表格、引用和�
 
 ## Phase 10 · 远程与移动端（本地验收通过）
 
-从工作台的“＋”或“前往 → 远程与设备”进入。SSH 终端按工作区记住主机、端口和远程目录，使用系统 SSH 的认证和主机验证。可将一个远端回环端口转发至本机 127.0.0.1，关闭会话后停止。文件树、Git 和本地 Agent 仍使用本机目录。
+从工作台的“＋”或“前往 → 远程与设备”进入。SSH 终端按工作区记住主机、端口和远程目录，使用系统 SSH 的认证和主机验证。支持多端口 `local:remote` 回环转发至本机 127.0.0.1（带非阻塞本机端口健康探测与 `ServerAliveCountMax=3`），关闭会话后停止。已接入基于系统 SSH 的远端文件树、新建文件、UTF-8 读写（SHA-256 防冲突原子保存、符号链接越界拦截）、Git 状态/差异/暂存/提交、显式命令执行页（1 MiB 优雅截断、历史与超时）和断线保留草稿重连；远端常驻 Agent 服务与真实 Linux 实测仍待完成。
 
-Orkyn Remote Server 只监听回环地址，手机通过 SSH 隧道加密传输。手动选择一个原生 Agent 会话、一个终端或两者，默认只读。一次性配对码两分钟有效。打开操作权限后可续聊、排队、停止当前轮次、审批、拒绝、输入单行命令和中断终端。每台设备的操作序号独立，重连先同步状态。可单独撤销，在关闭窗口、切换工作区或结束共享时撤销所有配对。
+Orkyn Remote Server 只监听回环地址，手机通过 SSH 隧道或 Tailscale 加密传输。默认只读，可选开启对话/终端操作以及独立的 `allowFiles`（文件浏览与防冲突原子编辑）和 `allowGit`（只读差异、按文件暂存/取消暂存及确认后提交，不在手机端直接推送）授权，两项新权限默认关闭。一次性配对码两分钟有效，每台设备操作序号独立，可随时撤销。
 
 模拟器页通过 Xcode 的 simctl 和 Android SDK 启动、关闭 iOS 模拟器和 Android 虚拟设备，显示实时画面，并可把画面放进对话、打开网址、安装 App、切换深浅色。Android 可开启触控预览进行点按、滑动和发送系统按键。缺少 iOS 系统时可以在页面里下载。Xcode 27 用 Device Hub 显示模拟器，旧版用 Simulator。本机没有 iOS 运行时和 Android SDK，以上流程用替身程序验证。
 

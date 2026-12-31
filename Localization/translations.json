@@ -15411,9 +15411,153 @@
   "Autonomy paused",
   "Autonomie pausiert"
  ],
- "允许手机使用 Git": [
-  "Allow phone to use Git",
-  "Git auf dem Telefon erlauben"
+ "合并后 CI 失败时自动开 Revert PR": [
+  "Open a revert PR if post-merge CI fails",
+  "Revert-PR öffnen, wenn CI nach dem Merge fehlschlägt"
+ ],
+ "合并后 CI 失败，已自动开 Revert PR": [
+  "Post-merge CI failed; revert PR opened",
+  "CI nach dem Merge fehlgeschlagen; Revert-PR geöffnet"
+ ],
+ "合并后通过": [
+  "Healthy after merge",
+  "Nach Merge bestanden"
+ ],
+ "已开回滚 PR": [
+  "Revert PR opened",
+  "Revert-PR geöffnet"
+ ],
+ "已保存到远端（SHA-256 校验通过）": [
+  "Saved to remote host (SHA-256 verified)",
+  "Auf Remote-Host gespeichert (SHA-256 geprüft)"
+ ],
+ "已在远端提交（%@）": [
+  "Committed on remote (%@)",
+  "Auf Remote committed (%@)"
+ ],
+ "提交": [
+  "Commit",
+  "Commit"
+ ],
+ "此远端目录不是 Git 仓库。": [
+  "This remote directory is not a Git repository.",
+  "Dieses Remote-Verzeichnis ist kein Git-Repository."
+ ],
+ "登录由系统自带的 SSH 处理，密码和密钥不经过 Orkyn。填入远端绝对路径后可直接管理远端文件与 Git。": [
+  "Authentication is handled by system SSH; passwords and keys never pass through Orkyn. Enter an absolute remote path to browse and edit remote files and Git.",
+  "Die Anmeldung erfolgt über das System-SSH; Passwörter und Schlüssel laufen nicht über Orkyn. Gib einen absoluten Remote-Pfad an, um Dateien und Git direkt zu verwalten."
+ ],
+ "端口映射": [
+  "Port mappings",
+  "Portweiterleitungen"
+ ],
+ "端口映射（本机:远端，逗号分隔）": [
+  "Port mappings (local:remote, comma-separated)",
+  "Portweiterleitungen (lokal:remote, kommagetrennt)"
+ ],
+ "筛选远端文件": [
+  "Filter remote files",
+  "Remote-Dateien filtern"
+ ],
+ "请先保存或重载当前远端文件的修改。": [
+  "Save or reload changes in the current remote file first.",
+  "Speichere oder lade zuerst die Änderungen in der aktuellen Remote-Datei neu."
+ ],
+ "请先填写以 / 开头的远端文件夹。": [
+  "Enter a remote directory starting with / first.",
+  "Gib zuerst ein Remote-Verzeichnis ein, das mit / beginnt."
+ ],
+ "远端 Git": [
+  "Remote Git",
+  "Remote-Git"
+ ],
+ "远端工作区干净。": [
+  "Remote working tree is clean.",
+  "Remote-Arbeitsverzeichnis ist sauber."
+ ],
+ "远端提交说明": [
+  "Remote commit message",
+  "Remote-Commit-Nachricht"
+ ],
+ "远端文件": [
+  "Remote files",
+  "Remote-Dateien"
+ ],
+ "远端视图": [
+  "Remote view",
+  "Remote-Ansicht"
+ ],
+ "连接后在本机访问 127.0.0.1 对应端口；支持多端口，关闭 SSH 会话后停止转发。": [
+  "Access forwarded ports on 127.0.0.1 after connecting. Supports multiple ports; stops when the SSH session closes.",
+  "Nach der Verbindung sind die weitergeleiteten Ports unter 127.0.0.1 erreichbar. Mehrere Ports werden unterstützt; endet beim Schließen der SSH-Sitzung."
+ ],
+ "连接文件与 Git": [
+  "Connect files & Git",
+  "Dateien & Git verbinden"
+ ],
+ "选择左侧文件开始查看或编辑。保存前会校验远端 SHA-256，防止覆盖外部修改。": [
+  "Select a file on the left to view or edit. Orkyn checks the remote SHA-256 before saving to prevent overwriting external edits.",
+  "Wähle links eine Datei zum Anzeigen oder Bearbeiten. Vor dem Speichern prüft Orkyn die Remote-SHA-256, um externe Änderungen nicht zu überschreiben."
+ ],
+ "重载": [
+  "Reload",
+  "Neu laden"
+ ],
+ "监听中": [
+  "Listening",
+  "Lauscht"
+ ],
+ "未监听": [
+  "Not listening",
+  "Nicht erreichbar"
+ ],
+ "检测端口": [
+  "Check ports",
+  "Ports prüfen"
+ ],
+ "新建文件路径": [
+  "New file path",
+  "Neuer Dateipfad"
+ ],
+ "已在远端创建文件": [
+  "Created file on remote host",
+  "Datei auf Remote-Host erstellt"
+ ],
+ "输入要在远端目录执行的命令": [
+  "Enter a command to run in the remote directory",
+  "Befehl für das Remote-Verzeichnis eingeben"
+ ],
+ "超时": [
+  "Timeout",
+  "Zeitlimit"
+ ],
+ "命令通过系统 SSH 在远端目录以你的远端账号权限执行。": [
+  "Commands run via system SSH in the remote directory with your remote account's permissions.",
+  "Befehle laufen über System-SSH im Remote-Verzeichnis mit den Rechten deines Remote-Kontos."
+ ],
+ "输出已截断（最多 1 MiB）": [
+  "Output truncated (1 MiB limit)",
+  "Ausgabe gekürzt (1 MiB Limit)"
+ ],
+ "复制输出": [
+  "Copy output",
+  "Ausgabe kopieren"
+ ],
+ "已复制命令输出": [
+  "Copied command output",
+  "Befehlsausgabe kopiert"
+ ],
+ "无输出": [
+  "No output",
+  "Keine Ausgabe"
+ ],
+ "输入命令后点击“运行”查看远端退出码与输出。": [
+  "Enter a command and click Run to view the remote exit code and output.",
+  "Gib einen Befehl ein und klicke auf Ausführen, um Exit-Code und Ausgabe zu sehen."
+ ],
+ "这个工作区还没有对话或终端，可仅开启文件或 Git 差异访问。": [
+  "This workspace has no conversations or terminals yet; you can still share files or Git diffs.",
+  "Dieser Workspace hat noch keine Chats oder Terminals; du kannst trotzdem Dateien oder Git-Diffs freigeben."
  ],
  "允许手机访问文件": [
   "Allow phone to access files",
@@ -15427,9 +15571,9 @@
   "The phone can edit allowed files or commit staged changes (never pushes directly). Enable only for your own phone.",
   "Das Telefon darf erlaubte Dateien bearbeiten oder gestagte Änderungen committen (kein direkter Push). Nur für das eigene Telefon aktivieren."
  ],
- "这个工作区还没有对话或终端，可仅开启文件或 Git 差异访问。": [
-  "This workspace has no conversations or terminals yet; you can still share files or Git diffs.",
-  "Dieser Workspace hat noch keine Chats oder Terminals; du kannst trotzdem Dateien oder Git-Diffs freigeben."
+ "允许手机使用 Git": [
+  "Allow phone to use Git",
+  "Git auf dem Telefon erlauben"
  ],
  "只读配对码": [
   "Read-only pairing code",
@@ -15446,21 +15590,5 @@
  "只使用当前提交。新任务需在 Mac 上批准。": [
   "Uses only the current commit. Approve new tasks on your Mac.",
   "Nur der aktuelle Commit wird verwendet. Neue Aufgaben am Mac freigeben."
- ],
- "合并后 CI 失败时自动开 Revert PR": [
-  "Open a revert PR if post-merge CI fails",
-  "Revert-PR öffnen, wenn CI nach dem Merge fehlschlägt"
- ],
- "合并后 CI 失败，已自动开 Revert PR": [
-  "Post-merge CI failed; revert PR opened",
-  "CI nach dem Merge fehlgeschlagen; Revert-PR geöffnet"
- ],
- "合并后通过": [
-  "Healthy after merge",
-  "Nach Merge bestanden"
- ],
- "已开回滚 PR": [
-  "Revert PR opened",
-  "Revert-PR geöffnet"
  ]
 }
