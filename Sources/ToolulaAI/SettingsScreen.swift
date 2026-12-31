@@ -56,7 +56,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .general: return String(localized: "语言、启动方式和助手的自动核查。")
+        case .general: return String(localized: "语言、称呼、启动方式和助手的自动核查。")
         case .appearance: return String(localized: "浅色或深色外观，以及从插件市场安装的主题。")
         case .shortcuts: return String(localized: "更改程序内和全局的快捷键。")
         case .privacy: return String(localized: "存储位置、聚焦搜索、备份和清除数据。")
@@ -99,7 +99,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     /// Extra words the sidebar search matches, in both Chinese and English.
     private var keywords: String {
         switch self {
-        case .general: return "语言 language 启动 登录 login 后台 background 向导 wizard 核查 verify 更新 版本 update version upgrade sparkle"
+        case .general: return "语言 language 称呼 名字 name 问候 greeting 启动 登录 login 后台 background 向导 wizard 核查 verify 更新 版本 update version upgrade sparkle"
         case .appearance: return "主题 theme 深色 dark 浅色 light 插件 plugin 市场 market 资源"
         case .shortcuts: return "快捷键 hotkey shortcut 小窗 翻译 改写 发送 send 回车 enter 换行"
         case .privacy: return "存储 storage 备份 backup 缓存 cache 删除 delete 聚焦 spotlight"

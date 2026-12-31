@@ -160,9 +160,7 @@ struct ConversationView: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(spacing: 10) {
                     OrkynWake().frame(height: 60)
-                    Text("Orkyn，接下来做什么？")
-                        .font(TypeScale.greeting)
-                        .foregroundStyle(PelorusTheme.ink)
+                    GreetingLine().id(conversationId)
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.bottom, 6)
