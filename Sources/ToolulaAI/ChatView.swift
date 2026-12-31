@@ -42,8 +42,7 @@ struct ChatHistoryList: View {
                     Menu {
                         Button("删除所有空对话") { chat.deleteEmpty() }
                         Button("删除全部对话…", role: .destructive) { confirmDeleteAll = true }
-                    } label: { Image(systemName: "trash") }
-                    .accessibilityLabel(Text("删除对话"))
+                    } label: { Image(systemName: "trash").accessibilityLabel(Text("删除对话")) }
                     .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
                     .menuIndicator(.hidden)
                     .fixedSize()
@@ -617,6 +616,7 @@ struct ConversationView: View {
                 let folder = conv.workDir == NSHomeDirectory() ? String(localized: "个人") : (conv.workDir as NSString).lastPathComponent
                 let shownBranch = branch.flatMap { !compact && !$0.isEmpty && $0 != folder ? $0 : nil }
                 ComposerChip(icon: "folder", text: folder, detail: shownBranch, maxWidth: compact ? 66 : 150)
+                    .accessibilityLabel(Text("工作目录：\([folder, shownBranch].compactMap { $0 }.joined(separator: " · "))"))
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             .help(Text("工作目录：\(conv.workDir)"))
@@ -790,6 +790,9 @@ struct ComposerChip: View {
         .contentShape(Capsule())
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
+        // In a menu, every icon and text would become a button of its own.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: [text, detail].compactMap { $0 }.joined(separator: " · ")))
     }
 }
 

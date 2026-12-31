@@ -106,8 +106,8 @@ struct GitHubTriggersSheet: FormPage {
                     }
                     Divider()
                     Button("移除…", role: .destructive) { removal = trigger }
-                } label: { Image(systemName: "ellipsis.circle") }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("更多"))
+                } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(Text("更多")) }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize()
             }
             if able.isEmpty, bound.isEmpty { noBot }
             field("可以派活的人（GitHub 用户名，用逗号分隔）") {

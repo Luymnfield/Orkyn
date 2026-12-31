@@ -111,7 +111,7 @@ done
 run markdown 60 "markdown blocks: .*table" --section chat --markdown-demo
 run settings 90 "Settings_window" --section chat --settings-shots
 run palette 60 "keys: section=video" --section home --palette-query "前往 视频" --keys "cmd+k|return"
-run a11y 60 "ax: buttons=[0-9]+ unnamed=0" --section chat --ax-dump
+run a11y 60 "ax: buttons=[0-9]+ unnamed=0 mixed=0" --section chat --ax-dump
 run hotkey 60 "hotkey check" --section chat --hotkey-check
 DIAG=$(mktemp -d)
 run diagnostics 90 "diagnostics: .*zip" --section home --diagnostics "$DIAG"

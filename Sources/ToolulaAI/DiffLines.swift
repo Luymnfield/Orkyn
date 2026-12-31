@@ -258,8 +258,8 @@ struct DiffStyleControls: View {
             Toggle("忽略只改了空格的行", isOn: $ignoreSpace)
             Divider()
             Button("刷新", action: refresh)
-        } label: { Image(systemName: "ellipsis") }
-            .menuStyle(.borderlessButton).tint(PelorusTheme.ink).menuIndicator(.hidden).fixedSize().accessibilityLabel(Text("更多"))
+        } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("更多")) }
+            .menuStyle(.borderlessButton).tint(PelorusTheme.ink).menuIndicator(.hidden).fixedSize()
     }
 }
 

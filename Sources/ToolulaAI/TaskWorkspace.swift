@@ -97,8 +97,8 @@ private struct TaskList: View {
                     }.accessibilityLabel("刷新").help("刷新")
                     Menu {
                         Button("断开连接", role: .destructive) { confirmRemoval = true }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                    .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize().accessibilityLabel("管理账号")
+                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("管理账号") }
+                    .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize()
                 }.disabled(inbox.busy)
             }
         }

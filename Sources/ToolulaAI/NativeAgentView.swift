@@ -283,10 +283,9 @@ private struct AgentConversation: View {
                         .disabled(target.executable == nil || model.session.busy || model.terminal != nil || !model.session.entries.contains { $0.kind == .user })
                 }
             } label: {
-                Image(systemName: "arrowshape.turn.up.right").frame(width: 22, height: 22)
+                Image(systemName: "arrowshape.turn.up.right").accessibilityLabel(Text("交接给其他助手")).frame(width: 22, height: 22)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .accessibilityLabel(Text("交接给其他助手"))
             .help(Text("在本地整理交接说明并开新会话，不调用模型。发送前可以修改。"))
             Button { workbench.agentHistoryLeaf = workbench.focusedLeaf.id } label: {
                 Image(systemName: "clock.arrow.circlepath").frame(width: 22, height: 22)

@@ -201,7 +201,7 @@ struct StudioSelect<Value: Hashable>: View {
             } label: {
                 HStack(spacing: 6) {
                     if let current = options.first(where: { $0.value == selection }) { Text(current.title).lineLimit(1) }
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .medium)).foregroundStyle(PelorusTheme.subtle)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .medium)).foregroundStyle(PelorusTheme.subtle).accessibilityHidden(true)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(PelorusTheme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -209,6 +209,7 @@ struct StudioSelect<Value: Hashable>: View {
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(Text(title))
+            .accessibilityValue(options.first { $0.value == selection }.map { Text($0.title) } ?? Text(verbatim: ""))
         }
     }
 }

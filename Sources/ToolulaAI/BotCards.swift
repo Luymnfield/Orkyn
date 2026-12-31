@@ -117,8 +117,8 @@ struct BotCard: View {
                         Divider()
                     }
                     Button("删除…", role: .destructive) { act(.delete) }
-                } label: { Image(systemName: "ellipsis.circle").foregroundStyle(PelorusTheme.subtle) }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("更多 Bot 操作"))
+                } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(Text("更多 Bot 操作")).foregroundStyle(PelorusTheme.subtle) }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize()
             }
         }
         .padding(18).pelorusCard()

@@ -114,7 +114,7 @@ struct WorkbenchInspector: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Image(systemName: "ellipsis").accessibilityLabel(Text("打开检查器面板"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .frame(width: 22, height: 24)
@@ -122,7 +122,6 @@ struct WorkbenchInspector: View {
                 .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .accessibilityLabel(Text("打开检查器面板"))
                 .help(Text("打开检查器面板"))
 
                 Spacer(minLength: 4)

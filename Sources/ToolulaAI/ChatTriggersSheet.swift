@@ -184,8 +184,8 @@ private struct ServicePage: FormPage {
                 if !daemon.isRunning { Button("启动") { daemon.startIfNeeded() }.buttonStyle(.pelorusPrimary) }
                 Menu {
                     Button("断开连接", role: .destructive) { removal = true }
-                } label: { Image(systemName: "ellipsis.circle") }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("更多"))
+                } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(Text("更多")) }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(PelorusTheme.ink).fixedSize()
             }
             SheetCloseButton()
         }.padding(.horizontal, 24).padding(.vertical, 20)
@@ -443,8 +443,8 @@ private struct ServicePage: FormPage {
                 }
                 Divider()
                 Button("移除", role: .destructive) { bots.removeChatTrigger(trigger) }
-            } label: { Label { Text(verbatim: String(trigger.allowed.count)) } icon: { Image(systemName: "person.2") }.labelStyle(.titleAndIcon) }
-                .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize().accessibilityLabel(Text("\(trigger.allowed.count) 人可以派活"))
+            } label: { Label { Text(verbatim: String(trigger.allowed.count)) } icon: { Image(systemName: "person.2") }.labelStyle(.titleAndIcon).accessibilityLabel(Text("\(trigger.allowed.count) 人可以派活")) }
+                .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize()
         }
     }
 

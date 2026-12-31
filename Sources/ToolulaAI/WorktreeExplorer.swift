@@ -55,9 +55,9 @@ struct WorktreeExplorer: View {
                 Menu {
                     Button("新建文件") { begin(isFolder: false, in: "") }
                     Button("新建文件夹") { begin(isFolder: true, in: "") }
-                } label: { Image(systemName: "plus") }
+                } label: { Image(systemName: "plus").accessibilityLabel(Text("新建文件或文件夹")) }
                     .menuStyle(.borderlessButton).tint(PelorusTheme.ink).menuIndicator(.hidden).fixedSize()
-                    .help("新建文件或文件夹").accessibilityLabel(Text("新建文件或文件夹"))
+                    .help("新建文件或文件夹")
                 Menu {
                     Button("折叠全部") { expanded.removeAll() }.disabled(expanded.isEmpty)
                     Button("刷新文件") { reload += 1 }
@@ -65,9 +65,8 @@ struct WorktreeExplorer: View {
                     if FileManager.default.fileExists(atPath: worktree.path + "/.git") {
                         Toggle("显示 Git 忽略的普通文件", isOn: $workbench.showIgnoredFiles)
                     }
-                } label: { Image(systemName: "ellipsis") }
+                } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("更多")) }
                 .menuStyle(.borderlessButton).tint(PelorusTheme.ink).menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel(Text("更多"))
             }
             .buttonStyle(.plain)
             VStack(spacing: 2) {
