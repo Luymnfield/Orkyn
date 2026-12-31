@@ -488,6 +488,43 @@ extension AppDelegate {
             if args.contains("--files-test") { await FilesSelfTest.run(out: out) }
             if args.contains("--agents-test") { await AgentsSelfTest.run(out: out, app: app) }
             if args.contains("--workspace-test") { await WorkspaceSelfTest.run(out: out) }
+            if args.contains("--pane-transfer-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               let db = CoreBridge.shared.database {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = false
+                wb.showInspector = false
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                if let tree = wb.selectedWorktree,
+                   URL(fileURLWithPath: tree.path).resolvingSymlinksInPath() == URL(fileURLWithPath: home + "/PhotoShelf").resolvingSymlinksInPath() {
+                    let first = wb.activeLayout.firstLeafId
+                    let a = WorkspaceTab(title: "Catalog.swift", kind: .file(path: "Catalog.swift", line: nil))
+                    let b = WorkspaceTab(title: "Gallery.swift", kind: .file(path: "Gallery.swift", line: nil))
+                    let c = WorkspaceTab(title: "Tests.swift", kind: .file(path: "Tests.swift", line: nil))
+                    for tab in [a,b,c] { wb.openTab(tab, inLeaf: first) }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    let initial = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
+                    let ref = WorkspaceDrag(tree: tree.id, leaf: first, tab: b.id)
+                    let detached = wb.moveTab(ref, to: first, edge: .center, detach: true)
+                    try? await Task.sleep(for: .milliseconds(900))
+                    let opened = NSApp.windows.contains { $0.isVisible && !initial.contains($0.windowNumber) }
+                    if let id = wb.floatingWindows.first,
+                       let second = wb.activeLayout.visible(in: id, owners: wb.paneWindows)?.firstLeafId {
+                        let cross = wb.moveTab(WorkspaceDrag(tree: tree.id, leaf: first, tab: c.id), to: second, edge: .bottom)
+                        let third = wb.focusedLeaf.id
+                        let saved = (try? db.loadLayout(forWorktreeId: tree.id)) == wb.activeLayout
+                        wb.restorePanes(tree.id)
+                        let restored = wb.paneWindows[third] == id && wb.focusedLeafId == third
+                        let returned = wb.moveTab(WorkspaceDrag(tree: tree.id, leaf: third, tab: c.id), to: first, edge: .right)
+                        let back = wb.moveTab(WorkspaceDrag(tree: tree.id, leaf: second, tab: b.id), to: first, edge: .bottom)
+                        try? await Task.sleep(for: .seconds(1))
+                        let closed = !NSApp.windows.contains { $0.isVisible && !initial.contains($0.windowNumber) }
+                        let flags = [detached, opened, cross, saved, restored, returned, back, closed, wb.floatingWindows.isEmpty, wb.mainLayout.paneIDs.count == 3]
+                        try? String(describing: flags).write(to: out.appendingPathExtension("flags"), atomically: true, encoding: .utf8)
+                    }
+                }
+            }
             if args.contains("--composer-test") { await ComposerSelfTest.run(out: out, real: args.contains("--real")) }
             if args.contains("--conversation-test") { await ConversationSelfTest.run(out: out) }
             if args.contains("--orchestration-shots") { await OrchestrationSelfTest.shots(out: out) }

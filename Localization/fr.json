@@ -1838,5 +1838,8 @@
  "断开后继续运行，沿用上方超时。远端保留前 64 KiB 输出。": "Continue après la déconnexion jusqu’au délai indiqué. L’hôte conserve les 64 premiers Kio de sortie.",
  "清除已结束记录": "Effacer les tâches terminées",
  "登录 Linux 时自动启动": "Démarrer à la connexion Linux",
- "远端未检测到编程助手，目前只能执行 Bash 命令。": "Aucun agent de code détecté. Seul Bash est disponible."
+ "远端未检测到编程助手，目前只能执行 Bash 命令。": "Aucun agent de code détecté. Seul Bash est disponible.",
+ "移入分屏": "Déplacer dans le volet",
+ "移到新窗口": "Déplacer dans une nouvelle fenêtre",
+ "移回主窗口": "Replacer dans la fenêtre principale"
 }

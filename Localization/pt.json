@@ -1838,5 +1838,8 @@
  "断开后继续运行，沿用上方超时。远端保留前 64 KiB 输出。": "Continua após desconectar até o limite acima. O servidor guarda os primeiros 64 KiB da saída.",
  "清除已结束记录": "Limpar tarefas encerradas",
  "登录 Linux 时自动启动": "Iniciar ao entrar no Linux",
- "远端未检测到编程助手，目前只能执行 Bash 命令。": "Nenhum agente de código detectado. Apenas Bash disponível."
+ "远端未检测到编程助手，目前只能执行 Bash 命令。": "Nenhum agente de código detectado. Apenas Bash disponível.",
+ "移入分屏": "Mover para o painel",
+ "移到新窗口": "Mover para nova janela",
+ "移回主窗口": "Voltar à janela principal"
 }

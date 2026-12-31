@@ -256,6 +256,16 @@ struct ToolulaAIApp: App {
         .defaultSize(width: 1440, height: 820)
         .windowStyle(.hiddenTitleBar)
 
+        WindowGroup("工作台", id: "workspace-pane", for: UUID.self) { $window in
+            FloatingWorkspace(window: window)
+                .environmentObject(store)
+                .environmentObject(chat)
+                .environmentObject(app)
+                .environmentObject(automations)
+                .toastHost()
+        }
+        .defaultSize(width: 940, height: 680)
+
         Window("远程与设备", id: "remote") {
             RemoteView().environmentObject(app)
         }
