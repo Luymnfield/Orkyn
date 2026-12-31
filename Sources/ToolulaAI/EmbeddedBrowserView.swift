@@ -92,13 +92,14 @@ struct EmbeddedBrowserView: View {
         }
         #endif
         .onAppear {
-            controller.configure(profileId: profileId, initialURL: initialURL) { url, title in
+            controller.configure(pageId: pageId, profileId: profileId, initialURL: initialURL) { url, title in
                 urlInput = url
                 workbench.updateBrowserURL(tabId: tabId, inLeaf: leafId, url: url, title: title)
             }
             urlInput = initialURL
             loadAnnotations()
         }
+        .onDisappear { if workbench.hasBrowserTab(pageId) { BrowserMemory.save(pageId) } }
     }
 
     private var toolbar: some View {
@@ -348,22 +349,30 @@ private final class EmbeddedBrowserController: NSObject, ObservableObject, WKNav
         return view
     }
 
-    func configure(profileId: String, initialURL: String, onNavigate: @escaping (String, String?) -> Void) {
+    private var pageId = ""
+
+    func configure(pageId: String, profileId: String, initialURL: String, onNavigate: @escaping (String, String?) -> Void) {
         self.onNavigate = onNavigate
+        self.pageId = pageId
         if activeProfileId != profileId {
-            switchProfile(profileId, currentURL: initialURL)
+            switchProfile(profileId, currentURL: initialURL, restoring: true)
         } else {
-            navigate(to: initialURL)
+            open(initialURL, restoring: webView.url == nil)
         }
     }
 
-    func switchProfile(_ profileId: String, currentURL: String) {
+    private func open(_ url: String, restoring: Bool) {
+        BrowserMemory.watch(webView, pageId)
+        if !restoring || !BrowserMemory.restore(webView, pageId) { navigate(to: url) }
+    }
+
+    func switchProfile(_ profileId: String, currentURL: String, restoring: Bool = false) {
         activeProfileId = profileId
         let next = Self.make(profileId == "default" ? .default() : WKWebsiteDataStore(forIdentifier: Self.deterministicUUID(for: profileId)))
         next.navigationDelegate = self
         self.webView = next
         log.attach(next)
-        navigate(to: currentURL)
+        open(currentURL, restoring: restoring)
     }
 
     func navigate(to raw: String) {

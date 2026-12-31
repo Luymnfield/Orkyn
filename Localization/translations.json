@@ -16366,5 +16366,29 @@
  "显示在新对话的问候语里，不会发给 AI。留空时使用这台 Mac 的用户名。": [
   "Shown in the greeting of a new chat and never sent to the AI. Leave it empty to use this Mac's user name.",
   "Steht in der Begrüßung eines neuen Chats und wird nie an die KI gesendet. Leer lassen, um den Benutzernamen dieses Macs zu verwenden."
+ ],
+ "以上是重新打开 Orkyn 前的内容，%@": [
+  "Above: before Orkyn was reopened, %@",
+  "Oben: vor dem erneuten Öffnen von Orkyn, %@"
+ ],
+ "上次在这里运行：": [
+  "Last run here:",
+  "Zuletzt hier ausgeführt:"
+ ],
+ "再次运行": [
+  "Run Again",
+  "Erneut ausführen"
+ ],
+ "重新打开后恢复": [
+  "Restore After Reopening",
+  "Nach dem Öffnen wiederherstellen"
+ ],
+ "恢复终端里的内容和网页的前进后退": [
+  "Restore terminal contents and web page history",
+  "Terminalinhalte und Webseitenverlauf wiederherstellen"
+ ],
+ "终端输出和网页记录只存在这台 Mac 上，关闭标签时一起删除。命令不会自动重新运行。": [
+  "Terminal output and page history stay on this Mac and are deleted when you close the tab. Commands never run again by themselves.",
+  "Terminalausgaben und Seitenverlauf bleiben auf diesem Mac und werden beim Schließen des Tabs gelöscht. Befehle werden nie von selbst erneut ausgeführt."
  ]
 }
