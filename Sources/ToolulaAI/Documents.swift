@@ -123,7 +123,7 @@ enum DocReader {
             pages.append("—— 第 \(i + 1) 页 ——\n" + t)
         }
         return Extracted(text: pages.joined(separator: "\n\n"), pages: doc.pageCount,
-                         note: scanned > 0 ? String(localized: "\(scanned) 页是扫描件，已用文字识别") : nil)
+                         note: scanned > 0 ? String(localized: "\(String(scanned)) 页是扫描件，已用文字识别") : nil)
     }
 
     static func ocrPage(_ page: PDFPage) -> String? {

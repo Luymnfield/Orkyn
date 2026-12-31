@@ -218,6 +218,12 @@ def scan():
         for m in re.finditer(r"\"(?:[^\"\\\n]|\\.)*\"\.(loc|locKey)\b", s):
             lit, _ = read_literal(s, m.start())
             add(lit, f, m.start())
+        # Text(条件 ? "…" : "…")、.help(条件 ? "…" : "…")
+        lit_re = r'"(?:[^"\\\n]|\\.)*"'
+        for m in re.finditer(r"(?:(?<![\w.])(?:Text|Button|Label|Toggle)|\.(?:help|accessibilityLabel|accessibilityValue))\(\s*[^\"\n]*?\?\s*(" + lit_re + r")\s*:\s*(" + lit_re + ")", s):
+            for g in (1, 2):
+                lit, _ = read_literal(s, m.start(g))
+                add(lit, f, m.start(g))
         # 返回 LocalizedStringKey 的计算属性/函数里 return 的文字
         for m in re.finditer(r"(?:->|:)\s*(?:LocalizedStringKey|String\.LocalizationValue)\s*\{", s):
             a = m.end() - 1

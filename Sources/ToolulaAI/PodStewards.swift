@@ -307,11 +307,11 @@ struct AlbumSheet: View {
         if let (done, total) = model.progress {
             VStack(alignment: .leading, spacing: 6) {
                 ProgressView(value: total == 0 ? 0 : Double(done), total: Double(max(total, 1)))
-                Text("正在本机分析 \(done) / \(total) 张").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("正在本机分析 \(String(done)) / \(String(total)) 张").font(.caption).foregroundStyle(PelorusTheme.subtle)
             }
         } else if let report = model.report {
             if report.groups.isEmpty {
-                Text("扫描了 \(report.scanned) 张，没有发现相似照片。").foregroundStyle(PelorusTheme.subtle)
+                Text("扫描了 \(String(report.scanned)) 张，没有发现相似照片。").foregroundStyle(PelorusTheme.subtle)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(report.scanned) 张里有 \(report.groups.count) 组相似，星标是建议保留的一张。取消勾选的组不会动。")
