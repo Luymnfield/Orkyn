@@ -16086,5 +16086,41 @@
  "验收命令": [
   "Check command",
   "Prüfbefehl"
+ ],
+ "任务在远端账号下依次执行，断开后继续。每项最长 24 小时，保留前 64 KiB 输出。": [
+  "Tasks run in order under your remote account, even after disconnect. Each gets up to 24 hours and retains the first 64 KiB of output.",
+  "Aufgaben laufen nacheinander unter deinem Remote-Konto, auch nach der Trennung. Pro Aufgabe maximal 24 Stunden und die ersten 64 KiB Ausgabe."
+ ],
+ "启动远端常驻助手？": [
+  "Start the remote agent?",
+  "Remote-Agent starten?"
+ ],
+ "完成当前任务后停止": [
+  "Stop after current task",
+  "Nach aktueller Aufgabe anhalten"
+ ],
+ "将写入远端用户目录并继续未执行的任务。停止后保留队列。": [
+  "Saves state in the remote home directory and resumes pending jobs. Stopping keeps the queue.",
+  "Speichert den Status im Remote-Benutzerordner und setzt offene Aufgaben fort. Die Warteschlange bleibt beim Stoppen erhalten."
+ ],
+ "常驻助手": [
+  "Resident agent",
+  "Dauerhafter Agent"
+ ],
+ "断开后继续运行，沿用上方超时。远端保留前 64 KiB 输出。": [
+  "Keeps running after disconnect until the timeout above. The host keeps the first 64 KiB of output.",
+  "Läuft nach der Trennung bis zum obigen Zeitlimit weiter. Der Host behält die ersten 64 KiB der Ausgabe."
+ ],
+ "清除已结束记录": [
+  "Clear finished jobs",
+  "Beendete Einträge löschen"
+ ],
+ "登录 Linux 时自动启动": [
+  "Start at Linux login",
+  "Bei Linux-Anmeldung starten"
+ ],
+ "远端未检测到编程助手，目前只能执行 Bash 命令。": [
+  "No coding agent found on the host. Only Bash commands are available.",
+  "Kein Programmieragent auf dem Host gefunden. Nur Bash verfügbar."
  ]
 }
