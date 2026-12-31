@@ -638,11 +638,12 @@ final class WorkbenchState: ObservableObject {
         openTab(WorkspaceTab(title: title, kind: .chat(conversationId: conv.id)), inLeaf: preferredLeaf)
     }
 
-    func openSSH(_ profile: SSHWorkspace, forward: SSHWorkspace.Forward? = nil) throws {
+    func openSSH(_ profile: SSHWorkspace, forwards: [SSHWorkspace.Forward] = []) throws {
         guard let wt = selectedWorktree else { throw AgentRunError.wrongSession }
-        let title = "SSH · " + profile.destination + (forward.map { " · localhost:\($0.local)" } ?? "")
+        let suffix = forwards.isEmpty ? "" : " · " + forwards.map { "localhost:\($0.local)" }.joined(separator: ", ")
+        let title = "SSH · " + profile.destination + suffix
         let session = try TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path,
-            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments(forward: forward))
+            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments(forwards: forwards))
         terminals = TerminalManager.shared.list(worktreeId: wt.id)
         showFleetBoard = false
         showBotsBoard = false
