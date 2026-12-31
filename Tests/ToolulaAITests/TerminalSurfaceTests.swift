@@ -71,6 +71,40 @@ final class TerminalSurfaceTests: XCTestCase {
         XCTAssertEqual(vim.info.exitCode, 0)
     }
 
+    @MainActor func testScrollPositionSurvivesARestart() async throws {
+        _ = NSApplication.shared
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("restore-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = RestoreStore(folder: folder)
+        let before = TerminalManager(store: store)
+        let old = try before.createSession(workDir: NSTemporaryDirectory(), extraEnv: ["ZDOTDIR": folder.path], keeps: true)
+        let first = TerminalSurface.display(for: old).view
+        old.write("for i in {1..200}; do echo row-$i; done", enter: true)
+        try await waitFor { first.visibleRowsText(0..<30).joined().contains("row-200") }
+        first.scrollUp(lines: 90)
+        let shown = first.visibleRowsText(0..<3)
+        XCTAssertTrue(shown[0].hasPrefix("row-"), "\(shown)")
+        try await waitFor { before.save(); return store.terminal(old.handle)?.terminal.above == 90 }
+        old.close()
+
+        let after = TerminalManager(store: store)
+        let new = try XCTUnwrap(after.restore(handle: old.handle, in: "/", divider: { _ in TerminalSurface.divider + "restart" }))
+        defer { after.closeSession(handle: old.handle) }
+        let second = TerminalSurface.display(for: new).view
+        try await waitFor { second.visibleRowsText(0..<3) == shown }
+        // Reading on ends at the line that separates old from new.
+        second.scrollDown(lines: 1_000)
+        try await waitFor { second.visibleRowsText(0..<30).contains { $0.hasPrefix("── restart") } }
+    }
+
+    @MainActor func testUnsentTextIsKeptUntilItIsSent() {
+        let name = "test-" + UUID().uuidString
+        UnsentText.save("半句话", name)
+        XCTAssertEqual(UnsentText.load(name), "半句话")
+        UnsentText.save("", name)
+        XCTAssertEqual(UnsentText.load(name), "")
+    }
+
     func testManagedAPIKeysOnlyGoToOfficialEndpoint() {
         func allowed(_ base: String, kind: String = "anthropic") -> Bool {
             LLMClient.usesClaudePool(Endpoint(base: URL(string: base)!, key: nil, model: "test", isLocal: false, kind: kind))

@@ -131,6 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
             CLIChatModel.discardPrepared()
+            TerminalManager.shared.save()
+            BrowserMemory.saveAll()
             AgentWorkspace.shared.detachAll()
             PhoneShare.shared.stop(); DaemonBridge.shared.stop(); AgentToolHost.shared.stop()
             ComfyEngine.shared.stopOwned(); MusicEngine.shared.stopOwned(); BuiltinEngine.shared.stop(); MLXEngine.shared.stop()

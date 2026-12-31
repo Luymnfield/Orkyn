@@ -10,8 +10,13 @@ final class AgentController: ObservableObject {
     @Published var warning: String?
     @Published var pendingTransfer: FleetTransfer?
     @Published var draft = "" {
-        didSet { if oldValue.isEmpty, !draft.isEmpty { warmUp() } }
+        didSet {
+            if oldValue.isEmpty, !draft.isEmpty { warmUp() }
+            if oldValue != draft { UnsentText.save(draft, draftName) }
+        }
     }
+    /// The first message belongs to the start page: its conversation is a new one after every launch.
+    private var draftName: String { session.prepared == true ? UnsentText.start : session.id.uuidString }
     /// Go along with the draft.
     @Published var pictures: [AgentAttachments.Picture] = [] {
         didSet { if oldValue.isEmpty, !pictures.isEmpty { warmUp() } }
@@ -50,6 +55,7 @@ final class AgentController: ObservableObject {
         self.directory = directory
         self.injectedExecutable = executable
         self.executable = executable ?? session.provider.executable
+        if session.prepared != true { draft = UnsentText.load(session.id.uuidString) }
         reloadQueue()
         if session.busy { observeTurn() }
     }
@@ -185,6 +191,7 @@ final class AgentController: ObservableObject {
         guard !prompt.isEmpty, installed, !session.busy, observation == nil, terminal == nil else { return }
         warning = nil
         let runtime = AgentRuntime(store: database)
+        let written = draftName
         do {
             if let injectedExecutable {
                 // In-process fixture for tests with a private database and a scripted CLI.
@@ -202,7 +209,7 @@ final class AgentController: ObservableObject {
                 })
             }
             pendingTransfer = nil
-            if text == nil { draft = ""; pictures = [] }
+            if text == nil { draft = ""; pictures = []; UnsentText.save("", written) }
             queued = !requireApproval
             queueTitle = "排队中"
             waitingCredit = false

@@ -308,16 +308,81 @@ enum WorkspaceTidier {
         return count
     }
 
-    /// Once an hour, for projects where the user switched it on.
+    /// The others, each with its reason.
+    static func kept(_ project: ProjectRecord) async -> [(tree: WorktreeRecord, reason: KeptWorkspace)] {
+        guard let manager = CoreBridge.shared.workspaces else { return [] }
+        let pulls = WorkspaceGitStatus.shared.pulls, keep = open
+        return await Task.detached(priority: .utility) { (try? manager.keptWorkspaces(project.id, pulls: pulls, keep: keep)) ?? [] }.value
+    }
+
+    /// Once an hour, for every project or for those where the user switched it on.
     static func tick(_ workbench: WorkbenchState) async {
         guard Date().timeIntervalSince(last) > 3600, let manager = CoreBridge.shared.workspaces, let database = CoreBridge.shared.database else { return }
         last = Date()
         var count = 0
-        for project in workbench.projects where project.kind == .git && (try? database.workspaceSetup(project.id).cleans) == true {
-            let quiet = await find(project).filter { (try? manager.quiet($0)) == true }
-            count += await remove(quiet)
+        for project in workbench.projects where project.kind == .git {
+            let own = (try? database.workspaceSetup(project.id).cleans) == true
+            let rules = CleanupRules(merged: own || CleanupPreference.merged, untouched: CleanupPreference.untouched)
+            guard rules.merged || rules.untouched else { continue }
+            let quiet = await find(project).filter { (try? manager.quiet($0, rules: rules)) == true }
+            guard !quiet.isEmpty else { continue }
+            let removed = await remove(quiet)
+            guard removed > 0 else { continue }
+            count += removed
+            let left = Set(workbench.worktrees.map(\.id))
+            CleanupPreference.note(quiet.filter { !left.contains($0.id) }, in: project)
         }
-        if count > 0 { ToastCenter.shared.show("已清理 \(count) 个合并完的工作区") }
+        if count > 0 { ToastCenter.shared.show("已自动清理 \(count) 个工作区") }
+    }
+}
+
+/// Holds for every project. A project can also switch the first rule on for itself.
+@MainActor
+enum CleanupPreference {
+    static let mergedKey = "cleansMergedWorkspaces", untouchedKey = "cleansUntouchedWorkspaces"
+    static var merged: Bool { UserDefaults.standard.bool(forKey: mergedKey) }
+    static var untouched: Bool { UserDefaults.standard.bool(forKey: untouchedKey) }
+
+    struct Removed: Codable, Identifiable {
+        var id = UUID()
+        var name: String, project: String, merged: Bool
+        var date = Date()
+    }
+    private static let logKey = "cleanedWorkspaces"
+    /// The latest ones first.
+    static var log: [Removed] {
+        UserDefaults.standard.data(forKey: logKey).flatMap { try? JSONDecoder().decode([Removed].self, from: $0) } ?? []
+    }
+    static func note(_ items: [FinishedWorkspace], in project: ProjectRecord) {
+        let new = items.map { Removed(name: $0.tree.displayName ?? $0.tree.name, project: project.name, merged: $0.reason != .untouched) }
+        UserDefaults.standard.set(try? JSONEncoder().encode(Array((new + log).prefix(20))), forKey: logKey)
+    }
+}
+
+struct CleanupSettings: View {
+    @AppStorage(CleanupPreference.mergedKey) private var merged = false
+    @AppStorage(CleanupPreference.untouchedKey) private var untouched = false
+    @State private var log: [CleanupPreference.Removed] = []
+
+    var body: some View {
+        PreferenceGroup("自动清理工作区", "sparkles") {
+            PreferenceSwitch("移除已经合并的", detail: "分支合并一天后移除，对所有项目生效。", isOn: $merged)
+            FineRule()
+            PreferenceSwitch("移除没有动过的", detail: "建好后没提交过改动，并且 7 天没用。", isOn: $untouched)
+            Text("有改动、没合并、正在使用或打开着的工作区从不移除。对话会移到主工作区。").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            if !log.isEmpty {
+                DisclosureGroup("最近自动清理的 \(log.count) 个") {
+                    ForEach(log) { item in
+                        HStack {
+                            Text(verbatim: item.name + " · " + item.project).lineLimit(1)
+                            Spacer()
+                            Text(item.merged ? "已合并" : "没有改动过")
+                            Text(item.date, format: .dateTime.month().day())
+                        }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    }
+                }
+            }
+        }.onAppear { log = CleanupPreference.log }
     }
 }
 
@@ -325,12 +390,15 @@ struct TidySheet: View {
     let project: ProjectRecord
     @Environment(\.dismiss) private var dismiss
     @State private var items: [FinishedWorkspace]?
+    @State private var kept: [(tree: WorktreeRecord, reason: KeptWorkspace)] = []
     @State private var chosen: Set<String> = []
     @State private var cleans = false
     @State private var working = false
     @State private var issue: LocalizedStringKey?
 
-    init(project: ProjectRecord) { self.project = project }
+    @State private var showsKept = false
+
+    init(project: ProjectRecord, showsKept: Bool = false) { self.project = project; _showsKept = State(initialValue: showsKept) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -343,12 +411,29 @@ struct TidySheet: View {
                 Label("没有可以清理的工作区。有改动、没合并或正在使用的不会列出来。", systemImage: "checkmark.circle")
                     .foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             } else { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("正在查看…").foregroundStyle(PelorusTheme.subtle) } }
-            Toggle(isOn: $cleans) {
+            if !kept.isEmpty {
+                DisclosureGroup("留下的 \(kept.count) 个", isExpanded: $showsKept) {
+                    AdaptiveScroll {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(kept, id: \.tree.id) { item in
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(verbatim: item.tree.displayName ?? item.tree.name).lineLimit(1)
+                                    Spacer(minLength: 12)
+                                    Text(verbatim: item.reason.title).foregroundStyle(PelorusTheme.subtle).lineLimit(1).truncationMode(.middle)
+                                }
+                            }
+                        }.padding(.top, 6)
+                    }.frame(maxHeight: 160).fixedSize(horizontal: false, vertical: true)
+                }.font(.callout)
+            }
+            if CleanupPreference.merged {
+                Text("所有项目都已开启自动清理，可以在设置 → 通用里更改。").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            } else { Toggle(isOn: $cleans) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("以后自动清理")
                     Text("分支合并一天后，移除它的工作区。").font(.caption).foregroundStyle(PelorusTheme.subtle)
                 }
-            }.toggleStyle(.studio)
+            }.toggleStyle(.studio) }
             if let issue { Text(issue).foregroundStyle(PelorusTheme.amber) }
             if let items, !items.isEmpty {
                 Button { remove(items) } label: { Text("移除 \(chosen.count) 个工作区").frame(maxWidth: .infinity) }
@@ -383,7 +468,9 @@ struct TidySheet: View {
     }
 
     private func look() async {
+        async let others = WorkspaceTidier.kept(project)
         let found = await WorkspaceTidier.find(project)
+        kept = await others
         items = found
         // A workspace nobody worked in may just be new.
         chosen = Set(found.filter { $0.reason != .untouched }.map(\.id))
@@ -398,6 +485,20 @@ struct TidySheet: View {
             working = false
             if count == wanted.count { ToastCenter.shared.show("已移除 \(count) 个工作区"); dismiss() }
             else { issue = "有的工作区刚刚有变化，没有移除。"; await look() }
+        }
+    }
+}
+
+extension KeptWorkspace {
+    var title: String {
+        switch self {
+        case .open: return String(localized: "打开着")
+        case .children: return String(localized: "还有从它分出去的工作区")
+        case .running: return String(localized: "正在使用")
+        case .unsaved: return String(localized: "有没提交的改动")
+        case .unmerged: return String(localized: "还没合并")
+        case .settings(let file): return String(localized: "\(file) 在这里改过")
+        case .unknown: return String(localized: "无法检查")
         }
     }
 }

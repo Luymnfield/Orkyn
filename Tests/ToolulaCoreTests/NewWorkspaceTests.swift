@@ -169,6 +169,32 @@ final class NewWorkspaceTests: XCTestCase {
         XCTAssertTrue(try manager.finishedWorkspaces(project.id, keep: [tree.id]).isEmpty)
     }
 
+    func testEveryOtherWorkspaceSaysWhyItStays() throws {
+        func make(_ name: String, parent: WorktreeRecord? = nil) throws -> WorktreeRecord {
+            try manager.open(WorkspaceRequest(name: name, start: .from("main"), copies: [".env"]), project: project, parent: parent).tree
+        }
+        let fresh = try make("fresh"), dirty = try make("dirty"), ahead = try make("ahead"), settings = try make("settings")
+        let parent = try make("parent"), child = try make("child", parent: parent), shown = try make("shown")
+        try write("a.txt", "1", in: dirty.path)
+        try write("a.txt", "1", in: ahead.path)
+        try commit("a", ahead.path)
+        try write(".env", "mine", in: settings.path)
+        let kept = try manager.keptWorkspaces(project.id, keep: [shown.id])
+        let reasons = Dictionary(uniqueKeysWithValues: kept.map { ($0.tree.id, $0.reason) })
+        XCTAssertEqual(reasons, [dirty.id: .unsaved, ahead.id: .unmerged, settings.id: .settings(".env"), parent.id: .children, shown.id: .open])
+        XCTAssertEqual(Set(try manager.finishedWorkspaces(project.id, keep: [shown.id]).map(\.id)), [fresh.id, child.id])
+    }
+
+    func testUntouchedWorkspacesGoOnlyWithTheirRuleAndAfterAWeek() throws {
+        let tree = try manager.open(WorkspaceRequest(name: "idle", start: .from("main")), project: project).tree
+        let item = try XCTUnwrap(manager.finished(tree)), day = 86_400.0
+        let both = CleanupRules(merged: true, untouched: true)
+        XCTAssertFalse(try manager.quiet(item, now: Date().addingTimeInterval(30 * day)))
+        XCTAssertFalse(try manager.quiet(item, rules: both, now: Date().addingTimeInterval(6 * day)))
+        XCTAssertTrue(try manager.quiet(item, rules: both, now: Date().addingTimeInterval(8 * day)))
+        XCTAssertFalse(try manager.quiet(item, rules: CleanupRules(merged: true, untouched: false), now: Date().addingTimeInterval(8 * day)))
+    }
+
     func testTidyingKeepsConversations() throws {
         let tree = try manager.open(WorkspaceRequest(name: "work", start: .from("main")), project: project).tree
         var session = AgentSession(worktreeId: tree.id, provider: .claude)

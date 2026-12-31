@@ -71,6 +71,18 @@ public final class TerminalSession: LocalProcessDelegate, @unchecked Sendable {
     private var _running = true
     private var _exitCode: Int32?
     private var _lastActivityAt = Date()
+
+    /// Comes back after the app was closed. Not for terminals that a bot, a fleet or a conversation drives.
+    public let keeps: Bool
+    private let again: String?
+    private let agent: String?
+    /// What was here before the app was closed.
+    public let restored: SavedTerminal?
+    private var folder: String
+    private var _above: Int?
+    /// Something was run here. Until then a restored terminal has nothing new to save.
+    private var _used = false
+    private var saved: (bytes: Int, folder: String, above: Int?)?
     private var subscribers: [UUID: @Sendable (String) -> Void] = [:]
 
     public init(
@@ -83,8 +95,20 @@ public final class TerminalSession: LocalProcessDelegate, @unchecked Sendable {
         arguments: [String]? = nil,
         rows: UInt16 = 32,
         cols: UInt16 = 110,
-        extraEnv: [String: String] = [:]
+        extraEnv: [String: String] = [:],
+        keeps: Bool = false,
+        again: String? = nil,
+        agent: String? = nil,
+        restored: SavedTerminal? = nil,
+        history: Data = Data()
     ) throws {
+        self.keeps = keeps
+        self.again = again ?? command
+        self.agent = agent
+        self.restored = restored
+        self.folder = workDir
+        self.buffer = history
+        self.totalBytesWritten = history.count
         self.screen = arguments == nil ? nil : AgentTerminalScreen(rows: rows, cols: cols)
         self.handle = handle
         self.worktreeId = worktreeId
@@ -112,6 +136,45 @@ public final class TerminalSession: LocalProcessDelegate, @unchecked Sendable {
     }
 
     deinit { close() }
+
+    public var used: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return _used
+    }
+
+    /// How many lines the person has scrolled up.
+    public func scrolled(above: Int?) {
+        lock.lock()
+        _above = above
+        lock.unlock()
+    }
+
+    /// Writes what changed since the last time.
+    func save(to store: RestoreStore) {
+        guard keeps else { return }
+        let now = info.running ? Self.folder(of: pid) : nil
+        lock.lock()
+        if let now { folder = now }
+        let state = (bytes: totalBytesWritten, folder: folder, above: _above)
+        let unchanged = saved.map { $0 == state } ?? false
+        // An untouched terminal keeps its file: only the prompt of the new shell would be added.
+        guard !unchanged, restored == nil || _used else { return lock.unlock() }
+        saved = state
+        let output = buffer
+        let terminal = SavedTerminal(handle: handle, worktreeId: worktreeId, folder: folder, title: title, command: again, agent: agent,
+                                     rows: Int(size.ws_row), cols: Int(size.ws_col), above: _above, savedAt: _lastActivityAt)
+        lock.unlock()
+        store.save(terminal, output: output)
+    }
+
+    private static func folder(of pid: Int32) -> String? {
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard pid > 0, proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
+        let path = withUnsafeBytes(of: &info.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return path.isEmpty ? nil : path
+    }
 
     public func getWindowSize() -> winsize {
         lock.lock()
@@ -192,6 +255,12 @@ public final class TerminalSession: LocalProcessDelegate, @unchecked Sendable {
 
     public func sendRaw(_ data: Data) {
         guard !data.isEmpty else { return }
+        // Answers that the terminal sends by itself never contain a return.
+        if data.contains(13) {
+            lock.lock()
+            _used = true
+            lock.unlock()
+        }
         process.send(data: Array(data)[...])
     }
 
@@ -264,7 +333,38 @@ public final class TerminalManager: @unchecked Sendable {
     private let lock = NSLock()
     private var sessions: [String: TerminalSession] = [:]
 
-    public init() {}
+    private let store: RestoreStore
+
+    public init(store: RestoreStore = .shared) { self.store = store }
+
+    /// For every terminal that comes back. Call now and then, and before the app quits.
+    public func save() {
+        guard RestoreStore.enabled else { return }
+        lock.lock()
+        let all = Array(sessions.values)
+        lock.unlock()
+        for session in all {
+            session.save(to: store)
+            // Closed while it was being written.
+            if self.session(handle: session.handle) == nil { store.remove(session.handle) }
+        }
+    }
+
+    /// The same tab after a restart: what was on it, then a new shell in the same folder. Nothing runs again by itself.
+    public func restore(handle: String, in fallback: String, divider: (Date) -> String) throws -> TerminalSession? {
+        if let session = session(handle: handle) { return session }
+        guard let (old, output) = store.terminal(handle) else { return nil }
+        var isFolder: ObjCBool = false
+        let there = FileManager.default.fileExists(atPath: old.folder, isDirectory: &isFolder) && isFolder.boolValue
+        var history = TerminalHistory.lines(output, rows: old.rows, cols: old.cols)
+        if !history.isEmpty { history += Data("\u{1b}[2m\(divider(old.savedAt))\u{1b}[0m\r\n".utf8) }
+        let session = try TerminalSession(handle: handle, worktreeId: old.worktreeId, workDir: there ? old.folder : fallback, title: old.title,
+                                          keeps: true, again: old.command, agent: old.agent, restored: old, history: history)
+        lock.lock()
+        sessions[handle] = session
+        lock.unlock()
+        return session
+    }
 
     @discardableResult
     public func createSession(
@@ -274,10 +374,14 @@ public final class TerminalManager: @unchecked Sendable {
         command: String? = nil,
         shell: String = "/bin/zsh",
         arguments: [String]? = nil,
-        extraEnv: [String: String] = [:]
+        extraEnv: [String: String] = [:],
+        keeps: Bool = false,
+        again: String? = nil,
+        agent: String? = nil
     ) throws -> TerminalSession {
         let session = try TerminalSession(worktreeId: worktreeId, workDir: workDir, title: title, command: command,
-                                          shell: shell, arguments: arguments, extraEnv: extraEnv)
+                                          shell: shell, arguments: arguments, extraEnv: extraEnv,
+                                          keeps: keeps, again: again, agent: agent)
         lock.lock()
         sessions[session.handle] = session
         lock.unlock()
@@ -305,6 +409,7 @@ public final class TerminalManager: @unchecked Sendable {
         let s = sessions.removeValue(forKey: handle)
         lock.unlock()
         s?.close()
+        store.remove(handle)
     }
 
     public func closeAll(worktreeId: String) {
@@ -312,7 +417,10 @@ public final class TerminalManager: @unchecked Sendable {
         let matching = sessions.values.filter { $0.worktreeId == worktreeId }
         for s in matching { sessions.removeValue(forKey: s.handle) }
         lock.unlock()
-        for s in matching { s.close() }
+        for s in matching {
+            s.close()
+            store.remove(s.handle)
+        }
     }
 
     private struct OpenSocket {
