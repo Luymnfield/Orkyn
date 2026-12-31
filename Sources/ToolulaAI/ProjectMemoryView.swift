@@ -24,7 +24,7 @@ struct ProjectMemoryButton: View {
     }
 }
 
-private struct ProjectMemoryEditor: View {
+struct ProjectMemoryEditor: View {
     let projectId: String
     let db: ToolulaDatabase
     @Environment(\.dismiss) private var dismiss
@@ -35,6 +35,8 @@ private struct ProjectMemoryEditor: View {
     @State private var issue: String?
     @State private var confirming = false
     @State private var conflict: ProjectMemory?
+    @State private var showCandidates = false
+    @State private var candidateCount = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -42,6 +44,13 @@ private struct ProjectMemoryEditor: View {
                 Label("项目记忆", systemImage: "book.closed").font(.title2.bold())
                 Text(verbatim: project).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
+                if candidateCount > 0 {
+                    Button { showCandidates = true } label: {
+                        Label("记忆候选 (\(String(candidateCount)))", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.studioSoft)
+                    .controlSize(.small)
+                }
                 if !history.isEmpty {
                     Menu("历史版本") {
                         ForEach(history) { version in
@@ -89,14 +98,26 @@ private struct ProjectMemoryEditor: View {
             }
         }
         .padding(22).frame(width: 580, height: 490)
-        .onAppear {
-            do {
-                project = try db.project(id: projectId)?.name ?? ""
-                base = try db.projectMemory(projectId: projectId)
-                draft = base?.text ?? ""
-                history = try db.memoryHistory(projectId: projectId)
-            } catch { issue = error.localizedDescription }
+        .onAppear { reload() }
+        .sheet(isPresented: $showCandidates) {
+            ProjectMemoryCandidatesSheet(projectId: projectId, db: db) { updated in
+                base = updated
+                draft = updated.text
+                conflict = nil
+                issue = nil
+                reload()
+            }
         }
+    }
+
+    private func reload() {
+        do {
+            project = try db.project(id: projectId)?.name ?? ""
+            base = try db.projectMemory(projectId: projectId)
+            draft = base?.text ?? ""
+            history = try db.memoryHistory(projectId: projectId)
+            candidateCount = (try? db.memoryCandidates(projectId: projectId).count) ?? 0
+        } catch { issue = error.localizedDescription }
     }
 
     private func save() {
@@ -182,6 +203,170 @@ struct SessionProgressView: View {
                     try await Task.sleep(for: .seconds(2))
                 } catch is CancellationError { return }
                 catch { self.error = error.localizedDescription; return }
+            }
+        }
+    }
+}
+
+struct ProjectMemoryCandidatesSheet: View {
+    let projectId: String
+    let db: ToolulaDatabase
+    var onSaved: ((ProjectMemory) -> Void)? = nil
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var projectName = ""
+    @State private var base: ProjectMemory?
+    @State private var candidates: [ProjectMemoryCandidate] = []
+    @State private var drafts: [String: String] = [:]
+    @State private var selected: Set<String> = []
+    @State private var issue: String?
+    @State private var conflicted = false
+
+    private func categoryLabel(_ category: ProjectMemoryCandidate.Category) -> String {
+        switch category {
+        case .verification: return String(localized: "验收命令")
+        case .decision: return String(localized: "关键决策")
+        case .convention: return String(localized: "项目约定")
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label("记忆候选", systemImage: "sparkles").font(.title2.bold())
+                if !projectName.isEmpty {
+                    Text(verbatim: projectName).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Button("刷新") { load() }.buttonStyle(.studioSoft).controlSize(.small)
+            }
+            Text("以下候选提炼自已合并的验收成果，仅供参考。确认加入后才会写入项目记忆，共享给本项目所有助手。")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let issue {
+                HStack(spacing: 8) {
+                    Text(verbatim: issue).foregroundStyle(PelorusTheme.amber).textSelection(.enabled)
+                    if conflicted {
+                        Spacer()
+                        Button("重新加载") { load() }.buttonStyle(.studioSoft).controlSize(.small)
+                    }
+                }
+                .font(.caption)
+            }
+            if candidates.isEmpty {
+                ContentUnavailableView(
+                    "暂无待确认的项目记忆候选",
+                    systemImage: "checkmark.circle",
+                    description: Text("合并新的 Fleet 任务后，这里会自动提取可复用的决策和验收命令。")
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 10) {
+                        ForEach(candidates) { item in
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(spacing: 8) {
+                                    Toggle(isOn: Binding(
+                                        get: { selected.contains(item.id) },
+                                        set: { on in
+                                            if on { selected.insert(item.id) } else { selected.remove(item.id) }
+                                        }
+                                    )) {
+                                        Text(verbatim: categoryLabel(item.category))
+                                            .font(.caption2.weight(.semibold))
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2)
+                                            .background(PelorusTheme.accent.opacity(0.12), in: Capsule())
+                                            .foregroundStyle(PelorusTheme.accentText)
+                                    }
+                                    .toggleStyle(.checkbox)
+                                    Text(verbatim: item.source)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Button("忽略") { dismissCandidate(item) }
+                                        .buttonStyle(.plain)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                TextField("编辑后再加入项目记忆", text: Binding(
+                                    get: { drafts[item.id] ?? item.text },
+                                    set: { drafts[item.id] = $0 }
+                                ), axis: .vertical)
+                                .textFieldStyle(.plain)
+                                .font(.callout)
+                                .padding(8)
+                                .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(PelorusTheme.border))
+                            }
+                            .padding(12)
+                            .pelorusCard(elevated: true, cornerRadius: 10)
+                        }
+                    }
+                    .padding(2)
+                }
+            }
+            HStack {
+                if let base {
+                    Text(verbatim: "#\(base.revision) · \(base.text.count) / \(ProjectMemory.limit)")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Spacer()
+                Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("加入所选 (\(String(selected.count)))") { saveSelected() }
+                    .buttonStyle(.pelorusPrimary)
+                    .disabled(selected.isEmpty || base == nil || conflicted)
+            }
+        }
+        .padding(22)
+        .frame(width: 620, height: 500)
+        .onAppear { load() }
+    }
+
+    private func load() {
+        do {
+            projectName = try db.project(id: projectId)?.name ?? ""
+            base = try db.projectMemory(projectId: projectId)
+            let list = try db.memoryCandidates(projectId: projectId)
+            candidates = list
+            for item in list where drafts[item.id] == nil {
+                drafts[item.id] = item.text
+            }
+            selected = selected.intersection(Set(list.map(\.id)))
+            issue = nil
+            conflicted = false
+        } catch {
+            issue = error.localizedDescription
+        }
+    }
+
+    private func dismissCandidate(_ item: ProjectMemoryCandidate) {
+        do {
+            try db.dismissMemoryCandidate(projectId: projectId, fingerprint: item.id)
+            candidates.removeAll { $0.id == item.id }
+            selected.remove(item.id)
+            drafts[item.id] = nil
+            issue = nil
+        } catch {
+            issue = error.localizedDescription
+        }
+    }
+
+    private func saveSelected() {
+        guard let base else { return }
+        let chosen = candidates.filter { selected.contains($0.id) }
+            .map { (drafts[$0.id] ?? $0.text).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !chosen.isEmpty else { return }
+        do {
+            let updated = try db.appendProjectMemory(chosen, projectId: projectId, revision: base.revision)
+            onSaved?(updated)
+            dismiss()
+        } catch {
+            issue = error.localizedDescription
+            if let latest = try? db.projectMemory(projectId: projectId), latest.revision != base.revision {
+                conflicted = true
             }
         }
     }

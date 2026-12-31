@@ -15682,5 +15682,409 @@
  "只使用当前提交。新任务需在 Mac 上批准。": [
   "Uses only the current commit. Approve new tasks on your Mac.",
   "Nur der aktuelle Commit wird verwendet. Neue Aufgaben am Mac freigeben."
+ ],
+ "事件分类": [
+  "Event category",
+  "Ereigniskategorie"
+ ],
+ "交接": [
+  "Handoff",
+  "Übergabe"
+ ],
+ "以下候选提炼自已合并的验收成果，仅供参考。确认加入后才会写入项目记忆，共享给本项目所有助手。": [
+  "These candidates are extracted from merged, accepted work and are for reference only. They are added to project memory and shared with assistants only after you confirm.",
+  "Diese Vorschläge stammen aus zusammengeführten, abgenommenen Ergebnissen und dienen nur als Referenz. Sie werden erst nach Bestätigung ins Projektwissen übernommen und mit allen Assistenten geteilt."
+ ],
+ "任务看板": [
+  "Task board",
+  "Aufgabenboard"
+ ],
+ "余额 · 排队 · 前置": [
+  "Credit · Queued · Blocked",
+  "Guthaben · Warteschlange · Vorgänger"
+ ],
+ "修复失败": [
+  "Repair failed",
+  "Reparatur fehlgeschlagen"
+ ],
+ "全局自治已暂停": [
+  "Autonomy is paused",
+  "Autonomie pausiert"
+ ],
+ "全部事件": [
+  "All events",
+  "Alle Ereignisse"
+ ],
+ "全部类型": [
+  "All",
+  "Alle"
+ ],
+ "全部项目": [
+  "All projects",
+  "Alle Projekte"
+ ],
+ "关联任务 %@": [
+  "Linked issue %@",
+  "Verknüpfte Aufgabe %@"
+ ],
+ "关键决策": [
+  "Decision",
+  "Entscheidung"
+ ],
+ "关闭自动接管": [
+  "Disable failover",
+  "Übernahme deaktivieren"
+ ],
+ "准备中": [
+  "Preparing",
+  "Wird vorbereitet"
+ ],
+ "刷新时间线": [
+  "Refresh timeline",
+  "Zeitachse aktualisieren"
+ ],
+ "前往分配台": [
+  "Open Fleet",
+  "Flotte öffnen"
+ ],
+ "前往恢复": [
+  "Resume",
+  "Fortsetzen"
+ ],
+ "前方还有 %@ 个任务。": [
+  "%@ task(s) ahead in queue.",
+  "%@ Aufgabe(n) davor in der Warteschlange."
+ ],
+ "加入所选 (%@)": [
+  "Add selected (%@)",
+  "Auswahl übernehmen (%@)"
+ ],
+ "历史会话": [
+  "Saved session",
+  "Gespeicherte Sitzung"
+ ],
+ "去启动": [
+  "Start",
+  "Starten"
+ ],
+ "去审批": [
+  "Review",
+  "Prüfen"
+ ],
+ "去采纳": [
+  "Adopt",
+  "Übernehmen"
+ ],
+ "可启动": [
+  "Ready to start",
+  "Startbereit"
+ ],
+ "可继续对话或查看自动进度。": [
+  "Continue the chat or inspect automatic progress.",
+  "Unterhaltung fortsetzen oder automatischen Fortschritt prüfen."
+ ],
+ "合并新的 Fleet 任务后，这里会自动提取可复用的决策和验收命令。": [
+  "Reusable decisions and verification commands appear here after Fleet tasks are merged.",
+  "Nach dem Zusammenführen von Flottenaufgaben erscheinen hier wiederverwendbare Entscheidungen und Prüfbefehle."
+ ],
+ "后台自动任务与故障自动接管已停止，恢复后继续调度。": [
+  "Background automations and automatic failover are paused until resumed.",
+  "Hintergrundautomatisierungen und automatische Übernahme pausieren bis zur Fortsetzung."
+ ],
+ "回复待确认": [
+  "Reply pending",
+  "Antwort ausstehend"
+ ],
+ "定时任务等待确认": [
+  "Automation awaiting approval",
+  "Automation wartet auf Freigabe"
+ ],
+ "审批 · 故障 · 冲突": [
+  "Approvals · Errors · Conflicts",
+  "Freigaben · Fehler · Konflikte"
+ ],
+ "审查中": [
+  "Reviewing",
+  "Wird geprüft"
+ ],
+ "对话工具操作待确认 (%@)": [
+  "Chat tool approvals pending (%@)",
+  "Tool-Freigaben im Chat (%@)"
+ ],
+ "尚未完成的计划": [
+  "Open plans",
+  "Offene Pläne"
+ ],
+ "已中断": [
+  "Interrupted",
+  "Unterbrochen"
+ ],
+ "已接管 #%@": [
+  "Takeover #%@",
+  "Übernahme #%@"
+ ],
+ "已达预算上限，调整后可启动。": [
+  "Budget limit reached. Raise it to start.",
+  "Budgetgrenze erreicht. Zum Starten erhöhen."
+ ],
+ "已达预算上限，调整预算后可继续派发。": [
+  "Budget limit reached. Raise it to continue dispatching.",
+  "Budgetgrenze erreicht. Zum Fortfahren erhöhen."
+ ],
+ "待审批 (%@)": [
+  "Approvals (%@)",
+  "Freigaben (%@)"
+ ],
+ "待批准修复": [
+  "Repair pending",
+  "Reparatur offen"
+ ],
+ "待派发": [
+  "Pending dispatch",
+  "Versand ausstehend"
+ ],
+ "待验收 · 已合并": [
+  "In review · Merged",
+  "Prüfung · Übernommen"
+ ],
+ "打开任务看板": [
+  "Open task board",
+  "Aufgabenboard öffnen"
+ ],
+ "打开会话": [
+  "Open chat",
+  "Sitzung öffnen"
+ ],
+ "打开分配台": [
+  "Open Fleet",
+  "Flotte öffnen"
+ ],
+ "打开核查": [
+  "Inspect",
+  "Prüfen"
+ ],
+ "执行结果已生成回复草稿，等待确认发布。": [
+  "A reply draft is ready and awaiting confirmation to post.",
+  "Ein Antwortentwurf wartet auf Freigabe zum Senden."
+ ],
+ "批准后才会执行此次自动化任务。": [
+  "This automation runs only after you approve it.",
+  "Diese Automation startet erst nach Freigabe."
+ ],
+ "接管": [
+  "Failover",
+  "Übernahme"
+ ],
+ "接管与中断": [
+  "Failover & Stops",
+  "Übernahme & Stopps"
+ ],
+ "接管失败": [
+  "Failover failed",
+  "Übernahme fehlgeschlagen"
+ ],
+ "提前备用顺序": [
+  "Move backup earlier",
+  "Ersatz vorziehen"
+ ],
+ "提炼项目记忆": [
+  "Extract memory",
+  "Wissen extrahieren"
+ ],
+ "搜索任务、角色、助手或分支…": [
+  "Search tasks, roles, assistants or branches…",
+  "Aufgaben, Rollen, Assistenten oder Branches suchen…"
+ ],
+ "新建计划": [
+  "New plan",
+  "Neuer Plan"
+ ],
+ "时间线": [
+  "Timeline",
+  "Zeitachse"
+ ],
+ "暂无待确认的项目记忆候选": [
+  "No memory candidates to review",
+  "Keine offenen Wissensvorschläge"
+ ],
+ "暂无时间线记录": [
+  "No timeline events yet",
+  "Noch keine Einträge"
+ ],
+ "有阻塞": [
+  "Blocked",
+  "Blockiert"
+ ],
+ "查看记录": [
+  "View run",
+  "Lauf ansehen"
+ ],
+ "查看详情": [
+  "Details",
+  "Details"
+ ],
+ "检查失败，批准后在隔离工作区修复。": [
+  "Checks failed. Approve to repair in an isolated worktree.",
+  "Prüfungen fehlgeschlagen. Nach Freigabe isoliert beheben."
+ ],
+ "正在停止": [
+  "Stopping",
+  "Wird gestoppt"
+ ],
+ "正在后台执行…": [
+  "Running in background…",
+  "Läuft im Hintergrund…"
+ ],
+ "正在安全停止当前轮次…": [
+  "Safely stopping current turn…",
+  "Aktuelle Runde wird sicher gestoppt…"
+ ],
+ "正在执行的任务": [
+  "Running now",
+  "Läuft gerade"
+ ],
+ "测试中": [
+  "Testing",
+  "Wird getestet"
+ ],
+ "消息": [
+  "Note",
+  "Hinweis"
+ ],
+ "清空搜索": [
+  "Clear search",
+  "Suche leeren"
+ ],
+ "移除备用助手": [
+  "Remove backup",
+  "Ersatz entfernen"
+ ],
+ "等待 Claude 余额恢复后自动继续。": [
+  "Waiting for Claude credit to resume automatically.",
+  "Wartet auf Claude-Guthaben zum automatischen Fortsetzen."
+ ],
+ "等待 Claude 账号余额恢复后继续。": [
+  "Waiting for a Claude account with available credit.",
+  "Wartet auf ein Claude-Konto mit Guthaben."
+ ],
+ "等待 Claude 账号余额恢复后继续原任务。": [
+  "Waiting for Claude credit to resume the original task.",
+  "Wartet auf Claude-Guthaben für die ursprüngliche Aufgabe."
+ ],
+ "等待中": [
+  "Waiting",
+  "Wartend"
+ ],
+ "等待前置": [
+  "Blocked by prerequisite",
+  "Wartet auf Vorgänger"
+ ],
+ "等待前置任务合并：%@": [
+  "Waiting for prerequisites to merge: %@",
+  "Wartet auf Übernahme von: %@"
+ ],
+ "等待可用执行名额。": [
+  "Waiting for an available execution slot.",
+  "Wartet auf einen freien Ausführungsplatz."
+ ],
+ "等待同一工作区的任务结束。": [
+  "Waiting for another task in this checkout to finish.",
+  "Wartet auf eine andere Aufgabe im selben Arbeitsbereich."
+ ],
+ "等待同一工作区的其他任务完成。": [
+  "Waiting for other tasks in this checkout to finish.",
+  "Wartet auf andere Aufgaben im selben Arbeitsbereich."
+ ],
+ "等待审查": [
+  "Awaiting review",
+  "Wartet auf Prüfung"
+ ],
+ "等待确认工具操作或执行请求。": [
+  "Waiting to approve a tool call or run request.",
+  "Wartet auf Freigabe für Tool-Aufruf oder Start."
+ ],
+ "等待输出…": [
+  "Waiting for output…",
+  "Warte auf Ausgabe…"
+ ],
+ "编辑后再加入项目记忆": [
+  "Edit before adding to memory",
+  "Vor dem Übernehmen bearbeiten"
+ ],
+ "自动修复中": [
+  "Auto-repairing",
+  "Automatische Reparatur"
+ ],
+ "自动推进暂停": [
+  "Auto-advance paused",
+  "Auto-Fortsetzung pausiert"
+ ],
+ "计划启动、进度变化、故障接管、交接记录和验收结果会按时间顺序汇总在这里。": [
+  "Plan starts, progress updates, failovers, checkpoints and checks appear here in order.",
+  "Planstarts, Fortschritt, Übernahmen, Übergaben und Prüfungen erscheinen hier chronologisch."
+ ],
+ "记忆候选": [
+  "Memory drafts",
+  "Wissensvorschläge"
+ ],
+ "记忆候选 (%@)": [
+  "Memory drafts (%@)",
+  "Wissensvorschläge (%@)"
+ ],
+ "请确认是否允许对话中的工具调用。": [
+  "Confirm whether to allow the pending chat tool call.",
+  "Bestätige den ausstehenden Tool-Aufruf im Chat."
+ ],
+ "跨项目一眼看清谁在做、卡在哪里，以及下一步操作。": [
+  "See who is working, what is blocked and what to click next across projects.",
+  "Sieh projektübergreifend, wer arbeitet, was stockt und was als Nächstes zu tun ist."
+ ],
+ "进度": [
+  "Progress",
+  "Fortschritt"
+ ],
+ "进度与交接": [
+  "Progress & Handoffs",
+  "Fortschritt & Übergaben"
+ ],
+ "重新加载": [
+  "Reload",
+  "Neu laden"
+ ],
+ "重置筛选": [
+  "Reset filters",
+  "Filter zurücksetzen"
+ ],
+ "重试检查": [
+  "Retry check",
+  "Prüfung wiederholen"
+ ],
+ "需要我": [
+  "Needs you",
+  "Aktion nötig"
+ ],
+ "项目约定": [
+  "Convention",
+  "Konvention"
+ ],
+ "预算暂停": [
+  "Budget paused",
+  "Budget pausiert"
+ ],
+ "额度耗尽或执行器意外退出时，按顺序在原工作区自动接手（每个备用助手最多一次），并保留任务上下文和项目记忆。": [
+  "If quota runs out or a worker exits unexpectedly, backups take over in order in the same checkout (once per backup), keeping task context and project memory.",
+  "Bei erschöpftem Kontingent oder Absturz übernehmen Ersatzassistenten der Reihe nach im selben Arbeitsbereich (je einmal) mit Kontext und Projektwissen."
+ ],
+ "验收": [
+  "Check",
+  "Prüfung"
+ ],
+ "验收与记忆": [
+  "Checks & Memory",
+  "Prüfung & Wissen"
+ ],
+ "验收命令": [
+  "Check command",
+  "Prüfbefehl"
  ]
 }

@@ -90,8 +90,15 @@ struct StatusBar: View {
                 .buttonStyle(.plain).focusEffectDisabled().help(Text("前往岗位页恢复自治"))
             }
             if running > 0 {
-                Label { Text("\(String(running)) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
-                    .foregroundStyle(PelorusTheme.subtle)
+                Button {
+                    app.closeSettings()
+                    app.section = .workspace
+                    workbench.showTaskBoard = true
+                } label: {
+                    Label { Text("\(String(running)) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
+                        .foregroundStyle(PelorusTheme.subtle)
+                }
+                .buttonStyle(.plain).focusEffectDisabled().help(Text("打开任务看板"))
             }
             if pending > 0 {
                 Button { app.showRequests = true } label: {

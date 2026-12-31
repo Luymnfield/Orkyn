@@ -71,6 +71,7 @@ struct StartGuide: View {
             Divider()
             choice("添加项目", "从本机文件夹或 Git 仓库开始。", "folder.badge.plus") {
                 if WorkbenchState.shared.pickAndAddProject() {
+                    WorkbenchState.shared.showTaskBoard = false
                     WorkbenchState.shared.showFleetBoard = false
                     WorkbenchState.shared.showBotsBoard = false
                     app.section = .workspace

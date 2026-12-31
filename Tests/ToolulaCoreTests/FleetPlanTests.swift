@@ -477,7 +477,7 @@ extension FleetPlanTests {
             try db.db.exec("DROP TABLE fleet_checkpoints")
             try db.db.setUserVersion(34)
             let other = WorkspaceManager(store: try ToolulaDatabase(layout: manager.layout), layout: manager.layout)
-            XCTAssertEqual(try other.store.db.userVersion, 37)
+            XCTAssertEqual(try other.store.db.userVersion, 38)
             try manager.dispatchPlan(plan, expected: [1,2]) {}
             let workers = try db.listFleetWorkers().sorted { $0.id < $1.id }
             let root = try XCTUnwrap(db.worktree(id: plan.parentId))
@@ -789,6 +789,101 @@ extension FleetPlanTests {
             }
             XCTAssertNotNil(try db.db.query("SELECT error FROM fleet_recoveries").first?.string("error"))
             XCTAssertEqual(try db.listMailboxMessages(runId: plan.id).filter { $0.id.hasPrefix("recovery_") }.count, 1)
+        }
+    }
+
+    func testMultiHopRecoveryChainAdvancesSkipsUnavailableAndStopsAtExhaustion() throws {
+        try fixture { manager, original in
+            let db = manager.store
+            var plan = original
+            plan.setBackupChain([.claude, .gemini, .opencode])
+            try db.saveDraft(plan, replacing: original)
+            XCTAssertEqual(plan.backup, .claude)
+            XCTAssertEqual(plan.backupChain, [.claude, .gemini, .opencode])
+            XCTAssertThrowsError(try db.setFleetBackupChain([.claude, .claude], for: plan))
+            XCTAssertThrowsError(try db.setFleetBackupChain([.codex], for: plan))
+            try manager.dispatchPlan(plan, expected: [1, 2]) {}
+            let runtime = AgentRuntime(store: db)
+            func owner() throws -> FleetWorkerRecord {
+                try XCTUnwrap(db.listFleetWorkers().first { $0.id == plan.workerId(1) })
+            }
+            let first = try XCTUnwrap(try owner().nativeSessionID)
+            try crash(db, first)
+            // Claude is unavailable -> falls straight through to Gemini inside one recover().
+            try runtime.recover(installed: { $0 != .claude })
+            let second = try XCTUnwrap(try owner().nativeSessionID)
+            XCTAssertNotEqual(second, first)
+            XCTAssertEqual(try owner().runner, .gemini)
+            let hopsAfterFirst = try db.fleetRecoveries(runId: plan.id)
+            XCTAssertEqual(hopsAfterFirst.map(\.hop), [1, 2])
+            XCTAssertEqual(hopsAfterFirst[0].target, .claude)
+            XCTAssertNotNil(hopsAfterFirst[0].error)
+            XCTAssertEqual(hopsAfterFirst[1].target, .gemini)
+            XCTAssertEqual(hopsAfterFirst[1].successor, second)
+
+            // Gemini fails -> advances to OpenCode (hop 3) with concurrent competitor racing.
+            try crash(db, second)
+            let competitor = AgentRuntime(store: try ToolulaDatabase(layout: manager.layout))
+            try runtime.recover(installed: { _ in
+                do { try competitor.recover(installed: { _ in true }) }
+                catch { XCTFail(error.localizedDescription) }
+                return true
+            })
+            let third = try XCTUnwrap(try owner().nativeSessionID)
+            XCTAssertNotEqual(third, second)
+            XCTAssertEqual(try owner().runner, .custom)
+            XCTAssertEqual(try owner().modelId, NativeAgent.opencode.name)
+            let hopsAfterSecond = try db.fleetRecoveries(runId: plan.id)
+            XCTAssertEqual(hopsAfterSecond.count, 3)
+            XCTAssertEqual(hopsAfterSecond[2].sourceProvider, .gemini)
+            XCTAssertEqual(hopsAfterSecond[2].target, .opencode)
+            XCTAssertEqual(hopsAfterSecond[2].successor, third)
+
+            // OpenCode fails -> chain exhausted (3 == chain.count), no loop back to Codex.
+            try crash(db, third)
+            try runtime.recover(installed: { _ in true })
+            XCTAssertEqual(try owner().nativeSessionID, third)
+            XCTAssertEqual(try db.fleetRecoveries(runId: plan.id).count, 3)
+        }
+    }
+
+    func testSchemaUpgradeFrom37PreservesRecoveryRowAndTimestamp() throws {
+        try fixture { manager, original in
+            let db = manager.store
+            let plan = try started(manager, original, automatic: false)
+            let worker = try XCTUnwrap(db.listFleetWorkers().first { $0.id == plan.workerId(1) })
+            let sid = try XCTUnwrap(worker.nativeSessionID)
+            let successor = UUID()
+            let when = Date(timeIntervalSince1970: 1_766_000_000)
+            try db.addMailboxMessage(MailboxMessage(
+                id: "recovery_turn-legacy", runId: plan.id, workerId: worker.id, worktreeId: worker.worktreeId,
+                fromName: "Codex", toName: "fleet", kind: .handoff, title: "Claude Code",
+                body: "quota", resolved: true, createdAt: when
+            ))
+            try db.db.exec("""
+                DROP TABLE IF EXISTS project_memory_dismissed;
+                DROP TABLE fleet_recoveries;
+                CREATE TABLE fleet_recoveries (
+                    worker_id TEXT PRIMARY KEY REFERENCES fleet_workers(id) ON DELETE CASCADE,
+                    source_session TEXT NOT NULL, source_turn TEXT NOT NULL, target TEXT NOT NULL,
+                    reason TEXT NOT NULL, successor TEXT, successor_turn TEXT UNIQUE, error TEXT
+                );
+                """)
+            try db.db.run("""
+                INSERT INTO fleet_recoveries(worker_id,source_session,source_turn,target,reason,successor,successor_turn,error)
+                VALUES(?,?,?,?,?,?,?,NULL)
+                """, [.text(worker.id), .text(sid.uuidString), .text("turn-legacy"), .text("claude"),
+                      .text("quota"), .text(successor.uuidString), .text("next-turn")])
+            try db.db.setUserVersion(37)
+            let upgraded = try ToolulaDatabase(layout: manager.layout)
+            XCTAssertEqual(try upgraded.db.userVersion, 38)
+            let rows = try upgraded.fleetRecoveries(runId: plan.id)
+            XCTAssertEqual(rows.count, 1)
+            XCTAssertEqual(rows[0].hop, 1)
+            XCTAssertEqual(rows[0].sourceProvider, .codex)
+            XCTAssertEqual(rows[0].target, .claude)
+            XCTAssertEqual(rows[0].successor, successor)
+            XCTAssertEqual(rows[0].createdAt.timeIntervalSince1970, when.timeIntervalSince1970, accuracy: 0.01)
         }
     }
 }
