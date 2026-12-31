@@ -38,6 +38,14 @@ final class SSHRemoteClientTests: XCTestCase {
         try git("commit", "-m", "initial remote commit")
 
         fakeSSH = dir.appendingPathComponent("fake-ssh")
+        if let config = ProcessInfo.processInfo.environment["ORKYN_TEST_SSH_CONFIG"] {
+            let wrapper = "#!/bin/sh\nexec /usr/bin/ssh -F " + SSHRemoteClient.quote(config) + " \"$@\"\n"
+            try Data(wrapper.utf8).write(to: fakeSSH)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fakeSSH.path)
+            let ws = try SSHWorkspace(destination: "orkyn-test", port: nil, directory: remoteRoot.path)
+            client = SSHRemoteClient(workspace: ws, sshBinary: fakeSSH.path, timeout: 15)
+            return
+        }
         // Verify batch safety flags and execute the final single remote command locally via /bin/sh -c.
         let script = """
         #!/bin/sh

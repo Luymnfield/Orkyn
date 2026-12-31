@@ -1,17 +1,17 @@
 # Orkyn 与 Orca 工作流对照
 
-2026-12-26 复核。本次选取 72 条工作流，其中 35 条已有入口，25 条部分覆盖，12 条仍有缺口。这些工作流规模不同，未加权，也未覆盖两个产品的全部功能。数字只用于跟踪这份清单，不能换算成产品完成率。
+2026-12-30 更新 Orkyn 侧进度。本次选取 72 条工作流，其中 37 条已有入口，27 条部分覆盖，8 条仍有缺口。这些工作流规模不同，未加权，也未覆盖两个产品的全部功能。数字只用于跟踪这份清单，不能换算成产品完成率。
 
-**版本范围**　Orca 以当天抓取的 [main 快照 d6769dd](https://github.com/stablyai/orca/commit/d6769dd0a1f69b43753536e2936da3129ea3cd06) 为准。提交时间为 14 时 39 分 UTC。对照时的[稳定版 v1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) 和本机 1.4.320 与这个快照不同。Orkyn 从[主线 f05e6db](https://github.com/Luymnfield/Orkyn/commit/f05e6db06469fde4fecf86e473040f1503c24493) 加上 [Ego Lite 分支 #27](https://github.com/Luymnfield/Orkyn/pull/27) 和当前分支的改动评估。正式版用户尚不能据此推断功能已经发布。
+**版本范围**　Orca 以 2026-12-26 抓取的 [main 快照 d6769dd](https://github.com/stablyai/orca/commit/d6769dd0a1f69b43753536e2936da3129ea3cd06) 为准。提交时间为 14 时 39 分 UTC。对照时的[稳定版 v1.4.323](https://github.com/stablyai/orca/releases/tag/v1.4.323) 和本机 1.4.320 与这个快照不同。Orkyn 从[主线 f05e6db](https://github.com/Luymnfield/Orkyn/commit/f05e6db06469fde4fecf86e473040f1503c24493) 加上 [Ego Lite 分支 #27](https://github.com/Luymnfield/Orkyn/pull/27) 和当前分支的改动评估。正式版用户尚不能据此推断功能已经发布。
 
 **读表方法**　“已有”表示能定位到相应代码及入口。“部分”表示能完成部分步骤或只覆盖部分平台。“缺口”表示在 Orkyn 中未找到可用的对应流程，链接指向最接近的接入点。源码对照用于追踪实现位置，未在两款产品上逐项进行同机实测。
 
 ## 先做什么
 
-1. **验证真实 GitHub 与后台常驻的 PR 自动修复**。PR 跟踪游标、去重待审批修复卡片、批准后隔离修复以及换提交/关闭/合并/撤回停止的逻辑已接入 SQLite（schema v32）、应用和 `toolula serve --execute-schedules`，并通过替身测试。仍需用真实仓库、真实 CI 失败及退出应用后的后台进程实测。 Orca 的 [watch-pr](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) 负责等事件，修复行为仍取决于任务和授权。
-2. **用真实远程 Linux 主机实测远端工作区**。已补齐 `SSHRemoteClient`（远端探测、文件树、SHA-256 防冲突原子保存、Git 状态/差异/暂存/提交、多端口回环转发、断线保留草稿重连）与 `RemoteWorkspaceView`，并通过 `fake-ssh` 和本机 `asyncssh` OpenSSH 回环校验。仍需在真实 SSH Linux 主机上验证长连接断线重连与远端 Agent 进程托管。
-3. **继续完善手机端验收与多设备实测**。已实现默认关闭的独立 `allowFiles` / `allowGit` 授权，支持手机端浏览与编辑文件（`openat` + `O_NOFOLLOW` 防越界、敏感/受保护路径拦截、强制 SHA-256 防冲突、冲突保留草稿）、查看 Git 差异、暂存/取消暂存及确认后提交（不在手机端直接推送），并通过 375pt WebKit 与 OpenSSH 回环测试。仍需补手机端新建工作区、原推送通知，并用两台真机在弱网/过期页面下实测。
-4. **把并行任务变得可追踪**。给 Claude 子调用关联父任务、用量和日志，让多个工作区运行同一组测试。选择结果前展示差异，取消后检查资源回收。
+1. **验证真实 GitHub 与后台常驻的 PR 自动修复**。PR 跟踪游标、去重待审批修复卡片、批准后隔离修复以及换提交/关闭/合并/撤回停止的逻辑已接入 SQLite（schema v32）、应用和 `toolula serve --execute-schedules`，并通过替身测试。已用真实公开 PR 的 CI 失败验证无界面守护进程轮询、重启去重及审批前不执行。仍需在受控仓库验证批准后的修复、写入和撤销。 Orca 的 [watch-pr](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) 负责等事件，修复行为仍取决于任务和授权。
+2. **完善 Linux 常驻任务**。已补齐 `SSHRemoteClient`（远端探测、文件树、SHA-256 防冲突原子保存、Git 状态/差异/暂存/提交、多端口回环转发、断线保留草稿重连）与 `RemoteWorkspaceView`，并通过 `fake-ssh` 和本机 `asyncssh` OpenSSH 回环校验。[真实 Linux 验收](../Tests/ToolulaCoreTests/LinuxWorkspaceTests.swift) 已覆盖并发保存、全新连接取回后台任务输出及退出码。已增加按目录运行的[常驻队列](../Sources/ToolulaCore/LinuxResidentAgent.swift)，验证断线、重复投递和重启队列。远端 systemd 登录启动及远端原生助手仍需实机验证。
+3. **继续完善手机端验收与多设备实测**。已实现默认关闭的独立 `allowFiles` / `allowGit` 授权，支持手机端浏览与编辑文件（`openat` + `O_NOFOLLOW` 防越界、敏感/受保护路径拦截、强制 SHA-256 防冲突、冲突保留草稿）、查看 Git 差异、暂存/取消暂存及确认后提交（不在手机端直接推送），并通过 375pt WebKit 与 OpenSSH 回环测试。本轮在 Mac 与 Linux 上验证独立配对、动态权限、并发冲突和撤销。已加入独立授权的手机创建工作区和 Mac 审批，仍需真机弱网验收及原生推送。
+4. **把并行任务变得可追踪**。Claude 子调用已能展开查看，下一步让多个工作区运行同一组测试。选择结果前展示差异，取消后检查资源回收。
 5. **补平台与生态**。Android 和 iOS 分别跑启动、操作、截图、安装和异常恢复。插件目录需校验版本、权限变化和回滚。Windows 与 Linux 应先建立独立构建和测试通道。
 
 ## Orkyn 值得保留的能力
@@ -23,6 +23,15 @@
 
 ## 本轮复测入口
 
+- [完整仓库验收](../scripts/check_large_project.py)在 Orkyn 主线 f05e6db 上运行三项限定任务，覆盖并行开发、合并后检查、原会话修复、独立复审和依赖项集成。所有合并都在临时仓库完成。
+
+- [窗口自测](../scripts/check_pane_transfer.py) 使用隔离项目和真实 macOS 窗口，验证标签移出、跨窗口分屏、布局与焦点保存、返回主窗口和空窗口关闭。
+- [完整项目](../scripts/check_project_acceptance.py) 使用本机 Claude Code 和本地脚本模型，检查 PhotoShelf 并行开发、失败后的原会话修复、独立验收及 Git 合并。[本地真实推理](../scripts/check_live_model.py) 另用 Qwen3 Coder Next 完成两个模块的规划、编码、集成修复、审查与合并。付费模型与大型项目的规划质量仍需另行评估。
+- [Claude 子任务](../scripts/check_claude_trace.py) 用本机 Claude Code、真实执行器及本地脚本模型，在临时项目中调用 Agent 和 Read，核对落库的父子关系、读取内容、结果及用量。
+- [额度耗尽后接管](../scripts/check_fleet_plan.py) 的 `--failover quota --real-claude` 用脚本模拟 Codex 额度耗尽，已安装的 Claude Code 在同一工作区实际读取并改写未完成文件。模型响应由本地服务提供，未消耗真实账号额度。
+- [GitHub 无界面监听](../scripts/check_live_watch.py) 通过真实 gh 读取有失败检查的公开 PR，在临时数据库里启动监听进程并重启一次，验证只有一条待审批建议。不执行 PR 代码，不向 GitHub 写入。
+- [OpenSSH 回环](../scripts/check_remote.py) 在临时 Git 仓库上验证文件冲突、差异、暂存、提交与显式命令，并检查手机网页配对与撤销。远端仍是本机上的临时 SSH 服务。
+
 - [PR 审查、跟踪和自动修复](../Tests/ToolulaCoreTests/GitHubTests.swift)、[PR 自动修复状态机](../Tests/ToolulaCoreTests/GitHubRepairTests.swift)与[评论派活](../Tests/ToolulaCoreTests/GitHubTriggerTests.swift)。只读查询另用真实 PR #27 核对。评审写入、权限错误、过期提交、重复评论、CI 失败去重、待审批修复卡片、批准前复核与隔离执行使用替身。PR 跟踪按分钟读取快照并持久化到 SQLite（`github_watches` / `github_repairs`），`toolula serve --execute-schedules` 会同步轮询并在检查失败时广播 SSE 事件及生成待审批任务；仍忽略轮询间已消失的变化，不能保证覆盖同一审查串的每条回复。轮询派活首次跳过旧评论，单次最多检查十页，积压过多会报错并保留游标。
 - [工作台体验](../Tests/ToolulaAITests/WorkbenchParityTests.swift)与[编辑器](../Tests/ToolulaAITests/CodeEditorTests.swift)。验证对话历史、Bot 顺序、WebKit 页面隔离、建议条件和行注释。对话恢复限当前进程，浏览器按对话分开页面，登录资料仍共享。
 - [手机网页](../Tests/ToolulaAITests/RemotePageTests.swift)、[远程权限](../Tests/ToolulaCoreTests/RemoteWorkspaceTests.swift)和[模拟器](../Tests/ToolulaAITests/SimulatorTests.swift)。手机使用 WebKit 视口和本地 HTTP 测试，SSH 新增项测试参数，Android 测试坐标映射和替身命令。真实网络、设备、延迟和耗电待测。
@@ -33,12 +42,12 @@
 
 | 领域 | 已有 | 部分 | 缺口 |
 | --- | ---: | ---: | ---: |
-| 工作区、终端和界面 | 5 | 4 | 1 |
-| 助手、账号和编排 | 8 | 5 | 2 |
+| 工作区、终端和界面 | 7 | 3 | 0 |
+| 助手、账号和编排 | 8 | 6 | 1 |
 | 编辑、Git 和任务平台 | 7 | 6 | 0 |
 | 网页、电脑和模拟器 | 3 | 5 | 2 |
 | Bots、自动化与插件 | 9 | 3 | 2 |
-| 远程、手机和平台 | 3 | 2 | 5 |
+| 远程、手机和平台 | 3 | 4 | 3 |
 
 ## 工作区、终端和界面
 
@@ -52,8 +61,8 @@
 | 已有 | 多面板、终端分屏 | [Orkyn](../Sources/ToolulaAI/WorkbenchState.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/runtime/terminal/launch/terminal-splits.ts) | 删除子面板后焦点可用，脏文件保留保护。 |
 | 部分 | 终端恢复 | [Orkyn](../Sources/ToolulaAI/TerminalPaneView.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/daemon/history/restoration/terminal-checkpoint-serializer.ts) | 运行中终端和会话布局有入口，仍需跨重启还原终端历史与滚动位置。 |
 | 已有 | 恢复误关的会话 | [Orkyn](../Sources/ToolulaAI/ClosedChats.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/terminal/tab-lifecycle/reopen-closed-chat-tab.ts) | 本轮新增 ⇧⌘T，按当前工作区恢复，进程内保留最近 30 条关闭记录。 |
-| 缺口 | 跨窗口拖放标签 | [Orkyn](../Sources/ToolulaAI/WorkbenchState.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/tab-group/drag/tab-window-drop.ts) | 原窗口和目标窗口只保留一份标签，拖动中取消需原样保留草稿。 |
-| 已有 | 任务看板 | [Orkyn](../Sources/ToolulaAI/TaskHubView.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/dashboard/board/AgentKanbanCard.tsx) | 跨项目统一汇总原生会话、Fleet（含未启动任务）、Bot、PR 修复和余额等待，支持状态/项目/类型筛选、直达操作、全局时间线与记忆候选提炼。 |
+| 已有 | 跨窗口拖放标签 | [Orkyn](../Sources/ToolulaAI/WorkspaceTransfer.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/tab-group/drag/tab-window-drop.ts) | 同一工作区内可跨窗口移动标签，保留标签标识。自测覆盖窗口创建、分屏、分组恢复与回收，尚未用真实鼠标验证拖动中取消。 |
+| 已有 | 任务看板 | [Orkyn](../Sources/ToolulaAI/TaskHubView.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/dashboard/board/AgentKanbanCard.tsx) | 跨项目统一汇总原生会话、Fleet（含未启动任务）、Bot、PR 修复和余额等待，侧栏、底栏与看板共用状态快照。支持任务详情、筛选、批量暂停与恢复、重试、归档、实时监控、前置任务进度、全局时间线与记忆候选提炼。 |
 
 ## 助手、账号和编排
 
@@ -67,7 +76,7 @@
 | 部分 | 工作区回退 | [Orkyn](../Sources/ToolulaCore/ClaudeBranches.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/native-chat/checkpoints/rewind-checkpoint-restore-transaction.ts) | 有回退预览，需逐运行器核实文件还原、冲突及撤销。 |
 | 部分 | 会话搜索 | [Orkyn](../Sources/ToolulaAI/WorkbenchState.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ai-vault-search/query/session-search-query-planner.ts) | 支持消息检索，需验证大量会话中的语义查询与来源过滤。 |
 | 部分 | 下一步建议 | [Orkyn](../Sources/ToolulaAI/AgentFollowUp.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/shared/native-chat/prompt-suggestions/prompt-suggestion-eligibility.ts) | 本轮增加本地规则，冲突、工具失败或 Git 改动可生成草稿。尚无原生预测接入。 |
-| 缺口 | Claude 内部子任务轨迹 | [Orkyn](../Sources/ToolulaCore/AgentEvents.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/claude/subagents/claude-subagent-linkage.ts) | 需关联父工具调用与子会话，折叠后仍能追踪失败原因。 |
+| 部分 | Claude 内部子任务轨迹 | [Orkyn](../Sources/ToolulaCore/AgentEvents.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/claude/subagents/claude-subagent-linkage.ts) | [详情面板](../Sources/ToolulaAI/TaskInspector.swift) 可展开最近 120 次工具调用，失败标记向上传递，区分后台启动和任务完成。仅展示 CLI 传回的用量与结果，旧记录不补推父子关系。 |
 | 已有 | 账号配额切换 | [Orkyn](../Sources/ToolulaCore/CodexSwitching.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/runtime/agent-session/usage-limits/automatic-switch.ts) | 覆盖范围随提供商不同，实账号耗尽和恢复仍需抽测。 |
 | 已有 | 用量历史 | [Orkyn](../Sources/ToolulaCore/UsageHistory.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/rate-limits/service/usage-reading-history.ts) | 逐账号比较重启后的历史和时间范围。 |
 | 已有 | CLI 更新 | [Orkyn](../Sources/ToolulaCore/AgentUpdater.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/agent-cli-update/agent-cli-update-service.ts) | 检查不同安装来源的版本探测和失败提示。 |
@@ -87,7 +96,7 @@
 | 已有 | 查看检查与失败步骤 | [Orkyn](../Sources/ToolulaCore/GitHubClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/github/client/check/get-pr-checks.ts) | 检查失败步骤可带入修复草稿。 |
 | 已有 | 通过检查后自动合并 | [Orkyn](../Sources/ToolulaCore/GitHubClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/github/client/merge/pr-auto-merge.ts) | 受仓库设置约束，复核目标、合并方式与取消。 |
 | 已有 | 隔离修复 | [Orkyn](../Sources/ToolulaAI/GitHubReader.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/shared/source-control/checks/pr-checks-fix-prompt.ts) | 版本吻合后可创建隔离任务，需批准。 |
-| 部分 | 按 PR 事件唤醒任务 | [Orkyn](../Sources/ToolulaCore/GitHubRepairs.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) | 跟踪游标和待审批修复任务已持久化到 SQLite（schema v32），支持 `toolula serve --execute-schedules` 轮询；开启自动修复后按 `(repo, PR, SHA)` 去重生成待处理卡片，批准后才创建隔离工作区，换提交/关闭/合并/撤回自动停止。真实 GitHub 写入与退出应用后实测仍待验收。 |
+| 部分 | 按 PR 事件唤醒任务 | [Orkyn](../Sources/ToolulaCore/GitHubRepairs.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/cli/automations/automation-watch-pr.ts) | 跟踪游标和待审批修复任务已持久化到 SQLite（schema v32），支持 `toolula serve --execute-schedules` 轮询；开启自动修复后按 `(repo, PR, SHA)` 去重生成待处理卡片，批准后才创建隔离工作区，换提交/关闭/合并/撤回自动停止。无界面轮询与重启去重已用真实 PR 验证，真实 GitHub 写入仍待验收。 |
 | 部分 | GitHub Issue 正文编辑 | [Orkyn](../Sources/ToolulaCore/GitHubClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/github/issues/issue-update.ts) | 可评论，仍需正文局部更新、并发修改合并与冲突预览。 |
 | 部分 | Linear 读写 | [Orkyn](../Sources/ToolulaCore/LinearClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/runtime/integrations/linear/linear-save-update.ts) | 已有任务读取与评论触发，需补字段写回、权限错误和并发编辑。 |
 | 部分 | GitLab 任务 | [Orkyn](../Sources/ToolulaCore/TaskSources.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/gitlab/issues/issue-update.ts) | 已有读取与草稿，补写回、状态冲突与评论。 |
@@ -132,12 +141,12 @@
 | 状态 | 工作流 | 源码对照 | 当前边界和验收重点 |
 | --- | --- | --- | --- |
 | 部分 | SSH 端口转发 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ssh/port-forwarding/ssh-port-forward.ts) | 已支持逗号分隔的多端口 IPv4 回环映射、重复/越界校验、`ServerAliveCountMax=3` 及非阻塞本机端口健康探测（监听中/未监听），仍缺隧道自动重连托管。 |
-| 部分 | 远端工作区服务 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/managed-server/lifecycle/orcad-managed-start-listener.ts) | 已打通基于系统 SSH 的远端文件树、新建文件、UTF-8 读写（SHA-256 防冲突原子保存、符号链接越界拦截）、Git 状态/差异/暂存/提交、显式命令执行页（1 MiB 优雅截断、超时与历史）及终端入口，断线保留草稿。远端常驻 Agent 服务与真实 Linux 实测仍待完成。 |
+| 部分 | 远端工作区服务 | [Orkyn](../Sources/ToolulaCore/SSHRemoteClient.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/managed-server/lifecycle/orcad-managed-start-listener.ts) | 已打通基于系统 SSH 的远端文件树、新建文件、UTF-8 读写（SHA-256 防冲突原子保存、符号链接越界拦截）、Git 状态/差异/暂存/提交、显式命令执行页（1 MiB 优雅截断、超时与历史）及终端入口，断线保留草稿。已在真实 Linux 上验证短时后台命令和取回结果。常驻队列支持按目录串行运行、断线继续和显式启用 systemd 用户服务。登录自启仍待实测。 |
 | 缺口 | 临时虚拟机 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspace.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/ipc/ephemeral-vm/ephemeral-vm.ts) | 需提供商凭证授权、预算、过期回收和残留资源检查。 |
 | 部分 | 手机审批与继续任务 | [Orkyn](../Sources/ToolulaCore/RemotePage.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/bots/items/MobileBotWorkerApprovalAnswers.tsx) | 本轮支持共享对话排队和停止指定轮次，多 Bot 审批和完整结构化回答仍有差距。 |
 | 已有 | 手机终端输入 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspace.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/terminal/input-delivery/mobile-terminal-input-owner.ts) | 限定共享终端，可写授权与重试去重，仍需真机弱网测试。 |
 | 已有 | 手机修改文件 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspaceDev.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/files/preview/mobile-worktree-file-save.ts) | 独立 `allowFiles` 开关（默认关闭）；`openat` + `O_NOFOLLOW` 防越界，拦截 `.git`/`.env`/密钥与受保护目录，强制 SHA-256 防冲突原子保存并在冲突时保留草稿。已通过 375pt WebKit 与 OpenSSH 回环测试；真机弱网待测。 |
 | 已有 | 手机提交代码 | [Orkyn](../Sources/ToolulaCore/RemoteWorkspaceDev.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/source-control/git/send-mobile-git-commit.ts) | 独立 `allowGit` 开关（默认关闭）；支持只读差异、按文件暂存/取消暂存及确认后提交（禁用 hooks、不支持从手机直接推送）。已通过 375pt WebKit 与 OpenSSH 回环测试；真机弱网待测。 |
-| 缺口 | 手机新建工作区 | [Orkyn](../Sources/ToolulaCore/RemotePage.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/new-workspace/creation/worktree-create-capability.ts) | 需手机端工作区列表、权限边界和创建进度。 |
+| 部分 | 手机新建工作区 | [Orkyn](../Sources/ToolulaCore/RemotePage.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/new-workspace/creation/worktree-create-capability.ts) | 可由授权设备基于当前提交创建隔离工作区并查看状态，执行须经 Mac 批准。尚无跨项目工作区列表。 |
 | 缺口 | 原生手机推送 | [Orkyn](../Sources/ToolulaAI/PhoneShare.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/mobile/src/notifications/push-registration/push-token.ts) | 网页配对已可用，需原生客户端注册、撤销、离线投递。 |
 | 缺口 | Windows 和 WSL | [Orkyn](../Package.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/store/slices/wsl/wsl-hosts.ts) | 需抽离 AppKit、进程、路径和密钥接口，再建立 Windows 构建及 WSL 验收。 |

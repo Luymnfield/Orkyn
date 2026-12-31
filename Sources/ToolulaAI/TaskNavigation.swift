@@ -8,18 +8,20 @@ struct TaskSession: Identifiable, Sendable {
     let provider: NativeAgent
     let title: String
     let issue: String?
+    var updated: Date?
+    var archiveKey: String { "saved-" + id.uuidString + "/" + String(updated?.timeIntervalSince1970 ?? 0) }
 
     static func history(_ store: ToolulaDatabase, issue: String? = nil) throws -> [TaskSession] {
         let condition = issue == nil ? "" : "WHERE l.issue_id=?"
         return try store.db.query("""
-            SELECT s.id,s.worktree_id,s.provider,s.title,l.identifier FROM agent_sessions s
+            SELECT s.id,s.worktree_id,s.provider,s.title,s.updated_at,l.identifier FROM agent_sessions s
             LEFT JOIN linear_sessions l ON l.session_id=s.id \(condition) ORDER BY s.updated_at DESC
             """, issue.map { [.text($0)] } ?? []).compactMap {
             guard let id = $0.string("id").flatMap(UUID.init(uuidString:)),
                   let tree = $0.string("worktree_id"),
                   let provider = $0.string("provider").flatMap(NativeAgent.init(rawValue:)),
                   let title = $0.string("title") else { return nil }
-            return TaskSession(id: id, tree: tree, provider: provider, title: title, issue: $0.string("identifier"))
+            return TaskSession(id: id, tree: tree, provider: provider, title: title, issue: $0.string("identifier"), updated: $0.double("updated_at").map(Date.init(timeIntervalSince1970:)))
         }
     }
 }
@@ -65,16 +67,16 @@ struct TaskLink: Identifiable, Equatable {
         let botNames = Dictionary(uniqueKeysWithValues: bots.map { ($0.id, $0.name) })
         var links: [TaskLink] = []
         var seen = Set<UUID>()
-        func addSession(_ id: UUID, _ tree: String, _ provider: NativeAgent, _ title: String, _ state: AgentRuntime.Active.State?) {
+        func addSession(_ id: UUID, _ tree: String, _ provider: NativeAgent, _ title: String, _ state: AgentRuntime.Active.State?, paused: Bool = false) {
             guard let wt = folders[tree], seen.insert(id).inserted else { return }
-            let label = state == .waitingCredit ? String(localized: "等待余额") : state.map { status($0.rawValue) }
+            let label = paused ? String(localized: "已暂停") : state == .waitingCredit ? String(localized: "等待余额") : state.map { status($0.rawValue) }
             let context = [issues[id], provider.name, label, wt.branch ?? wt.name].compactMap { $0 }.joined(separator: " · ")
-            links.append(TaskLink(id: "agent-\(id)", icon: state?.icon ?? "chevron.left.forwardslash.chevron.right",
+            links.append(TaskLink(id: "agent-\(id)", icon: paused ? "pause.circle" : state?.icon ?? "chevron.left.forwardslash.chevron.right",
                 title: title.isEmpty ? provider.name : title, detail: context,
                 keywords: "agent \(id) \(names[wt.projectId] ?? "") \(wt.name) \(state?.rawValue ?? "") \(state.map { status($0.rawValue) } ?? "")",
                 target: .session(tree, provider, id)))
         }
-        for item in active { addSession(item.id, item.worktreeId, item.provider, item.title, item.state) }
+        for item in active { addSession(item.id, item.worktreeId, item.provider, item.title, item.state, paused: item.manuallyPaused == true) }
         for run in runs {
             let team = (assignments[run.id] ?? []).map { "\($0.role) \($0.name) \($0.branch ?? "") \($0.status.rawValue)" }
             links.append(TaskLink(id: "fleet-\(run.id)", icon: "square.stack.3d.up", title: run.title,

@@ -292,8 +292,10 @@ extension AppDelegate {
             }
             if args.contains("--fleet-plan-test"),
                let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
-               NativeAgent.codex.executable == home + "/bin/codex",
+               (args.contains("--project-acceptance") ? NativeAgent.claude.executable == home + "/bin/claude" :
+                NativeAgent.codex.executable == home + "/bin/codex"),
                let db = CoreBridge.shared.database {
+                let runner: NativeAgent = args.contains("--project-acceptance") ? .claude : .codex
                 let wb = WorkbenchState.shared
                 let repo = home + "/PhotoShelf"
                 app.section = .workspace
@@ -305,9 +307,12 @@ extension AppDelegate {
                         wb.selectedWorktreeId = tree.id
                         if args.contains("--generate-plan"), let provider = ModelManager.shared.providers.first,
                            URL(string: provider.baseURL)?.host == "127.0.0.1" {
+                            let goal = args.contains("--live-model-test")
+                                ? try String(contentsOfFile: repo + "/README.md", encoding: .utf8)
+                                : "开发图片管理系统，支持浏览、搜索和重复图片检测，补齐测试并优化性能。"
                             var plan = try await FleetSupervisor.propose(
-                                goal: "开发图片管理系统，支持浏览、搜索和重复图片检测，补齐测试并优化性能。",
-                                model: "cloud:\(provider.id.uuidString)/planner", parentId: tree.id, provider: .codex)
+                                goal: goal,
+                                model: "cloud:\(provider.id.uuidString)/planner", parentId: tree.id, provider: runner)
                             if args.contains("--verify-plan") {
                                 plan.budget = FleetBudget(tokens: 100000, usd: 1, usdPerMillion: 5)
                                 plan.checks?.test = .python
@@ -318,14 +323,14 @@ extension AppDelegate {
                         }
                         if args.contains("--launch-plan"),
                            let plan = try db.fleetPlan(parentId: tree.id) ?? db.listFleetRuns().first.flatMap({ try db.fleetPlan(runId: $0.id) }),
-                           plan.provider == .codex, plan.parentId == tree.id {
+                           plan.provider == runner, plan.parentId == tree.id {
                             let ready = plan.ready(try db.listFleetWorkers(runId: plan.id))
                             _ = await FleetOrchestrator.shared.launch(plan, tasks: ready.map(\.id))
                         }
                     }
                     if args.contains("--verify-plan") && !args.contains("--generate-plan") {
                         let fleet = FleetOrchestrator.shared
-                        for _ in 0..<45 {
+                        for _ in 0..<(args.contains("--live-model-test") ? 800 : 45) {
                             fleet.reload()
                             await fleet.reviewPending()
                             let checks = try db.latestChecks()
@@ -363,7 +368,7 @@ extension AppDelegate {
                let db = CoreBridge.shared.database {
                 let wb = WorkbenchState.shared
                 app.section = .workspace
-                wb.showSidebar = true
+                wb.showSidebar = !args.contains("--task-hub-monitor") && !args.contains("--task-hub-batch")
                 wb.addProject(path: home + "/PhotoShelf", kind: .folder)
                 if let tree = wb.selectedWorktree {
                     let runtime = AgentRuntime(store: db)
@@ -378,9 +383,21 @@ extension AppDelegate {
                         try db.db.run("INSERT INTO agent_turns(session_id,turn_id,waiting_credit) VALUES(?,?,1)",
                                       [.text(paused.id.uuidString), .text(entry.id.uuidString)])
                     }
-                    var running = AgentSession(worktreeId: tree.id, provider: .codex)
+                    var running = AgentSession(worktreeId: tree.id, provider: .claude)
                     let runEntry = AgentEntry(.user, "补齐 SQLite 索引回归测试")
                     running.entries.append(runEntry)
+                    var turn = AgentTurn()
+                    let lines = [
+                        #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Agent","input":{"description":"验证旧库升级与索引查询"}}]}}"#,
+                        #"{"type":"assistant","parent_tool_use_id":"a","message":{"id":"m1","usage":{"input_tokens":1200,"output_tokens":80},"content":[{"type":"tool_use","id":"b","name":"Read","input":{"file_path":"Tests/IndexTests.swift"}}]}}"#,
+                        #"{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"IndexTests"}]}}"#,
+                        #"{"type":"assistant","parent_tool_use_id":"a","message":{"id":"m2","usage":{"input_tokens":340,"output_tokens":50},"content":[{"type":"tool_use","id":"c","name":"Bash","input":{"command":"swift test --filter IndexTests"}}]}}"#,
+                        #"{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"c","is_error":true,"content":"no such column: hash"}]}}"#,
+                        #"{"type":"assistant","message":{"content":[{"type":"text","text":"旧库升级测试失败，正在检查迁移脚本。"}]}}"#
+                    ]
+                    for line in lines {
+                        for event in NativeAgent.claude.events(line: Data(line.utf8)) { try? turn.apply(event, to: &running) }
+                    }
                     running.busy = true
                     try? db.db.transaction {
                         try db.saveAgentSession(running)
@@ -405,6 +422,10 @@ extension AppDelegate {
                         let w2 = FleetWorkerRecord(id: plan.workerId(2), runId: run.id, name: "index", role: "图片索引", runner: .gemini, worktreeId: tree.id, branch: "fleet/index", status: .failed, summary: "旧库升级缺少哈希字段")
                         try? db.upsertFleetWorker(w1)
                         try? db.upsertFleetWorker(w2)
+                        if args.contains("--task-hub-monitor") {
+                            try? db.db.run("INSERT INTO fleet_usage(worker_id,request_id,review,payload) VALUES(?,?,0,?)",
+                                           [.text(w1.id), .text("sample"), .text(#"{"tokens":8240,"estimated":false,"reportedUSD":0.042}"#)])
+                        }
                         try? db.db.run("INSERT INTO fleet_receipts(worker_id,head,summary) VALUES(?,?,?)",
                                        [.text(w1.id), .text("8d68064d1b59c834910b6b96cdacc5cc2d6b7b87"),
                                         .text("图片去重统一使用 SHA-256 内容哈希。\n移动或重命名后仍保持单条记录。")])
@@ -488,6 +509,43 @@ extension AppDelegate {
             if args.contains("--files-test") { await FilesSelfTest.run(out: out) }
             if args.contains("--agents-test") { await AgentsSelfTest.run(out: out, app: app) }
             if args.contains("--workspace-test") { await WorkspaceSelfTest.run(out: out) }
+            if args.contains("--pane-transfer-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               let db = CoreBridge.shared.database {
+                let wb = WorkbenchState.shared
+                app.section = .workspace
+                wb.showSidebar = false
+                wb.showInspector = false
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                if let tree = wb.selectedWorktree,
+                   URL(fileURLWithPath: tree.path).resolvingSymlinksInPath() == URL(fileURLWithPath: home + "/PhotoShelf").resolvingSymlinksInPath() {
+                    let first = wb.activeLayout.firstLeafId
+                    let a = WorkspaceTab(title: "Catalog.swift", kind: .file(path: "Catalog.swift", line: nil))
+                    let b = WorkspaceTab(title: "Gallery.swift", kind: .file(path: "Gallery.swift", line: nil))
+                    let c = WorkspaceTab(title: "Tests.swift", kind: .file(path: "Tests.swift", line: nil))
+                    for tab in [a,b,c] { wb.openTab(tab, inLeaf: first) }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    let initial = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
+                    let ref = WorkspaceDrag(tree: tree.id, leaf: first, tab: b.id)
+                    let detached = wb.moveTab(ref, to: first, edge: .center, detach: true)
+                    try? await Task.sleep(for: .milliseconds(900))
+                    let opened = NSApp.windows.contains { $0.isVisible && !initial.contains($0.windowNumber) }
+                    if let id = wb.floatingWindows.first,
+                       let second = wb.activeLayout.visible(in: id, owners: wb.paneWindows)?.firstLeafId {
+                        let cross = wb.moveTab(WorkspaceDrag(tree: tree.id, leaf: first, tab: c.id), to: second, edge: .bottom)
+                        let third = wb.focusedLeaf.id
+                        let saved = (try? db.loadLayout(forWorktreeId: tree.id)) == wb.activeLayout
+                        wb.restorePanes(tree.id)
+                        let restored = wb.paneWindows[third] == id && wb.focusedLeafId == third
+                        let returned = wb.moveTab(WorkspaceDrag(tree: tree.id, leaf: third, tab: c.id), to: first, edge: .right)
+                        let back = wb.moveTab(WorkspaceDrag(tree: tree.id, leaf: second, tab: b.id), to: first, edge: .bottom)
+                        try? await Task.sleep(for: .seconds(1))
+                        let closed = !NSApp.windows.contains { $0.isVisible && !initial.contains($0.windowNumber) }
+                        let flags = [detached, opened, cross, saved, restored, returned, back, closed, wb.floatingWindows.isEmpty, wb.mainLayout.paneIDs.count == 3]
+                        try? String(describing: flags).write(to: out.appendingPathExtension("flags"), atomically: true, encoding: .utf8)
+                    }
+                }
+            }
             if args.contains("--composer-test") { await ComposerSelfTest.run(out: out, real: args.contains("--real")) }
             if args.contains("--conversation-test") { await ConversationSelfTest.run(out: out) }
             if args.contains("--orchestration-shots") { await OrchestrationSelfTest.shots(out: out) }

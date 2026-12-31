@@ -34,7 +34,14 @@ extension RemoteWorkspace {
     <button id="pair" data-t="连接"></button></section>
     <main hidden id="main">
     <nav><small id="access"></small><button class="secondary" id="leave" data-t="断开"></button></nav>
+    <small id="network" role="status" hidden data-t="连接中断，已保留草稿，恢复后请核对"></small>
     <div id="reviews"></div>
+    <section id="workspace" hidden><h2 data-t="独立工作区"></h2>
+      <div id="newTree"><small data-t="从当前提交创建。新任务需在 Mac 上批准。"></small>
+      <textarea id="taskGoal" rows="2" maxlength="2000" data-t="任务描述"></textarea>
+      <button id="createTree" data-t="创建工作区并申请执行"></button></div>
+      <div id="createdTree" role="status"></div>
+    </section>
     <section id="chat"><h2 id="title"></h2><div id="messages"></div>
     <p id="pending" hidden></p>
     <div id="compose"><textarea id="prompt" rows="3" data-t="继续这段对话"></textarea><nav><button id="send" data-t="发送"></button><button id="stopTurn" class="secondary" hidden data-t="停止本轮"></button></nav></div></section>
@@ -46,11 +53,19 @@ extension RemoteWorkspace {
     <nav><small data-t="仅提交暂存文件，不自动推送"></small><button id="commitBtn" data-t="提交"></button></nav></div></section>
     <section id="filesSection" hidden><h2 data-t="文件"></h2><input id="fileFilter" data-t="筛选文件" autocapitalize="off" autocomplete="off" spellcheck="false">
     <div id="fileList"></div><div id="fileEditor" hidden><nav><small id="fileName"></small><small id="fileDirty" hidden data-t="未保存"></small></nav>
+    <small id="fileChanged" hidden data-t="文件已在别处更新，已保留草稿"></small>
     <textarea id="fileText" rows="9" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
     <nav><button id="fileReload" class="secondary" data-t="重载"></button><button id="fileSave" hidden data-t="保存"></button></nav></div></section>
     </main>
     <script>
     const words={
+    "独立工作区":["Isolated workspace","Isolierter Arbeitsbereich"],
+    "从当前提交创建。新任务需在 Mac 上批准。":["Starts at the current commit. Approve the new task on your Mac.","Startet beim aktuellen Commit. Aufgabe am Mac freigeben."],
+    "任务描述":["Task description","Aufgabenbeschreibung"],
+    "创建工作区并申请执行":["Create workspace and request approval","Arbeitsbereich und Anfrage erstellen"],
+    "等待 Mac 批准":["Awaiting approval on Mac","Wartet auf Freigabe am Mac"],
+    "已结束":["Ended","Beendet"],
+    "连接中断，已保留草稿，恢复后请核对":["Connection lost. Draft retained. Check after reconnecting.","Verbindung unterbrochen. Entwurf erhalten. Nach Wiederverbindung prüfen."],
     "加入队列":["Queue","Einreihen"],"停止本轮":["Stop turn","Runde stoppen"],"停止当前任务？":["Stop the current task?","Aktuelle Aufgabe stoppen?"],
     "队列中的消息":["Messages in queue","Nachrichten in der Warteschlange"],
     "连接这台 Mac":["Connect to this Mac","Mit diesem Mac verbinden"],
@@ -60,7 +75,7 @@ extension RemoteWorkspace {
     "输入一行命令":["Enter one command","Einen Befehl eingeben"],"执行":["Run","Ausführen"],"等待连接":["Not connected","Nicht verbunden"],
     "请重新连接":["Please connect again","Bitte neu verbinden"],"请检查配对码":["Check the code","Prüfe den Code"],
     "操作未完成，请刷新确认":["Not completed. Refresh to check.","Nicht abgeschlossen. Lade neu, um es zu prüfen."],"已连接":["Connected","Verbunden"],
-    "可以操作":["Can send and approve","Darf senden und freigeben"],"只能查看":["View only","Nur ansehen"],"进行中":["Working","In Arbeit"],
+    "可以操作":["Control enabled","Steuerung erlaubt"],"只能查看":["View only","Nur ansehen"],"进行中":["Working","In Arbeit"],
     "运行请求":["Request","Anfrage"],"允许这一次":["Allow once","Einmal erlauben"],"拒绝":["Decline","Ablehnen"],
     "确认允许这条请求？":["Allow this request?","Diese Anfrage erlauben?"],"没有确认，请核对后重试":["Not confirmed. Check and try again.","Nicht bestätigt. Prüfe es und versuche es erneut."],
     "正在重新连接":["Reconnecting","Verbindung wird wiederhergestellt"],"连接不上，请检查配对码":["Could not connect. Check the code.","Verbindung nicht möglich. Prüfe den Code."],
@@ -69,6 +84,7 @@ extension RemoteWorkspace {
     "仅提交暂存文件，不自动推送":["Commits staged files only; never pushes","Committed nur gestagte Dateien; kein Push"],
     "暂存":["Stage","Stagen"],"取消":["Unstage","Zurücknehmen"],"工作区干净":["Working tree is clean","Arbeitsverzeichnis ist sauber"],
     "无文本差异":["No text diff","Kein Text-Diff"],"文件":["Files","Dateien"],"筛选文件":["Filter files","Dateien filtern"],
+    "文件已在别处更新，已保留草稿":["Updated elsewhere. Your draft is still here.","Andernorts geändert. Dein Entwurf bleibt erhalten."],
     "未保存":["Unsaved","Ungespeichert"],"重载":["Reload","Neu laden"],"保存":["Save","Speichern"],
     "只读文件（受保护或未授权写入）":["Read only (protected or view-only)","Schreibgeschützt (geschützt oder nur Lesen)"],
     "保存未完成（可能已被外部修改），已保留草稿":["Save failed (file may have changed externally). Draft kept.","Speichern fehlgeschlagen (evtl. extern geändert). Entwurf behalten."],
@@ -80,11 +96,13 @@ extension RemoteWorkspace {
     const $=id=>document.getElementById(id), statusText=s=>$("status").textContent=t(s)
     const store={get:()=>{try{return localStorage.getItem("grant")}catch{return null}},set:v=>{try{v?localStorage.setItem("grant",v):localStorage.removeItem("grant")}catch{}}}
     const agent=navigator.userAgent;$("device").value=/iPhone/.test(agent)?"iPhone":/iPad/.test(agent)?"iPad":/Android/.test(agent)?"Android":"Phone"
-    let turn=null, token=store.get(), seq=0, busy=false, reviews="", shown="", gitShown="", filesShown="", uncertain=null
-    let activeFile=null, activeFileSHA="", activeFileOrig="", activeFileEditable=false, allFiles=[], canWrite=false
+    let disconnected=false, turn=null, token=store.get(), seq=0, busy=false, reviews="", shown="", gitShown="", filesShown="", uncertain=null
+    let changedSHA="", activeFile=null, activeFileSHA="", activeFileOrig="", activeFileEditable=false, allFiles=[], canWrite=false
     statusText("等待连接")
     function clear(){
-      token=null;store.set(null);$("main").hidden=true;$("pairing").hidden=false
+      disconnected=false;uncertain=null;seq=0;$("network").hidden=true
+      $("workspace").hidden=true;$("createdTree").textContent="";$("taskGoal").value=""
+      changedSHA="";$("fileChanged").hidden=true;token=null;store.set(null);$("main").hidden=true;$("pairing").hidden=false
       for(const id of ["prompt","line","code","commitMsg","fileFilter","fileText"])$(id).value=""
       for(const id of ["messages","screen","reviews","title","pending","gitList","gitDiff","fileList","fileName"])$(id).textContent=""
       $("gitSection").hidden=true;$("filesSection").hidden=true;$("fileEditor").hidden=true;$("gitDiff").hidden=true
@@ -122,9 +140,12 @@ extension RemoteWorkspace {
     }
     async function openFile(p){
       if(!token)return
-      if(activeFile&&activeFile!==p&&$("fileText").value!==activeFileOrig&&!confirm(t("未保存")+"?"))return
+      if(activeFile&&$("fileText").value!==activeFileOrig&&!confirm(t("未保存")+"?"))return
       try{
+        const previous=activeFile, draft=$("fileText").value, grant=token
         const f=await request({action:"fileRead",path:p})
+        if(grant!==token||previous!==activeFile||draft!==$("fileText").value)return
+        changedSHA="";$("fileChanged").hidden=true
         activeFile=f.path;activeFileSHA=f.sha256;activeFileOrig=f.content;activeFileEditable=!!f.editable
         $("fileEditor").hidden=false;$("fileName").textContent=f.path;$("fileText").value=f.content
         if(!activeFileEditable||!canWrite)statusText("只读文件（受保护或未授权写入）")
@@ -139,8 +160,12 @@ extension RemoteWorkspace {
       }catch(e){alert(t(e.message))}
     }
     function render(s){
+      disconnected=false;$("network").hidden=true
+      $("workspace").hidden=!s.canCreateWorkspace&&!s.createdWorkspace
+      $("newTree").hidden=!s.canCreateWorkspace
+      $("createdTree").textContent=s.createdWorkspace?s.createdWorkspace+" · "+t(s.workspaceStatus==="review"?"等待 Mac 批准":s.workspaceStatus==="running"?"进行中":"已结束"):""
       seq=s.sequence;canWrite=!!s.writable;$("main").hidden=false;$("pairing").hidden=true
-      statusText("已连接");$("access").textContent=t(s.writable?"可以操作":"只能查看")
+      statusText("已连接");if(s.onlineCount>1)$("status").textContent+=" · "+s.onlineCount; $("access").textContent=t(s.writable?"可以操作":"只能查看")
       $("chat").hidden=s.title==null;$("shell").hidden=s.terminal==null
       turn=s.turn||null
       $("stopTurn").hidden=!s.writable||!turn
@@ -180,9 +205,17 @@ extension RemoteWorkspace {
       }
       $("filesSection").hidden=!s.filesAllowed
       if(s.filesAllowed&&Array.isArray(s.filePaths)){
+        const f=s.changedFile
+        if(f&&f.path===activeFile){
+          if($("fileText").value===activeFileOrig||$("fileText").value===f.content){
+            activeFileSHA=f.sha256;activeFileOrig=f.content;$("fileText").value=f.content
+            changedSHA=""
+          }else changedSHA=f.sha256===activeFileSHA?"":f.sha256
+          $("fileChanged").hidden=!changedSHA
+        }
         allFiles=s.filePaths;renderFiles();updateDirty()
       }
-      const ids=s.reviews.map(r=>r.id).join()
+      const ids=JSON.stringify([canWrite,s.reviews.map(r=>r.id)])
       if(reviews===ids)return
       reviews=ids;$("reviews").replaceChildren()
       for(const r of s.reviews){
@@ -198,16 +231,20 @@ extension RemoteWorkspace {
     }
     async function run(op,field){
       if(busy||!token)return
+      if(op&&disconnected){statusText("没有确认，请核对后重试");return}
       busy=true
       try{
         let reply=null
         if(op&&!uncertain){
           uncertain={sequence:seq+1,field,text:op.text}
           reply=await request({...op,sequence:seq+1})
-          if(op.action==="fileSave"&&reply.sha256){activeFileSHA=reply.sha256;activeFileOrig=op.text;updateDirty();statusText("已保存")}
+          if(op.action==="fileSave"&&reply.sha256&&activeFile===op.path){changedSHA="";$("fileChanged").hidden=true;activeFileSHA=reply.sha256;activeFileOrig=op.text;updateDirty();statusText("已保存")}
           if(op.action==="gitCommit"&&reply.commit){$("commitMsg").value="";$("gitDiff").hidden=true;statusText("已提交")}
         }
-        const state=await request({action:"sync"})
+        const following=activeFile, grant=token
+        const state=await request({action:"sync",path:following,expectedSHA256:changedSHA||activeFileSHA})
+        if(grant!==token)return
+        if(following!==activeFile)delete state.changedFile
         render(state)
         if(uncertain){
           const {sequence,field,text}=uncertain
@@ -222,6 +259,7 @@ extension RemoteWorkspace {
           if(op&&op.action==="fileSave")alert(t("保存未完成（可能已被外部修改），已保留草稿"))
           else alert(t(e.message))
         }
+        if(!e.refused){disconnected=true;$("network").hidden=false}
         statusText("正在重新连接")
       }finally{busy=false}
     }
@@ -231,7 +269,11 @@ extension RemoteWorkspace {
       }catch(e){statusText("连接不上，请检查配对码")}
     }
     $("pair").onclick=pair
-    $("leave").onclick=()=>clear()
+    $("leave").onclick=async()=>{try{await request({action:"leave"})}catch(e){}finally{clear()}}
+    $("createTree").onclick=()=>{
+      const text=$("taskGoal").value
+      if(text.trim()&&confirm(t("创建工作区并申请执行")+"?"))run({action:"newWorkspace",text},"taskGoal")
+    }
     $("stopTurn").onclick=()=>{if(turn&&confirm(t("停止当前任务？")))run({action:"stopTurn",turn})}
     $("send").onclick=()=>run({action:turn?"queue":"send",turn,text:$("prompt").value},"prompt")
     $("interrupt").onclick=()=>run({action:"interrupt"})
@@ -247,6 +289,9 @@ extension RemoteWorkspace {
       history.replaceState(null,"",location.pathname);token=null;$("code").value=code;pair();return true
     }
     addEventListener("hashchange",scanned)
+    addEventListener("offline",()=>{if(token){disconnected=true;$("network").hidden=false}})
+    addEventListener("online",()=>run())
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)run()})
     setInterval(()=>{if(!document.hidden)run()},2000);if(!scanned())run()
     </script></html>
     """#

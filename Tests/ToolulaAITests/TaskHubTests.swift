@@ -90,6 +90,8 @@ final class TaskHubTests: XCTestCase {
         )
 
         XCTAssertEqual(snap.items.count, 4) // worker + plan#2 + waitingCredit + saved NOT-12
+        XCTAssertEqual(snap.pendingCount, 2)
+        XCTAssertEqual(snap.runningCount, 0)
         XCTAssertEqual(snap.counts[.needsYou], 1)
         XCTAssertEqual(snap.counts[.waiting], 2)
         XCTAssertEqual(snap.counts[.done], 1)
@@ -129,5 +131,156 @@ final class TaskHubTests: XCTestCase {
         XCTAssertEqual(snap.attentionCount, 4)
         XCTAssertEqual(snap.items.first?.priority, 0)
         XCTAssertTrue(snap.items.contains { $0.id == "worker-\(worker.id)" && $0.primaryAction.kind == .openFleet(run.id) })
+    }
+}
+
+extension TaskHubTests {
+    func testCountsStayConsistentWithInboxAndOldLiveBots() throws {
+        let recent = (0..<30).map { BotRunRecord(id: String($0), botId: "test", status: .completed) }
+        let older = [BotRunRecord(id: "run", botId: "test", status: .running),
+                     BotRunRecord(id: "credit", botId: "test", status: .running),
+                     BotRunRecord(id: "review", botId: "test", status: .queued),
+                     BotRunRecord(id: "history", botId: "test", status: .completed)]
+        let snap = TaskHubBuilder.build(
+            projects: [], worktrees: [], activeAgents: [], agentReviews: [], sessions: [],
+            runs: [], workers: [], plans: [:], meters: [:], checks: [:], checkpoints: [:], progress: [:],
+            advanceErrors: [:], bots: [], botRuns: recent + older, pendingBotIDs: ["review"],
+            waitingBotIDs: ["credit"], backgroundBotIDs: [], unpublishedBotRunIDs: [],
+            pendingRepairs: [], chatApprovalCount: 2, hasAutomationApproval: true, fleetRequestCount: 1
+        )
+        XCTAssertNotEqual(snap.items.first { $0.id == "chat-approvals" }?.source,
+                          snap.items.first { $0.id == "automation-approval" }?.source)
+        XCTAssertEqual(snap.pendingCount, 6)
+        XCTAssertEqual(snap.attentionCount, 3)
+        XCTAssertEqual(snap.runningCount, 1)
+        XCTAssertEqual(snap.counts[.done], 30)
+        XCTAssertEqual(snap.items.filter { $0.bucket == .running }.map(\.id), ["bot-run"])
+    }
+
+    func testNestedTraceSurvivesReloadWithoutChargingMainTurnTwice() throws {
+        let db = try ToolulaDatabase(layout: layout)
+        let project = try WorkspaceManager(store: db, layout: layout).addProject(path: layout.root.path, kind: .folder)
+        let tree = try XCTUnwrap(db.listWorktrees(projectId: project.id).first)
+        var session = AgentSession(worktreeId: tree.id, provider: .claude)
+        session.entries = [AgentEntry(.user, "test")]
+        var turn = AgentTurn()
+        func feed(_ line: String) throws {
+            for event in NativeAgent.claude.events(line: Data(line.utf8)) { try turn.apply(event, to: &session) }
+        }
+        try feed(#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Agent"}]}}"#)
+        let child = #"{"type":"assistant","parent_tool_use_id":"a","message":{"id":"m","usage":{"input_tokens":10,"output_tokens":5},"content":[{"type":"thinking","thinking":"private-analysis"},{"type":"text","text":"checking"},{"type":"tool_use","id":"b","name":"Agent"}]}}"#
+        try feed(child)
+        try feed(child)
+        XCTAssertEqual(session.entries[1].childTokens, 15)
+        XCTAssertNil(turn.usage)
+        try feed(#"{"type":"assistant","parent_tool_use_id":"b","message":{"content":[{"type":"tool_use","id":"c","name":"Read"}]}}"#)
+        try feed(#"{"type":"user","parent_tool_use_id":"b","message":{"content":[{"type":"tool_result","tool_use_id":"c","is_error":true,"content":"file missing"}]}}"#)
+        try feed(#"{"type":"system","subtype":"task_notification","tool_use_id":"a","usage":{"total_tokens":25,"cost_usd":0.02}}"#)
+        try feed(#"{"type":"result","usage":{"input_tokens":100},"total_cost_usd":0.1,"result":"main response"}"#)
+        try db.saveAgentSession(session)
+        let loaded = try XCTUnwrap(db.agentSession(id: session.id, worktreeId: tree.id))
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(loaded), as: UTF8.self).contains("private-analysis"))
+        let trace = TaskTrace(entries: loaded.entries)
+        let root = try XCTUnwrap(trace.roots.first)
+        XCTAssertEqual(trace.roots.count, 1)
+        XCTAssertTrue(root.failed)
+        XCTAssertEqual(root.entry.childTokens, 25)
+        XCTAssertEqual(root.entry.childUSD, 0.02)
+        XCTAssertEqual(root.entry.childResponse, "checking")
+        XCTAssertEqual(root.children.first?.children.first?.entry.detail, "file missing")
+        XCTAssertEqual(trace.response, "main response")
+        XCTAssertEqual(trace.usage?.tokens, 100)
+        XCTAssertEqual(trace.usage?.reportedUSD, 0.1)
+        XCTAssertEqual(trace.usage, turn.usage)
+        let sample = try XCTUnwrap(TurnSample(loaded, turn: loaded.entries[0].id))
+        XCTAssertEqual(sample.usage?.tokens, 100)
+        XCTAssertEqual(sample.failed, 1)
+        XCTAssertNil(TurnSample(loaded, turn: UUID()))
+
+        turn = AgentTurn()
+        try feed(#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Agent"}]}}"#)
+        XCTAssertEqual(TaskTrace(entries: session.entries).roots.count, 2)
+    }
+
+    func testOrphanedAndCyclicToolsRemainVisible() throws {
+        var session = AgentSession(worktreeId: "w", provider: .claude)
+        var turn = AgentTurn()
+        try turn.apply(.tool(id: "a", label: "Agent", detail: "", succeeded: nil, parent: "b"), to: &session)
+        try turn.apply(.tool(id: "b", label: "Agent", detail: "", succeeded: false, parent: "a"), to: &session)
+        let trace = TaskTrace(entries: session.entries)
+        XCTAssertEqual(trace.roots.count, 1)
+        XCTAssertEqual(trace.roots.first?.children.count, 1)
+        XCTAssertTrue(try XCTUnwrap(trace.roots.first).failed)
+        let orphan = TaskTrace(entries: Array(session.entries.suffix(1)))
+        XCTAssertEqual(orphan.roots.count, 1)
+    }
+}
+
+extension TaskHubTests {
+    @MainActor
+    func testBatchSkipsReviewsAndRestoresOnlyArchivedCompletions() throws {
+        let db = try ToolulaDatabase(layout: layout)
+        let mgr = WorkspaceManager(store: db, layout: layout)
+        let project = try mgr.addProject(path: layout.root.path, kind: .folder)
+        let tree = try XCTUnwrap(db.listWorktrees(projectId: project.id).first)
+        let runtime = AgentRuntime(store: db)
+        let fleet = FleetOrchestrator(database: db, workspaceManager: mgr, autoPoll: false)
+        for i in 0...2 {
+            let session = AgentSession(worktreeId: tree.id, provider: .codex)
+            _ = try runtime.submit(session, prompt: "test \(i)", requireApproval: i == 2, launch: {})
+        }
+        let bots = (1...2).map { BotRunRecord(id: String($0), botId: "test", status: .completed) }
+        func snapshot() throws -> TaskHubSnapshot {
+            TaskHubBuilder.build(projects: [project], worktrees: [tree], activeAgents: try runtime.active(),
+                agentReviews: try runtime.reviews(), sessions: [], runs: [], workers: [], plans: [:], meters: [:],
+                checks: [:], checkpoints: [:], progress: [:], advanceErrors: [:], bots: [], botRuns: bots,
+                pendingBotIDs: [], waitingBotIDs: [], backgroundBotIDs: [], unpublishedBotRunIDs: [],
+                pendingRepairs: [], chatApprovalCount: 0, hasAutomationApproval: false)
+        }
+        var archive = Data()
+        let pause = BatchRequest(.pause, items: try snapshot().items, active: try runtime.active(), fleet: fleet)
+        XCTAssertEqual(pause.entries.count, 2)
+        XCTAssertEqual(pause.skipped, 3)
+        XCTAssertTrue(pause.execute(database: db, archive: &archive).isEmpty)
+        XCTAssertEqual(try runtime.active().filter { $0.manuallyPaused == true }.count, 2)
+        XCTAssertEqual(try runtime.reviews().count, 1)
+        XCTAssertEqual(pause.execute(database: db, archive: &archive).count, 2)
+        let snap = try snapshot()
+        let resume = BatchRequest(.resume, items: snap.items, active: try runtime.active(), fleet: fleet)
+        XCTAssertEqual(resume.entries.count, 2)
+        let hide = BatchRequest(.archive, items: snap.items, active: try runtime.active(), fleet: fleet)
+        XCTAssertTrue(hide.execute(database: db, archive: &archive).isEmpty)
+        XCTAssertEqual(TaskArchive.partition(snap, data: archive, archived: false).items.count, 3)
+        let archived = TaskArchive.partition(snap, data: archive, archived: true)
+        XCTAssertEqual(archived.items.count, 2)
+        let restore = BatchRequest(.unarchive, items: archived.items, active: try runtime.active(), fleet: fleet)
+        XCTAssertTrue(restore.execute(database: db, archive: &archive).isEmpty)
+        XCTAssertEqual(TaskArchive.partition(snap, data: archive, archived: false).items, snap.items)
+    }
+}
+
+extension TaskHubTests {
+    func testArchiveSurvivesHistoryLimitAndNewActivityReturnsToBoard() throws {
+        let db = try ToolulaDatabase(layout: layout)
+        let project = try WorkspaceManager(store: db, layout: layout).addProject(path: layout.root.path, kind: .folder)
+        let tree = try XCTUnwrap(db.listWorktrees(projectId: project.id).first)
+        var saved = TaskSession(id: UUID(), tree: tree.id, provider: .codex, title: "archived", issue: nil,
+                                updated: Date(timeIntervalSince1970: 123))
+        let keys: Set<String> = [saved.archiveKey]
+        let data = try JSONEncoder().encode(keys)
+        let recent = (0..<13).map { TaskSession(id: UUID(), tree: tree.id, provider: .codex, title: String($0), issue: nil) }
+        func snapshot(_ sessions: [TaskSession]) -> TaskHubSnapshot {
+            TaskHubBuilder.build(projects: [project], worktrees: [tree], activeAgents: [], agentReviews: [], sessions: sessions,
+                runs: [], workers: [], plans: [:], meters: [:], checks: [:], checkpoints: [:], progress: [:],
+                advanceErrors: [:], bots: [], botRuns: [], pendingBotIDs: [], waitingBotIDs: [], backgroundBotIDs: [],
+                unpublishedBotRunIDs: [], pendingRepairs: [], chatApprovalCount: 0, hasAutomationApproval: false, archives: keys)
+        }
+        let initial = snapshot(recent + [saved])
+        XCTAssertEqual(TaskArchive.partition(initial, data: data, archived: true).items.map(\.title), ["archived"])
+        XCTAssertEqual(TaskArchive.partition(initial, data: data, archived: false).items.count, 12)
+        saved.updated = Date(timeIntervalSince1970: 124)
+        let next = snapshot([saved] + recent)
+        XCTAssertTrue(TaskArchive.partition(next, data: data, archived: true).items.isEmpty)
+        XCTAssertTrue(TaskArchive.partition(next, data: data, archived: false).items.contains { $0.title == "archived" })
     }
 }

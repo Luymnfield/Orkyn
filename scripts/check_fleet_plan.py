@@ -3,12 +3,15 @@
 import argparse
 import json
 import os
+import shlex
+import shutil
+from check_claude_trace import Model as ClaudeModel
 import subprocess
 import tempfile
 import threading
 import time
 import uuid
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 tasks = [
@@ -21,8 +24,10 @@ requests = []
 reviews = []
 
 
-class Model(BaseHTTPRequestHandler):
+class Model(ClaudeModel):
     def do_POST(self):
+        if self.path.startswith('/v1/messages'):
+            return super().do_POST()
         payload = json.loads(self.rfile.read(int(self.headers['content-length'])))
         assert self.path == '/v1/chat/completions' and 'tools' not in payload
         assert len(payload['messages']) == 2 and payload['messages'][0]['role'] == 'system'
@@ -47,7 +52,7 @@ class Model(BaseHTTPRequestHandler):
         self.wfile.write(b'data: [DONE]\n\n')
 
 
-def test(home, port, failover):
+def test(home, port, failover, real_claude=False):
     app = home / "Orkyn.app"
     subprocess.run(["ditto", "build/selftest/Orkyn.app", app], check=True)
     subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string",
@@ -207,6 +212,22 @@ echo takeover >> "$TOOLULA_TEST_HOME/backups"
 echo '{"type":"system","subtype":"init","session_id":"REMOTE_ID"}'
 echo '{"type":"result","is_error":false,"result":"Recovered review","usage":{"input_tokens":100,"output_tokens":50}}'
 '''.replace("REMOTE_ID", str(uuid.uuid4())))
+        if real_claude:
+            claude = shutil.which("claude")
+            if not claude:
+                raise RuntimeError("Claude Code not installed")
+            command = shlex.join([claude, "--setting-sources", "project", "--strict-mcp-config",
+                                  "--tools", "Read,Write", "--allowedTools", "Read,Write", "--max-turns", "4"])
+            backup.write_text(f"""#!/bin/sh
+set -eu
+test "$(cat review.txt)" = unfinished
+pwd > "$TOOLULA_TEST_HOME/review-path"
+echo takeover >> "$TOOLULA_TEST_HOME/backups"
+exec env -i HOME="$TOOLULA_TEST_HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+  CLAUDE_CONFIG_DIR="$TOOLULA_TEST_HOME/.claude" ANTHROPIC_API_KEY=local-test-only \
+  ANTHROPIC_BASE_URL=http://127.0.0.1:{port} CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+  DISABLE_AUTOUPDATER=1 NO_PROXY=127.0.0.1 {command} "$@"
+""")
         backup.chmod(0o700)
         (home / "force-exit").touch()
         if failover == "quota":
@@ -346,8 +367,20 @@ echo '{"type":"result","is_error":false,"result":"Recovered review","usage":{"in
         assert estimated > 0
     else:
         assert estimated == 0
-    assert meter['total']['tokens'] == (1000 + estimated if failover == 'empty' else 1050) + len(reviews)*100, meter
-    assert abs(meter['total']['usd'] - meter['total']['tokens']*5/1000000) < 1e-12
+    expected = (1000 + estimated if failover == 'empty' else 1050) + len(reviews)*100
+    reported = 0
+    if real_claude:
+        session = runtime("agent-status", "--session", report["tasks"][3]["worker"]["conversationId"])
+        assert [e["text"] for e in session["entries"] if e["kind"] == "tool"] == ["Read", "Write"]
+        usage = session["entries"][0]["turnUsage"]
+        assert usage["tokens"] > 0 and usage["reportedUSD"] > 0
+        expected -= 150  # Replace the scripted backup's usage with the CLI's observed usage.
+        reported = usage["reportedUSD"]
+        assert meter["total"]["tokens"] == expected + usage["tokens"], meter
+        print("PASS  installed Claude Code resumed, read and saved the interrupted file using a local model fixture")
+    else:
+        assert meter['total']['tokens'] == expected, meter
+    assert abs(meter['total']['usd'] - (expected*5/1000000 + reported)) < 1e-9
     (Path('build/fleet-check') / 'report.json').write_text(json.dumps(report, indent=2, ensure_ascii=False))
     print('PASS  one original-session repair, actual unittest runs, independent review and acceptance report')
 
@@ -356,10 +389,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--failover', nargs='?', const='exit', choices=['exit', 'quota', 'empty'],
                         help='Simulate exit, mid-turn quota exhaustion or no initial credit, then recover with a scripted Claude CLI.')
+    parser.add_argument('--real-claude', action='store_true',
+                        help='Use installed Claude Code with a local scripted Messages API as the quota backup.')
     args = parser.parse_args()
+    if args.real_claude and args.failover != 'quota':
+        parser.error("--real-claude requires --failover quota")
     with tempfile.TemporaryDirectory(prefix='pelorus-plan-') as temp, ThreadingHTTPServer(('127.0.0.1', 0), Model) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            test(Path(temp).resolve(), server.server_port, args.failover)
+            server.review_path = Path(temp).resolve() / "review-path"
+            test(Path(temp).resolve(), server.server_port, args.failover, args.real_claude)
         finally:
             server.shutdown()

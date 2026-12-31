@@ -6,7 +6,12 @@ public final class RemoteWorkspace: @unchecked Sendable {
     public struct Device: Identifiable, Sendable {
         public let id: UUID
         public let name: String
+        public fileprivate(set) var writable: Bool
+        public fileprivate(set) var lastSeen = Date()
+        public var online: Bool { Date().timeIntervalSince(lastSeen) < 15 }
         fileprivate var sequence = 0
+        fileprivate var createdTree: String?
+        fileprivate var createdSession: UUID?
     }
 
     private let lock = NSLock()
@@ -17,11 +22,12 @@ public final class RemoteWorkspace: @unchecked Sendable {
     private let writable: Bool
     private let allowFiles: Bool
     private let allowGit: Bool
+    private let allowWorkspace: Bool
     private var grants = [Data: Device]()
-    private var invitation: (code: String, expires: Date, attempts: Int)?
+    private var invitation: (code: String, expires: Date, attempts: Int, writable: Bool)?
 
     public init(db: ToolulaDatabase, worktree: String, session: UUID?, terminal: TerminalSession?,
-                writable: Bool, allowFiles: Bool = false, allowGit: Bool = false) throws {
+                writable: Bool, allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false) throws {
         guard session != nil || terminal != nil || allowFiles || allowGit,
               terminal == nil || terminal?.worktreeId == worktree,
               try session.map({ try db.agentSession(id: $0, worktreeId: worktree) != nil }) ?? true,
@@ -34,26 +40,42 @@ public final class RemoteWorkspace: @unchecked Sendable {
         self.writable = writable
         self.allowFiles = allowFiles
         self.allowGit = allowGit
+        if allowWorkspace {
+            guard writable, let session, let source = try db.agentSession(id: session, worktreeId: worktree),
+                  source.duty == nil, let tree = try db.worktree(id: worktree),
+                  try db.project(id: tree.projectId)?.kind == .git else { throw AgentRunError.wrongSession }
+        }
+        self.allowWorkspace = allowWorkspace
     }
 
     public var devices: [Device] {
         lock.withLock { grants.values.sorted { $0.id.uuidString < $1.id.uuidString } }
     }
 
-    public func invite() -> String {
+    public func invite(readOnly: Bool = false) -> String {
         lock.withLock {
             let code = String(Int.random(in: 1_000_000_000...9_999_999_999))
-            invitation = (code, Date().addingTimeInterval(120), 5)
+            invitation = (code, Date().addingTimeInterval(120), 5, writable && !readOnly)
             return code
         }
     }
 
-    public var currentCode: String? {
+    /// Changing access does not reset replay protection or affect any other device.
+    public func setWritable(_ enabled: Bool, for id: UUID) {
         lock.withLock {
-            guard let invitation, invitation.expires > Date() else { return nil }
-            return invitation.code
+            guard let key = grants.first(where: { $0.value.id == id })?.key else { return }
+            grants[key]?.writable = writable && enabled
         }
     }
+
+    public var pendingInvitation: (code: String, writable: Bool)? {
+        lock.withLock {
+            guard let invitation, invitation.expires > Date() else { return nil }
+            return (invitation.code, invitation.writable)
+        }
+    }
+
+    public var currentCode: String? { pendingInvitation?.code }
 
     public func revoke(_ id: UUID) {
         lock.withLock { grants = grants.filter { $0.value.id != id } }
@@ -74,8 +96,12 @@ public final class RemoteWorkspace: @unchecked Sendable {
     struct Snapshot: Encodable {
         let sequence: Int
         let writable: Bool
+        let onlineCount: Int
         let filesAllowed: Bool
         let gitAllowed: Bool
+        let canCreateWorkspace: Bool
+        let createdWorkspace: String?
+        let workspaceStatus: String?
         let title: String?
         let busy: Bool
         let turn: UUID?
@@ -85,6 +111,7 @@ public final class RemoteWorkspace: @unchecked Sendable {
         let terminal: String?
         let running: Bool
         let filePaths: [String]?
+        let changedFile: MobileFile?
         let git: MobileGitSummary?
     }
 
@@ -102,17 +129,24 @@ public final class RemoteWorkspace: @unchecked Sendable {
                     throw URLError(.userAuthenticationRequired)
                 }
                 if input.code != pending.code {
-                    invitation = pending.attempts > 1 ? (pending.code, pending.expires, pending.attempts - 1) : nil
+                    invitation = pending.attempts > 1 ? (pending.code, pending.expires, pending.attempts - 1, pending.writable) : nil
                     throw URLError(.userAuthenticationRequired)
                 }
                 invitation = nil
                 let token = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0).base64EncodedString() }
-                grants[digest("Bearer " + token)] = Device(id: UUID(), name: name)
+                grants[digest("Bearer " + token)] = Device(id: UUID(), name: name, writable: pending.writable)
                 return try encoder.encode(["token": token])
             }
 
             let key = digest(authorization ?? "")
             guard var device = grants[key] else { throw URLError(.userAuthenticationRequired) }
+            if input.action == "leave" {
+                grants.removeValue(forKey: key)
+                return try encoder.encode(["disconnected": true])
+            }
+            device.lastSeen = Date()
+            grants[key] = device
+            let writable = device.writable
             let runtime = AgentRuntime(store: db)
             func conversation() throws -> AgentSession? {
                 guard let session else { return nil }
@@ -147,6 +181,33 @@ public final class RemoteWorkspace: @unchecked Sendable {
                 if seq <= device.sequence { return try encoder.encode(["sequence": device.sequence]) }
                 guard seq == device.sequence + 1 else { throw AgentRunError.wrongSession }
                 switch input.action {
+                case "newWorkspace":
+                    guard allowWorkspace, device.createdSession == nil,
+                          let source = try conversation(), source.duty == nil,
+                          let text = input.text?.trimmingCharacters(in: .whitespacesAndNewlines),
+                          !text.isEmpty, text.utf8.count <= 8192,
+                          let tree = try db.worktree(id: worktree),
+                          try db.project(id: tree.projectId)?.kind == .git else { throw AgentRunError.wrongSession }
+                    // No client-provided path, revision, or project. An ambiguous retry
+                    // reuses the worktree and cannot submit the same turn twice.
+                    if device.createdTree == nil {
+                        let head = try WorkspaceManager.runGit(["rev-parse","--verify","HEAD"], cwd: tree.path)
+                            .trimmingCharacters(in: .whitespacesAndNewlines)
+                        let manager = WorkspaceManager(store: db, layout: db.layout)
+                        let created = try manager.createWorktree(name: "mobile-" + device.id.uuidString.prefix(10).lowercased(),
+                            parentSelector: "id:" + worktree, baseBranch: head)
+                        device.createdTree = created.id
+                        grants[key] = device
+                    }
+                    guard let id = device.createdTree, let created = try db.worktree(id: id),
+                          created.projectId == tree.projectId else { throw AgentRunError.wrongSession }
+                    var task = AgentSession(worktreeId: id, provider: source.provider)
+                    task.model = source.model
+                    task.claudeAccount = source.claudeAccount
+                    task.geminiProfile = source.geminiProfile
+                    task.codexProfile = source.codexProfile
+                    // Keep the new session outside this grant's approval and file scope.
+                    device.createdSession = try runtime.submit(task, prompt: text, requireApproval: true).id
                 case "decide":
                     guard let id = input.review, let allow = input.allow,
                           try conversation() != nil, try reviews().contains(where: { $0.id == id })
@@ -214,13 +275,32 @@ public final class RemoteWorkspace: @unchecked Sendable {
             let turn = try writable && current?.busy == true ? current.flatMap { try runtime.currentTurn($0.id) } : nil
             let queued = try writable ? current.map { try runtime.queue($0.id).count } ?? 0 : 0
             let root = (allowFiles || allowGit) ? (try? worktreeRoot()) : nil
+            // Only a client explicitly following a file receives its changed contents.
+            var changedFile: MobileFile?
+            if allowFiles, let root, let path = input.path, let expected = input.expectedSHA256,
+               let latest = try? readMobileFile(rootPath: root, rawPath: path), latest.sha256 != expected {
+                changedFile = latest
+            }
+            var createdName: String?
+            var createdState: String?
+            if let id = device.createdTree, let sid = device.createdSession {
+                createdName = try db.worktree(id: id)?.name
+                if let task = try db.agentSession(id: sid, worktreeId: id) {
+                    let awaiting = try runtime.reviews().contains { $0.sessionId == sid }
+                    createdState = awaiting ? "review" : task.busy ? "running" : "ended"
+                }
+            }
             return try encoder.encode(Snapshot(sequence: device.sequence, writable: writable,
+                                               onlineCount: grants.values.filter(\.online).count,
                                                filesAllowed: allowFiles, gitAllowed: allowGit,
+                                               canCreateWorkspace: allowWorkspace && writable && device.createdSession == nil,
+                                               createdWorkspace: createdName, workspaceStatus: createdState,
                                                title: current?.title,
                                                busy: current?.busy ?? false, turn: turn, queued: queued, entries: entries, reviews: reviews(),
                                                terminal: terminal.map { String(($0.screenText ?? $0.fullText()).suffix(16000)) },
                                                running: terminal?.info.running ?? false,
                                                filePaths: (allowFiles ? root.map { mobileFilePaths(rootPath: $0) } : nil),
+                                               changedFile: changedFile,
                                                git: (allowGit ? root.flatMap { mobileGitStatus(rootPath: $0) } : nil)))
         }
     }

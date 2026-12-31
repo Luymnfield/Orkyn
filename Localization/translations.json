@@ -2323,6 +2323,10 @@
   "Task scope",
   "Aufgabenbereich"
  ],
+ "任务详情": [
+  "Task details",
+  "Aufgabendetails"
+ ],
  "任务运行时": [
   "While tasks run",
   "Während Aufgaben laufen"
@@ -2954,6 +2958,10 @@
  "全能（对话 + 看图 + 修图）": [
   "All-round (chat + images + photo editing)",
   "Allrounder (Chat + Bilder + Fotobearbeitung)"
+ ],
+ "全选": [
+  "Select all",
+  "Alle auswählen"
  ],
  "全部": [
   "All",
@@ -4219,9 +4227,17 @@
   "Cancel task",
   "Aufgabe abbrechen"
  ],
+ "取消全选": [
+  "Deselect all",
+  "Auswahl aufheben"
+ ],
  "取消压缩": [
   "Undo compression",
   "Komprimierung aufheben"
+ ],
+ "取消归档": [
+  "Unarchive",
+  "Aus Archiv holen"
  ],
  "取消批注": [
   "Cancel Note",
@@ -5459,6 +5475,10 @@
   "Race Branches",
   "Branch-Wettlauf"
  ],
+ "多选": [
+  "Select",
+  "Auswählen"
+ ],
  "夜景：压暗高光防过曝，提亮暗部，色彩干净": [
   "Night scene: tame highlights, lift shadows, clean colors",
   "Nachtaufnahme: Lichter bändigen, Schatten aufhellen, saubere Farben"
@@ -5763,6 +5783,10 @@
   "Polaroid: warm yellowish tint, slightly faded highlights, cyan shadows, retro instant-film feel",
   "Polaroid: warmer Gelbstich, leicht verblasste Lichter, cyanfarbene Schatten, Retro-Sofortbild-Look"
  ],
+ "实时监控": [
+  "Live activity",
+  "Live-Aktivität"
+ ],
  "实测输出 %@ token/秒": [
   "Measured %@ tokens/s",
   "Gemessen %@ Token/s"
@@ -5802,6 +5826,10 @@
  "审查或评论": [
   "Review or comment",
   "Prüfen oder kommentieren"
+ ],
+ "审查用量": [
+  "Review usage",
+  "Verbrauch bei Prüfung"
  ],
  "审查结果不完整，请重试。": [
   "Review incomplete. Retry the check.",
@@ -6099,6 +6127,10 @@
   "In this commit",
   "In diesem Commit"
  ],
+ "将重新提交失败的请求或重新执行验收检查，可能产生费用。": [
+  "Retry failed requests or run checks again. Charges may apply.",
+  "Fehlgeschlagene Anfragen oder Prüfungen werden wiederholt. Es können Kosten anfallen."
+ ],
  "小巧快速，4 步出图，16GB 内存也能跑": [
   "Small and fast, 4 steps per image, runs even with 16 GB",
   "Klein und schnell, 4 Schritte pro Bild, läuft schon mit 16 GB"
@@ -6367,6 +6399,10 @@
   "Saved",
   "Gespeicherte"
  ],
+ "已保留轮次，选择任务后可恢复。": [
+  "Turn saved. Select the task to resume.",
+  "Runde gespeichert. Zum Fortsetzen die Aufgabe auswählen."
+ ],
  "已修改": [
   "Modified",
   "Geändert"
@@ -6611,6 +6647,10 @@
   "Revert PR opened",
   "Revert-PR geöffnet"
  ],
+ "已归档": [
+  "Archived",
+  "Archiviert"
+ ],
  "已恢复 %lld 个文件，之前的版本在废纸篓里": [
   "Files restored: %lld. The versions from before are in the Trash",
   "Wiederhergestellte Dateien: %lld. Die Versionen davor liegen im Papierkorb"
@@ -6678,6 +6718,10 @@
  "已新建“%@”": [
   "Created “%@”",
   "„%@“ angelegt"
+ ],
+ "已暂停": [
+  "Paused",
+  "Pausiert"
  ],
  "已暂停全部自治调度": [
   "All autonomy scheduling paused",
@@ -7107,6 +7151,10 @@
   "Accent color",
   "Akzentfarbe"
  ],
+ "归档": [
+  "Archive",
+  "Archivieren"
+ ],
  "当你要求时，智能体可以查看并操作程序窗口。": [
   "Agents can view and operate app windows when you ask.",
   "Agenten können auf deine Bitte Programmfenster ansehen und bedienen."
@@ -7138,6 +7186,10 @@
  "当前模型看不了图片，请切换到带 👁 的模型": [
   "This model can’t see images – switch to a model marked 👁",
   "Dieses Modell kann keine Bilder sehen – wähle ein Modell mit 👁"
+ ],
+ "当前没有匹配的任务": [
+  "No matching tasks",
+  "Keine passenden Aufgaben"
  ],
  "当前没有运行中的终端": [
   "No running terminals",
@@ -7194,6 +7246,10 @@
  "待处理 %@": [
   "Needs you %@",
   "Ausstehend %@"
+ ],
+ "待处理 (%@)": [
+  "Inbox (%@)",
+  "Posteingang (%@)"
  ],
  "待审批 (%@)": [
   "Approvals (%@)",
@@ -7823,13 +7879,25 @@
   "Failed",
   "Fehlgeschlagen"
  ],
+ "执行用量": [
+  "Execution usage",
+  "Verbrauch bei Ausführung"
+ ],
  "执行结果已生成回复草稿，等待确认发布。": [
   "A reply draft is ready and awaiting confirmation to post.",
   "Ein Antwortentwurf wartet auf Freigabe zum Senden."
  ],
+ "执行记录": [
+  "Run history",
+  "Ausführungen"
+ ],
  "执行账号": [
   "Run as",
   "Ausführen als"
+ ],
+ "执行轨迹": [
+  "Execution trace",
+  "Ausführungsverlauf"
  ],
  "执行队列 (%lld)": [
   "Workers (%lld)",
@@ -8266,6 +8334,10 @@
  "接管失败": [
   "Failover failed",
   "Übernahme fehlgeschlagen"
+ ],
+ "接管记录": [
+  "Failover history",
+  "Übernahmeverlauf"
  ],
  "控制台": [
   "Console",
@@ -8803,6 +8875,10 @@
   "File changed or missing. Download again and verify.",
   "Datei geändert oder fehlt. Erneut laden und prüfen."
  ],
+ "文件改动": [
+  "File changes",
+  "Dateiänderungen"
+ ],
  "文件超过 8 MB，无法预览": [
   "Preview unavailable for files larger than 8 MB.",
   "Keine Vorschau für Dateien über 8 MB."
@@ -9263,6 +9339,10 @@
   "Pause Schedule",
   "Dienstplan pausieren"
  ],
+ "暂停本地执行并保留工作区。已发出的远程请求可能继续计费。": [
+  "Local execution pauses and the checkout stays reserved. Remote requests already sent may still incur charges.",
+  "Die lokale Ausführung pausiert, der Arbeitsbereich bleibt reserviert. Bereits gesendete Anfragen können weiter Kosten verursachen."
+ ],
  "暂停自治": [
   "Pause autonomy",
   "Autonomie pausieren"
@@ -9458,6 +9538,10 @@
  "最近做完的": [
   "Recent Results",
   "Letzte Ergebnisse"
+ ],
+ "最近回复": [
+  "Latest reply",
+  "Letzte Antwort"
  ],
  "最近收到的请求": [
   "Recent requests",
@@ -9811,6 +9895,10 @@
   "Interrupted. The message was not resent.",
   "Unterbrochen. Die Nachricht wurde nicht erneut gesendet."
  ],
+ "本轮用量": [
+  "Turn usage",
+  "Verbrauch dieser Runde"
+ ],
  "杂志时尚：干净高级，对比稍强，肤色均匀，细节清晰": [
   "Magazine fashion: clean and premium, slightly stronger contrast, even skin, crisp detail",
   "Modemagazin: klar und edel, etwas mehr Kontrast, gleichmäßige Haut, klare Details"
@@ -10022,6 +10110,10 @@
  "检查和审查都通过后，GitHub 会自动合并。": [
   "GitHub merges by itself once checks and reviews pass.",
   "GitHub mergt von selbst, sobald Prüfungen und Reviews bestanden sind."
+ ],
+ "检查失败": [
+  "Failed checks",
+  "Fehlgeschlagene Prüfungen"
  ],
  "检查失败原因": [
   "Investigate failure",
@@ -11831,6 +11923,10 @@
   "Near the limit, the next turn uses an account with quota left. If quota runs out mid-task, the same thread is copied to the next account and continues there. The copy is copy-on-write and takes no extra space. Very large threads continue from a locally built handoff brief instead, which calls no model and saves many tokens.",
   "Kurz vor dem Limit nutzt der nächste Durchgang ein Konto mit freiem Kontingent. Ist es mitten in der Aufgabe erschöpft, wird derselbe Thread zum nächsten Konto kopiert und dort fortgesetzt. Die Kopie nutzt Copy-on-Write und belegt keinen zusätzlichen Platz. Sehr große Threads werden mit einer lokal erstellten Übergabenotiz fortgesetzt; das ruft kein Modell auf und spart viele Token."
  ],
+ "用量按助手上报，≈ 表示估算": [
+  "Agent usage · ≈ estimated",
+  "Verbrauch je Assistent · ≈ geschätzt"
+ ],
  "用量统计插件": [
   "Usage plugin",
   "Nutzungs-Plugin"
@@ -12002,6 +12098,10 @@
  "监听端口 (%lld)": [
   "Listening Ports (%lld)",
   "Aktive Ports (%lld)"
+ ],
+ "监控": [
+  "Monitor",
+  "Monitor"
  ],
  "监视 %@": [
   "Watching %@",
@@ -12231,6 +12331,10 @@
   "Hand off to a new workspace",
   "An neuen Arbeitsbereich übergeben"
  ],
+ "移入分屏": [
+  "Move to pane",
+  "In Bereich verschieben"
+ ],
  "移出 %lld 张": [
   "Move %lld out",
   "%lld verschieben"
@@ -12254,6 +12358,14 @@
  "移到废纸篓，需要时可以重新下载": [
   "Moves it to the Trash; you can download it again any time",
   "In den Papierkorb legen; kann jederzeit erneut geladen werden"
+ ],
+ "移到新窗口": [
+  "Move to new window",
+  "In neues Fenster verschieben"
+ ],
+ "移回主窗口": [
+  "Move back to main window",
+  "Zurück ins Hauptfenster"
  ],
  "移除": [
   "Remove",
@@ -12538,6 +12650,10 @@
  "等待确认工具操作或执行请求。": [
   "Waiting to approve a tool call or run request.",
   "Wartet auf Freigabe für Tool-Aufruf oder Start."
+ ],
+ "等待结果": [
+  "Awaiting result",
+  "Warten auf Ergebnis"
  ],
  "等待评审": [
   "Waiting for review",
@@ -14114,6 +14230,10 @@
  "跳过 %lld 个文件": [
   "%lld skipped",
   "%lld übersprungen"
+ ],
+ "跳过不适用的任务": [
+  "Ineligible tasks skipped",
+  "Nicht passende Aufgaben übersprungen"
  ],
  "跳过试运行": [
   "Skip Trial",
@@ -16070,5 +16190,57 @@
  "，": [
   ", ",
   ", "
+ ],
+ "只读配对码": [
+  "Read-only pairing code",
+  "Kopplungscode mit Lesezugriff"
+ ],
+ "换成只读配对码": [
+  "Replace with a read-only code",
+  "Durch Code mit Lesezugriff ersetzen"
+ ],
+ "断开后继续运行，沿用上方超时。远端保留前 64 KiB 输出。": [
+  "Keeps running after disconnect until the timeout above. The host keeps the first 64 KiB of output.",
+  "Läuft nach der Trennung bis zum obigen Zeitlimit weiter. Der Host behält die ersten 64 KiB der Ausgabe."
+ ],
+ "常驻助手": [
+  "Resident agent",
+  "Dauerhafter Agent"
+ ],
+ "完成当前任务后停止": [
+  "Stop after current task",
+  "Nach aktueller Aufgabe anhalten"
+ ],
+ "登录 Linux 时自动启动": [
+  "Start at Linux login",
+  "Bei Linux-Anmeldung starten"
+ ],
+ "任务在远端账号下依次执行，断开后继续。每项最长 24 小时，保留前 64 KiB 输出。": [
+  "Tasks run in order under your remote account, even after disconnect. Each gets up to 24 hours and retains the first 64 KiB of output.",
+  "Aufgaben laufen nacheinander unter deinem Remote-Konto, auch nach der Trennung. Pro Aufgabe maximal 24 Stunden und die ersten 64 KiB Ausgabe."
+ ],
+ "远端未检测到编程助手，目前只能执行 Bash 命令。": [
+  "No coding agent found on the host. Only Bash commands are available.",
+  "Kein Programmieragent auf dem Host gefunden. Nur Bash verfügbar."
+ ],
+ "清除已结束记录": [
+  "Clear finished jobs",
+  "Beendete Einträge löschen"
+ ],
+ "启动远端常驻助手？": [
+  "Start the remote agent?",
+  "Remote-Agent starten?"
+ ],
+ "将写入远端用户目录并继续未执行的任务。停止后保留队列。": [
+  "Saves state in the remote home directory and resumes pending jobs. Stopping keeps the queue.",
+  "Speichert den Status im Remote-Benutzerordner und setzt offene Aufgaben fort. Die Warteschlange bleibt beim Stoppen erhalten."
+ ],
+ "允许每台设备创建一个隔离工作区": [
+  "Allow one isolated workspace per device",
+  "Einen isolierten Arbeitsbereich pro Gerät erlauben"
+ ],
+ "只使用当前提交。新任务需在 Mac 上批准。": [
+  "Uses only the current commit. Approve new tasks on your Mac.",
+  "Nur der aktuelle Commit wird verwendet. Neue Aufgaben am Mac freigeben."
  ]
 }

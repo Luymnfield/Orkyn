@@ -160,6 +160,14 @@ public struct AgentEntry: Identifiable, Codable, Sendable {
     public var text: String
     public var detail: String
     public var succeeded: Bool?
+    /// Local entry references survive reloads, forks and repeated CLI tool identifiers.
+    public internal(set) var parentTool: UUID?
+    public enum ChildState: String, Codable, Sendable { case running, completed, failed, stopped }
+    public internal(set) var childState: ChildState?
+    public internal(set) var childTokens: Int?
+    public internal(set) var childUSD: Double?
+    public internal(set) var childResponse: String?
+    public internal(set) var turnUsage: FleetUsage?
 
     public init(_ kind: Kind, _ text: String = "", detail: String = "", succeeded: Bool? = nil) {
         self.kind = kind

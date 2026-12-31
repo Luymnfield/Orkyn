@@ -210,11 +210,33 @@ extension RemoteWorkspaceTests {
         XCTAssertThrowsError(try call(defaultShare, defaultAuth, ["action": "fileRead", "path": "README.md"]))
         XCTAssertThrowsError(try call(defaultShare, defaultAuth, ["action": "gitDiff", "path": "README.md"]))
 
+        let request: [String:Any] = ["action":"newWorkspace", "sequence":1, "text":"Verify checkout"]
+        XCTAssertThrowsError(try call(defaultShare, defaultAuth, request))
+        let isolated = try RemoteWorkspace(db: db, worktree: gitTree.id, session: chatOnly.id, terminal: nil,
+                                           writable: true, allowWorkspace: true)
+        let creator = try pair(isolated)
+        let device = try XCTUnwrap(isolated.devices.first)
+        isolated.setWritable(false, for: device.id)
+        XCTAssertThrowsError(try call(isolated, creator, request))
+        isolated.setWritable(true, for: device.id)
+        _ = try call(isolated, creator, request)
+        _ = try call(isolated, creator, request)
+        XCTAssertEqual(try db.listWorktrees(projectId: gitProject.id).count, 2)
+        XCTAssertThrowsError(try call(isolated, creator, ["action":"newWorkspace", "sequence":2, "text":"Again"]))
+        let sibling = try pair(isolated)
+        XCTAssertNil(try call(isolated, sibling, ["action":"sync"])["createdWorkspace"])
+        let pending = try XCTUnwrap(AgentRuntime(store: db).reviews().first)
+        XCTAssertThrowsError(try call(isolated, creator, ["action":"decide","sequence":2,"allow":true,"review":pending.id.uuidString]))
+        _ = try call(isolated, creator, ["action":"leave"])
+        XCTAssertThrowsError(try call(isolated, creator, ["action":"sync"]))
+
         // 2. Read-only with allowFiles + allowGit: can read & diff, cannot save/stage/commit.
         let roShare = try RemoteWorkspace(db: db, worktree: gitTree.id, session: nil, terminal: nil,
                                           writable: false, allowFiles: true, allowGit: true)
         let roAuth = try pair(roShare)
+        roShare.setWritable(true, for: try XCTUnwrap(roShare.devices.first?.id))
         let roSync = try call(roShare, roAuth, ["action": "sync"])
+        XCTAssertEqual(roSync["writable"] as? Bool, false)
         XCTAssertEqual(roSync["filesAllowed"] as? Bool, true)
         XCTAssertEqual(roSync["gitAllowed"] as? Bool, true)
         let listed = try XCTUnwrap(roSync["filePaths"] as? [String])

@@ -9,6 +9,26 @@ final class FleetPlanTests: XCTestCase {
     {"id":2,"role":"UI","task":"Draw grid","acceptance":"Grid scrolls","dependsOn":[]} ]}
     """
 
+    func testMarkdownSummaryKeepsRoleInOneCellAndOmitsPrivateLogs() throws {
+        try fixture { manager, plan in
+            let db = manager.store
+            try manager.dispatchPlan(plan, expected: [1,2]) {}
+            let report = try db.acceptanceReport(runId: plan.id)
+            XCTAssertEqual(report.progressSummary, "Merged 0/3 | Recovered 0")
+            var task = report.tasks[0].task
+            task.role = "Dev|QA\n<a>"
+            let failure = FleetCheck(id: "old", workerId: "w", turn: UUID(), test: .swift, date: Date(),
+                                     state: .failed, testExit: 1, log: "secret")
+            let pass = FleetCheck(id: "new", workerId: "w", turn: UUID(), test: .swift, date: Date(),
+                                  state: .passed, testExit: 0)
+            let item = FleetReport.Item(task: task, worker: nil, mergedCommit: "abc", summary: "private",
+                                        progress: [], checkpoints: [], checks: [pass, failure])
+            let updated = FleetReport(plan: plan, tasks: [item], meter: report.meter, completed: true)
+            XCTAssertEqual(updated.progressSummary, "Merged 1/1 | Recovered 1")
+            XCTAssertEqual(updated.markdownTable, "| Task | State |\n| --- | --- |\n| #\(task.id) Dev\\|QA \\<a\\> | merged |")
+        }
+    }
+
     func testPlanValidation() throws {
         let p = try FleetProposal.parse("```json\n" + output + "\n```")
         XCTAssertEqual(p.waves.map { $0.map(\.id) }, [[1,2], [3]])
@@ -477,7 +497,7 @@ extension FleetPlanTests {
             try db.db.exec("DROP TABLE fleet_checkpoints")
             try db.db.setUserVersion(34)
             let other = WorkspaceManager(store: try ToolulaDatabase(layout: manager.layout), layout: manager.layout)
-            XCTAssertEqual(try other.store.db.userVersion, 38)
+            XCTAssertEqual(try other.store.db.userVersion, 39)
             try manager.dispatchPlan(plan, expected: [1,2]) {}
             let workers = try db.listFleetWorkers().sorted { $0.id < $1.id }
             let root = try XCTUnwrap(db.worktree(id: plan.parentId))
@@ -876,7 +896,7 @@ extension FleetPlanTests {
                       .text("quota"), .text(successor.uuidString), .text("next-turn")])
             try db.db.setUserVersion(37)
             let upgraded = try ToolulaDatabase(layout: manager.layout)
-            XCTAssertEqual(try upgraded.db.userVersion, 38)
+            XCTAssertEqual(try upgraded.db.userVersion, 39)
             let rows = try upgraded.fleetRecoveries(runId: plan.id)
             XCTAssertEqual(rows.count, 1)
             XCTAssertEqual(rows[0].hop, 1)

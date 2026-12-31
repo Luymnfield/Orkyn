@@ -52,6 +52,32 @@ final class RemotePageTests: XCTestCase {
         _ = try await web.evaluateJavaScript("$('prompt').value='Review <file>'; $('send').click()")
         try await wait("$('reviews').children.length===1 && !busy")
         try await wait("!$('stopTurn').hidden && !$('compose').hidden")
+        // A second, isolated browser watches the same pending approval. Changes to
+        // access must redraw the controls even when the approval ID is unchanged.
+        let secondConfig = WKWebViewConfiguration()
+        secondConfig.websiteDataStore = .nonPersistent()
+        let second = WKWebView(frame: web.frame, configuration: secondConfig)
+        let firstID = try XCTUnwrap(share.devices.first?.id)
+        second.load(URLRequest(url: URL(string: address + "#" + share.invite(readOnly: true))!))
+        func waitSecond(_ condition: String) async throws {
+            for _ in 0..<120 {
+                if (try? await second.evaluateJavaScript(condition) as? Bool) == true { return }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            throw NSError(domain: "SecondDevice", code: 1, userInfo: [NSLocalizedDescriptionKey: condition])
+        }
+        try await waitSecond("!busy && $('reviews').children.length===1 && !$('reviews').querySelector('button') && $('compose').hidden")
+        let secondID = try XCTUnwrap(share.devices.first(where: { $0.id != firstID })?.id)
+        share.setWritable(true, for: secondID)
+        _ = try await second.evaluateJavaScript("void run()")
+        try await waitSecond("!busy && document.querySelectorAll('article button').length===2 && !$('compose').hidden")
+        share.setWritable(false, for: secondID)
+        _ = try await second.evaluateJavaScript("void run()")
+        try await waitSecond("!busy && !document.querySelector('article button') && $('compose').hidden")
+        share.revoke(secondID)
+        _ = try await second.evaluateJavaScript("void run()")
+        try await waitSecond("$('main').hidden && $('reviews').children.length===0")
+        XCTAssertEqual(share.devices.map(\.id), [firstID])
         _ = try await web.evaluateJavaScript("$('prompt').value='Also test'; $('send').click()")
         try await wait("!busy && !$('pending').hidden && $('prompt').value===''")
         if let folder = ProcessInfo.processInfo.environment["ORKYN_PREVIEW_DIR"] {
@@ -101,8 +127,10 @@ final class RemotePageTests: XCTestCase {
         let db = try ToolulaDatabase(layout: layout)
         let project = try WorkspaceManager(store: db, layout: layout).addProject(path: repo.path, kind: .git)
         let tree = try XCTUnwrap(db.listWorktrees(projectId: project.id).first)
-        let share = try RemoteWorkspace(db: db, worktree: tree.id, session: nil, terminal: nil,
-                                        writable: true, allowFiles: true, allowGit: true)
+        let agent = AgentSession(worktreeId: tree.id, provider: .codex)
+        try db.saveAgentSession(agent)
+        let share = try RemoteWorkspace(db: db, worktree: tree.id, session: agent.id, terminal: nil,
+                                        writable: true, allowFiles: true, allowGit: true, allowWorkspace: true)
         let server = PelorusDaemonServer(db: db, layout: layout, port: 0, remote: share)
         let address = try server.start().baseURLString
         defer { server.stop() }
@@ -121,6 +149,7 @@ final class RemotePageTests: XCTestCase {
         try await wait("typeof run==='function'")
         _ = try await web.evaluateJavaScript("window.alert=()=>{};window.confirm=()=>true;$('code').value='\(share.invite())';$('pair').click()")
         try await wait("!$('main').hidden && !$('filesSection').hidden && !$('gitSection').hidden && !busy")
+        try await wait("['可以操作','Control enabled','Steuerung erlaubt'].includes($('access').textContent)")
         _ = try await web.evaluateJavaScript("$('fileList').querySelector('button').click()")
         try await wait("!$('fileEditor').hidden && $('fileText').value==='line 1\\n'")
         _ = try await web.evaluateJavaScript("$('fileText').value='line 2\\n';$('fileText').dispatchEvent(new Event('input'));$('fileSave').click()")
@@ -152,6 +181,15 @@ final class RemotePageTests: XCTestCase {
         _ = try await web.evaluateJavaScript("$('commitMsg').value='Update notes from phone';$('commitBtn').click()")
         try await wait("!busy && $('gitCommitBox').hidden && $('commitMsg').value===''")
 
+        // A clean editor follows changes. An in-progress draft stays local.
+        try Data("new base".utf8).write(to: repo.appendingPathComponent("notes.md"))
+        _ = try await web.evaluateJavaScript("void run()")
+        try await wait("!busy && $('fileText').value==='new base' && $('fileChanged').hidden")
+        _ = try await web.evaluateJavaScript("$('fileText').value='my draft';updateDirty()")
+        try Data("another edit".utf8).write(to: repo.appendingPathComponent("notes.md"))
+        _ = try await web.evaluateJavaScript("void run()")
+        try await wait("!busy && $('fileText').value==='my draft' && !$('fileChanged').hidden")
+
         // Trigger external conflict on save: phone draft must be preserved intact.
         try Data("external win\n".utf8).write(to: repo.appendingPathComponent("notes.md"))
         _ = try await web.evaluateJavaScript("$('fileText').value='my unsaved draft\\n';$('fileText').dispatchEvent(new Event('input'));$('fileSave').click()")
@@ -159,5 +197,22 @@ final class RemotePageTests: XCTestCase {
         let draftText = try await web.evaluateJavaScript("$('fileText').value") as? String
         XCTAssertEqual(draftText, "my unsaved draft\n")
         XCTAssertEqual(try String(contentsOf: repo.appendingPathComponent("notes.md"), encoding: .utf8), "external win\n")
+        _ = try await web.evaluateJavaScript("dispatchEvent(new Event('offline'));$('taskGoal').value='Review changes';$('createTree').click()")
+        XCTAssertEqual(try db.listWorktrees(projectId: project.id).count, 1)
+        _ = try await web.evaluateJavaScript("dispatchEvent(new Event('online'))")
+        try await wait("!busy && $('network').hidden && !$('workspace').hidden")
+        _ = try await web.evaluateJavaScript("$('createTree').click()")
+        try await wait("!busy && $('newTree').hidden && $('createdTree').textContent.includes('mobile-')")
+        let trees = try db.listWorktrees(projectId: project.id)
+        XCTAssertEqual(trees.count, 2)
+        let fork = try XCTUnwrap(trees.first { $0.id != tree.id })
+        XCTAssertEqual(try String(contentsOfFile: fork.path + "/notes.md", encoding: .utf8), "line 2\n")
+        let requests = try AgentRuntime(store: db).reviews()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertNotEqual(requests.first?.sessionId, agent.id)
+        try await wait("$('reviews').children.length===0 && $('fileText').value==='my unsaved draft\\n'")
+        _ = try await web.evaluateJavaScript("$('leave').click()")
+        try await wait("$('main').hidden && $('taskGoal').value===''")
+        XCTAssertTrue(share.devices.isEmpty)
     }
 }

@@ -107,6 +107,33 @@ final class AgentHostTests: XCTestCase {
         }
     }
 
+    func testLateChildResultDoesNotOverwriteMainAnswer() async throws {
+        let remote = UUID()
+        let cli = try fixture("""
+        IFS= read -r line
+        echo '{"type":"system","subtype":"init","session_id":"\(remote)"}'
+        echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Agent"}]}}'
+        echo '{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"a"}]}'
+        echo '{"type":"result","is_error":false,"result":"main answer"}'
+        echo '{"type":"assistant","parent_tool_use_id":"a","message":{"content":[{"type":"tool_use","name":"Read","id":"b"}]}}'
+        echo '{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"ok"}]}}'
+        echo '{"type":"system","subtype":"task_notification","tool_use_id":"a","status":"completed","summary":"child answer","usage":{"total_tokens":51}}'
+        echo '{"type":"result","is_error":false,"result":"stray"}'
+        echo '{"type":"system","subtype":"background_tasks_changed","tasks":[]}'
+        """)
+        let session = AgentSession(worktreeId: tree.id, provider: .claude)
+        try store.saveAgentSession(session)
+        try await hosting(session, cli) {
+            let saved = try await ask("go", session)
+            let parent = try XCTUnwrap(saved.entries.first { $0.text == "Agent" })
+            XCTAssertEqual(parent.childState, .completed)
+            XCTAssertEqual(parent.childTokens, 51)
+            XCTAssertEqual(parent.childResponse, "child answer")
+            XCTAssertEqual(saved.entries.first { $0.text == "Read" }?.parentTool, parent.id)
+            XCTAssertEqual(saved.entries.filter { $0.kind == .assistant }.map(\.text), ["main answer"])
+        }
+    }
+
     func testBackgroundTasksEndTheProcessWithTheTurn() async throws {
         let remote = UUID()
         let cli = try fixture("""
@@ -193,5 +220,53 @@ final class AgentHostTests: XCTestCase {
             ["model": "b", "hidden": true]
         ] as [AgentJSON]])
         XCTAssertEqual(codex, [AgentModel(id: "a", name: "A", efforts: ["low", "ultra"], defaultEffort: "low")])
+    }
+}
+
+extension AgentHostTests {
+    func testPauseSurvivesReopenAndSuspendsOnlyCurrentTurn() async throws {
+        let session = AgentSession(worktreeId: tree.id, provider: .claude)
+        let request = try runtime.submit(session, prompt: "run", launch: {})
+        let turn = try XCTUnwrap(request.entries.last?.id)
+        let script = try fixture("""
+            read -r line
+            echo '{"type":"system","subtype":"init","session_id":"\(UUID())"}'
+            while [ ! -e go ]; do sleep .05; done
+            echo '{"type":"result","is_error":false,"result":"resumed"}'
+            """)
+        try runtime.setPaused(true, session: session.id, turn: turn)
+        let other = AgentRuntime(store: try ToolulaDatabase(layout: layout))
+        XCTAssertEqual(try other.active().first?.manuallyPaused, true)
+        try await other.drain(executable: script)
+        XCTAssertTrue(starts.isEmpty)
+        XCTAssertThrowsError(try other.setPaused(false, session: session.id, turn: UUID(), launch: {}))
+        try other.setPaused(false, session: session.id, turn: turn, launch: {})
+        let job = Task { try await other.drain(executable: script) }
+        defer { job.cancel() }
+        try await wait("launched") { !self.starts.isEmpty }
+        try runtime.setPaused(true, session: session.id, turn: turn)
+        try await Task.sleep(for: .milliseconds(500))
+        try Data().write(to: layout.root.appendingPathComponent("go"))
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertEqual(try other.active().first?.turnID, turn)
+        try runtime.setPaused(false, session: session.id, turn: turn, launch: {})
+        try await job.value
+        XCTAssertTrue(try other.active().isEmpty)
+        XCTAssertEqual(starts.count, 1)
+        XCTAssertEqual(try store.agentSession(id: session.id, worktreeId: tree.id)?.entries.last?.text, "resumed")
+    }
+
+    func testFailureRetryRequiresMatchingTurnAndPreservesApproval() async throws {
+        let session = AgentSession(worktreeId: tree.id, provider: .claude)
+        let submitted = try runtime.submit(session, prompt: "retry me", launch: {})
+        let turn = try XCTUnwrap(submitted.entries.last?.id.uuidString)
+        try await runtime.drain(executable: fixture("read line; exit 23"))
+        let failed = try XCTUnwrap(store.agentSession(id: session.id, worktreeId: tree.id))
+        _ = try runtime.setConfirmation(true, for: failed)
+        XCTAssertThrowsError(try runtime.retryFailed(session: session.id, tree: tree.id, turn: "old", launch: {}))
+        try runtime.retryFailed(session: session.id, tree: tree.id, turn: turn, launch: {})
+        XCTAssertEqual(try runtime.active().first?.state, .awaitingApproval)
+        XCTAssertThrowsError(try runtime.retryFailed(session: session.id, tree: tree.id, turn: turn, launch: {}))
+        XCTAssertEqual(starts.count, 1)
     }
 }

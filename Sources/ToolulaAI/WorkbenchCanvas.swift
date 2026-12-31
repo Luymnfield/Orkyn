@@ -7,6 +7,7 @@ struct WorkbenchCanvas: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatStore
     @EnvironmentObject var store: Store
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,7 +28,7 @@ struct WorkbenchCanvas: View {
                     centerTopHeader
                     Group {
                         if let wt = workbench.selectedWorktree {
-                            SplitNodeView(node: workbench.activeLayout, worktree: wt, workbench: workbench)
+                            SplitNodeView(node: workbench.mainLayout, worktree: wt, workbench: workbench)
                         } else {
                             emptyWorkbench
                         }
@@ -50,6 +51,11 @@ struct WorkbenchCanvas: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onChange(of: workbench.floatingWindows, initial: true) { previous, windows in
+            for id in windows where !previous.contains(id) || windows == previous {
+                openWindow(id: "workspace-pane", value: id)
             }
         }
         .sheet(isPresented: Binding(get: { workbench.agentHistoryLeaf != nil }, set: {
@@ -263,7 +269,7 @@ struct WorkbenchCanvas: View {
     }
 }
 
-private struct SplitNodeView: View {
+struct SplitNodeView: View {
     let node: WorkspacePaneNode
     let worktree: WorktreeRecord
     @ObservedObject var workbench: WorkbenchState
@@ -307,6 +313,7 @@ private struct LeafPaneView: View {
                 Divider().hidden().overlay(PelorusTheme.border)
             }
             paneBody
+                .modifier(PaneDropSurface(leaf: leafId, state: workbench))
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
         }
@@ -327,16 +334,19 @@ private struct LeafPaneView: View {
             TabStrip(leafId: leafId, tabs: tabs, active: activeTab?.id, workbench: workbench)
             AddTabMenu(leafId: leafId, workbench: workbench)
 
-            Button {
-                workbench.splitLeaf(leafId, axis: .horizontal, chat: chat)
+            Menu {
+                Button("左右分屏") { workbench.splitLeaf(leafId, axis: .horizontal, chat: chat) }
+                Button("上下分屏") { workbench.splitLeaf(leafId, axis: .vertical, chat: chat) }
+                if let window = workbench.paneWindows[leafId] {
+                    Button("移回主窗口") { workbench.attachWindow(window) }
+                }
             } label: {
                 Image(systemName: "rectangle.split.2x1")
                     .font(.caption)
                     .frame(width: 22, height: 22)
             }
-            .buttonStyle(.plain)
-            .focusEffectDisabled()
-            .accessibilityLabel(Text("左右分屏"))
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel(Text("分屏"))
 
             Button {
                 workbench.closeLeaf(leafId)
@@ -647,9 +657,23 @@ private struct TabStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
                     ForEach(tabs) { tab in
+                        let drag = WorkspaceDrag(tree: workbench.selectedWorktreeId ?? "", leaf: leafId, tab: tab.id)
                         TabChip(tab: displayTab(tab), selected: tab.id == active,
                                 onSelect: { workbench.selectTab(tab.id, inLeaf: leafId) },
                                 onClose: { workbench.closeTab(tab.id, inLeaf: leafId) })
+                            .draggable(drag) { Text(verbatim: displayTab(tab).title).padding(8).background(.regularMaterial) }
+                            .dropDestination(for: WorkspaceDrag.self) { items, _ in
+                                guard let source = items.first else { return false }
+                                return workbench.moveTab(source, to: leafId, edge: .center, before: tab.id)
+                            }
+                            .contextMenu {
+                                Button("移到新窗口") { workbench.moveTab(drag, to: leafId, edge: .center, detach: true) }
+                                if workbench.paneWindows[leafId] != nil {
+                                    Button("移回主窗口") { workbench.moveTab(drag, to: workbench.mainLayout.firstLeafId, edge: .center) }
+                                }
+                                Button("左右分屏") { workbench.moveTab(drag, to: leafId, edge: .right) }.disabled(tabs.count < 2)
+                                Button("上下分屏") { workbench.moveTab(drag, to: leafId, edge: .bottom) }.disabled(tabs.count < 2)
+                            }
                             .id(tab.id)
                     }
                 }

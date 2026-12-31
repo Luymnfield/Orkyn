@@ -51,6 +51,7 @@ final class WorkbenchState: ObservableObject {
     @Published var selectedWorktreeId: String? {
         didSet {
             if oldValue != selectedWorktreeId {
+                restorePanes(selectedWorktreeId)
                 gitSnapshot = nil
                 gitError = nil
                 changedFiles = []
@@ -65,7 +66,14 @@ final class WorkbenchState: ObservableObject {
         }
     }
     @Published var layouts: [String: WorkspacePaneNode] = [:]
-    @Published var focusedLeafId: UUID?
+    @Published var paneWindows: [UUID: UUID] = [:]
+    @Published var focusedLeafId: UUID? {
+        didSet {
+            if let tree = selectedWorktreeId {
+                UserDefaults.standard.set(focusedLeafId?.uuidString, forKey: "paneFocus." + tree)
+            }
+        }
+    }
     @Published var agentHistoryLeaf: UUID?
     @Published var agentTitles: [UUID: String] = [:]
     /// Claude Code and Codex sessions on this Mac, keyed by the standardized project folder that owns them.
@@ -87,18 +95,35 @@ final class WorkbenchState: ObservableObject {
             try runtime.decide(item.id, allow: allow, answer: answer)
             reviewError = nil
         } catch { reviewError = error.localizedDescription }
-        if let latest = try? runtime.reviews() { agentReviews = latest }
+        reloadReviews()
+    }
+
+    // A synchronous refresh can finish while the background observer is still reading.
+    private var agentRefreshRevision = 0
+
+    private func publishAgents(_ jobs: [AgentRuntime.Active], _ requests: [AgentRuntime.Review]) {
+        if requests != agentReviews { agentReviews = requests }
+        if jobs != activeAgents {
+            activeAgents = jobs
+            if !GitHubMonitor.shared.repairs.isEmpty { GitHubMonitor.shared.reloadRepairs() }
+        }
     }
 
     func reloadReviews() {
-        guard let database = CoreBridge.shared.database, let latest = try? AgentRuntime(store: database).reviews(), latest != agentReviews else { return }
-        agentReviews = latest
+        guard let database = CoreBridge.shared.database else { return }
+        let runtime = AgentRuntime(store: database)
+        do {
+            let jobs = try runtime.active()
+            let requests = try runtime.reviews()
+            agentRefreshRevision &+= 1
+            publishAgents(jobs, requests)
+        } catch { lastError = error.localizedDescription }
     }
 
     func refreshFleetState() {
         guard let db = CoreBridge.shared.database else { return }
         do {
-            activeAgents = try AgentRuntime(store: db).active()
+            reloadReviews()
             worktrees = try db.listWorktrees()
         } catch { lastError = error.localizedDescription }
     }
@@ -108,6 +133,7 @@ final class WorkbenchState: ObservableObject {
         let runtime = AgentRuntime(store: database)
         while !Task.isCancelled {
             do {
+                let revision = agentRefreshRevision
                 let ids = AgentWorkspace.shared.openSessionIDs
                 let (jobs, requests, versions) = try await Task.detached(priority: .utility) {
                     try runtime.resumeQueue()
@@ -120,11 +146,7 @@ final class WorkbenchState: ObservableObject {
                     return try (runtime.active(), runtime.reviews(), versions)
                 }.value
                 AgentWorkspace.shared.refreshExternalTurns(versions)
-                if requests != agentReviews { agentReviews = requests }
-                if jobs != activeAgents {
-                    activeAgents = jobs
-                    if !GitHubMonitor.shared.repairs.isEmpty { GitHubMonitor.shared.reloadRepairs() }
-                }
+                if revision == agentRefreshRevision { publishAgents(jobs, requests) }
             } catch {
                 if lastError != error.localizedDescription { lastError = error.localizedDescription }
             }
@@ -503,10 +525,11 @@ final class WorkbenchState: ObservableObject {
         return layout.firstLeafId
     }
 
-    private func updateActiveLayout(_ transform: (WorkspacePaneNode) -> WorkspacePaneNode) {
+    func updateActiveLayout(_ transform: (WorkspacePaneNode) -> WorkspacePaneNode) {
         guard let wid = selectedWorktreeId else { return }
         let updated = transform(layouts[wid] ?? .emptyLeaf())
         layouts[wid] = updated
+        persistPanes(updated)
         if let focused = focusedLeafId, !updated.containsLeaf(focused) {
             focusedLeafId = updated.firstLeafId
         }
@@ -850,6 +873,7 @@ final class WorkbenchState: ObservableObject {
             newTab = WorkspaceTab(title: String(localized: "新对话"), kind: .chat(conversationId: conv.id))
         }
         let newLeafId = UUID()
+        paneWindows[newLeafId] = paneWindows[leafId]
         focusedLeafId = newLeafId
         updateActiveLayout { node in
             node.splittingLeaf(leafId, axis: axis, newTab: newTab, newLeafId: newLeafId)

@@ -6,7 +6,9 @@ public enum AgentEvent: Sendable, Equatable {
     case usage(FleetUsage, threadTotal: Bool = false)
     case delta(String)
     case message(String)
-    case tool(id: String, label: String, detail: String, succeeded: Bool?)
+    case tool(id: String, label: String, detail: String, succeeded: Bool?, parent: String? = nil)
+    case childStatus(parent: String, state: AgentEntry.ChildState?, usage: FleetUsage?, summary: String? = nil)
+    case child(parent: String, message: String?, usage: FleetUsage?, response: String?)
     /// The agent has read a message that the user added to the running turn.
     case steered(UUID, String)
     /// What the model has to read again with every step, and how much it can take at all. Either may come alone.
@@ -64,7 +66,14 @@ extension NativeAgent {
     }
 
     private func claudeEvents(_ type: String, _ json: AgentJSON) -> [AgentEvent] {
+        let parent = (json["parent_tool_use_id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         switch type {
+        case "system" where ["task_started", "task_progress", "task_notification"].contains(json["subtype"] as? String ?? ""):
+            guard let id = json["tool_use_id"] as? String else { return [] }
+            let final = json["subtype"] as? String == "task_notification"
+            let state = final ? (json["status"] as? String).flatMap(AgentEntry.ChildState.init(rawValue:)) : .running
+            let usage = (json["usage"] as? AgentJSON).flatMap { FleetUsage.parse($0, cost: $0["cost_usd"] as? Double) }
+            return [.childStatus(parent: id, state: state, usage: usage, summary: final ? json["summary"] as? String : nil)]
         case "system" where json["subtype"] as? String == "init":
             guard let id = (json["session_id"] as? String).flatMap(UUID.init(uuidString:)) else { return [] }
             return [.session(id)]
@@ -74,7 +83,7 @@ extension NativeAgent {
             guard let info = json["compact_metadata"] as? AgentJSON, let before = info["pre_tokens"] as? Int else { return [] }
             return [.compacted(before: before, after: info["post_tokens"] as? Int ?? 0)]
         case "stream_event":
-            guard let event = json["event"] as? AgentJSON, let delta = event["delta"] as? AgentJSON,
+            guard parent == nil, let event = json["event"] as? AgentJSON, let delta = event["delta"] as? AgentJSON,
                   delta["type"] as? String == "text_delta", let text = delta["text"] as? String else { return [] }
             return [.delta(text)]
         case "assistant", "user":
@@ -82,13 +91,31 @@ extension NativeAgent {
                   let blocks = message["content"] as? [AgentJSON] else { return [] }
             var context: [AgentEvent] = []
             // A helper of the agent has a memory of its own.
-            if type == "assistant", !(json["parent_tool_use_id"] is String), let usage = message["usage"] as? AgentJSON {
+            if type == "assistant", let parent {
+                let usage = (message["usage"] as? AgentJSON).flatMap {
+                    FleetUsage.parse($0, cost: $0["cost_usd"] as? Double)
+                }
+                let text = blocks.filter { $0["type"] as? String == "text" }
+                    .compactMap { $0["text"] as? String }.joined(separator: "\n")
+                if usage != nil || !text.isEmpty {
+                    context = [.child(parent: parent, message: message["id"] as? String,
+                                      usage: usage, response: text.isEmpty ? nil : text)]
+                }
+            } else if type == "assistant", let usage = message["usage"] as? AgentJSON {
                 let used = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"].reduce(0) { $0 + (usage[$1] as? Int ?? 0) }
                 if used > 0 { context = [.context(used: used, model: message["model"] as? String)] }
             }
+            if type == "user", let result = json["tool_use_result"] as? AgentJSON,
+               blocks.count == 1, let id = blocks.first?["tool_use_id"] as? String {
+                let usage = FleetUsage.parse(result, cost: result["totalCostUSD"] as? Double)
+                if result["isAsync"] as? Bool == true || usage != nil {
+                    let state: AgentEntry.ChildState? = result["isAsync"] as? Bool == true ? .running : nil
+                    context.append(.childStatus(parent: id, state: state, usage: usage))
+                }
+            }
             return context + blocks.compactMap { block in
                 switch block["type"] as? String {
-                case "text" where type == "assistant":
+                case "text" where type == "assistant" && parent == nil:
                     return (block["text"] as? String).map(AgentEvent.message)
                 case "tool_use" where type == "assistant":
                     guard let id = block["id"] as? String, let name = block["name"] as? String else { return nil }
@@ -97,12 +124,12 @@ extension NativeAgent {
                     let ours = name.hasPrefix(own)
                     let keys = ours ? ["action", "prompt", "app", "name", "url", "script", "keys", "text"] : ["command", "file_path", "notebook_path", "pattern", "path", "url", "query", "description"]
                     let detail = keys.compactMap { input[$0] as? String }.first
-                    return .tool(id: id, label: ours ? "Orkyn · " + name.dropFirst(own.count) : name, detail: detail ?? "", succeeded: nil)
+                    return .tool(id: id, label: ours ? "Orkyn · " + name.dropFirst(own.count) : name, detail: detail ?? "", succeeded: nil, parent: parent)
                 case "tool_result" where type == "user":
                     guard let id = block["tool_use_id"] as? String else { return nil }
                     let content = block["content"] as? String ?? (block["content"] as? [AgentJSON])?
                         .compactMap { $0["text"] as? String }.joined(separator: "\n") ?? ""
-                    return .tool(id: id, label: "", detail: content, succeeded: block["is_error"] as? Bool != true)
+                    return .tool(id: id, label: "", detail: content, succeeded: block["is_error"] as? Bool != true, parent: parent)
                 default: return nil
                 }
             }
@@ -163,6 +190,16 @@ public struct AgentTurn {
     private var threadBase: Int?
     private var model: String?
     private var tools: [String: Int] = [:]
+    private var childTotals = Set<String>()
+    private var childUsage: [String: [String: FleetUsage]] = [:]
+
+    private mutating func toolIndex(_ id: String, in session: inout AgentSession) -> Int {
+        if let index = tools[id] { return index }
+        let index = session.entries.count
+        tools[id] = index
+        session.entries.append(AgentEntry(.tool, "Agent"))
+        return index
+    }
     public private(set) var finished = false
     public private(set) var receivedID = false
     public private(set) var failure: String?
@@ -187,6 +224,9 @@ public struct AgentTurn {
                 usage = FleetUsage(tokens: value.tokens + (usage?.tokens ?? 0), bytes: 0,
                                    reportedUSD: (total >= previous ? total - previous : total) + (usage?.reportedUSD ?? 0))
             } else { usage = value }
+            if let index = session.entries.lastIndex(where: { $0.kind == .user && $0.detail != AgentEntry.steered }) {
+                session.entries[index].turnUsage = usage
+            }
         case .session(let id, let name):
             // A branch gets an ID of its own with its first message.
             guard session.remoteID == nil || session.remoteID == id || session.fork != nil else { throw AgentRunError.wrongSession }
@@ -205,20 +245,45 @@ public struct AgentTurn {
                 session.entries.append(AgentEntry(.assistant, text))
             }
             streaming = false
-        case let .tool(id, label, detail, success):
-            streaming = false
-            if let index = tools[id] {
-                // Some agents first name only the tool and then what it does.
-                if !label.isEmpty { session.entries[index].text = String(label.prefix(512)) }
-                if !detail.isEmpty && session.entries[index].detail != detail {
-                    let prefix = session.entries[index].detail.isEmpty ? "" : "\n"
-                    session.entries[index].detail += prefix + String(detail.prefix(4096))
-                }
-                session.entries[index].succeeded = success
-            } else {
-                tools[id] = session.entries.count
-                session.entries.append(AgentEntry(.tool, String(label.prefix(512)), detail: String(detail.prefix(4096)), succeeded: success))
+        case let .childStatus(parent, state, value, summary):
+            // A successful background launch is distinct from the eventual task result.
+            guard let index = tools[parent] else { break }
+            let old = session.entries[index].childState
+            if let state, old == nil || old == .running { session.entries[index].childState = state }
+            if let summary, !summary.isEmpty { session.entries[index].childResponse = String(summary.prefix(4096)) }
+            if let value {
+                childTotals.insert(parent)
+                session.entries[index].childTokens = value.tokens
+                session.entries[index].childUSD = value.reportedUSD
             }
+        case let .child(parent, message, value, response):
+            streaming = false
+            let index = toolIndex(parent, in: &session)
+            if let response { session.entries[index].childResponse = String(response.prefix(4096)) }
+            // Claude can repeat a message across blocks. Never charge child observations to the turn.
+            if !childTotals.contains(parent), let value, let message, !message.isEmpty {
+                let previous = childUsage[parent, default: [:]].updateValue(value, forKey: message)
+                let tokens = (session.entries[index].childTokens ?? 0) - (previous?.tokens ?? 0)
+                session.entries[index].childTokens = tokens + value.tokens
+                if value.reportedUSD != nil || previous?.reportedUSD != nil {
+                    let cost = (session.entries[index].childUSD ?? 0) - (previous?.reportedUSD ?? 0)
+                    session.entries[index].childUSD = cost + (value.reportedUSD ?? 0)
+                }
+            }
+        case let .tool(id, label, detail, success, parent):
+            streaming = false
+            let owner = parent.flatMap { $0 == id ? nil : toolIndex($0, in: &session) }
+            let index = toolIndex(id, in: &session)
+            if let owner {
+                let parentID = session.entries[owner].id
+                session.entries[index].parentTool = parentID
+            }
+            if !label.isEmpty { session.entries[index].text = String(label.prefix(512)) }
+            if !detail.isEmpty && session.entries[index].detail != detail {
+                let prefix = session.entries[index].detail.isEmpty ? "" : "\n"
+                session.entries[index].detail += prefix + String(detail.prefix(4096))
+            }
+            if let success { session.entries[index].succeeded = success }
         case .steered(_, let text):
             streaming = false
             session.entries.append(AgentEntry(.user, text, detail: AgentEntry.steered))

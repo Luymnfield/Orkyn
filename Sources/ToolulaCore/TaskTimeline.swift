@@ -84,15 +84,6 @@ extension ToolulaDatabase {
             return AgentHandoff.clip(clean, max)
         }
 
-        func recoveryReason(_ raw: String) -> String {
-            switch raw {
-            case "quota": return String(localized: "额度耗尽")
-            case "worker-exit": return String(localized: "执行器异常退出")
-            case "cli-exit": return String(localized: "进程提前退出")
-            default: return raw
-            }
-        }
-
         var events: [TaskTimelineEvent] = []
         var remaining: [TaskRemainingSummary] = []
 
@@ -136,7 +127,7 @@ extension ToolulaDatabase {
             guard matches(project: pid, run: worker?.runId) else { continue }
             let fromName = hop.sourceProvider?.name ?? String(localized: "原助手")
             let role = worker?.role ?? hop.workerId
-            let reason = recoveryReason(hop.reason)
+            let reason = hop.reasonLabel
             let tone: TaskTimelineEvent.Tone
             let headline: String
             let detail: String
