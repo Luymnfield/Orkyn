@@ -1381,16 +1381,16 @@ private enum ToolulaCLI {
         func pollPositionGitHubIfDue() {
             guard positionTask == nil, Date() >= nextPositionPoll else { return }
             guard (try? db.autonomyPaused()) == false else {
-                nextPositionPoll = Date().addingTimeInterval(60)
                 return
             }
             let pulls = (try? positions.openPulls()) ?? []
             let watchers = (try? positions.needsGitHubPolling()) ?? []
-            guard !pulls.isEmpty || !watchers.isEmpty else {
+            let healthDue = (try? positions.hasPendingPostMergeChecks()) ?? false
+            guard !pulls.isEmpty || !watchers.isEmpty || healthDue else {
                 nextPositionPoll = Date().addingTimeInterval(120)
                 return
             }
-            let interval: TimeInterval = watchers.isEmpty ? 300 : 120
+            let interval: TimeInterval = (watchers.isEmpty && !healthDue) ? 300 : 120
             nextPositionPoll = Date().addingTimeInterval(interval)
             positionTask = Task {
                 var hadError = false
@@ -1405,6 +1405,20 @@ private enum ToolulaCLI {
                 } catch {
                     hadError = true
                     FileHandle.standardError.write(Data("Positions issues: \(error.localizedDescription)\n".utf8))
+                }
+                do {
+                    let health = try await positions.checkPostMergeHealth()
+                    for outcome in health where outcome.status == .revertOpened {
+                        server.broadcastSSE(event: "position.revert.opened", data: [
+                            "positionId": .string(outcome.positionId),
+                            "number": .number(Double(outcome.prNumber)),
+                            "mergeSHA": .string(outcome.mergeSHA),
+                            "url": .string(outcome.revertURL ?? "")
+                        ])
+                    }
+                } catch {
+                    hadError = true
+                    FileHandle.standardError.write(Data("Positions health: \(error.localizedDescription)\n".utf8))
                 }
                 server.broadcastSSE(event: "position.events.updated", data: [
                     "hadError": .bool(hadError)

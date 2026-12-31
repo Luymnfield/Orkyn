@@ -15446,5 +15446,21 @@
  "只使用当前提交。新任务需在 Mac 上批准。": [
   "Uses only the current commit. Approve new tasks on your Mac.",
   "Nur der aktuelle Commit wird verwendet. Neue Aufgaben am Mac freigeben."
+ ],
+ "合并后 CI 失败时自动开 Revert PR": [
+  "Open a revert PR if post-merge CI fails",
+  "Revert-PR öffnen, wenn CI nach dem Merge fehlschlägt"
+ ],
+ "合并后 CI 失败，已自动开 Revert PR": [
+  "Post-merge CI failed; revert PR opened",
+  "CI nach dem Merge fehlgeschlagen; Revert-PR geöffnet"
+ ],
+ "合并后通过": [
+  "Healthy after merge",
+  "Nach Merge bestanden"
+ ],
+ "已开回滚 PR": [
+  "Revert PR opened",
+  "Revert-PR geöffnet"
  ]
 }

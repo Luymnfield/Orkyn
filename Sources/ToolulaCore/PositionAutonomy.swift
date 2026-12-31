@@ -17,13 +17,21 @@ public struct PositionRiskPolicy: Codable, Hashable, Sendable {
     public var maxChangedFiles: Int = 8
     public var maxChangedLines: Int = 300
     public var maxAutoMergesPerDay: Int = 2
+    private var autoRevert: Bool?
+    /// Defaults to true so L2 auto-merges are paired with post-merge revert PR protection.
+    public var autoRevertOnPostMergeFailure: Bool {
+        get { autoRevert ?? true }
+        set { autoRevert = newValue }
+    }
 
     public init(allowedPaths: [String] = [], maxChangedFiles: Int = 8,
-                maxChangedLines: Int = 300, maxAutoMergesPerDay: Int = 2) {
+                maxChangedLines: Int = 300, maxAutoMergesPerDay: Int = 2,
+                autoRevertOnPostMergeFailure: Bool = true) {
         self.allowedPaths = allowedPaths
         self.maxChangedFiles = maxChangedFiles
         self.maxChangedLines = maxChangedLines
         self.maxAutoMergesPerDay = maxAutoMergesPerDay
+        self.autoRevert = autoRevertOnPostMergeFailure
     }
 
     public static func normalizePrefixes(_ raw: [String]) -> [String] {
@@ -78,9 +86,10 @@ public struct PositionEvent: Identifiable, Hashable, Sendable {
         case reviewComment = "review_comment"
         case labeledIssue = "labeled_issue"
         case autoMerge = "auto_merge"
+        case postMerge = "post_merge"
     }
     public enum Status: String, Codable, Sendable {
-        case queued, started, attempting, merged, autoMergeEnabled = "auto_merge_enabled", blocked, failed
+        case queued, started, attempting, merged, autoMergeEnabled = "auto_merge_enabled", healthy, revertOpened = "revert_opened", blocked, failed
     }
     public let id: Int64
     public let position: String
@@ -315,7 +324,7 @@ extension Positions {
         detail: String = "",
         now: Date = Date()
     ) throws -> Bool {
-        guard kind != .autoMerge else { return false }
+        guard kind != .autoMerge && kind != .postMerge else { return false }
         return try sql.transaction {
             guard let position = try position(positionId), position.active, position.codes,
                   position.wakePolicy.enabled else { return false }
@@ -323,7 +332,7 @@ extension Positions {
             case .ciFailed: guard position.wakePolicy.onCIFailure else { return false }
             case .reviewComment: guard position.wakePolicy.onReviewComment else { return false }
             case .labeledIssue: guard position.wakePolicy.onLabeledIssue else { return false }
-            case .autoMerge: return false
+            case .autoMerge, .postMerge: return false
             }
             let inserted = try sql.run("""
                 INSERT OR IGNORE INTO position_events(position_id,event_key,kind,summary,status,detail,created_at)
@@ -403,7 +412,7 @@ extension Positions {
         let start = calendar.startOfDay(for: now).timeIntervalSince1970
         return Int(try sql.query("""
             SELECT COUNT(DISTINCT shift_id) AS n FROM position_events
-            WHERE position_id=? AND kind!='auto_merge' AND status='started' AND shift_id IS NOT NULL AND handled_at>=?
+            WHERE position_id=? AND kind NOT IN ('auto_merge','post_merge') AND status='started' AND shift_id IS NOT NULL AND handled_at>=?
             """, [.text(positionId), .double(start)]).first?.int("n") ?? 0)
     }
 
