@@ -363,7 +363,7 @@ extension AppDelegate {
                let db = CoreBridge.shared.database {
                 let wb = WorkbenchState.shared
                 app.section = .workspace
-                wb.showSidebar = true
+                wb.showSidebar = !args.contains("--task-hub-monitor") && !args.contains("--task-hub-batch")
                 wb.addProject(path: home + "/PhotoShelf", kind: .folder)
                 if let tree = wb.selectedWorktree {
                     let runtime = AgentRuntime(store: db)
@@ -378,9 +378,21 @@ extension AppDelegate {
                         try db.db.run("INSERT INTO agent_turns(session_id,turn_id,waiting_credit) VALUES(?,?,1)",
                                       [.text(paused.id.uuidString), .text(entry.id.uuidString)])
                     }
-                    var running = AgentSession(worktreeId: tree.id, provider: .codex)
+                    var running = AgentSession(worktreeId: tree.id, provider: .claude)
                     let runEntry = AgentEntry(.user, "补齐 SQLite 索引回归测试")
                     running.entries.append(runEntry)
+                    var turn = AgentTurn()
+                    let lines = [
+                        #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Agent","input":{"description":"验证旧库升级与索引查询"}}]}}"#,
+                        #"{"type":"assistant","parent_tool_use_id":"a","message":{"id":"m1","usage":{"input_tokens":1200,"output_tokens":80},"content":[{"type":"tool_use","id":"b","name":"Read","input":{"file_path":"Tests/IndexTests.swift"}}]}}"#,
+                        #"{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"IndexTests"}]}}"#,
+                        #"{"type":"assistant","parent_tool_use_id":"a","message":{"id":"m2","usage":{"input_tokens":340,"output_tokens":50},"content":[{"type":"tool_use","id":"c","name":"Bash","input":{"command":"swift test --filter IndexTests"}}]}}"#,
+                        #"{"type":"user","parent_tool_use_id":"a","message":{"content":[{"type":"tool_result","tool_use_id":"c","is_error":true,"content":"no such column: hash"}]}}"#,
+                        #"{"type":"assistant","message":{"content":[{"type":"text","text":"旧库升级测试失败，正在检查迁移脚本。"}]}}"#
+                    ]
+                    for line in lines {
+                        for event in NativeAgent.claude.events(line: Data(line.utf8)) { try? turn.apply(event, to: &running) }
+                    }
                     running.busy = true
                     try? db.db.transaction {
                         try db.saveAgentSession(running)
@@ -405,6 +417,10 @@ extension AppDelegate {
                         let w2 = FleetWorkerRecord(id: plan.workerId(2), runId: run.id, name: "index", role: "图片索引", runner: .gemini, worktreeId: tree.id, branch: "fleet/index", status: .failed, summary: "旧库升级缺少哈希字段")
                         try? db.upsertFleetWorker(w1)
                         try? db.upsertFleetWorker(w2)
+                        if args.contains("--task-hub-monitor") {
+                            try? db.db.run("INSERT INTO fleet_usage(worker_id,request_id,review,payload) VALUES(?,?,0,?)",
+                                           [.text(w1.id), .text("sample"), .text(#"{"tokens":8240,"estimated":false,"reportedUSD":0.042}"#)])
+                        }
                         try? db.db.run("INSERT INTO fleet_receipts(worker_id,head,summary) VALUES(?,?,?)",
                                        [.text(w1.id), .text("8d68064d1b59c834910b6b96cdacc5cc2d6b7b87"),
                                         .text("图片去重统一使用 SHA-256 内容哈希。\n移动或重命名后仍保持单条记录。")])

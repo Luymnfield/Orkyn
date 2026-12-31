@@ -761,6 +761,14 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(38)
             }
         }
+        if version < 39 {
+            try db.transaction {
+                if try db.query("SELECT 1 FROM pragma_table_info('agent_turns') WHERE name='manual_pause'").isEmpty {
+                    try db.exec("ALTER TABLE agent_turns ADD COLUMN manual_pause INTEGER NOT NULL DEFAULT 0")
+                }
+                try db.setUserVersion(39)
+            }
+        }
     }
 
     // MARK: - Projects

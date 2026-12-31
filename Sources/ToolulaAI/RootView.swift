@@ -129,6 +129,7 @@ struct RootView: View {
             }
             StatusBar(workbench: workbench)
         }
+        .modifier(TaskHubProvider(workbench: workbench))
         .foregroundStyle(PelorusTheme.ink, PelorusTheme.subtle)
         .tint(PelorusTheme.accent)
         .background(PelorusTheme.canvas)

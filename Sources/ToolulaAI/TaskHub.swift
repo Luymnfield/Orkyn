@@ -79,7 +79,17 @@ struct TaskHubItem: Identifiable, Equatable {
         case muted
     }
 
+    enum Source: Equatable {
+        case session(String, UUID)
+        case worker(String)
+        case assignment(String, Int)
+        case bot(String)
+        case repair(String)
+        case chatApprovals, automationApproval
+    }
+
     let id: String
+    let source: Source
     let kind: TaskHubKind
     let bucket: TaskHubFilter
     let priority: Int
@@ -97,13 +107,20 @@ struct TaskHubItem: Identifiable, Equatable {
     let primaryAction: TaskHubAction
     let secondaryAction: TaskHubAction?
     let searchText: String
+    var failedTurn: String?
+
+    var archiveKey: String? {
+        guard bucket == .done, tone != .review else { return nil }
+        return id + "/" + String(updatedAt?.timeIntervalSince1970 ?? 0)
+    }
 }
 
 struct TaskHubSnapshot: Equatable {
     let items: [TaskHubItem]
     let counts: [TaskHubFilter: Int]
-    let attentionCount: Int
-    let runningCount: Int
+    let pendingCount: Int
+    var attentionCount: Int { counts[.needsYou, default: 0] }
+    var runningCount: Int { counts[.running, default: 0] }
 
     func filtered(filter: TaskHubFilter, kind: TaskHubKind, projectId: String?, query: String) -> [TaskHubItem] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -143,6 +160,10 @@ enum TaskHubBuilder {
         pendingRepairs: [GitHubRepair],
         chatApprovalCount: Int,
         hasAutomationApproval: Bool,
+        fleetRequestCount: Int = 0,
+        replyCount: Int? = nil,
+        standaloneProgress: [UUID: AgentProgress] = [:],
+        archives: Set<String> = [],
         savedSessionLimit: Int = 12
     ) -> TaskHubSnapshot {
         let projectNames = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.name) })
@@ -179,6 +200,7 @@ enum TaskHubBuilder {
 
         func makeItem(
             id: String,
+            source: TaskHubItem.Source,
             kind: TaskHubKind,
             bucket: TaskHubFilter,
             priority: Int,
@@ -201,7 +223,7 @@ enum TaskHubBuilder {
                 .joined(separator: " ")
                 .lowercased()
             return TaskHubItem(
-                id: id, kind: kind, bucket: bucket, priority: priority, tone: tone, icon: icon,
+                id: id, source: source, kind: kind, bucket: bucket, priority: priority, tone: tone, icon: icon,
                 title: title, who: who, context: context, projectId: projectId, statusLabel: statusLabel,
                 detail: detail, badgeText: badgeText, chain: chain, updatedAt: updatedAt,
                 primaryAction: primaryAction, secondaryAction: secondaryAction, searchText: search
@@ -266,7 +288,13 @@ enum TaskHubBuilder {
                 return TaskHubAction(String(localized: "打开工作区"), icon: "folder", kind: .openWorkspace(worker.worktreeId))
             }()
 
-            if pendingReview != nil || live?.state == .awaitingApproval || worker.status == .needsUser {
+            if live?.manuallyPaused == true {
+                bucket = .waiting; priority = 2; tone = .waiting
+                statusLabel = String(localized: "已暂停")
+                detail = String(localized: "已保留轮次，选择任务后可恢复。")
+                primary = openSessionOrWorkspace
+                secondary = TaskHubAction(String(localized: "停止"), kind: .cancelFleetWorker(worker.id))
+            } else if pendingReview != nil || live?.state == .awaitingApproval || worker.status == .needsUser {
                 bucket = .needsYou
                 priority = 0
                 tone = .attention
@@ -368,7 +396,7 @@ enum TaskHubBuilder {
 
             let runTitle = run?.title ?? "Fleet"
             items.append(makeItem(
-                id: "worker-\(worker.id)",
+                id: "worker-\(worker.id)", source: .worker(worker.id),
                 kind: .fleet,
                 bucket: bucket,
                 priority: priority,
@@ -421,7 +449,7 @@ enum TaskHubBuilder {
                     detail = oneLine(task.task)
                 }
                 items.append(makeItem(
-                    id: "plan-\(runId)-\(task.id)",
+                    id: "plan-\(runId)-\(task.id)", source: .assignment(runId, task.id),
                     kind: .fleet,
                     bucket: needsAction ? .needsYou : .waiting,
                     priority: needsAction ? 1 : 4,
@@ -460,55 +488,62 @@ enum TaskHubBuilder {
             let primary: TaskHubAction
             var secondary: TaskHubAction? = TaskHubAction(String(localized: "打开会话"), icon: "arrow.up.right", kind: .openSession(job.worktreeId, job.provider, job.id))
 
-            switch job.state {
-            case .awaitingApproval:
-                bucket = .needsYou
-                priority = 0
-                tone = .attention
-                statusLabel = String(localized: "等待审批")
-                detail = oneLine(review?.detail ?? String(localized: "等待确认工具操作或执行请求。"))
-                primary = TaskHubAction(String(localized: "去审批"), icon: "hand.raised", prominent: true, kind: .openRequests)
-            case .waitingCredit:
-                bucket = .waiting
-                priority = 2
-                tone = .waiting
-                statusLabel = String(localized: "等待余额")
-                detail = String(localized: "等待 Claude 账号余额恢复后继续原任务。")
-                primary = TaskHubAction(String(localized: "管理账号"), icon: "person.crop.circle", prominent: true, kind: .manageClaude)
-            case .running:
-                bucket = .running
-                priority = 3
-                tone = .live
-                statusLabel = String(localized: "运行中")
-                detail = session?.issue.map { String(localized: "关联任务 \($0)") } ?? String(localized: "正在后台执行…")
+            if job.manuallyPaused == true {
+                bucket = .waiting; priority = 2; tone = .waiting
+                statusLabel = String(localized: "已暂停")
+                detail = String(localized: "已保留轮次，选择任务后可恢复。")
                 primary = secondary!
-                secondary = TaskHubAction(String(localized: "停止"), icon: "stop.circle", kind: .cancelSession(job.id))
-            case .stopping:
-                bucket = .running
-                priority = 3
-                tone = .waiting
-                statusLabel = String(localized: "正在停止")
-                detail = String(localized: "正在安全停止当前轮次…")
-                primary = secondary!
-                secondary = nil
-            case .queued:
-                bucket = .waiting
-                priority = 4
-                tone = .waiting
-                statusLabel = String(localized: "排队中")
-                if job.waitsForCheckout == true {
-                    detail = String(localized: "等待同一工作区的任务结束。")
-                } else if let ahead = job.ahead, ahead > 0 {
-                    detail = String(localized: "前方还有 \(String(ahead)) 个任务。")
-                } else {
-                    detail = String(localized: "等待可用执行名额。")
+                secondary = TaskHubAction(String(localized: "停止"), kind: .cancelSession(job.id))
+            } else {
+                switch job.state {
+                case .awaitingApproval:
+                    bucket = .needsYou
+                    priority = 0
+                    tone = .attention
+                    statusLabel = String(localized: "等待审批")
+                    detail = oneLine(review?.detail ?? String(localized: "等待确认工具操作或执行请求。"))
+                    primary = TaskHubAction(String(localized: "去审批"), icon: "hand.raised", prominent: true, kind: .openRequests)
+                case .waitingCredit:
+                    bucket = .waiting
+                    priority = 2
+                    tone = .waiting
+                    statusLabel = String(localized: "等待余额")
+                    detail = String(localized: "等待 Claude 账号余额恢复后继续原任务。")
+                    primary = TaskHubAction(String(localized: "管理账号"), icon: "person.crop.circle", prominent: true, kind: .manageClaude)
+                case .running:
+                    bucket = .running
+                    priority = 3
+                    tone = .live
+                    statusLabel = String(localized: "运行中")
+                    detail = session?.issue.map { String(localized: "关联任务 \($0)") } ?? String(localized: "正在后台执行…")
+                    primary = secondary!
+                    secondary = TaskHubAction(String(localized: "停止"), icon: "stop.circle", kind: .cancelSession(job.id))
+                case .stopping:
+                    bucket = .running
+                    priority = 3
+                    tone = .waiting
+                    statusLabel = String(localized: "正在停止")
+                    detail = String(localized: "正在安全停止当前轮次…")
+                    primary = secondary!
+                    secondary = nil
+                case .queued:
+                    bucket = .waiting
+                    priority = 4
+                    tone = .waiting
+                    statusLabel = String(localized: "排队中")
+                    if job.waitsForCheckout == true {
+                        detail = String(localized: "等待同一工作区的任务结束。")
+                    } else if let ahead = job.ahead, ahead > 0 {
+                        detail = String(localized: "前方还有 \(String(ahead)) 个任务。")
+                    } else {
+                        detail = String(localized: "等待可用执行名额。")
+                    }
+                    primary = secondary!
+                    secondary = TaskHubAction(String(localized: "取消"), icon: "xmark.circle", kind: .cancelSession(job.id))
                 }
-                primary = secondary!
-                secondary = TaskHubAction(String(localized: "取消"), icon: "xmark.circle", kind: .cancelSession(job.id))
             }
-
             items.append(makeItem(
-                id: "agent-\(job.id)",
+                id: "agent-\(job.id)", source: .session(job.worktreeId, job.id),
                 kind: .agent,
                 bucket: bucket,
                 priority: priority,
@@ -542,7 +577,7 @@ enum TaskHubBuilder {
             default: statusLabel = repair.status.rawValue; priority = 4
             }
             items.append(makeItem(
-                id: "repair-\(repair.id)",
+                id: "repair-\(repair.id)", source: .repair(repair.id),
                 kind: .repair,
                 bucket: repair.status == .preparing ? .running : .needsYou,
                 priority: priority,
@@ -564,8 +599,12 @@ enum TaskHubBuilder {
         }
 
         // 4. Bot runs (active, pending approval, waiting credit, unpublished replies, and recent history).
-        let recentBots = botRuns.prefix(30)
-        for job in recentBots {
+        for (index, job) in botRuns.enumerated() {
+            // Limit history only. Active runs and outstanding actions can outlive many newer runs.
+            if index >= 30, !archives.contains("bot-" + job.id + "/" + String(job.startedAt.timeIntervalSince1970)),
+               ![.queued, .running, .needsUser].contains(job.status),
+               !waitingBotIDs.contains(job.id), !unpublishedBotRunIDs.contains(job.id),
+               !pendingBotIDs.contains(job.id) { continue }
             let bot = botMap[job.botId]
             let botName = bot?.name ?? job.botId
             let tree = job.worktreeId.flatMap { treeMap[$0] }
@@ -628,7 +667,7 @@ enum TaskHubBuilder {
             }
 
             items.append(makeItem(
-                id: "bot-\(job.id)",
+                id: "bot-\(job.id)", source: .bot(job.id),
                 kind: .bot,
                 bucket: bucket,
                 priority: priority,
@@ -650,7 +689,7 @@ enum TaskHubBuilder {
         // 5. Chat & Automation approvals (only when pending).
         if chatApprovalCount > 0 {
             items.append(makeItem(
-                id: "chat-approvals",
+                id: "chat-approvals", source: .chatApprovals,
                 kind: .agent,
                 bucket: .needsYou,
                 priority: 0,
@@ -667,7 +706,7 @@ enum TaskHubBuilder {
         }
         if hasAutomationApproval {
             items.append(makeItem(
-                id: "automation-approval",
+                id: "automation-approval", source: .automationApproval,
                 kind: .bot,
                 bucket: .needsYou,
                 priority: 0,
@@ -684,30 +723,45 @@ enum TaskHubBuilder {
         }
 
         // 6. Recent saved standalone agent sessions (bounded so finished history stays calm).
-        let recentSaved = sessions.lazy
-            .filter { !fleetSessionIDs.contains($0.id) && !seenSessions.contains($0.id) && treeMap[$0.tree] != nil }
-            .prefix(savedSessionLimit)
-        for session in recentSaved {
+        var visibleHistory = 0
+        for session in sessions where !fleetSessionIDs.contains(session.id) && !seenSessions.contains(session.id) && treeMap[session.tree] != nil {
+            if !archives.contains(session.archiveKey) {
+                guard visibleHistory < savedSessionLimit else { continue }
+                visibleHistory += 1
+            }
+            seenSessions.insert(session.id)
             let tree = treeMap[session.tree]
+            let last = standaloneProgress[session.id]
+            let failed = last?.state == .failed
             items.append(makeItem(
-                id: "saved-\(session.id)",
+                id: "saved-\(session.id)", source: .session(session.tree, session.id),
                 kind: .agent,
-                bucket: .done,
-                priority: 7,
-                tone: .muted,
+                bucket: failed ? .needsYou : .done,
+                priority: failed ? 1 : 7,
+                tone: failed ? .attention : .muted,
                 icon: "chevron.left.forwardslash.chevron.right",
                 title: session.title.isEmpty ? session.provider.name : session.title,
                 who: session.provider.name,
                 context: locationText(projectId: tree?.projectId, tree: tree),
                 projectId: tree?.projectId,
-                statusLabel: String(localized: "历史会话"),
+                statusLabel: failed ? String(localized: "执行失败") : String(localized: "历史会话"),
                 detail: session.issue.map { String(localized: "关联任务 \($0)") } ?? String(localized: "可继续对话或查看自动进度。"),
                 badgeText: session.issue,
+                updatedAt: session.updated,
                 primaryAction: TaskHubAction(String(localized: "打开会话"), icon: "arrow.up.right", kind: .openSession(session.tree, session.provider, session.id)),
                 extraKeywords: "\(session.id) \(session.issue ?? "")"
             ))
         }
 
+        for i in items.indices {
+            let last: AgentProgress?
+            switch items[i].source {
+            case .session(_, let id): last = standaloneProgress[id]
+            case .worker(let id): last = progress[id]
+            default: last = nil
+            }
+            if last?.state == .failed, last?.unresolved == 0 { items[i].failedTurn = last?.id }
+        }
         items.sort { lhs, rhs in
             if lhs.priority != rhs.priority { return lhs.priority < rhs.priority }
             if let ld = lhs.updatedAt, let rd = rhs.updatedAt, ld != rd { return ld > rd }
@@ -718,11 +772,16 @@ enum TaskHubBuilder {
 
         var counts: [TaskHubFilter: Int] = [.all: items.count, .needsYou: 0, .waiting: 0, .running: 0, .done: 0]
         for item in items { counts[item.bucket, default: 0] += 1 }
+        // The inbox counts cards (including credit waits), the board counts distinct tasks.
+        let requests = chatApprovalCount + (hasAutomationApproval ? 1 : 0) + fleetRequestCount
+            + pendingBotIDs.count + (replyCount ?? unpublishedBotRunIDs.count)
+            + agentReviews.count + pendingRepairs.count
+        let waits = activeAgents.filter { $0.state == .waitingCredit }.count
+            + botRuns.filter { waitingBotIDs.contains($0.id) }.count
         return TaskHubSnapshot(
             items: items,
             counts: counts,
-            attentionCount: counts[.needsYou, default: 0],
-            runningCount: counts[.running, default: 0]
+            pendingCount: requests + waits
         )
     }
 

@@ -690,6 +690,7 @@ extension AgentRuntime.Active.State {
 
 extension AgentRuntime.Active {
     var displayTitle: LocalizedStringKey {
+        if manuallyPaused == true { return "已暂停" }
         guard state == .queued else { return state.displayTitle }
         if waitsForCheckout == true { return "等待工作区空闲" }
         return ahead.map(QueuePlace.title) ?? state.displayTitle
