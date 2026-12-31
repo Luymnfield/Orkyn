@@ -1696,5 +1696,13 @@
  "操作「%@」": "Controlar “%@”",
  "查看屏幕": "Ver a tela",
  "注意：这个程序能执行任意命令。": "Atenção: este app pode executar qualquer comando.",
- "让对话里的 Agent 使用 Orkyn 工具": "Permitir que os agentes usem as ferramentas do Orkyn"
+ "让对话里的 Agent 使用 Orkyn 工具": "Permitir que os agentes usem as ferramentas do Orkyn",
+ "只读配对码": "Código de pareamento somente leitura",
+ "换成只读配对码": "Trocar por código somente leitura",
+ "可操作": "Pode controlar",
+ "只能查看": "Somente leitura",
+ "在线": "Online",
+ "允许每台设备创建一个隔离工作区": "Permitir um espaço isolado por dispositivo",
+ "只使用当前提交。新任务需在 Mac 上批准。": "Usa o commit atual. Aprove as tarefas no Mac.",
+ "允许手机使用 Git": "Permitir que o telefone use o Git"
 }
