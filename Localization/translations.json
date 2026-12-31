@@ -16242,5 +16242,53 @@
  "跳过不适用的任务": [
   "Ineligible tasks skipped",
   "Nicht passende Aufgaben übersprungen"
+ ],
+ "今天要做什么？": [
+  "What do you want to do today?",
+  "Was möchtest du heute tun?"
+ ],
+ "去安装": [
+  "Install",
+  "Installieren"
+ ],
+ "另有 %@ 个": [
+  "%@ more",
+  "%@ weitere"
+ ],
+ "只聊天，不运行编程智能体": [
+  "Just chat, without a coding agent",
+  "Nur chatten, ohne Coding-Agent"
+ ],
+ "添加项目…": [
+  "Add Project…",
+  "Projekt hinzufügen …"
+ ],
+ "直接打开某个智能体": [
+  "Open a specific agent",
+  "Einen bestimmten Agenten öffnen"
+ ],
+ "还没有安装 %@。": [
+  "%@ is not installed yet.",
+  "%@ ist noch nicht installiert."
+ ],
+ "这台 Mac": [
+  "This Mac",
+  "Dieser Mac"
+ ],
+ "远程与设备…": [
+  "Remote & Devices…",
+  "Remote und Geräte …"
+ ],
+ "选择智能体和模型": [
+  "Choose agent and model",
+  "Agent und Modell wählen"
+ ],
+ "描述任务，/ 使用命令和技能，@ 引用文件": [
+  "Describe the task, / for commands and skills, @ to mention files",
+  "Aufgabe beschreiben, / für Befehle und Skills, @ für Dateien"
+ ],
+ "描述任务，@ 引用文件": [
+  "Describe the task, @ to mention files",
+  "Aufgabe beschreiben, @ für Dateien"
  ]
 }

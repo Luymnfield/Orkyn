@@ -127,7 +127,7 @@ enum CLIChatModel {
         guard let old = standby else { return }
         standby = nil
         AgentWorkspace.shared.close(old.session)
-        try? CoreBridge.shared.database?.discardPreparedAgentSessions()
+        try? CoreBridge.shared.database?.discardPreparedAgentSessions(only: old.session)
     }
 
     /// Runs the prompt in a Code page session for the chat's folder. Returns an error to show, if any.
@@ -226,6 +226,8 @@ struct ModelPickerPanel: View {
     /// Tool pages run the model directly, so command-line agents are left out.
     var tool = false
     var visionOnly = false
+    /// For a new coding conversation: only what can run one.
+    var agentsOnly = false
     let pick: (String) -> Void
     let manage: () -> Void
 
@@ -245,6 +247,7 @@ struct ModelPickerPanel: View {
 
     private var sources: [Source] {
         if let only { return [.cli(only)] }
+        if agentsOnly { return installed.map { .cli($0) } }
         return [.local] + apiNames.map { .api($0) } + (tool ? [] : installed.map { .cli($0) })
     }
 
@@ -464,7 +467,7 @@ struct ModelPickerPanel: View {
                 .pickerStyle(.segmented).labelsHidden().frame(width: 180)
             }
             Spacer()
-            if only == nil {
+            if only == nil && !agentsOnly {
                 Button("添加 API…", action: manage)
                     .buttonStyle(.link).font(.caption)
             }

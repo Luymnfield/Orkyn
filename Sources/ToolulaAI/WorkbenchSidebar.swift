@@ -155,22 +155,25 @@ struct WorkbenchSidebar: View {
         VStack(spacing: 2) {
             if app.section == .workspace || app.section == .chat {
                 if app.section == .workspace {
-                    Button {
-                        searchOpen = false
-                        if workbench.selectedWorktree != nil || workbench.pickAndAddProject() {
-                            choosingAgent = true
-                        }
-                    } label: {
-                        HStack {
-                            Image(systemName: "square.and.pencil")
-                            Text("新建编程会话").fontWeight(.medium)
-                            Spacer()
-                            Image(systemName: "chevron.down").font(.caption)
-                        }
-                        .padding(.horizontal, 12).frame(height: 35)
+                    HStack(spacing: 0) {
+                        Button {
+                            searchOpen = false
+                            if workbench.selectedWorktree != nil || workbench.pickAndAddProject() { workbench.start() }
+                        } label: {
+                            HStack {
+                                Image(systemName: "square.and.pencil")
+                                Text("新建编程会话").fontWeight(.medium)
+                                Spacer()
+                            }.padding(.leading, 12).frame(height: 35).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        Button {
+                            searchOpen = false
+                            if workbench.selectedWorktree != nil || workbench.pickAndAddProject() { choosingAgent = true }
+                        } label: { Image(systemName: "chevron.down").font(.caption).frame(width: 34, height: 35).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).help(Text("直接打开某个智能体")).accessibilityLabel(Text("直接打开某个智能体"))
+                    }
                         .foregroundStyle(PelorusTheme.onAccent)
                         .background(PelorusTheme.accent, in: RoundedRectangle(cornerRadius: 10))
-                    }.buttonStyle(.plain)
                         .popover(isPresented: $choosingAgent, arrowEdge: .bottom) {
                             VStack(alignment: .leading, spacing: 3) {
                                 if let wt = workbench.selectedWorktree {
@@ -205,7 +208,10 @@ struct WorkbenchSidebar: View {
                                 }
                                 SidebarNavRow(icon: "bubble.left", title: "新对话") {
                                     choosingAgent = false
-                                    app.newChat(chat)
+                                    workbench.showTaskBoard = false
+                                    workbench.showFleetBoard = false
+                                    workbench.showBotsBoard = false
+                                    workbench.openNewChat(chat: chat)
                                 }
                                 SidebarNavRow(icon: "clock.arrow.circlepath", title: "编程会话历史") {
                                     choosingAgent = false

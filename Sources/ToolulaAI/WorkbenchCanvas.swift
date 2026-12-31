@@ -27,7 +27,9 @@ struct WorkbenchCanvas: View {
                 } else {
                     centerTopHeader
                     Group {
-                        if let wt = workbench.selectedWorktree {
+                        if let wt = workbench.selectedWorktree, workbench.showStart {
+                            StartPage(worktree: wt, workbench: workbench)
+                        } else if let wt = workbench.selectedWorktree {
                             SplitNodeView(node: workbench.mainLayout, worktree: wt, workbench: workbench)
                         } else {
                             emptyWorkbench
@@ -181,7 +183,7 @@ struct WorkbenchCanvas: View {
                 )
                     .font(.callout.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
             } else if showTabStrip {
-                TabStrip(leafId: leaf.id, tabs: leaf.tabs, active: activeTab?.id, workbench: workbench)
+                TabStrip(leafId: leaf.id, tabs: leaf.tabs, active: workbench.showStart ? nil : activeTab?.id, workbench: workbench)
             } else {
                 Text(verbatim: workbench.selectedWorktree?.name ?? String(localized: "工作台"))
                     .font(.callout.weight(.medium))
@@ -421,12 +423,56 @@ private struct LeafPaneView: View {
         }
     }
 
-    private var paneEmpty: some View {
-        ConversationLauncherFallback(worktree: worktree, leafId: leafId, workbench: workbench)
+    @ViewBuilder private var paneEmpty: some View {
+        // Beside other panes there is only room for the short list.
+        if workbench.isSinglePane { StartPage(worktree: worktree, workbench: workbench, recent: true) }
+        else { ConversationLauncherFallback(worktree: worktree, leafId: leafId, workbench: workbench) }
     }
 }
 
-/// Empty worktree launcher.
+/// Sessions that were started in a terminal and can go on here.
+struct LocalSessionList: View {
+    let worktree: WorktreeRecord
+    let leafId: UUID
+    @ObservedObject var workbench: WorkbenchState
+
+    var body: some View {
+        let local = workbench.localSessions(for: worktree)
+        if !local.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("本机最近的会话").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                    .padding(.horizontal, 10).padding(.bottom, 4)
+                ForEach(local.prefix(5)) { item in
+                    Button {
+                        Task { await workbench.openLocalSession(item, from: worktree, inLeaf: leafId) }
+                    } label: {
+                        HStack(spacing: 8) {
+                            ProviderMark(name: item.provider.name, size: 16)
+                                .foregroundStyle(PelorusTheme.subtle)
+                            Text(verbatim: item.title).lineLimit(1)
+                            Spacer(minLength: 8)
+                            if workbench.importingLocal == item.id {
+                                ProgressView().controlSize(.mini)
+                            } else {
+                                Text(verbatim: item.provider.name).font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                            }
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(workbench.importingLocal != nil)
+                }
+            }
+            .frame(maxWidth: 460)
+            .padding(10)
+            .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(PelorusTheme.border))
+        }
+    }
+}
+
+/// Empty pane beside others.
 struct ConversationLauncherFallback: View {
     let worktree: WorktreeRecord
     let leafId: UUID
@@ -474,38 +520,7 @@ struct ConversationLauncherFallback: View {
                         Image(systemName: "clock.arrow.circlepath")
                     }.help(Text("编程会话历史")).accessibilityLabel(Text("编程会话历史"))
                 }.buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle)
-                let local = workbench.localSessions(for: worktree)
-                if !local.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("本机最近的会话").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
-                            .padding(.horizontal, 10).padding(.bottom, 4)
-                        ForEach(local.prefix(5)) { item in
-                            Button {
-                                Task { await workbench.openLocalSession(item, from: worktree, inLeaf: leafId) }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    ProviderMark(name: item.provider.name, size: 16)
-                                        .foregroundStyle(PelorusTheme.subtle)
-                                    Text(verbatim: item.title).lineLimit(1)
-                                    Spacer(minLength: 8)
-                                    if workbench.importingLocal == item.id {
-                                        ProgressView().controlSize(.mini)
-                                    } else {
-                                        Text(verbatim: item.provider.name).font(.caption).foregroundStyle(PelorusTheme.tertiary)
-                                    }
-                                }
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(workbench.importingLocal != nil)
-                        }
-                    }
-                    .frame(maxWidth: 460)
-                    .padding(10)
-                    .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(PelorusTheme.border))
-                }
+                LocalSessionList(worktree: worktree, leafId: leafId, workbench: workbench)
                 Text(verbatim: worktree.path)
                     .font(.caption.monospaced())
                     .foregroundStyle(.tertiary)

@@ -266,12 +266,13 @@ extension ToolulaDatabase {
         try writeAgentSession(session, turn: nil)
     }
 
-    /// Drops conversations that were prepared but never used.
-    public func discardPreparedAgentSessions() throws {
+    /// Drops conversations that were prepared but never used: all of them, just one, or all but the one still being written.
+    public func discardPreparedAgentSessions(only: UUID? = nil, keeping: UUID? = nil) throws {
         try db.run("""
             DELETE FROM agent_sessions WHERE json_extract(transcript,'$.prepared')=1
+            AND (?1 IS NULL OR id=?1) AND (?2 IS NULL OR id<>?2)
             AND NOT EXISTS (SELECT 1 FROM agent_turns WHERE session_id=agent_sessions.id)
-            """)
+            """, [only.map { .text($0.uuidString) } ?? .null, keeping.map { .text($0.uuidString) } ?? .null])
     }
 
     /// Keep a stale editor or terminal from overwriting a worker's checkpoint.

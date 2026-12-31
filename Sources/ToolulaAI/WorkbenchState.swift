@@ -36,15 +36,18 @@ final class WorkbenchState: ObservableObject {
         static let launcherItems: [InspectorTab] = [.changes, .files, .terminal, .browser, .runtime, .context]
     }
 
+    /// The page for a new conversation. Whatever else is opened closes it; see `start()`.
+    @Published var showStart = false
+    private func leaveStart() { if showStart { showStart = false } }
     @Published var showTaskBoard: Bool = false {
-        didSet { if showTaskBoard { showFleetBoard = false; showBotsBoard = false } }
+        didSet { leaveStart(); if showTaskBoard { showFleetBoard = false; showBotsBoard = false } }
     }
     @Published var showFleetBoard: Bool = false {
-        didSet { if showFleetBoard { showBotsBoard = false; showTaskBoard = false } }
+        didSet { leaveStart(); if showFleetBoard { showBotsBoard = false; showTaskBoard = false } }
     }
     @Published var showPositions = true
     @Published var showBotsBoard: Bool = false {
-        didSet { if showBotsBoard { showFleetBoard = false; showTaskBoard = false } }
+        didSet { leaveStart(); if showBotsBoard { showFleetBoard = false; showTaskBoard = false } }
     }
     @Published var projects: [ProjectRecord] = []
     @Published var worktrees: [WorktreeRecord] = []
@@ -172,13 +175,13 @@ final class WorkbenchState: ObservableObject {
 
     var inspectorVisible: Bool {
         if revealInspector { return true }
-        return showInspector && selectedWorktree != nil && !showTaskBoard && !showFleetBoard && !showBotsBoard
+        return showInspector && selectedWorktree != nil && !showTaskBoard && !showFleetBoard && !showBotsBoard && !showStart
             && !studioTabActive && isSinglePane
     }
 
     func toggleInspector() {
         let next = !inspectorVisible
-        if !isSinglePane || studioTabActive || showTaskBoard || showFleetBoard || showBotsBoard || selectedWorktree == nil {
+        if !isSinglePane || studioTabActive || showTaskBoard || showFleetBoard || showBotsBoard || showStart || selectedWorktree == nil {
             revealInspector = next
         } else {
             revealInspector = false
@@ -275,6 +278,7 @@ final class WorkbenchState: ObservableObject {
         guard canGoBack else { return }
         historyIndex -= 1
         navigatingHistory = true
+        leaveStart()
         selectedWorktreeId = history[historyIndex]
         navigatingHistory = false
     }
@@ -283,6 +287,7 @@ final class WorkbenchState: ObservableObject {
         guard canGoForward else { return }
         historyIndex += 1
         navigatingHistory = true
+        leaveStart()
         selectedWorktreeId = history[historyIndex]
         navigatingHistory = false
     }
@@ -537,6 +542,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     func openTab(_ tab: WorkspaceTab, inLeaf preferredLeaf: UUID? = nil) {
+        leaveStart()
         let leafId = targetLeafId(preferred: preferredLeaf)
         focusedLeafId = leafId
         updateActiveLayout { node in
@@ -786,6 +792,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     func selectTab(_ tabId: UUID, inLeaf leafId: UUID) {
+        leaveStart()
         focusedLeafId = leafId
         updateActiveLayout { node in
             node.updatingLeaf(leafId) { id, tabs, _ in
