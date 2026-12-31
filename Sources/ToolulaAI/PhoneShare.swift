@@ -189,12 +189,19 @@ struct PhonePage: FormPage {
                 Text("可以发消息和批准").tag(true)
             }.pickerStyle(.segmented).labelsHidden()
             Toggle("允许手机访问文件", isOn: $allowFiles).controlSize(.small)
-            Toggle("允许手机查看 Git 差异", isOn: $allowGit).controlSize(.small)
+            Toggle("允许手机使用 Git", isOn: $allowGit).controlSize(.small)
             if workspaceEligible {
                 Toggle("允许每台设备创建一个隔离工作区", isOn: $allowWorkspace).controlSize(.small)
                 if allowWorkspace { hint("只使用当前提交。新任务需在 Mac 上批准。") }
             }
-            hint(!writable ? "手机上只能看，不能发送或修改任何东西。" : (allowFiles || allowGit) ? "手机可在授权范围内编辑文件或提交暂存改动（不直接推送到远端）。只给自己的手机打开。" : handle == nil ? "手机可以继续这段对话，也可以批准或拒绝它的请求。" : "手机还可以在这个终端里执行任何命令。只给自己的手机打开。")
+            if !writable {
+                hint("手机上只能看，不能发送或修改任何东西。")
+            } else {
+                if allowFiles || allowGit { hint("手机可在授权范围内编辑文件或提交暂存改动（不直接推送到远端）。只给自己的手机打开。") }
+                else if session != nil { hint("手机可以继续这段对话，也可以批准或拒绝它的请求。") }
+                // A shared terminal always carries its own warning.
+                if handle != nil { hint("手机还可以在这个终端里执行任何命令。只给自己的手机打开。") }
+            }
         }
     }
 

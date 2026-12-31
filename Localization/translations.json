@@ -15183,9 +15183,9 @@
   "Review these changes for regressions and missing tests. Report findings by severity with file locations. Leave files unchanged for now.",
   "Prüfe die Änderungen auf Regressionen und fehlende Tests. Nenne die Fundstellen nach Schweregrad. Lass die Dateien zunächst unverändert."
  ],
- "允许手机查看 Git 差异": [
-  "Allow phone to view Git diffs",
-  "Git-Diffs für Telefon erlauben"
+ "允许手机使用 Git": [
+  "Allow phone to use Git",
+  "Git auf dem Telefon erlauben"
  ],
  "允许手机访问文件": [
   "Allow phone to access files",

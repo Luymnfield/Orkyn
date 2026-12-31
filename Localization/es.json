@@ -1703,5 +1703,6 @@
  "只能查看": "Solo lectura",
  "在线": "En línea",
  "允许每台设备创建一个隔离工作区": "Permitir un espacio aislado por dispositivo",
- "只使用当前提交。新任务需在 Mac 上批准。": "Usa el commit actual. Aprueba las tareas en el Mac."
+ "只使用当前提交。新任务需在 Mac 上批准。": "Usa el commit actual. Aprueba las tareas en el Mac.",
+ "允许手机使用 Git": "Permitir que el teléfono use Git"
 }
