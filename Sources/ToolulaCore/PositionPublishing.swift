@@ -200,7 +200,8 @@ extension Positions {
 
     /// Positions whose drafts should be checked now.
     public func toCheck(now: Date = Date()) throws -> [Position] {
-        try all().filter {
+        guard try !store.autonomyPaused() else { return [] }
+        return try all().filter {
             try $0.active && $0.autonomous && running($0.id) == nil && spent($0.id, now: now) + $0.shiftUSD <= $0.monthUSD && !unchecked($0.id).isEmpty
         }
     }
@@ -263,6 +264,7 @@ extension Positions {
         // Orkyn ended in the middle of a post. Never send it twice.
         try sql.run("UPDATE position_proposals SET status='failed',feedback='Unclear whether it was published. Look at the account first.' WHERE status='publishing' AND decided_at<?",
                     [.double(now.addingTimeInterval(-600).timeIntervalSince1970)])
+        guard try !store.autonomyPaused() else { return [] }
         return try all().filter { $0.active && $0.autonomous }.flatMap { position in try channels.flatMap { channel in try [false, true].compactMap { reply in
             // Replies have their own limit, so that they never use up the day's post.
             let kind = reply ? "reply_to!=0" : "reply_to=0"

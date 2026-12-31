@@ -10,15 +10,22 @@ struct NeedsYouView: View {
     @ObservedObject var workbench: WorkbenchState
     @ObservedObject private var fleet = FleetOrchestrator.shared
     @ObservedObject private var bots = BotOrchestrator.shared
+    @ObservedObject private var github = GitHubMonitor.shared
 
 
     /// Nothing is preselected, so ⌘↩ acts only after the user picks a card with the arrow keys.
     @State private var focused: String?
+    @State private var repairProviders: [String: NativeAgent] = [:]
 
     /// Cards in display order with their primary action. Uncertain GitHub replies are excluded on purpose.
     private var entries: [(id: String, run: () -> Void)] {
         var list: [(id: String, run: () -> Void)] = []
         for item in workbench.agentReviews where !item.needsAnswer { list.append(("n" + "\(item.id)", { workbench.decide(item, allow: true) })) }
+        for repair in github.pendingRepairs where repair.status == .pending {
+            let chosen = repairProviders[repair.id] ?? repair.provider
+            guard chosen.executable != nil, !github.approvingRepairs.contains(repair.id) else { continue }
+            list.append(("p" + repair.id, { approveRepair(repair, provider: chosen) }))
+        }
         for item in chat.approvals { list.append(("c" + item.id.uuidString, { chat.answerApproval(item.id, true) })) }
         if let item = automations.approval { list.append(("a", { automations.answer(item.id, true) })) }
         for run in bots.pendingRequests {
@@ -65,10 +72,10 @@ struct NeedsYouView: View {
                 SheetCloseButton()
             }.padding(20)
             PaneLine()
-            if let error = workbench.reviewError ?? bots.lastError {
+            if let error = workbench.reviewError ?? github.repairError ?? bots.lastError {
                 Text(verbatim: error).foregroundStyle(PelorusTheme.danger).padding()
             }
-            if !waiting && workbench.agentReviews.isEmpty && chat.approvals.isEmpty && automations.approval == nil &&
+            if !waiting && workbench.agentReviews.isEmpty && github.pendingRepairs.isEmpty && chat.approvals.isEmpty && automations.approval == nil &&
                 bots.pendingRequests.isEmpty && bots.unpublishedReplies == 0 && fleet.pendingRequests.isEmpty {
                 ContentUnavailableView("暂无待处理请求", systemImage: "checkmark.circle")
             } else {
@@ -77,6 +84,9 @@ struct NeedsYouView: View {
                         if waiting { creditSection }
                         ForEach(workbench.agentReviews) { item in
                             if item.needsAnswer { AgentAnswerCard(item: item, workbench: workbench) } else { mark("n" + "\(item.id)", nativeCard(item)) }
+                        }
+                        ForEach(github.pendingRepairs) { repair in
+                            mark("p" + repair.id, repairCard(repair))
                         }
                         ForEach(chat.approvals, id: \.id) { item in
                             let conversation = chat.conversations.first { $0.id == item.conversationId }
@@ -133,7 +143,66 @@ struct NeedsYouView: View {
         }
         .frame(width: 580).frame(minHeight: 260, maxHeight: 640)
         .toastHost()
-        .onDisappear { workbench.reviewError = nil }
+        .onAppear { github.reloadRepairs() }
+        .onDisappear { workbench.reviewError = nil; github.repairError = nil }
+    }
+
+    private func approveRepair(_ repair: GitHubRepair, provider: NativeAgent) {
+        github.approveRepair(repair, provider: provider, worktreeId: nil) { session in
+            dismiss()
+            workbench.selectedWorktreeId = session.worktreeId
+            workbench.openAgent(provider, id: session.id)
+        }
+    }
+
+    private func repairCard(_ repair: GitHubRepair) -> some View {
+        let chosen = repairProviders[repair.id] ?? repair.provider
+        let busy = repair.status == .preparing || github.approvingRepairs.contains(repair.id)
+        let checksText = repair.failedChecks.isEmpty
+            ? String(localized: "检查未通过，批准后将拉取失败日志并在隔离工作区修复和复测。")
+            : repair.failedChecks.joined(separator: "\n")
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label { Text(verbatim: "PR #\(repair.number) · \(repair.repo)") } icon: {
+                    Image(systemName: "wrench.and.screwdriver").foregroundStyle(PelorusTheme.amber)
+                }.font(.headline)
+                Spacer()
+                Text(verbatim: String(repair.headSHA.prefix(8)))
+                    .font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
+            if !repair.title.isEmpty {
+                Text(verbatim: repair.title).font(.callout.weight(.medium)).lineLimit(2)
+            }
+            Text(verbatim: checksText)
+                .font(repair.failedChecks.isEmpty ? .callout : .system(.caption, design: .monospaced))
+                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10).background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
+            if let error = repair.error, !error.isEmpty {
+                Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.amber)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                Picker("编程助手", selection: Binding(
+                    get: { chosen },
+                    set: { repairProviders[repair.id] = $0 }
+                )) {
+                    ForEach(AgentPreferences.offered, id: \.self) { cli in
+                        Text(verbatim: cli.name).tag(cli).disabled(cli.executable == nil)
+                    }
+                }.labelsHidden().controlSize(.small).fixedSize().disabled(busy)
+                if let url = repair.url {
+                    Link("在 GitHub 打开", destination: url).font(.caption).tint(PelorusTheme.accentText)
+                }
+                Spacer()
+                if busy { ProgressView().controlSize(.mini) }
+                Button("忽略") { github.dismissRepair(repair) }.disabled(busy)
+                Button("批准并隔离修复") { approveRepair(repair, provider: chosen) }
+                    .buttonStyle(.pelorusPrimary)
+                    .disabled(busy || chosen.executable == nil)
+            }
+        }
+        .padding(16).pelorusCard(elevated: true, cornerRadius: 10)
     }
 
     private func jump(_ target: TaskLink.Target) {

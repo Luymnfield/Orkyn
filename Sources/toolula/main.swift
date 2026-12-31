@@ -228,6 +228,9 @@ private enum ToolulaCLI {
         case "runtime":
             try handleRuntime(args, layout: layout, db: db)
 
+        case "autonomy":
+            try handleAutonomy(args, db: db)
+
         case "serve":
             try handleServe(args, layout: layout, db: db)
 
@@ -1335,25 +1338,138 @@ private enum ToolulaCLI {
         }
 
         let runtime = BotRuntime(store: db, layout: layout)
+        let positions = Positions(store: db, channels: [])
         let execute = args.flags.contains("execute-schedules")
+        var watchTask: Task<Void, Never>?
+        var nextWatchPoll = Date.distantPast
+        var positionTask: Task<Void, Never>?
+        var nextPositionPoll = Date.distantPast
+        func pollWatchesIfDue() {
+            guard watchTask == nil, Date() >= nextWatchPoll else { return }
+            guard (try? db.githubWatches().isEmpty) == false else {
+                nextWatchPoll = Date().addingTimeInterval(60)
+                return
+            }
+            nextWatchPoll = Date().addingTimeInterval(60)
+            watchTask = Task {
+                let results = await db.pollGitHubWatches()
+                var hadError = false
+                for item in results {
+                    if item.error != nil { hadError = true }
+                    if !item.changes.isEmpty {
+                        server.broadcastSSE(event: "github.pr.changed", data: [
+                            "repo": .string(item.watch.repo),
+                            "number": .number(Double(item.watch.number)),
+                            "changes": .array(item.changes.map { .string($0.rawValue) })
+                        ])
+                    }
+                    if let repair = item.repair {
+                        server.broadcastSSE(event: "github.repair.queued", data: [
+                            "repairId": .string(repair.id),
+                            "repo": .string(repair.repo),
+                            "number": .number(Double(repair.number)),
+                            "headSHA": .string(repair.headSHA)
+                        ])
+                    }
+                }
+                DispatchQueue.main.async {
+                    if hadError { nextWatchPoll = Date().addingTimeInterval(300) }
+                    watchTask = nil
+                }
+            }
+        }
+        func pollPositionGitHubIfDue() {
+            guard positionTask == nil, Date() >= nextPositionPoll else { return }
+            guard (try? db.autonomyPaused()) == false else {
+                nextPositionPoll = Date().addingTimeInterval(60)
+                return
+            }
+            let pulls = (try? positions.openPulls()) ?? []
+            let watchers = (try? positions.needsGitHubPolling()) ?? []
+            guard !pulls.isEmpty || !watchers.isEmpty else {
+                nextPositionPoll = Date().addingTimeInterval(120)
+                return
+            }
+            let interval: TimeInterval = watchers.isEmpty ? 300 : 120
+            nextPositionPoll = Date().addingTimeInterval(interval)
+            positionTask = Task {
+                var hadError = false
+                do {
+                    if !pulls.isEmpty { try await positions.follow(pulls) }
+                } catch {
+                    hadError = true
+                    FileHandle.standardError.write(Data("Positions follow: \(error.localizedDescription)\n".utf8))
+                }
+                do {
+                    if !watchers.isEmpty { try await positions.pollIssueEvents() }
+                } catch {
+                    hadError = true
+                    FileHandle.standardError.write(Data("Positions issues: \(error.localizedDescription)\n".utf8))
+                }
+                server.broadcastSSE(event: "position.events.updated", data: [
+                    "hadError": .bool(hadError)
+                ])
+                DispatchQueue.main.async {
+                    if hadError { nextPositionPoll = Date().addingTimeInterval(300) }
+                    positionTask = nil
+                }
+            }
+        }
         func scheduleCLI() {
             do {
                 try AgentRuntime(store: db).resumeQueue()
                 try WorkspaceManager(store: db, layout: layout).resumeFleet()
-                for run in try runtime.scheduleDue() {
-                    server.broadcastSSE(event: "bot.triggered", data: [
-                        "botId": .string(run.botId), "runId": .string(run.id), "reason": .string(run.triggerReason)
+                for ended in try positions.sync() {
+                    server.broadcastSSE(event: "position.shift.ended", data: [
+                        "positionId": .string(ended.position),
+                        "shiftId": .string(ended.id),
+                        "status": .string(ended.status.rawValue)
                     ])
                 }
-                if try runtime.hasPendingWork() { try BotRuntime.launchWorker() }
+                if try !db.autonomyPaused() {
+                    for run in try runtime.scheduleDue() {
+                        server.broadcastSSE(event: "bot.triggered", data: [
+                            "botId": .string(run.botId), "runId": .string(run.id), "reason": .string(run.triggerReason)
+                        ])
+                    }
+                    if try runtime.hasPendingWork() { try BotRuntime.launchWorker() }
+                    for position in try positions.due() {
+                        do {
+                            let shift = try positions.start(position.id)
+                            server.broadcastSSE(event: "position.shift.started", data: [
+                                "positionId": .string(position.id),
+                                "shiftId": .string(shift.id),
+                                "reason": .string("schedule")
+                            ])
+                        } catch {
+                            FileHandle.standardError.write(Data("Position \(position.name): \(error.localizedDescription)\n".utf8))
+                        }
+                    }
+                    for item in try positions.dueByEvents() {
+                        do {
+                            let shift = try positions.start(item.position.id, triggerEvents: item.events)
+                            server.broadcastSSE(event: "position.shift.started", data: [
+                                "positionId": .string(item.position.id),
+                                "shiftId": .string(shift.id),
+                                "reason": .string("event"),
+                                "eventCount": .number(Double(item.events.count))
+                            ])
+                        } catch {
+                            FileHandle.standardError.write(Data("Position \(item.position.name): \(error.localizedDescription)\n".utf8))
+                        }
+                    }
+                }
             } catch {
                 FileHandle.standardError.write(Data("Runtime: \(error.localizedDescription)\n".utf8))
             }
+            pollWatchesIfDue()
+            pollPositionGitHubIfDue()
         }
         if execute { scheduleCLI() }
         // Background Bot schedule & heartbeat ticker (30s) when running standalone daemon
         let timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
             if execute { scheduleCLI() }
+            guard (try? db.autonomyPaused()) == false else { return }
             guard let bots = try? db.listBots() else { return }
             let now = Date()
             for var bot in bots where bot.enabled {
@@ -1413,6 +1529,42 @@ private enum ToolulaCLI {
         sigInt.resume()
         sigTerm.resume()
         withExtendedLifetime((sigInt, sigTerm)) { RunLoop.main.run() }
+    }
+
+    private static func handleAutonomy(_ args: ParsedArgs, db: ToolulaDatabase) throws {
+        let sub = args.positionals.dropFirst().first ?? "status"
+        switch sub {
+        case "status":
+            let status = try db.autonomyStatus()
+            if args.isJSON {
+                printJSON(CLIEnvelope(ok: true, result: status))
+            } else {
+                print("Autonomy:               \(status.paused ? "PAUSED" : "RUNNING")")
+                print("Enabled bots:           \(status.enabledBots)")
+                print("Active positions:       \(status.activePositions)")
+                print("Queued position events: \(status.queuedPositionEvents)")
+                print("Pending PR repairs:     \(status.pendingRepairs)")
+                print("Pending bot requests:   \(status.pendingBotRuns)")
+            }
+        case "pause":
+            try db.setAutonomyPaused(true)
+            let status = try db.autonomyStatus()
+            if args.isJSON {
+                printJSON(CLIEnvelope(ok: true, result: status))
+            } else {
+                print("Autonomy paused.")
+            }
+        case "resume":
+            try db.setAutonomyPaused(false)
+            let status = try db.autonomyStatus()
+            if args.isJSON {
+                printJSON(CLIEnvelope(ok: true, result: status))
+            } else {
+                print("Autonomy resumed.")
+            }
+        default:
+            throw CLIError("Usage: toolula autonomy status|pause|resume [--json]")
+        }
     }
 
     private static func handleDaemon(_ args: ParsedArgs, layout: CorePathLayout) throws {
@@ -1610,6 +1762,7 @@ private struct AgentContextSchema: Encodable {
             .init(name: "runtime retry", summary: "Retry a failed or cancelled job with --run"),
             .init(name: "runtime status", summary: "Read a background job with --run or list recent jobs"),
             .init(name: "runtime watch", summary: "Run scheduled CLI Bots without the GUI"),
+            .init(name: "autonomy status|pause|resume", summary: "Inspect or toggle the global autonomy Kill Switch"),
             .init(name: "serve", summary: "Start the Orkyn HTTP/SSE daemon, Bot cron loop, and inbound webhook gateway"),
             .init(name: "daemon status", summary: "Inspect the currently active Orkyn daemon endpoint and PID"),
             .init(name: "webhook send", summary: "Send a test event to the active webhook gateway"),

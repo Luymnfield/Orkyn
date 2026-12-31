@@ -5,7 +5,9 @@ struct GitHubReader: View {
     let detail: GitHubDetail
     let tree: WorktreeRecord
     let leaf: UUID
+    @EnvironmentObject var app: AppState
     @ObservedObject var workbench: WorkbenchState
+    @ObservedObject private var monitor = GitHubMonitor.shared
     @Binding var composer: GitHubComposer.Context?
     /// Something on GitHub was changed from here.
     let refresh: () -> Void
@@ -22,7 +24,11 @@ struct GitHubReader: View {
             LazyVStack(alignment: .leading, spacing: 16) {
                 overview
                 if item.state == "open", item.head != nil, let number = item.number {
-                    GitHubWatchControl(repo: detail.repository.name, number: number)
+                    GitHubWatchControl(repo: detail.repository.name, number: number, worktreeId: tree.id)
+                }
+                if let number = item.number, let repair = monitor.repair(for: detail.repository.name, number: number),
+                   repair.status == .pending || repair.status == .preparing || repair.status == .approved || repair.status == .failed {
+                    repairBanner(repair)
                 }
                 if let state, let head = state.head { actions(state, head: head) }
                 if !detail.warnings.isEmpty {
@@ -39,6 +45,71 @@ struct GitHubReader: View {
                 if !detail.comments.isEmpty { discussion }
                 if !detail.files.isEmpty { files }
             }.padding(20).frame(maxWidth: 850, alignment: .leading).frame(maxWidth: .infinity)
+        }
+        .onAppear { if item.head != nil { monitor.reloadRepairs() } }
+    }
+
+    @ViewBuilder private func repairBanner(_ repair: GitHubRepair) -> some View {
+        let shortSHA = String(repair.headSHA.prefix(8))
+        let progress = monitor.repairProgress[repair.id]
+        HStack(spacing: 10) {
+            Image(systemName: "wrench.and.screwdriver")
+                .foregroundStyle(repair.status == .failed ? PelorusTheme.danger : PelorusTheme.amber)
+            VStack(alignment: .leading, spacing: 2) {
+                switch repair.status {
+                case .pending:
+                    Text("CI 未通过，已生成待审批修复任务（\(shortSHA)）").font(.callout.weight(.medium))
+                case .preparing:
+                    Text("正在验证 PR 并创建隔离工作区（\(shortSHA)）").font(.callout.weight(.medium))
+                case .approved:
+                    Text(verbatim: repairStatusTitle(progress, shortSHA: shortSHA)).font(.callout.weight(.medium))
+                    if let summary = repairStatusSummary(progress), !summary.isEmpty {
+                        Text(verbatim: String(summary.prefix(180)))
+                            .font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
+                    }
+                case .failed:
+                    Text("修复任务启动失败（\(shortSHA)）").font(.callout.weight(.medium))
+                case .dismissed, .superseded:
+                    EmptyView()
+                }
+                if let error = repair.error, !error.isEmpty {
+                    Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.amber).lineLimit(2)
+                }
+            }
+            Spacer()
+            if repair.status == .pending || repair.status == .preparing {
+                Button("去处理") { app.showRequests = true }.buttonStyle(.pelorusPrimary).controlSize(.small)
+            } else if repair.status == .approved, let childId = repair.childWorktreeId, let sessionId = repair.sessionId {
+                Button("查看会话") {
+                    workbench.selectedWorktreeId = childId
+                    workbench.openAgent(repair.provider, id: sessionId)
+                }.buttonStyle(.studioSoft).controlSize(.small)
+            }
+        }
+        .padding(12)
+        .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func repairStatusTitle(_ progress: GitHubRepairProgress?, shortSHA: String) -> String {
+        let label: String
+        switch progress {
+        case .queued: label = String(localized: "修复任务排队中")
+        case .running: label = String(localized: "正在隔离工作区修复并复测")
+        case .stopping: label = String(localized: "正在停止修复任务")
+        case .awaitingApproval: label = String(localized: "修复任务等待工具审批")
+        case .waitingCredit: label = String(localized: "修复任务等待余额恢复")
+        case .completed: label = String(localized: "修复任务已完成")
+        case .failed: label = String(localized: "修复任务未完成")
+        case .interrupted: label = String(localized: "修复任务已中断")
+        case nil: label = String(localized: "已启动隔离修复任务")
+        }
+        return "\(label) (\(shortSHA))"
+    }
+
+    private func repairStatusSummary(_ progress: GitHubRepairProgress?) -> String? {
+        switch progress {
+        case .completed(let summary), .failed(let summary): return summary
+        default: return nil
         }
     }
 
