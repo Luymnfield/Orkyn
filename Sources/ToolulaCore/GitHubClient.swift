@@ -19,6 +19,7 @@ public struct GitHubItem: Decodable, Identifiable, Sendable {
     public let state: String?
     public let draft: Bool?
     public let merged: Bool?
+    public let mergeCommitSha: String?
     public let head: Ref?
     public let base: Ref?
     public let updatedAt: String
@@ -235,6 +236,12 @@ public struct GitHubClient: Sendable {
         let latest: GitHubItem = try await request("\(root)/\(item.path)")
         guard latest.id == item.id, latest.path == item.path else { throw GitHubIssue.stale }
         return latest
+    }
+
+    public func commitChecks(sha: String) async throws -> [GitHubCheck] {
+        guard Self.validSHA(sha) else { throw GitHubIssue.invalid }
+        let checks: Checks = try await request("\(root)/commits/\(sha)/check-runs?per_page=100")
+        return checks.checkRuns
     }
 
     /// A missing checks scope should not hide the review or its discussion.
