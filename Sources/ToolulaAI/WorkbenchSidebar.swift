@@ -8,6 +8,7 @@ struct WorkbenchSidebar: View {
     @ObservedObject var fleet = FleetOrchestrator.shared
     @ObservedObject var bots = BotOrchestrator.shared
     @ObservedObject var models = ModelManager.shared
+    @ObservedObject var github = GitHubMonitor.shared
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatStore
     @EnvironmentObject var automations: AutomationStore
@@ -233,6 +234,7 @@ struct WorkbenchSidebar: View {
             let pending =
                 chat.approvals.count + (automations.approval == nil ? 0 : 1)
                 + bots.pendingRequests.count + bots.unpublishedReplies + fleet.pendingRequests.count + workbench.agentReviews.count
+                + github.pendingRepairs.count
                 + workbench.waitingForCredit.count + bots.waitingCreditIDs.count
             if pending > 0 {
                 SidebarNavRow(icon: "tray.full", title: "待处理", badge: String(pending)) { app.showRequests = true }

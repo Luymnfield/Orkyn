@@ -118,7 +118,10 @@ final class WorkbenchState: ObservableObject {
                 }.value
                 AgentWorkspace.shared.refreshExternalTurns(versions)
                 if requests != agentReviews { agentReviews = requests }
-                if jobs != activeAgents { activeAgents = jobs }
+                if jobs != activeAgents {
+                    activeAgents = jobs
+                    if !GitHubMonitor.shared.repairs.isEmpty { GitHubMonitor.shared.reloadRepairs() }
+                }
             } catch {
                 if lastError != error.localizedDescription { lastError = error.localizedDescription }
             }

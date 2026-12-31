@@ -688,6 +688,26 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(31)
             }
         }
+        if version < 32 {
+            try db.transaction {
+                try db.exec(Self.githubRepairSchema)
+                try db.setUserVersion(32)
+            }
+        }
+        if version < 33 {
+            try db.transaction {
+                try db.exec(Positions.eventSchema)
+                try db.setUserVersion(33)
+            }
+        }
+        if version < 34 {
+            try db.transaction {
+                if try db.query("SELECT 1 FROM pragma_table_info('agent_limits') WHERE name='autonomy_paused'").isEmpty {
+                    try db.exec(ToolulaDatabase.autonomySchema)
+                }
+                try db.setUserVersion(34)
+            }
+        }
     }
 
     // MARK: - Projects

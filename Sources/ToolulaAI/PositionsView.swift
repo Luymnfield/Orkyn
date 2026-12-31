@@ -8,13 +8,14 @@ final class PositionCenter: ObservableObject {
     static let shared = PositionCenter()
 
     struct Detail {
-        var tasks: [PositionTask] = [], metrics: [PositionMetric] = [], proposals: [PositionProposal] = [], shifts: [PositionShift] = [], messages: [PositionMessage] = [], questions: [PositionComment] = [], quoted: [Int64: PositionComment] = [:]
+        var tasks: [PositionTask] = [], metrics: [PositionMetric] = [], proposals: [PositionProposal] = [], shifts: [PositionShift] = [], messages: [PositionMessage] = [], questions: [PositionComment] = [], quoted: [Int64: PositionComment] = [:], events: [PositionEvent] = []
         var spent = 0.0, broke = false
     }
 
     @Published private(set) var positions: [Position] = []
     @Published private(set) var detail = Detail()
     @Published private(set) var working = Set<String>()
+    @Published private(set) var autonomyPaused = false
     @Published var selected: String? { didSet { if selected != oldValue { reload() } } }
     @Published var error: String?
     @Published private(set) var publishing = false
@@ -49,6 +50,7 @@ final class PositionCenter: ObservableObject {
     private func tick() {
         guard let core else { return }
         do {
+            autonomyPaused = (try CoreBridge.shared.database?.autonomyPaused()) ?? false
             let ended = try core.sync()
             try core.settleAnswers()
             for shift in ended {
@@ -59,17 +61,21 @@ final class PositionCenter: ObservableObject {
                               : waiting > 0 ? String(localized: "下班了，有 \(waiting) 条内容等你决定。") : String(localized: "下班了，可以看报告。"),
                               link: "toolula://positions/\(position.id)")
             }
-            let due = try core.due()
-            for position in due { launch(position.id) }
             var started = false
-            if connected {
-                for position in try core.toCheck() { begin { try core.start(position.id, .check) }; started = true }
-                if let next = try core.toPublish().first { publish(next) }
+            if !autonomyPaused {
+                let due = try core.due()
+                for position in due { launch(position.id) }
+                let woken = try core.dueByEvents()
+                for item in woken { launch(item.position.id, events: item.events) }
+                if connected {
+                    for position in try core.toCheck() { begin { try core.start(position.id, .check) }; started = true }
+                    if let next = try core.toPublish().first { publish(next) }
+                }
             }
             if !ended.isEmpty || started { reload() }
         } catch { self.error = error.localizedDescription }
         measure()
-        follow()
+        if !autonomyPaused { follow() }
         hear()
     }
 
@@ -109,11 +115,12 @@ final class PositionCenter: ObservableObject {
     func reload() {
         guard let core else { return }
         do {
+            autonomyPaused = (try CoreBridge.shared.database?.autonomyPaused()) ?? false
             positions = try core.all()
             working = Set(try positions.filter { try core.running($0.id) != nil }.map(\.id))
             guard let current else { detail = Detail(); return }
             detail = Detail(tasks: try core.tasks(current.id), metrics: try core.metrics(current.id), proposals: try core.proposals(current.id),
-                            shifts: try core.shifts(current.id), messages: try core.messages(current.id), questions: current.answers ? try core.questions(current.id) : [], quoted: try core.quoted(current.id), spent: try core.spent(current.id),
+                            shifts: try core.shifts(current.id), messages: try core.messages(current.id), questions: current.answers ? try core.questions(current.id) : [], quoted: try core.quoted(current.id), events: try core.events(current.id), spent: try core.spent(current.id),
                             broke: try core.outOfBudget(current))
         } catch { self.error = error.localizedDescription }
     }
@@ -188,12 +195,12 @@ final class PositionCenter: ObservableObject {
     func work(_ id: String) { launch(id) }
 
     /// The first shift of an engineer checks out the project, which can take a while.
-    private func launch(_ id: String) {
+    private func launch(_ id: String, events: [PositionEvent] = []) {
         guard let core, starting.insert(id).inserted else { return }
         error = nil
         Task {
             let failure = await Task.detached { () -> String? in
-                do { try core.start(id); return nil } catch { return error.localizedDescription }
+                do { try core.start(id, triggerEvents: events); return nil } catch { return error.localizedDescription }
             }.value
             starting.remove(id)
             if let failure { error = failure }
@@ -214,13 +221,30 @@ final class PositionCenter: ObservableObject {
         }
     }
 
-    /// Whether the owner has merged a pull request, every five minutes and when the page opens.
+    func setAutonomyPaused(_ paused: Bool) {
+        guard let db = CoreBridge.shared.database else { return }
+        do {
+            try db.setAutonomyPaused(paused)
+            autonomyPaused = paused
+            error = nil
+            ToastCenter.shared.show(paused ? "已暂停全部自治调度" : "已恢复自治调度",
+                                    icon: paused ? "pause.circle.fill" : "play.circle.fill")
+            reload()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    /// Whether the owner has merged a pull request, and any event-wake / L2 checks.
     func follow(now: Bool = false) {
-        guard now || Date() > followAgain, let core, let pulls = try? core.openPulls(), !pulls.isEmpty else { return }
-        followAgain = Date().addingTimeInterval(300)
+        guard now || Date() > followAgain, let core else { return }
+        let pulls = (try? core.openPulls()) ?? []
+        let watchers = (try? core.needsGitHubPolling()) ?? []
+        guard !pulls.isEmpty || !watchers.isEmpty else { return }
+        followAgain = Date().addingTimeInterval(watchers.isEmpty ? 300 : 120)
         Task {
-            // Being offline is no news here. The next look follows in five minutes.
-            try? await Task.detached { try await core.follow(pulls) }.value
+            try? await Task.detached {
+                if !pulls.isEmpty { try await core.follow(pulls) }
+                if !watchers.isEmpty { try await core.pollIssueEvents() }
+            }.value
             reload()
         }
     }
@@ -274,6 +298,16 @@ struct PositionsView: View {
     var body: some View {
         StudioPage {
             header
+            if center.autonomyPaused {
+                HStack(spacing: 10) {
+                    Image(systemName: "pause.circle.fill").foregroundStyle(PelorusTheme.amber)
+                    Text("全局自治已暂停：定时 Bot、岗位排班、事件唤醒、PR 修复建卡和 L2 自动合并都已停止。")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("恢复自治") { center.setAutonomyPaused(false) }.buttonStyle(.pelorusPrimary).controlSize(.small)
+                }
+                .padding(12).pelorusCard()
+            }
             if let error = center.error {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber)
@@ -295,6 +329,7 @@ struct PositionsView: View {
                 }
                 summary(position)
                 proposals(position)
+                if !center.detail.events.isEmpty { eventsSection }
                 if position.answers { questions(position) }
                 messages(position)
                 tasks
@@ -341,6 +376,16 @@ struct PositionsView: View {
         HStack {
             Text("岗位").font(TypeScale.display).accessibilityAddTraits(.isHeader)
             Spacer()
+            Button {
+                center.setAutonomyPaused(!center.autonomyPaused)
+            } label: {
+                if center.autonomyPaused {
+                    Label("恢复自治", systemImage: "play.circle")
+                } else {
+                    Label("暂停自治", systemImage: "pause.circle")
+                }
+            }
+            .buttonStyle(.studioSoft).fixedSize()
             Menu("平台") {
                 Button(center.channels.contains(Positions.x) ? "X 已连接" : "连接 X") { connecting = true }
                 Button(center.google != nil ? "YouTube 和 Google Analytics 已连接" : "连接 YouTube 和 Google Analytics") { connectingGoogle = true }
@@ -404,8 +449,19 @@ struct PositionsView: View {
             }
             if let tree = center.workspace(position) {
                 HStack(spacing: 8) {
-                    Label(position.testCommand.isEmpty ? "在自己的分支上写代码。还没有测试命令，PR 会是草稿。" : position.opensPulls ? "在自己的分支上写代码，测试通过后开 PR，由你合并。" : "在自己的分支上写代码，测试通过后先问你，再开 PR。",
-                          systemImage: "chevron.left.forwardslash.chevron.right").font(.callout).foregroundStyle(position.testCommand.isEmpty ? PelorusTheme.amber : PelorusTheme.subtle)
+                    if position.testCommand.isEmpty {
+                        Label("在自己的分支上写代码。还没有测试命令，PR 会是草稿。", systemImage: "chevron.left.forwardslash.chevron.right")
+                            .font(.callout).foregroundStyle(PelorusTheme.amber)
+                    } else if position.codeAutonomy == .autoMergeLowRisk {
+                        Label("L2 自动合并已开启：命中允许路径且测试与检查全绿会自动合并。", systemImage: "chevron.left.forwardslash.chevron.right")
+                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    } else if position.opensPulls {
+                        Label("在自己的分支上写代码，测试通过后开 PR，由你合并。", systemImage: "chevron.left.forwardslash.chevron.right")
+                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    } else {
+                        Label("在自己的分支上写代码，测试通过后先问你，再开 PR。", systemImage: "chevron.left.forwardslash.chevron.right")
+                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    }
                     Button("看代码") {
                         workbench.reload()
                         workbench.selectedWorktreeId = tree.id
@@ -413,6 +469,10 @@ struct PositionsView: View {
                         workbench.openInspector(.changes)
                     }.buttonStyle(.studioSoft).controlSize(.small)
                 }
+            }
+            if position.wakePolicy.enabled {
+                Label("事件唤醒已开启：冷却 \(position.wakePolicy.cooldownMinutes) 分钟，每天最多 \(position.wakePolicy.maxWakeShiftsPerDay) 次。", systemImage: "bolt.fill")
+                    .font(.callout).foregroundStyle(PelorusTheme.accentText)
             }
             if position.answers {
                 Label("读 GitHub 上还没人回答的问题并起草回复，你点了才会发出。", systemImage: "bubble.left.and.text.bubble.right").font(.callout).foregroundStyle(PelorusTheme.subtle)
@@ -484,6 +544,43 @@ struct PositionsView: View {
             DisclosureGroup {
                 VStack(spacing: 10) { ForEach(decided.prefix(20)) { ProposalCard(proposal: $0) } }.padding(.top, 8)
             } label: { Text("已经决定的内容 (\(decided.count))").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+        }
+    }
+
+    private var eventsSection: some View {
+        section("事件与自动合并", center.detail.events.count) {
+            VStack(spacing: 8) {
+                ForEach(center.detail.events.prefix(12)) { event in
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: event.kind == .autoMerge ? "arrow.triangle.merge" : "bolt.fill")
+                            .foregroundStyle(event.status == .blocked || event.status == .failed ? PelorusTheme.amber : PelorusTheme.live)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(verbatim: event.summary).font(.callout.weight(.medium)).lineLimit(1)
+                                Spacer()
+                                Text(verbatim: eventStatusLabel(event.status)).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                            }
+                            if !event.detail.isEmpty {
+                                Text(verbatim: event.detail).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
+                            }
+                        }
+                    }
+                    .padding(10).background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 8))
+                }
+            }
+        }
+    }
+
+    private func eventStatusLabel(_ status: PositionEvent.Status) -> String {
+        switch status {
+        case .queued: return String(localized: "待唤醒")
+        case .started: return String(localized: "已唤醒")
+        case .attempting: return String(localized: "正在合并")
+        case .merged: return String(localized: "已自动合并")
+        case .autoMergeEnabled: return String(localized: "已开启自动合并")
+        case .blocked: return String(localized: "已拦截")
+        case .failed: return String(localized: "失败")
         }
     }
 

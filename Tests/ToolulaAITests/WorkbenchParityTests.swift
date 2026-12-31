@@ -44,12 +44,27 @@ final class WorkbenchParityTests: XCTestCase {
         let name = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        let monitor = GitHubMonitor(defaults: defaults)
+        let layout = CorePathLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: layout.root) }
+        let db = try ToolulaDatabase(layout: layout)
+        let monitor = GitHubMonitor(defaults: defaults, database: db)
         let entry = GitHubMonitor.Subscription(repo: "Example/Photos", number: 42)
         monitor.start(entry)
-        XCTAssertEqual(GitHubMonitor(defaults: defaults).entries.keys.first, "example/photos#42")
+        XCTAssertEqual(GitHubMonitor(defaults: defaults, database: db).entries.keys.first, "example/photos#42")
+        XCTAssertEqual(try db.githubWatches().first?.id, "example/photos#42")
+        monitor.setAutoFix(true, for: "Example/Photos", number: 42, worktreeId: nil, provider: .codex)
+        XCTAssertEqual(try db.githubWatch(repo: "Example/Photos", number: 42)?.autoFix, true)
+        XCTAssertEqual(try db.githubWatch(repo: "Example/Photos", number: 42)?.provider, .codex)
+        let sha = String(repeating: "a", count: 40)
+        let snap = PullRequestWatch(state: "OPEN", isDraft: false, headRefOid: sha, mergeable: "MERGEABLE",
+                                    reviewDecision: nil, checks: "FAILURE", comment: nil, review: nil, threads: 0)
+        _ = try db.recordPullRequestWatchUpdate(repo: "Example/Photos", number: 42, fresh: snap, title: "CI", failedChecks: ["test"])
+        monitor.reloadRepairs()
+        XCTAssertEqual(monitor.pendingRepairs.count, 1)
         monitor.stop(entry.id)
-        XCTAssertTrue(GitHubMonitor(defaults: defaults).entries.isEmpty)
+        XCTAssertTrue(GitHubMonitor(defaults: defaults, database: db).entries.isEmpty)
+        XCTAssertTrue(try db.githubWatches().isEmpty)
+        XCTAssertTrue(monitor.pendingRepairs.isEmpty)
     }
 }
 

@@ -78,8 +78,39 @@ public struct Position: Codable, Identifiable, Hashable, Sendable {
     /// Runs in a sandbox before every commit. Only the owner sets it.
     public var testCommand: String { get { tests ?? "" } set { tests = newValue } }
     public var testsOnline: Bool { get { testing ?? false } set { testing = newValue } }
-    /// Without asking the owner first. Merging always stays with the owner.
-    public var opensPulls: Bool { get { !(asksFirst ?? false) } set { asksFirst = !newValue } }
+    /// Without asking the owner first. Merging always stays with the owner unless L2 is enabled.
+    public var opensPulls: Bool {
+        get { !(asksFirst ?? false) }
+        set {
+            asksFirst = !newValue
+            if !newValue { codeAutonomyRaw = PositionCodeAutonomy.draft.rawValue }
+            else if codeAutonomyRaw == PositionCodeAutonomy.draft.rawValue { codeAutonomyRaw = PositionCodeAutonomy.pullRequest.rawValue }
+        }
+    }
+    private var codeAutonomyRaw: String?
+    private var riskPolicyData: PositionRiskPolicy?
+    private var wakePolicyData: PositionWakePolicy?
+    /// Coding autonomy level (defaults cleanly from `opensPulls` for positions saved before v33).
+    public var codeAutonomy: PositionCodeAutonomy {
+        get {
+            if let raw = codeAutonomyRaw, let level = PositionCodeAutonomy(rawValue: raw) { return level }
+            return opensPulls ? .pullRequest : .draft
+        }
+        set {
+            codeAutonomyRaw = newValue.rawValue
+            asksFirst = (newValue == .draft)
+        }
+    }
+    /// Fail-closed policy for L2 automatic merging.
+    public var riskPolicy: PositionRiskPolicy {
+        get { riskPolicyData ?? PositionRiskPolicy() }
+        set { riskPolicyData = newValue }
+    }
+    /// Event-driven shift wakeup settings.
+    public var wakePolicy: PositionWakePolicy {
+        get { wakePolicyData ?? PositionWakePolicy() }
+        set { wakePolicyData = newValue }
+    }
     /// Its workspace. Orkyn creates it before the first shift.
     var codeTree: String?
     public var shiftUSD = 2.0
@@ -228,6 +259,21 @@ public struct Positions: Sendable {
         guard UUID(uuidString: next.id) != nil, (0..<1440).contains(next.minute), next.weekdays.isSubset(of: Set(1...7)),
               (0.1...100).contains(next.shiftUSD), next.monthUSD >= next.shiftUSD, (1...10).contains(next.postsPerDay) else { throw Failure("Invalid timetable or budget.") }
         if !next.publishes { next.autonomous = false }
+        if !next.codes {
+            var wake = next.wakePolicy
+            wake.enabled = false
+            next.wakePolicy = wake
+        }
+        var normalizedRisk = next.riskPolicy
+        normalizedRisk.allowedPaths = PositionRiskPolicy.normalizePrefixes(normalizedRisk.allowedPaths)
+        normalizedRisk.maxChangedFiles = min(max(normalizedRisk.maxChangedFiles, 1), 50)
+        normalizedRisk.maxChangedLines = min(max(normalizedRisk.maxChangedLines, 10), 2000)
+        normalizedRisk.maxAutoMergesPerDay = min(max(normalizedRisk.maxAutoMergesPerDay, 1), 10)
+        next.riskPolicy = normalizedRisk
+        var normalizedWake = next.wakePolicy
+        normalizedWake.cooldownMinutes = min(max(normalizedWake.cooldownMinutes, 5), 240)
+        normalizedWake.maxWakeShiftsPerDay = min(max(normalizedWake.maxWakeShiftsPerDay, 1), 20)
+        next.wakePolicy = normalizedWake
         if !next.repository.isEmpty {
             guard let name = Self.repositoryName(next.repository) else { throw Failure("Enter the GitHub repository as owner/name.") }
             next.repository = name
@@ -272,7 +318,7 @@ public struct Positions: Sendable {
     public func delete(_ id: String) throws {
         if let shift = try running(id) { try AgentRuntime(store: store).cancel(shift.session) }
         try sql.transaction {
-            for table in ["position_shifts", "position_tasks", "position_metrics", "position_notes", "position_proposals", "position_comments"] {
+            for table in ["position_shifts", "position_tasks", "position_metrics", "position_notes", "position_proposals", "position_comments", "position_events"] {
                 try sql.run("DELETE FROM \(table) WHERE position_id=?", [.text(id)])
             }
             try sql.run("DELETE FROM positions WHERE id=?", [.text(id)])
@@ -370,7 +416,8 @@ public struct Positions: Sendable {
 
     /// Positions whose start time today has passed without a shift. A Mac that slept starts late, but only once.
     public func due(now: Date = Date(), calendar: Calendar = .current) throws -> [Position] {
-        try all().filter { position in
+        guard try !store.autonomyPaused() else { return [] }
+        return try all().filter { position in
             guard position.active, let slot = position.slot(now, calendar), slot >= position.activatedAt ?? .distantPast,
                   try running(position.id) == nil, try spent(position.id, now: now, calendar: calendar) + position.shiftUSD <= position.monthUSD else { return false }
             return try sql.query("SELECT 1 FROM position_shifts WHERE position_id=? AND kind='work' AND started_at>=?",
@@ -379,7 +426,7 @@ public struct Positions: Sendable {
     }
 
     @discardableResult
-    public func start(_ id: String, _ kind: PositionShift.Kind = .work, now: Date = Date(), launch: (() throws -> Void)? = nil) throws -> PositionShift {
+    public func start(_ id: String, _ kind: PositionShift.Kind = .work, triggerEvents: [PositionEvent] = [], now: Date = Date(), launch: (() throws -> Void)? = nil) throws -> PositionShift {
         if kind == .work, try running(id) == nil { try prepareCode(id) }
         let session = try sql.transaction { () -> AgentSession in
             guard let position = try position(id) else { throw Failure("This position no longer exists.") }
@@ -390,14 +437,21 @@ public struct Positions: Sendable {
             session.effort = position.effort
             session.duty = AgentDuty(position: id, title: "\(position.name) · \(now.formatted(.iso8601.year().month().day()))", readable: position.projectPath, web: position.web, usd: position.shiftUSD,
                                       workspace: kind == .work ? try workspace(position)?.path : nil)
-            let prompt = try kind == .work ? brief(position, now: now) : checkBrief(position)
+            let prompt = try kind == .work ? brief(position, now: now, triggerEvents: triggerEvents) : checkBrief(position)
             if kind == .check {
                 try sql.run("UPDATE position_proposals SET checks=checks+1 WHERE position_id=? AND status='pending' AND channel IN \(Self.automaticSQL) AND checks<2", [.text(id)])
             }
             try store.saveAgentSession(session)
             session = try AgentRuntime(store: store).enqueue(session, prompt: prompt, launch: launch)
+            let shiftId = UUID().uuidString
             try sql.run("INSERT INTO position_shifts(id,position_id,session_id,kind,status,started_at) VALUES (?,?,?,?,'running',?)",
-                        [.text(UUID().uuidString), .text(id), .text(session.id.uuidString), .text(kind.rawValue), .double(now.timeIntervalSince1970)])
+                        [.text(shiftId), .text(id), .text(session.id.uuidString), .text(kind.rawValue), .double(now.timeIntervalSince1970)])
+            if !triggerEvents.isEmpty {
+                for event in triggerEvents {
+                    try sql.run("UPDATE position_events SET status='started',shift_id=?,handled_at=? WHERE id=? AND position_id=? AND status='queued'",
+                                [.text(shiftId), .double(now.timeIntervalSince1970), .int(event.id), .text(id)])
+                }
+            }
             return session
         }
         AgentSignal.post(session.id)
@@ -452,10 +506,14 @@ public struct Positions: Sendable {
         Stop when the useful work is done. A short shift is fine. Write notes, tasks and the report in the language of the mission. A channel may need another one; then add a translation of the text to the reason, so that the owner can judge it.
         """
 
-    public func brief(_ position: Position, now: Date = Date()) throws -> String {
+    public func brief(_ position: Position, now: Date = Date(), triggerEvents: [PositionEvent] = []) throws -> String {
         func day(_ date: Date) -> String { date.formatted(.iso8601.year().month().day()) }
         func cut(_ text: String, _ count: Int) -> String { text.count > count ? String(text.prefix(count)) + "…" : text }
         var parts = [Self.rules, "# Job: \(position.name)\n\(position.mission)"]
+        if !triggerEvents.isEmpty {
+            parts.append("# What woke you up right now\nHandle these event(s) first before routine backlog:\n"
+                         + triggerEvents.map { "- [\($0.kind.rawValue)] \($0.summary)" }.joined(separator: "\n"))
+        }
         var goal = "# Goal\nToday: \(day(now))"
         if !position.metric.isEmpty { goal += "\nNumber that counts: \(position.metric) (use exactly this name with job_metric)" }
         if let target = position.target { goal += "\nTarget: \(target.formatted(.number.grouping(.never)))" }

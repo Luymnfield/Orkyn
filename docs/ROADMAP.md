@@ -70,9 +70,9 @@
 
 从“＋”或“更改”打开 GitHub 标签页。选择 GitHub.com 仓库后可查看 PR、文件差异、逐行审查意见、Issues 和 Actions 失败步骤。选中记录的活动检查每 45 秒更新。支持同仓库草稿 PR、PR 审查评论及 Issue 评论，发布前复核账号与目标。可对他人已开放审查的 PR 批准或要求修改。开启跟踪后，Orkyn 在运行期间每分钟读取一次 PR 状态，合并或关闭后停止。
 
-“审查草稿”整理 GitHub 上的资料供用户检查。“隔离修复”从本机已有提交创建独立工作区，任务经审批后进入后台队列。受管理的 Claude 任务沿用余额等待与恢复机制。PR 和 CI 修复要求版本一致，避免自动检出陌生分支。修复结果由用户验收后再提交或发布。
+“审查草稿”整理 GitHub 上的资料供用户检查。“隔离修复”从本机已有提交创建独立工作区，任务经审批后进入后台队列。开启 PR 跟踪中的“CI 失败时生成修复任务”后，应用与 `toolula serve --execute-schedules` 会共享 SQLite 游标并按 `(repo, PR, SHA)` 去重，先在“待处理”生成一张修复卡片（批准前不创建工作区）；批准后复核 PR 状态、提交和本地检出，再创建隔离工作区修复并复测，结果在 PR 阅读器中展示。换提交、关闭、合并或关掉开关会自动停止待处理卡片。受管理的 Claude 任务沿用余额等待与恢复机制。PR 和 CI 修复要求版本一致，避免自动检出陌生分支。修复结果由用户验收后再提交或发布。
 
-[核心测试](../Tests/ToolulaCoreTests/GitHubTests.swift) 和 [界面检查](../scripts/check_github.py) 使用临时 Git 仓库和本机模拟的 gh 响应。测试覆盖账号、版本和目标变更、发布请求内容、修复任务审批与余额恢复。未向真实仓库写入数据。[使用说明](../README.md#github-in-the-workspace)
+[核心测试](../Tests/ToolulaCoreTests/GitHubTests.swift)、[自动修复测试](../Tests/ToolulaCoreTests/GitHubRepairTests.swift) 和 [界面检查](../scripts/check_github.py) 使用临时 Git 仓库和本机模拟的 gh 响应。测试覆盖账号、版本和目标变更、发布请求内容、CI 失败去重、待审批卡片、撤回/换提交/关闭/合并停止、本地检出不一致保护、并发审批防护、修复任务审批与余额恢复。未向真实仓库写入数据。[使用说明](../README.md#github-in-the-workspace)
 
 ### 8.5 任务导航与待处理中心（本地验收）
 

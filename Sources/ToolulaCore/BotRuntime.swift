@@ -145,6 +145,7 @@ public final class BotRuntime: Sendable {
     /// The app and a separate watcher can tick at the same time. Recheck under BEGIN IMMEDIATE.
     public func scheduleDue(now: Date = Date()) throws -> [BotRunRecord] {
         try sql.transaction {
+            guard try !store.autonomyPaused() else { return [] }
             var scheduled: [BotRunRecord] = []
             for bot in try store.listBots() where bot.enabled && bot.projectId != nil && bot.runner.executableName != nil {
                 let due: Bool
