@@ -29,6 +29,7 @@ final class ToastCenter: ObservableObject {
 
 private struct ToastHost: ViewModifier {
     @ObservedObject private var center = ToastCenter.shared
+    @ObservedObject private var keychain = KeychainWait.shared
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottomTrailing) {
@@ -46,7 +47,11 @@ private struct ToastHost: ViewModifier {
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if keychain.waiting { KeychainNotice().padding(Space.l).padding(.top, 28).transition(.opacity) }
+        }
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: center.current)
+        .animation(.easeOut(duration: 0.2), value: keychain.waiting)
     }
 }
 

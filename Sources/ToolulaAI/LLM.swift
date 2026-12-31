@@ -154,20 +154,24 @@ enum Keychain {
 
     static func get(_ id: UUID) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: id.uuidString, kSecReturnData as String: true,
-                                kSecMatchLimit as String: kSecMatchLimitOne]
-        var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-        return String(data: d, encoding: .utf8)
+                                kSecAttrAccount as String: id.uuidString]
+        return KeychainItems.copy(q).data.flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    /// 只看有没有保存, 不会让 macOS 问密码
+    static func has(_ id: UUID) -> Bool {
+        KeychainItems.exists([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: id.uuidString])
     }
 }
 
 struct Endpoint {
     let base: URL
-    let key: String?
+    var key: String?
     let model: String
     let isLocal: Bool
     let kind: String
+    /// 云端服务商: Key 还在钥匙串里
+    var provider: UUID?
 }
 
 @MainActor
@@ -320,13 +324,20 @@ final class ModelManager: ObservableObject {
     var visionModels: [LMModel] { chatModels.filter { $0.vision } }
     func model(_ id: String) -> LMModel? { chatModels.first { $0.id == id } ?? models.first { $0.id == id } }
 
-    /// 这个模型应该发到哪里
+    /// 这个模型应该发到哪里, 带上 Key. macOS 可能先要问密码, 所以不在主线程读
+    func keyedEndpoint(_ id: String) async -> Endpoint {
+        var found = endpoint(id)
+        if let provider = found.provider { found.key = await KeychainItems.load { Keychain.get(provider) } }
+        return found
+    }
+
+    /// 这个模型应该发到哪里 (不含 Key)
     func endpoint(_ id: String) -> Endpoint {
         if id.hasPrefix("cloud:") {
             let rest = id.dropFirst(6)
             if let slash = rest.firstIndex(of: "/"), let pid = UUID(uuidString: String(rest[..<slash])),
                let p = providers.first(where: { $0.id == pid }), let url = URL(string: p.baseURL) {
-                return Endpoint(base: url, key: Keychain.get(p.id), model: String(rest[rest.index(after: slash)...]), isLocal: false, kind: p.kind)
+                return Endpoint(base: url, key: nil, model: String(rest[rest.index(after: slash)...]), isLocal: false, kind: p.kind, provider: p.id)
             }
         }
         if id.hasPrefix("builtin:") {
@@ -466,7 +477,7 @@ final class ModelManager: ObservableObject {
         guard let p = providers.first(where: { $0.id == id }), let base = URL(string: p.baseURL) else { return String(localized: "地址不对") }
         var req = URLRequest(url: base.appendingPathComponent("models"))
         req.timeoutInterval = 20
-        LLMClient.authorize(&req, key: Keychain.get(id), kind: p.kind)
+        LLMClient.authorize(&req, key: await KeychainItems.load { Keychain.get(id) }, kind: p.kind)
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -535,7 +546,7 @@ enum LLMClient {
         for account in candidates {
             try Task.checkCancellation()
             var attempt = request
-            authorize(&attempt, key: try accounts.credential(for: account, cloud: true), kind: "anthropic")
+            authorize(&attempt, key: try await KeychainItems.load { try accounts.credential(for: account, cloud: true) }, kind: "anthropic")
             let (bytes, response) = try await URLSession.shared.bytes(for: attempt, delegate: ClaudeRedirectGuard())
             guard let http = response as? HTTPURLResponse, http.statusCode != 200 else { return (bytes, response) }
             var body = ""
@@ -573,7 +584,7 @@ enum LLMClient {
             await MemoryBroker.shared.begin(tenant)
         }
         defer { if let tenant { Task { @MainActor in MemoryBroker.shared.end(tenant) } } }
-        let ep = await ModelManager.shared.endpoint(model)
+        let ep = await ModelManager.shared.keyedEndpoint(model)
         let draft = useDraft && !model.hasPrefix("builtin:") && !model.hasPrefix("mlx:") && ep.isLocal ? await ModelManager.shared.draftModel(for: model) : nil
         if model.hasPrefix("builtin:") { try await BuiltinEngine.shared.ensureRunning() }
         if let p = MTPPair.pair(for: model) { try await MLXEngine.shared.ensureRunning(p) }

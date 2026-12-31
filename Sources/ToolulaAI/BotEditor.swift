@@ -197,12 +197,12 @@ struct BotEditor: FormPage {
     }
 
     @ViewBuilder private var office: some View {
-        if local, OfficeTools.client != nil {
+        if local, OfficeTools.connected {
             SettingsPanel {
                 PreferenceSwitch("可以读取我的邮件和日历", detail: "也可以存草稿。发送邮件、更改日历和执行命令始终先问你。邮件内容会发送给它使用的模型。",
                                  isOn: Binding { bot.office == true } set: { bot.office = $0 })
             }
-        } else if OfficeTools.client != nil {
+        } else if OfficeTools.connected {
             hint("要让它处理邮件和日历，请在“由谁来做”里选 \(AgentRunnerKind.pelorusLocal.displayName)。")
         } else {
             SettingsPanel {

@@ -5,7 +5,28 @@ import ToolulaCore
 @MainActor
 final class OfficeAccount: ObservableObject {
     static let shared = OfficeAccount()
-    @Published private(set) var keys = ChatCredentials().office()
+    @Published private(set) var connected = ChatCredentials().hasOffice
+    /// Read when first needed. macOS may ask for the Mac password then.
+    @Published private(set) var keys: GoogleKeys?
+    /// macOS did not let Orkyn read the saved sign-in.
+    @Published private(set) var locked = false
+    private var reading: Task<GoogleKeys?, Never>?
+
+    func load(_ read: @escaping @Sendable () -> GoogleKeys? = { ChatCredentials().office() }) async -> GoogleKeys? {
+        if let keys { return keys }
+        guard connected else { return nil }
+        if let reading { return await reading.value }
+        let task = Task { await KeychainItems.load(read) }
+        reading = task
+        locked = false
+        let found = await task.value
+        reading = nil
+        // Disconnected or connected again in the meantime.
+        guard connected, keys == nil else { return keys }
+        keys = found
+        locked = found == nil
+        return found
+    }
 
     /// What the person typed before signing in. Kept while the app runs, so looking up the next value elsewhere loses nothing; never written to disk.
     @Published var client = ""
@@ -21,19 +42,19 @@ final class OfficeAccount: ObservableObject {
         do {
             let ready = try await signIn(GoogleKeys(client: client, secret: secret))
             try ChatCredentials().setOffice(ready)
-            keys = ready
+            (keys, connected, locked) = (ready, true, false)
             (client, secret) = ("", "")
             NSApp?.activate(ignoringOtherApps: true)
         } catch { self.error = error.localizedDescription }
     }
 
     #if TOOLULA_SELFTEST
-    func stand(_ keys: GoogleKeys?) { self.keys = keys }
+    func stand(_ keys: GoogleKeys?) { (self.keys, connected) = (keys, keys != nil) }
     #endif
 
     func disconnect() {
-        try? ChatCredentials().setOffice(nil)
-        keys = ChatCredentials().office()
+        do { try ChatCredentials().setOffice(nil) } catch { self.error = error.localizedDescription; return }
+        (keys, connected, locked) = (nil, false, false)
     }
 }
 
@@ -50,15 +71,22 @@ enum OfficeTools {
     static var pretended: GoogleOfficeClient?
     #endif
 
-    static var client: GoogleOfficeClient? {
+    static var connected: Bool {
+        #if DEBUG || TOOLULA_SELFTEST
+        if pretended != nil { return true }
+        #endif
+        return OfficeAccount.shared.connected
+    }
+
+    private static func client() async -> GoogleOfficeClient? {
         #if DEBUG || TOOLULA_SELFTEST
         if let pretended { return pretended }
         #endif
-        return OfficeAccount.shared.keys.map(GoogleOfficeClient.init)
+        return await OfficeAccount.shared.load().map(GoogleOfficeClient.init)
     }
 
     static func definitions() -> [[String: Any]] {
-        guard client != nil else { return [] }
+        guard connected else { return [] }
         func fn(_ name: String, _ text: String, _ properties: [String: Any], _ required: [String] = []) -> [String: Any] {
             ["type": "function", "function": ["name": name, "description": text, "parameters": ["type": "object", "properties": properties, "required": required] as [String: Any]] as [String: Any]]
         }
@@ -66,7 +94,7 @@ enum OfficeTools {
         func said(_ text: String) -> [String: Any] { ["type": "string", "description": text] }
         let mail: [String: Any] = ["to": list, "cc": list, "subject": str, "body": said("纯文本"), "reply_to": said("回复某封邮件时填它的 message_id")]
         return [
-            fn("mail_search", "在用户的 Gmail 里找邮件，返回发件人、主题、摘要和 message_id", ["query": said("Gmail 搜索语法，如 newer_than:1d、from:anna。已读和未读都会找到；用户只要未读邮件时才加 is:unread"), "limit": ["type": "integer"]], ["query"]),
+            fn("mail_search", "在用户的 Gmail 里找邮件，返回发件人、主题、摘要和 message_id", ["query": said("Gmail 搜索语法，如 newer_than:1d、from:anna。已读和未读都会找到；用户只要未读邮件时才加 is:unread，要找草稿时才加 in:drafts"), "limit": ["type": "integer"]], ["query"]),
             fn("mail_read", "读一封邮件的正文", ["message_id": str], ["message_id"]),
             fn("mail_draft", "在 Gmail 里存一份草稿，不会发出", mail, ["to", "subject", "body"]),
             fn("mail_send", "发送邮件（每次都会先让用户看内容并确认）。用户没有明确要求发送时用 mail_draft", mail, ["to", "subject", "body"]),
@@ -95,7 +123,7 @@ enum OfficeTools {
     }
 
     static func run(_ call: ToolCall, ctx: ToolContext) async -> String {
-        guard let client else { return "错误：还没有连接 Google。请用户在「设置 → 邮件和日历」里连接。" }
+        guard connected else { return "错误：还没有连接 Google。请用户在「设置 → 邮件和日历」里连接。" }
         let a = call.args
         func text(_ key: String) -> String? { (a[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
         /// Models also write a list as one text.
@@ -106,6 +134,7 @@ enum OfficeTools {
         let refused = String(localized: "用户没有同意。")
         do {
             if quiet.contains(call.name) { guard await ctx.approve(call, permission) else { return refused } }
+            guard let client = await client() else { return "错误：macOS 没有允许 Orkyn 读取保存的 Google 登录。请用户再试一次，在系统窗口里输入 Mac 密码并点「始终允许」。" }
             switch call.name {
             case "mail_search":
                 let query = text("query") ?? "in:inbox", limit = (a["limit"] as? NSNumber)?.intValue ?? 15
@@ -158,10 +187,16 @@ struct OfficeSettings: View {
     var body: some View {
         PreferenceList {
             PreferenceGroup("Gmail 和 Google 日历", "envelope") {
-                if let keys = account.keys {
-                    Label { Text("已连接 \(keys.channel)") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live) }
+                if account.connected {
+                    Label { if let keys = account.keys { Text("已连接 \(keys.channel)") } else { Text("已连接") } } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live) }
                     Text("对话第一次读取邮件或日历时会问你一次。发送邮件、更改或删除日程每次都会先给你看内容。")
                         .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    if account.locked {
+                        HStack {
+                            Text("macOS 没有允许 Orkyn 读取保存的登录信息。").font(.callout).foregroundStyle(PelorusTheme.danger)
+                            Button("再试一次") { Task { _ = await account.load() } }.buttonStyle(.pelorusPrimary)
+                        }
+                    }
                     HStack {
                         Button("断开连接", role: .destructive) { account.disconnect() }
                         Link("在 Google 撤销授权", destination: URL(string: "https://myaccount.google.com/connections")!)
@@ -169,7 +204,7 @@ struct OfficeSettings: View {
                 } else { setup }
                 if let error = account.error { Text(verbatim: error).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             }
-            if account.keys != nil {
+            if account.connected {
                 PreferenceGroup("每天的摘要", "sun.max") {
                     Text("建一个 Bot，工作日 8:00 整理新邮件和当天的日程。它用你选的对话模型，只读取和写摘要。")
                         .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
@@ -178,7 +213,12 @@ struct OfficeSettings: View {
                 }
             }
         }
-        .onAppear { if account.client.isEmpty, account.secret.isEmpty, let known = ChatCredentials().google() { account.client = known.client; account.secret = known.secret } }
+        .task {
+            if account.connected { _ = await account.load(); return }
+            guard account.client.isEmpty, account.secret.isEmpty, ChatCredentials().hasGoogle, let known = await KeychainItems.load({ ChatCredentials().google() }),
+                  account.client.isEmpty, account.secret.isEmpty else { return }
+            (account.client, account.secret) = (known.client, known.secret)
+        }
     }
 
     @ViewBuilder private var setup: some View {

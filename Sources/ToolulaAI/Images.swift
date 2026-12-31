@@ -438,7 +438,7 @@ final class ImageStore: ObservableObject {
         running = true; error = nil; step = 0; steps = count; startedAt = started; livePreview = nil; estimateSeconds = 0
         stage = String(localized: "正在等 \(model.providerName) 画图…")
         defer { running = false; startedAt = nil; stage = ""; steps = 0; step = 0 }
-        let endpoint = ModelManager.shared.endpoint(model.id)
+        let endpoint = await ModelManager.shared.keyedEndpoint(model.id)
         var made: [ImageItem] = []
         do {
             for _ in 0..<count {

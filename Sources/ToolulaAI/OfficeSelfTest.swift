@@ -26,6 +26,7 @@ enum OfficeSelfTest {
                 Task { await shoot(ApprovalCard(approval: card).environmentObject(ChatStore()).padding(20), 360, "send"); answer.resume(returning: false) }
             }
         }
+        await shoot(KeychainNotice().padding(20).background(PelorusTheme.canvas), 200, "keychain")
         let states: [ToolResult.State] = [.waiting, .running, .done, .failed, .refused, .stopped]
         await shoot(VStack(spacing: 8) {
             ForEach(states, id: \.self) { ToolCallCard(call: ToolCall(id: "1", name: "mail_search", arguments: #"{"query":"is:unread newer_than:1d"}"#), result: ToolResult(state: $0)) }

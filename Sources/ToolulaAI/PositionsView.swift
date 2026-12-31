@@ -20,9 +20,11 @@ final class PositionCenter: ObservableObject {
     @Published var error: String?
     @Published private(set) var publishing = false
     /// Connected services.
-    @Published private(set) var channels = ServicePoster.connected()
-    @Published private(set) var google = ChatCredentials().google()
-    @Published private(set) var social = ChatCredentials().social()
+    @Published private(set) var channels: [String] = []
+    @Published private(set) var google: GoogleKeys?
+    @Published private(set) var social: [SocialService: SocialKeys] = [:]
+    /// The connected services are known. Until then no shift starts, because it would not know where it may publish.
+    private var known = false
     var connected: Bool { !channels.isEmpty }
     private var clock: Task<Void, Never>?
     private var measuring = false
@@ -40,6 +42,7 @@ final class PositionCenter: ObservableObject {
         guard clock == nil else { return }
         reload()
         clock = Task { [weak self] in
+            await self?.refreshChannels()
             while !Task.isCancelled {
                 self?.tick()
                 try? await Task.sleep(for: .seconds(30))
@@ -48,7 +51,7 @@ final class PositionCenter: ObservableObject {
     }
 
     private func tick() {
-        guard let core else { return }
+        guard known, let core else { return }
         do {
             autonomyPaused = (try CoreBridge.shared.database?.autonomyPaused()) ?? false
             let ended = try core.sync()
@@ -86,12 +89,13 @@ final class PositionCenter: ObservableObject {
     private func measure() {
         guard !measuring, Date() > measureAgain, let core else { return }
         guard let positions = try? core.toMeasure(), let posts = try? core.toReview() else { return }
-        let store = ChatCredentials(), keys = store.x(), google = store.google(), social = store.social()
+        let google = google, social = social
         // Comments can only be read where the account is still connected.
         let heard = ((try? core.toListen()) ?? []).compactMap { post in SocialService(rawValue: post.channel).flatMap { social[$0] }.map { (post, $0) } }
         guard !positions.isEmpty || !posts.isEmpty || !heard.isEmpty else { return }
         measuring = true
         Task {
+            let keys = await KeychainItems.load { ChatCredentials().x() }
             let failure = await Task.detached { () -> String? in
                 var failure: String?
                 for position in positions { do { try core.measure(position) } catch { failure = "\(position.name): \(error.localizedDescription)" } }
@@ -162,7 +166,7 @@ final class PositionCenter: ObservableObject {
             let name = try await Task.detached { try XPoster(keys: keys).account() }.value
             try ChatCredentials().setX(keys)
             UserDefaults.standard.set(name, forKey: "positions.x.account")
-            refreshChannels()
+            await refreshChannels()
             return nil
         } catch { return error.localizedDescription }
     }
@@ -170,7 +174,7 @@ final class PositionCenter: ObservableObject {
     func connect(_ keys: GoogleKeys) async -> String? {
         do {
             try ChatCredentials().setGoogle(try await GoogleSignIn.run(keys))
-            refreshChannels()
+            await refreshChannels()
             measureAgain = .distantPast
             NSApp.activate(ignoringOtherApps: true)
             return nil
@@ -181,16 +185,26 @@ final class PositionCenter: ObservableObject {
     func connect(_ keys: SocialKeys) async -> String? {
         do {
             let checked = try await Task.detached { try keys.checked() }.value
-            try ChatCredentials().setSocial(keys.service, checked)
-            refreshChannels()
+            try await KeychainItems.load { try ChatCredentials().setSocial(keys.service, checked) }
+            await refreshChannels()
             return nil
         } catch { return error.localizedDescription }
     }
-    func disconnect(_ service: SocialService) { act { _ in try ChatCredentials().setSocial(service, nil) }; refreshChannels() }
+    func disconnect(_ service: SocialService) { forget { try ChatCredentials().setSocial(service, nil) } }
 
-    private func refreshChannels() { channels = ServicePoster.connected(); google = ChatCredentials().google(); social = ChatCredentials().social() }
-    func disconnect() { act { _ in try ChatCredentials().setX(nil) }; refreshChannels() }
-    func disconnectGoogle() { act { _ in try ChatCredentials().setGoogle(nil) }; refreshChannels() }
+    private func refreshChannels() async {
+        let found = await KeychainItems.load { (ServicePoster.connected(), ChatCredentials().google(), ChatCredentials().social()) }
+        (channels, google, social) = found
+        known = true
+    }
+    private func forget(_ remove: @escaping @Sendable () throws -> Void) {
+        Task {
+            do { try await KeychainItems.load(remove); error = nil } catch { self.error = error.localizedDescription }
+            await refreshChannels()
+        }
+    }
+    func disconnect() { forget { try ChatCredentials().setX(nil) } }
+    func disconnectGoogle() { forget { try ChatCredentials().setGoogle(nil) } }
 
     func work(_ id: String) { launch(id) }
 

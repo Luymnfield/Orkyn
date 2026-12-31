@@ -41,6 +41,13 @@ final class GoogleOfficeTests: XCTestCase {
 
     private func b64(_ text: String) -> String { GoogleOfficeClient.encode(Data(text.utf8)) }
 
+    func testDraftsStayOutUnlessNamed() {
+        XCTAssertEqual(GoogleOfficeClient.withoutDrafts("newer_than:1d"), "newer_than:1d -in:drafts")
+        XCTAssertEqual(GoogleOfficeClient.withoutDrafts("subject:draft"), "subject:draft -in:drafts")
+        XCTAssertEqual(GoogleOfficeClient.withoutDrafts(""), "-in:drafts")
+        for named in ["in:drafts from:me", "is:draft", "label:Drafts", "a -in:draft"] { XCTAssertEqual(GoogleOfficeClient.withoutDrafts(named), named) }
+    }
+
     func testSearchAndRead() throws {
         OfficeStub.answers += [("messages?q=is%3Aunread%20from%3Aanna", 200, #"{"messages":[{"id":"aaaaaa1"}]}"#),
                                ("messages/aaaaaa1?format=metadata", 200, #"{"id":"aaaaaa1","threadId":"t","labelIds":["UNREAD"],"snippet":"Tom &amp; me","payload":{"headers":[{"name":"From","value":"Anna <anna@example.com>"},{"name":"Subject","value":"Lunch"}]}}"#)]

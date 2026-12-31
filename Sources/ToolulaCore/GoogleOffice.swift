@@ -179,9 +179,15 @@ public struct GoogleOfficeClient: Sendable {
     // MARK: Mail
 
     /// `query` uses Gmail's own search words, such as "is:unread newer_than:1d".
+    /// Gmail also finds drafts, which nobody has received or sent. They stay out unless the search names them.
+    static func withoutDrafts(_ query: String) -> String {
+        guard query.range(of: #"\b(in|is|label):"?drafts?\b"#, options: [.regularExpression, .caseInsensitive]) == nil else { return query }
+        return (query + " -in:drafts").trimmingCharacters(in: .whitespaces)
+    }
+
     public func search(_ query: String, limit: Int = 15) throws -> [MailSummary] {
         let access = try account.access()
-        let found = try send("GET", Self.mail + "messages", access: access, [("q", query), ("maxResults", String(max(1, min(limit, 30))))])
+        let found = try send("GET", Self.mail + "messages", access: access, [("q", Self.withoutDrafts(query)), ("maxResults", String(max(1, min(limit, 30))))])
         return try (found["messages"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }.map { id in
             let mail = try send("GET", Self.mail + "messages/" + id, access: access,
                                 [("format", "metadata"), ("metadataHeaders", "From"), ("metadataHeaders", "Subject"), ("metadataHeaders", "Date")])

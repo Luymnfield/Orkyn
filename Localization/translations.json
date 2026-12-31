@@ -16634,5 +16634,17 @@
  "清空搜索词或切换筛选条件即可查看全部任务。": [
   "Clear the search or change the filter to see all tasks.",
   "Leere die Suche oder ändere den Filter, um alle Aufgaben zu sehen."
+ ],
+ "macOS 在等你的密码": [
+  "macOS is waiting for your password",
+  "macOS wartet auf dein Passwort"
+ ],
+ "Orkyn 要读取你保存的登录信息。请在系统窗口里输入 Mac 密码，再点“始终允许”。系统窗口可能被别的窗口挡住了。": [
+  "Orkyn needs a sign-in you saved. Enter your Mac password in the system window and click “Always Allow”. It may be behind other windows.",
+  "Orkyn braucht eine gespeicherte Anmeldung. Gib im Systemfenster dein Mac-Passwort ein und klicke auf „Immer erlauben“. Es liegt vielleicht hinter anderen Fenstern."
+ ],
+ "macOS 没有允许 Orkyn 读取保存的登录信息。": [
+  "macOS did not let Orkyn read the saved sign-in.",
+  "macOS hat Orkyn die gespeicherte Anmeldung nicht lesen lassen."
  ]
 }
