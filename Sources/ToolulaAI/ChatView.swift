@@ -270,12 +270,12 @@ struct ConversationView: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if let conv {
                         if conv.messages.isEmpty { suggestions }
-                        let results = toolResults(conv)
+                        let results = ToolResult.all(conv, running: isRunning, asking: chat.asking(conversationId))
                         let skillable = Self.skillWorthy(conv)
                         let turnEnds = ChatStore.turnEnds(conv)
                         ForEach(conv.messages.filter { $0.hidden != true }) { m in
                             LiveMessage(live: chat.live, message: m,
-                                        toolResult: m.toolCalls.isEmpty ? [:] : results.filter { k, _ in m.toolCalls.contains { $0.id == k } },
+                                        toolResult: results[m.id] ?? [:],
                                         onRetry: { chat.retryLast() },
                                         actions: MessageActions(
                                             busy: isRunning,
@@ -328,12 +328,6 @@ struct ConversationView: View {
     }
 
     /// 所有工具结果 (调用 id -> 结果), 每次刷新只算一遍
-    func toolResults(_ conv: Conversation) -> [String: String] {
-        var out: [String: String] = [:]
-        for t in conv.messages where t.role == "tool" { if let id = t.toolCallId { out[id] = t.text } }
-        return out
-    }
-
     var suggestions: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
@@ -802,7 +796,7 @@ struct ComposerChip: View {
 /// 一条消息。不观察 ChatStore: 流式输出时只有内容变了的那条会重新计算 (配合 .equatable())
 struct MessageView: View, Equatable {
     let message: ChatMessage
-    let toolResult: [String: String]
+    let toolResult: [String: ToolResult]
     var onRetry: () -> Void = {}
     var actions = MessageActions()
     @State private var showReasoning = false
@@ -907,7 +901,7 @@ struct MessageView: View, Equatable {
                         .help(Text("这个问题比较简单，自动交给了快速模型（可在模型页的「加速」里关闭）"))
                 }
                 ForEach(message.toolCalls) { call in
-                    if call.name == "plan" { AgentPlanCard(call: call) } else { ToolCallCard(call: call, result: toolResult[call.id]) }
+                    if call.name == "plan" { AgentPlanCard(call: call) } else { ToolCallCard(call: call, result: toolResult[call.id] ?? ToolResult(state: .running)) }
                 }
                 if let e = message.error {
                     HStack(alignment: .top) {
@@ -932,7 +926,7 @@ struct MessageView: View, Equatable {
 
 struct ToolCallCard: View {
     let call: ToolCall
-    let result: String?
+    let result: ToolResult
     @State private var open = false
 
     var title: String { Self.describe(call) }
@@ -975,17 +969,20 @@ struct ToolCallCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Button { open.toggle() } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: result == nil ? "hourglass" : "checkmark.circle.fill")
-                        .foregroundStyle(result == nil ? Color.secondary : PelorusTheme.live)
+                    Image(systemName: result.state.icon).frame(width: 18).foregroundStyle(result.state.color).accessibilityHidden(true)
                     Text(title).font(.system(.callout, design: .monospaced)).lineLimit(1).truncationMode(.middle)
                     Spacer()
+                    // The usual case needs no words.
+                    if result.state != .done, result.state != .running {
+                        Text(verbatim: result.state.name).font(.callout).foregroundStyle(result.state.color).fixedSize()
+                    }
                     Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption)
                 }
             }
-            .buttonStyle(.plain)
-            if open, let result {
+            .buttonStyle(.plain).accessibilityLabel(Text(verbatim: title)).accessibilityValue(Text(verbatim: result.state.name))
+            if open, let text = result.text {
                 ScrollView {
-                    Text(result).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    Text(verbatim: text).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 220)
@@ -1242,7 +1239,7 @@ enum ThumbCache {
 struct LiveMessage: View {
     @ObservedObject var live: LiveStream
     let message: ChatMessage
-    let toolResult: [String: String]
+    let toolResult: [String: ToolResult]
     let onRetry: () -> Void
     var actions = MessageActions()
 

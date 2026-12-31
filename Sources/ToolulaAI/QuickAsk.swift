@@ -371,8 +371,9 @@ struct QuickAskView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
+                            let results = ToolResult.all(conv, running: running, asking: chat.asking(conv.id))
                             ForEach(conv.messages.filter { $0.role != "tool" && !($0.role == "assistant" && $0.text.isEmpty && !chat.live.parts.keys.contains($0.id) && $0.error == nil) }) { m in
-                                LiveMessage(live: chat.live, message: m, toolResult: [:], onRetry: {})
+                                LiveMessage(live: chat.live, message: m, toolResult: results[m.id] ?? [:], onRetry: {})
                             }
                             Color.clear.frame(height: 1).id("end")
                         }
