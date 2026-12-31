@@ -51,6 +51,7 @@ final class WorkbenchState: ObservableObject {
     @Published var selectedWorktreeId: String? {
         didSet {
             if oldValue != selectedWorktreeId {
+                restorePanes(selectedWorktreeId)
                 gitSnapshot = nil
                 gitError = nil
                 changedFiles = []
@@ -65,7 +66,14 @@ final class WorkbenchState: ObservableObject {
         }
     }
     @Published var layouts: [String: WorkspacePaneNode] = [:]
-    @Published var focusedLeafId: UUID?
+    @Published var paneWindows: [UUID: UUID] = [:]
+    @Published var focusedLeafId: UUID? {
+        didSet {
+            if let tree = selectedWorktreeId {
+                UserDefaults.standard.set(focusedLeafId?.uuidString, forKey: "paneFocus." + tree)
+            }
+        }
+    }
     @Published var agentHistoryLeaf: UUID?
     @Published var agentTitles: [UUID: String] = [:]
     /// Claude Code and Codex sessions on this Mac, keyed by the standardized project folder that owns them.
@@ -503,10 +511,11 @@ final class WorkbenchState: ObservableObject {
         return layout.firstLeafId
     }
 
-    private func updateActiveLayout(_ transform: (WorkspacePaneNode) -> WorkspacePaneNode) {
+    func updateActiveLayout(_ transform: (WorkspacePaneNode) -> WorkspacePaneNode) {
         guard let wid = selectedWorktreeId else { return }
         let updated = transform(layouts[wid] ?? .emptyLeaf())
         layouts[wid] = updated
+        persistPanes(updated)
         if let focused = focusedLeafId, !updated.containsLeaf(focused) {
             focusedLeafId = updated.firstLeafId
         }
@@ -850,6 +859,7 @@ final class WorkbenchState: ObservableObject {
             newTab = WorkspaceTab(title: String(localized: "新对话"), kind: .chat(conversationId: conv.id))
         }
         let newLeafId = UUID()
+        paneWindows[newLeafId] = paneWindows[leafId]
         focusedLeafId = newLeafId
         updateActiveLayout { node in
             node.splittingLeaf(leafId, axis: axis, newTab: newTab, newLeafId: newLeafId)

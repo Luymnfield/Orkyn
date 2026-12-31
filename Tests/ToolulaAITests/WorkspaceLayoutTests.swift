@@ -74,3 +74,45 @@ final class WorkspaceLayoutTests: XCTestCase {
         XCTAssertEqual(store.conversations.count, 3)
     }
 }
+
+extension WorkspaceLayoutTests {
+    func testPaneTransferKeepsTabIdentityOrderAndProjectedWindows() throws {
+        let a = WorkspaceTab(title: "A", kind: .terminal(handle: "live"))
+        let b = WorkspaceTab(title: "B", kind: .file(path: "notes", line: 1))
+        let leaf = UUID(), other = UUID(), window = UUID()
+        let root = WorkspacePaneNode.leaf(id: leaf, tabs: [a,b], activeTabId: a.id)
+        let drag = WorkspaceDrag(tree: "tree", leaf: leaf, tab: b.id)
+        let sorted = try XCTUnwrap(root.relocating(drag, to: leaf, edge: .center, before: a.id, newLeaf: other))
+        XCTAssertEqual(sorted, .leaf(id: leaf, tabs: [b,a], activeTabId: b.id))
+        for edge in [PaneDrop.left, .right, .bottom, .top] {
+            let split = try XCTUnwrap(root.relocating(drag, to: leaf, edge: edge, newLeaf: other))
+            let restored = try JSONDecoder().decode(WorkspacePaneNode.self, from: JSONEncoder().encode(split))
+            XCTAssertEqual(restored.visible(in: nil, owners: [other:window]), .leaf(id: leaf, tabs: [a], activeTabId: a.id))
+            XCTAssertEqual(restored.visible(in: window, owners: [other:window]), .leaf(id: other, tabs: [b], activeTabId: b.id))
+            XCTAssertEqual(restored.firstLeafId, edge == .left || edge == .top ? other : leaf)
+            XCTAssertNil(restored.relocating(drag, to: other, edge: .center, newLeaf: UUID()))
+            let back = WorkspaceDrag(tree: "tree", leaf: other, tab: b.id)
+            XCTAssertEqual(restored.relocating(back, to: leaf, edge: .center, newLeaf: UUID()),
+                           .leaf(id: leaf, tabs: [a,b], activeTabId: b.id))
+        }
+    }
+}
+
+extension WorkspaceLayoutTests {
+    func testPaneDropZonesAndInvalidSources() throws {
+        let size = CGSize(width: 800, height: 400)
+        XCTAssertEqual(PaneDrop.at(CGPoint(x: 400, y: 200), in: size), .center)
+        XCTAssertEqual(PaneDrop.at(CGPoint(x: 799, y: 190), in: size), .right)
+        XCTAssertEqual(PaneDrop.at(CGPoint(x: 2, y: 190), in: size), .left)
+        XCTAssertEqual(PaneDrop.at(CGPoint(x: 360, y: 1), in: size), .top)
+        XCTAssertEqual(PaneDrop.at(CGPoint(x: 360, y: 395), in: size), .bottom)
+        let tab = WorkspaceTab(title: "unsaved", kind: .file(path: "notes", line: 3))
+        let pane = WorkspacePaneNode.leaf(id: UUID(), tabs: [tab], activeTabId: tab.id)
+        let drag = WorkspaceDrag(tree: "w", leaf: pane.id, tab: tab.id)
+        let decoded = try JSONDecoder().decode(WorkspaceDrag.self, from: JSONEncoder().encode(drag))
+        XCTAssertEqual(decoded.instance, WorkspaceDrag.local)
+        XCTAssertNil(pane.relocating(decoded, to: UUID(), edge: .center, newLeaf: UUID()))
+        XCTAssertNil(pane.relocating(decoded, to: pane.id, edge: .left, newLeaf: UUID()))
+        XCTAssertEqual(pane.relocating(decoded, to: pane.id, edge: .center, newLeaf: UUID()), pane)
+    }
+}

@@ -16122,5 +16122,17 @@
  "远端未检测到编程助手，目前只能执行 Bash 命令。": [
   "No coding agent found on the host. Only Bash commands are available.",
   "Kein Programmieragent auf dem Host gefunden. Nur Bash verfügbar."
+ ],
+ "移入分屏": [
+  "Move to pane",
+  "In Bereich verschieben"
+ ],
+ "移到新窗口": [
+  "Move to new window",
+  "In neues Fenster verschieben"
+ ],
+ "移回主窗口": [
+  "Move back to main window",
+  "Zurück ins Hauptfenster"
  ]
 }
