@@ -373,6 +373,7 @@ final class AgentToolHost: ObservableObject {
         try? runtime?.cancel(session)
         for connection in connections.values where connection.session == session { connection.cancelAll() }
         EgoBrowser.shared.forget(session)
+        BrowserController.forget(session)
         grants[session] = nil
         operators[session] = nil
         if holder?.session == session { holder = nil }

@@ -14978,5 +14978,209 @@
  "首次使用前请打开 Ego Lite 完成设置。每个对话有独立的标签页，但会共享登录状态。遇到验证时，请在浏览器中完成后回到对话点「允许」。": [
   "Open Ego Lite to finish setup before first use. Conversations have separate tabs and share logins. Complete verification in the browser, then return to the conversation and select Allow.",
   "Öffne Ego Lite vor der ersten Nutzung und schließe die Einrichtung ab. Chats haben separate Tabs und teilen Anmeldungen. Schließe Prüfungen im Browser ab und wähle dann im Chat „Erlauben“."
+ ],
+ "Orkyn 运行时每分钟检查一次，合并或关闭后停止。": [
+  "Checks every minute while Orkyn is running. Stops when merged or closed.",
+  "Prüft jede Minute, solange Orkyn läuft. Endet beim Zusammenführen oder Schließen."
+ ],
+ "主屏幕": [
+  "Home",
+  "Startbildschirm"
+ ],
+ "仅评论": [
+  "Comment only",
+  "Nur kommentieren"
+ ],
+ "全部分组": [
+  "All groups",
+  "Alle Gruppen"
+ ],
+ "分组": [
+  "Group",
+  "Gruppe"
+ ],
+ "分组名称，留空移出分组": [
+  "Group name, leave blank to remove",
+  "Gruppenname, zum Entfernen leer lassen"
+ ],
+ "可审查": [
+  "Ready for review",
+  "Bereit zur Prüfung"
+ ],
+ "在画面上点按或拖动。": [
+  "Click or drag on the screen.",
+  "Auf das Bild klicken oder ziehen."
+ ],
+ "审查意见": [
+  "Review",
+  "Review"
+ ],
+ "已有分组": [
+  "Existing groups",
+  "Vorhandene Gruppen"
+ ],
+ "批准": [
+  "Approve",
+  "Genehmigen"
+ ],
+ "批准这个 PR？": [
+  "Approve this PR?",
+  "Diesen PR genehmigen?"
+ ],
+ "搜索 Bot 或分组": [
+  "Search bots or groups",
+  "Bots oder Gruppen suchen"
+ ],
+ "最近任务": [
+  "Recent apps",
+  "Letzte Apps"
+ ],
+ "有新提交": [
+  "New commit",
+  "Neuer Commit"
+ ],
+ "有新评审": [
+  "New review",
+  "Neues Review"
+ ],
+ "有新评论": [
+  "New comment",
+  "Neuer Kommentar"
+ ],
+ "未分组": [
+  "Ungrouped",
+  "Ohne Gruppe"
+ ],
+ "本机端口": [
+  "Local port",
+  "Lokaler Port"
+ ],
+ "本机端口应为 1024–65535，远端端口应为 1–65535。": [
+  "Use a local port from 1024 to 65535 and a remote port from 1 to 65535.",
+  "Lokaler Port von 1024 bis 65535, Remote-Port von 1 bis 65535."
+ ],
+ "正在操作…": [
+  "Sending input…",
+  "Eingabe wird gesendet…"
+ ],
+ "没有匹配的 Bot": [
+  "No matching bots",
+  "Keine passenden Bots"
+ ],
+ "画面已变化或操作超出屏幕，请重试。": [
+  "Screen changed or gesture out of bounds. Try again.",
+  "Bild geändert oder Geste außerhalb des Bildschirms. Versuche es erneut."
+ ],
+ "移到分组…": [
+  "Move to group…",
+  "In Gruppe verschieben…"
+ ],
+ "要求修改": [
+  "Request changes",
+  "Änderungen anfordern"
+ ],
+ "要求修改这个 PR？": [
+  "Request changes to this PR?",
+  "Änderungen an diesem PR anfordern?"
+ ],
+ "触控预览": [
+  "Touch controls",
+  "Touch-Steuerung"
+ ],
+ "跟踪的 PR": [
+  "Watched PRs",
+  "Beobachtete PRs"
+ ],
+ "转发远端端口到本机": [
+  "Forward a remote port to this Mac",
+  "Remote-Port an diesen Mac weiterleiten"
+ ],
+ "远端端口": [
+  "Remote port",
+  "Remote-Port"
+ ],
+ "连接后在本机访问 127.0.0.1 和本机端口。关闭 SSH 会话后停止转发。": [
+  "Connect to 127.0.0.1 on the local port. Forwarding stops when the SSH session closes.",
+  "Nutze 127.0.0.1 mit dem lokalen Port. Die Weiterleitung endet mit der SSH-Sitzung."
+ ],
+ "重新打开关闭的对话": [
+  "Reopen closed chat",
+  "Geschlossenen Chat wieder öffnen"
+ ],
+ "需要已登录的 gh。首次同步跳过历史留言，之后每分钟检查一次。只接收未编辑的新留言，任务仍需批准。": [
+  "Sign in with gh first. Skips old comments on first sync, then checks every minute. Only new, unedited comments qualify. Tasks require approval.",
+  "Melde dich zuerst mit gh an. Alte Kommentare werden bei der ersten Synchronisierung übersprungen. Danach prüft Orkyn jede Minute auf neue, unbearbeitete Kommentare. Aufgaben erfordern eine Freigabe."
+ ],
+ "高级设置 · Webhook 转发": [
+  "Advanced · Webhook forwarding",
+  "Erweitert · Webhook-Weiterleitung"
+ ],
+ "审查或评论": [
+  "Review or comment",
+  "Prüfen oder kommentieren"
+ ],
+ "自动接收新留言": [
+  "Automatically fetch new comments",
+  "Neue Kommentare automatisch abrufen"
+ ],
+ "跟踪这个 PR": [
+  "Watch this PR",
+  "Diesen PR beobachten"
+ ],
+ "移除记录": [
+  "Remove record",
+  "Eintrag entfernen"
+ ],
+ "停止跟踪": [
+  "Stop watching",
+  "Beobachtung beenden"
+ ],
+ "这个工作区没有可恢复的对话": [
+  "No closed chats to reopen in this workspace",
+  "Keine geschlossenen Chats in diesem Arbeitsbereich"
+ ],
+ "置顶": [
+  "Pin",
+  "Anheften"
+ ],
+ "取消置顶": [
+  "Unpin",
+  "Loslösen"
+ ],
+ "切换行注释": [
+  "Toggle line comment",
+  "Zeilenkommentar umschalten"
+ ],
+ "分析冲突": [
+  "Analyze conflicts",
+  "Konflikte analysieren"
+ ],
+ "检查失败原因": [
+  "Investigate failure",
+  "Fehlerursache prüfen"
+ ],
+ "验证当前改动": [
+  "Verify current changes",
+  "Aktuelle Änderungen testen"
+ ],
+ "审查当前改动": [
+  "Review current changes",
+  "Aktuelle Änderungen prüfen"
+ ],
+ "检查当前 Git 冲突，说明双方的修改和建议的解决方案。先不要改文件。": [
+  "Inspect the current Git conflicts, explain both sides and propose a resolution. Leave files unchanged for now.",
+  "Prüfe die aktuellen Git-Konflikte, erkläre beide Seiten und schlage eine Lösung vor. Lass die Dateien zunächst unverändert."
+ ],
+ "检查上一轮失败的操作，区分已解决和仍存在的问题，并给出下一步验证方法。": [
+  "Check the failed actions from the last turn. Identify which issues remain and how to verify them.",
+  "Prüfe die fehlgeschlagenen Schritte der letzten Runde. Welche Probleme bestehen noch und wie lassen sie sich überprüfen?"
+ ],
+ "为本次改动运行相关测试，列出结果和未覆盖的风险。不要提交或推送。": [
+  "Run the relevant tests for these changes. List results and remaining risks. Do not commit or push.",
+  "Führe passende Tests für diese Änderungen aus. Liste Ergebnisse und verbleibende Risiken auf. Kein Commit oder Push."
+ ],
+ "审查当前改动，按严重程度列出可能的回归、文件位置和缺少的测试。先不要改文件。": [
+  "Review these changes for regressions and missing tests. Report findings by severity with file locations. Leave files unchanged for now.",
+  "Prüfe die Änderungen auf Regressionen und fehlende Tests. Nenne die Fundstellen nach Schweregrad. Lass die Dateien zunächst unverändert."
  ]
 }

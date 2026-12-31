@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The Go menu, keyboard reference and palette share the same actions.
 enum WorkspaceCommand: String, CaseIterable, Identifiable {
-    case remote, market, resources, guide, approvals
+    case remote, market, resources, guide, approvals, reopenChat
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -10,6 +10,7 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         case .market: return String(localized: "插件市场")
         case .resources: return String(localized: "GitHub 资源中心")
         case .guide: return String(localized: "快速开始")
+        case .reopenChat: return String(localized: "重新打开关闭的对话")
         case .approvals: return String(localized: "待处理")
         }
     }
@@ -19,6 +20,7 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         case .market: return "puzzlepiece.extension"
         case .resources: return "shippingbox"
         case .guide: return "book"
+        case .reopenChat: return "arrow.uturn.backward"
         case .approvals: return "tray.full"
         }
     }
@@ -30,6 +32,7 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         case .market: return "theme marketplace extensions plugins 主题 配色 插件"
         case .resources: return "github resources download license remotion 资源 下载 许可"
         case .guide: return "guide onboarding setup shortcuts 向导 快捷键"
+        case .reopenChat: return "reopen closed tab chat 恢复 撤销 误关"
         case .approvals: return "needs you approval credit 审批 余额"
         }
     }
@@ -40,6 +43,10 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         case .guide:
             WindowOpener.showMain()
             app.showGuide = true
+        case .reopenChat:
+            WindowOpener.showMain()
+            if WorkbenchState.shared.reopenChat() { app.section = .workspace }
+            else { ToastCenter.shared.show("这个工作区没有可恢复的对话") }
         case .approvals:
             WindowOpener.showMain()
             app.showRequests = true

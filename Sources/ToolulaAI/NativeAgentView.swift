@@ -145,6 +145,7 @@ private struct AgentConversation: View {
     @State private var picking = false
     @State private var dropping = false
     @State private var returning: AgentEntry?
+    @State private var dismissedFollowUp: UUID?
     @StateObject private var keys = ComposerKeys()
     @AppStorage(SendKey.key) private var sendKey = SendKey.enter
     @ObservedObject private var agents = AgentModels.shared
@@ -385,6 +386,21 @@ private struct AgentConversation: View {
                         focused = true
                     }.controlSize(.small)
                 }.font(.caption)
+            }
+            if model.installed, model.draft.isEmpty, model.pictures.isEmpty, model.queue.isEmpty,
+               !model.awaitingApproval, dismissedFollowUp != model.session.entries.last?.id,
+               let state = workbench.gitSnapshot, state.root == worktree.path,
+               let next = AgentFollowUp.next(model.session, conflicts: !state.conflicts.isEmpty, changed: !state.changes.isEmpty) {
+                HStack {
+                    Button {
+                        model.load(next.prompt)
+                        focused = true
+                    } label: { Label { Text(verbatim: next.title) } icon: { Image(systemName: "text.bubble") } }
+                        .buttonStyle(.plain).help(Text(verbatim: next.prompt))
+                    Spacer()
+                    Button { dismissedFollowUp = model.session.entries.last?.id } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.plain).accessibilityLabel(Text("关闭"))
+                }.font(.caption).foregroundStyle(PelorusTheme.subtle)
             }
             if model.session.entries.isEmpty && model.installed {
                 Text("退出 Orkyn 后仍会继续，点击停止可取消任务。")
