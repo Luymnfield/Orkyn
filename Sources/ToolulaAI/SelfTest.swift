@@ -292,8 +292,10 @@ extension AppDelegate {
             }
             if args.contains("--fleet-plan-test"),
                let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
-               NativeAgent.codex.executable == home + "/bin/codex",
+               (args.contains("--project-acceptance") ? NativeAgent.claude.executable == home + "/bin/claude" :
+                NativeAgent.codex.executable == home + "/bin/codex"),
                let db = CoreBridge.shared.database {
+                let runner: NativeAgent = args.contains("--project-acceptance") ? .claude : .codex
                 let wb = WorkbenchState.shared
                 let repo = home + "/PhotoShelf"
                 app.section = .workspace
@@ -305,9 +307,12 @@ extension AppDelegate {
                         wb.selectedWorktreeId = tree.id
                         if args.contains("--generate-plan"), let provider = ModelManager.shared.providers.first,
                            URL(string: provider.baseURL)?.host == "127.0.0.1" {
+                            let goal = args.contains("--live-model-test")
+                                ? try String(contentsOfFile: repo + "/README.md", encoding: .utf8)
+                                : "开发图片管理系统，支持浏览、搜索和重复图片检测，补齐测试并优化性能。"
                             var plan = try await FleetSupervisor.propose(
-                                goal: "开发图片管理系统，支持浏览、搜索和重复图片检测，补齐测试并优化性能。",
-                                model: "cloud:\(provider.id.uuidString)/planner", parentId: tree.id, provider: .codex)
+                                goal: goal,
+                                model: "cloud:\(provider.id.uuidString)/planner", parentId: tree.id, provider: runner)
                             if args.contains("--verify-plan") {
                                 plan.budget = FleetBudget(tokens: 100000, usd: 1, usdPerMillion: 5)
                                 plan.checks?.test = .python
@@ -318,14 +323,14 @@ extension AppDelegate {
                         }
                         if args.contains("--launch-plan"),
                            let plan = try db.fleetPlan(parentId: tree.id) ?? db.listFleetRuns().first.flatMap({ try db.fleetPlan(runId: $0.id) }),
-                           plan.provider == .codex, plan.parentId == tree.id {
+                           plan.provider == runner, plan.parentId == tree.id {
                             let ready = plan.ready(try db.listFleetWorkers(runId: plan.id))
                             _ = await FleetOrchestrator.shared.launch(plan, tasks: ready.map(\.id))
                         }
                     }
                     if args.contains("--verify-plan") && !args.contains("--generate-plan") {
                         let fleet = FleetOrchestrator.shared
-                        for _ in 0..<45 {
+                        for _ in 0..<(args.contains("--live-model-test") ? 800 : 45) {
                             fleet.reload()
                             await fleet.reviewPending()
                             let checks = try db.latestChecks()
