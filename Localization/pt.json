@@ -1829,5 +1829,14 @@
  "额度耗尽或执行器意外退出时，按顺序在原工作区自动接手（每个备用助手最多一次），并保留任务上下文和项目记忆。": "Se a cota acabar ou o executor cair, os reservas assumem em ordem no mesmo espaço (uma vez cada), mantendo contexto e memória.",
  "验收": "Verificação",
  "验收与记忆": "Testes e memória",
- "验收命令": "Comando de teste"
+ "验收命令": "Comando de teste",
+ "任务在远端账号下依次执行，断开后继续。每项最长 24 小时，保留前 64 KiB 输出。": "As tarefas continuam em série na conta remota após desconectar. Até 24 h por tarefa e os primeiros 64 KiB da saída.",
+ "启动远端常驻助手？": "Iniciar o agente remoto?",
+ "完成当前任务后停止": "Parar após a tarefa atual",
+ "将写入远端用户目录并继续未执行的任务。停止后保留队列。": "Salva no diretório pessoal remoto e retoma as tarefas pendentes. A fila é mantida ao parar.",
+ "常驻助手": "Agente residente",
+ "断开后继续运行，沿用上方超时。远端保留前 64 KiB 输出。": "Continua após desconectar até o limite acima. O servidor guarda os primeiros 64 KiB da saída.",
+ "清除已结束记录": "Limpar tarefas encerradas",
+ "登录 Linux 时自动启动": "Iniciar ao entrar no Linux",
+ "远端未检测到编程助手，目前只能执行 Bash 命令。": "Nenhum agente de código detectado. Apenas Bash disponível."
 }

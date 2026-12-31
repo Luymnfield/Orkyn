@@ -213,7 +213,7 @@ public struct SSHRemoteClient: Sendable {
         return raw
     }
 
-    private func requireDirectory() throws -> String {
+    func requireDirectory() throws -> String {
         guard !workspace.directory.isEmpty, workspace.directory.hasPrefix("/"),
               workspace.directory.rangeOfCharacter(from: .controlCharacters) == nil,
               !workspace.directory.utf8.contains(0) else {
@@ -232,7 +232,7 @@ public struct SSHRemoteClient: Sendable {
         fi
         """
 
-    private func execRemote(_ script: String, stdin: Data? = nil, maxBytes: Int = 2 * 1024 * 1024,
+    func execRemote(_ script: String, stdin: Data? = nil, maxBytes: Int = 2 * 1024 * 1024,
                             truncateOutput: Bool = false,
                             overrideTimeout: TimeInterval? = nil) async throws -> (code: Int32, out: Data, err: Data, truncated: Bool) {
         guard FileManager.default.isExecutableFile(atPath: sshBinary) else {
@@ -255,6 +255,7 @@ public struct SSHRemoteClient: Sendable {
         var args = [
             "-T",
             "-o", "BatchMode=yes",
+            "-o", "ClearAllForwardings=yes",
             "-o", "ForwardAgent=no",
             "-o", "ConnectTimeout=10",
             "-o", "ServerAliveInterval=30",
@@ -321,7 +322,7 @@ public struct SSHRemoteClient: Sendable {
         return (process.terminationStatus, outData, errData, truncated || errSize > 65536)
     }
 
-    private func throwOnFailure(_ code: Int32, err: Data) throws {
+    func throwOnFailure(_ code: Int32, err: Data) throws {
         guard code != 0 else { return }
         let msg = String(decoding: err, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         if msg.contains("__ORKYN_ERR__:conflict") || msg.contains("__ORKYN_ERR__:exists") {
@@ -450,6 +451,12 @@ public struct SSHRemoteClient: Sendable {
             REAL_PARENT="$(cd -- "$PARENT" && pwd -P)"
             case "$REAL_PARENT/" in "$REAL_DIR/"*) ;; *) echo "__ORKYN_ERR__:escape" >&2; exit 66 ;; esac
             if [ -L "$TARGET" ]; then echo "__ORKYN_ERR__:symlink" >&2; exit 67; fi
+            # Serialize the compare-and-replace across independent Linux SSH sessions.
+            # A directory fd survives atomic file replacement and leaves no lock file.
+            if [ "$(uname -s)" = Linux ] && command -v flock >/dev/null 2>&1; then
+              exec 9< "$REAL_PARENT"
+              flock -x -w 8 9
+            fi
             if [ -n "$EXP" ]; then
               [ -f "$TARGET" ] || { echo "__ORKYN_ERR__:conflict" >&2; exit 68; }
               CUR="$($HASH_CMD < "$TARGET" | awk '{print $1}')"
@@ -589,7 +596,7 @@ public struct SSHRemoteClient: Sendable {
         guard !trimmed.isEmpty else {
             return RemoteCommandResult(exitCode: 0, stdout: "", stderr: "")
         }
-        let script = "cd -- \(Self.quote(dir))\n" + trimmed
+        let script = "cd -- \(Self.quote(dir)) || exit 72\n" + trimmed
         let res = try await execRemote(script, maxBytes: 1024 * 1024, truncateOutput: true, overrideTimeout: timeout)
         return RemoteCommandResult(
             exitCode: res.code,
@@ -597,5 +604,105 @@ public struct SSHRemoteClient: Sendable {
             stderr: String(decoding: res.err, as: UTF8.self),
             truncated: res.truncated
         )
+    }
+}
+
+/// A single, explicitly launched job per Linux account and workspace. Its state is
+/// independent of SSH connection lifetime. A missing exit record never means success.
+public struct LinuxWorkspaceJob: Sendable, Equatable {
+    public enum State: Equatable, Sendable {
+        case running, interrupted, finished(Int32)
+    }
+    public let state: State
+    public let output: String
+    public let truncated: Bool
+}
+
+extension SSHRemoteClient {
+    private func jobPrelude() throws -> String {
+        let directory = try requireDirectory()
+        let key = Self.sha256Hex(Data(directory.utf8))
+        return """
+            set -eu
+            cd -- \(Self.quote(directory))
+            test "$(uname -s)" = Linux
+            umask 077
+            uid=$(id -u)
+            job="/tmp/orkyn-job-$uid-\(key)"
+            """
+    }
+
+    /// The SSH process returns immediately. Keep draining output after the preview
+    /// fills so a noisy command neither fills the disk nor gets a broken pipe.
+    public func launchLinuxJob(_ command: String, timeout: Int = 120) async throws {
+        guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !command.utf8.contains(0), command.utf8.count <= 32768, (1...3600).contains(timeout)
+        else { throw SSHRemoteError.invalidPath }
+        let runner = """
+            {
+              timeout -k 5s "$2" sh -c "$3" 8<&- 2>&1
+              printf '%s' "$?" > "$1/result"
+            } | { head -c 65537 > "$1/log"; cat >/dev/null; }
+            mv -- "$1/result" "$1/exit"
+            """
+        let script = """
+            \(try jobPrelude())
+            for tool in flock setsid timeout nohup head; do command -v "$tool" >/dev/null; done
+            mkdir -m 700 -- "$job"
+            exec 8< "$job"
+            flock -x 8
+            : > "$job/log"
+            nohup setsid sh -c \(Self.quote(runner)) orkyn "$job" \(timeout)s \(Self.quote(command)) </dev/null >/dev/null 2>&1 &
+            """
+        let res = try await execRemote(script, maxBytes: 4096)
+        try throwOnFailure(res.code, err: res.err)
+    }
+
+    public func linuxJob() async throws -> LinuxWorkspaceJob? {
+        try await inspectLinuxJob(remove: false)
+    }
+
+    /// Remove only the three known job files, and only if the runner has released its lock.
+    public func clearLinuxJob() async throws {
+        _ = try await inspectLinuxJob(remove: true)
+    }
+
+    private func inspectLinuxJob(remove: Bool) async throws -> LinuxWorkspaceJob? {
+        let script = """
+            \(try jobPrelude())
+            [ -d "$job" ] || exit 0
+            [ ! -L "$job" ] && [ "$(stat -c '%u:%a' "$job")" = "$uid:700" ] || exit 73
+            cd -- "$job"
+            exec 8< .
+            state=running
+            if flock -xn 8; then
+              state=interrupted
+              if [ -f exit ] && [ ! -L exit ]; then state=$(cat exit); fi
+              if [ \(remove ? "1" : "0") = 1 ]; then
+                rm -f -- log result exit
+                rmdir -- "$job"
+                exit 0
+              fi
+            elif [ \(remove ? "1" : "0") = 1 ]; then exit 75
+            fi
+            printf '%s\\0' "$state"
+            if [ -f log ] && [ ! -L log ]; then head -c 65537 log; fi
+            """
+        let res = try await execRemote(script, maxBytes: 65600)
+        try throwOnFailure(res.code, err: res.err)
+        guard !res.out.isEmpty else { return nil }
+        guard let separator = res.out.firstIndex(of: 0) else { throw SSHRemoteError.binaryOrUnsupported }
+        let value = String(decoding: res.out[..<separator], as: UTF8.self)
+        let state: LinuxWorkspaceJob.State
+        switch value {
+        case "running": state = .running
+        case "interrupted": state = .interrupted
+        default:
+            guard let code = Int32(value), (0...255).contains(code) else { throw SSHRemoteError.binaryOrUnsupported }
+            state = .finished(code)
+        }
+        let output = res.out.dropFirst(separator + 1)
+        return LinuxWorkspaceJob(state: state, output: String(decoding: output.prefix(65536), as: UTF8.self),
+                                 truncated: output.count > 65536)
     }
 }

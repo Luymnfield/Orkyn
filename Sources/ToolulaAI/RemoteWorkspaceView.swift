@@ -32,6 +32,7 @@ struct RemoteWorkspaceView: View {
     @State private var editorText = ""
     @State private var originalText = ""
     @State private var expectedSHA: String?
+    @State private var conflictingFile: RemoteFile?
     @State private var gitStatus: RemoteGitStatus?
     @State private var selectedDiff = ""
     @State private var commitMessage = ""
@@ -39,6 +40,7 @@ struct RemoteWorkspaceView: View {
     @State private var commandTimeout: TimeInterval = 30
     @State private var commandHistory: [String] = []
     @State private var commandResult: RemoteCommandResult?
+    @State private var job: LinuxWorkspaceJob?
     @State private var busy = false
     @State private var disconnected = false
     @State private var error: String?
@@ -79,10 +81,16 @@ struct RemoteWorkspaceView: View {
                 Text("远端文件").tag(0)
                 Text("远端 Git").tag(1)
                 Text("命令").tag(2)
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 280)
+                if hostInfo?.system.hasPrefix("Linux ") == true {
+                    Text("常驻助手").tag(3)
+                }
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 370)
 
             switch tab {
             case 1: gitPane.frame(minHeight: 220, alignment: .top)
+            case 3 where hostInfo?.system.hasPrefix("Linux ") == true:
+                LinuxAgentPanel(agent: LinuxResidentAgent(client: client))
+                    .id(workspace.destination + ":" + String(workspace.port ?? 22) + workspace.directory)
             case 2: commandPane.frame(minHeight: 220, alignment: .top)
             default: filesPane
             }
@@ -157,9 +165,28 @@ struct RemoteWorkspaceView: View {
                         Button("重载") { Task { await openFile(selectedFile, discardDraft: true) } }
                             .controlSize(.small).buttonStyle(.studioSoft).disabled(busy)
                         Button("保存") { Task { await saveFile() } }
-                            .controlSize(.small).buttonStyle(.pelorusPrimary).disabled(busy || !dirty)
+                            .controlSize(.small).buttonStyle(.pelorusPrimary).disabled(busy || !dirty || conflictingFile != nil)
+                    }
+                    if let remote = conflictingFile {
+                        HStack {
+                            Text("远端文件").font(.caption.bold())
+                            Text(verbatim: String(remote.sha256.prefix(10))).font(.caption.monospaced())
+                            Spacer()
+                            Button("保留草稿，基于最新版本编辑") {
+                                originalText = remote.content
+                                expectedSHA = remote.sha256
+                                conflictingFile = nil
+                                error = nil
+                            }.buttonStyle(.studioSoft).controlSize(.small).disabled(busy)
+                        }
+                        ScrollView([.vertical, .horizontal]) {
+                            Text(verbatim: remote.content).font(.system(.caption, design: .monospaced))
+                                .textSelection(.enabled).padding(6)
+                        }.frame(maxWidth: .infinity, minHeight: 80, maxHeight: 150, alignment: .topLeading)
+                            .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 6))
                     }
                     TextEditor(text: $editorText)
+                        .disabled(busy)
                         .font(.system(.caption, design: .monospaced))
                         .frame(minHeight: 200)
                         .padding(4)
@@ -259,6 +286,9 @@ struct RemoteWorkspaceView: View {
             }
             Text("命令通过系统 SSH 在远端目录以你的远端账号权限执行。")
                 .font(.caption2).foregroundStyle(PelorusTheme.subtle)
+            if hostInfo?.system.hasPrefix("Linux ") == true {
+                linuxJobPane
+            }
             if !commandHistory.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -315,6 +345,71 @@ struct RemoteWorkspaceView: View {
         }
     }
 
+    private var linuxJobPane: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                if let job {
+                    switch job.state {
+                    case .running: Label("后台运行中", systemImage: "clock")
+                    case .interrupted: Label("已中断", systemImage: "exclamationmark.triangle")
+                    case .finished(let status):
+                        Text(verbatim: "exit \(status)").foregroundStyle(status == 0 ? PelorusTheme.live : PelorusTheme.danger)
+                    }
+                    if job.truncated { Text(verbatim: "… 64 KiB") }
+                    Spacer()
+                    if job.state != .running {
+                        Button("移除记录") { Task { await updateJob(.remove) } }
+                    }
+                } else {
+                    Button("后台运行") { Task { await updateJob(.launch) } }
+                        .disabled(commandText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Text("断开后继续运行，沿用上方超时。远端保留前 64 KiB 输出。")
+                        .foregroundStyle(PelorusTheme.subtle)
+                    Spacer()
+                }
+                Button("刷新运行状态") { Task { await updateJob(.refresh) } }
+            }
+            .font(.caption).buttonStyle(.studioSoft).controlSize(.small).disabled(busy)
+            if let job, !job.output.isEmpty {
+                ScrollView([.vertical, .horizontal]) {
+                    Text(verbatim: job.output).font(.caption.monospaced()).textSelection(.enabled).padding(6)
+                }
+                .frame(maxWidth: .infinity, minHeight: 65, maxHeight: 150, alignment: .topLeading)
+                .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 6))
+            }
+        }
+        .task(id: job?.state == .running && !disconnected) {
+            while job?.state == .running && !disconnected {
+                do { try await Task.sleep(for: .seconds(5)) } catch { break }
+                if !busy { await updateJob(.refresh) }
+            }
+        }
+    }
+
+    private enum JobAction { case launch, refresh, remove }
+
+    private func updateJob(_ action: JobAction) async {
+        guard !busy, loadedWorkspace == workspace else { return }
+        busy = true
+        defer { if loadedWorkspace == workspace { busy = false } }
+        if action != .refresh { error = nil; notice = nil }
+        do {
+            switch action {
+            case .launch: try await client.launchLinuxJob(commandText, timeout: Int(commandTimeout))
+            case .remove: try await client.clearLinuxJob()
+            case .refresh: break
+            }
+            let latest = try await client.linuxJob()
+            guard loadedWorkspace == workspace else { return }
+            job = latest
+            disconnected = false
+        } catch {
+            guard loadedWorkspace == workspace else { return }
+            if isConnectionError(error) { disconnected = true }
+            self.error = error.localizedDescription
+        }
+    }
+
     private func resetForNewWorkspace() {
         hostInfo = nil
         files = []
@@ -324,10 +419,12 @@ struct RemoteWorkspaceView: View {
         editorText = ""
         originalText = ""
         expectedSHA = nil
+        conflictingFile = nil
         gitStatus = nil
         selectedDiff = ""
         commitMessage = ""
         commandResult = nil
+        job = nil
         commandText = ""
         commandHistory = []
     }
@@ -353,6 +450,28 @@ struct RemoteWorkspaceView: View {
                 gitStatus = nil
             }
             await refreshPorts()
+            if info.system.hasPrefix("Linux ") {
+                let latest = try await client.linuxJob()
+                guard loadedWorkspace == workspace else { return }
+                job = latest
+            }
+            if let selectedFile {
+                do {
+                    let latest = try await client.readFile(path: selectedFile)
+                    if dirty && latest.sha256 != expectedSHA && latest.content != editorText {
+                        conflictingFile = latest
+                        error = SSHRemoteError.conflict.localizedDescription
+                    } else {
+                        if !dirty { editorText = latest.content }
+                        originalText = latest.content
+                        expectedSHA = latest.sha256
+                        conflictingFile = nil
+                    }
+                } catch {
+                    disconnected = isConnectionError(error)
+                    self.error = error.localizedDescription
+                }
+            }
         } catch {
             disconnected = true
             self.error = error.localizedDescription
@@ -371,7 +490,8 @@ struct RemoteWorkspaceView: View {
     }
 
     private func openFile(_ path: String, discardDraft: Bool = false) async {
-        if !discardDraft, dirty, selectedFile != path {
+        if !discardDraft, dirty {
+            if selectedFile == path { return }
             error = String(localized: "请先保存或重载当前远端文件的修改。")
             return
         }
@@ -384,6 +504,7 @@ struct RemoteWorkspaceView: View {
             selectedFile = file.path
             editorText = file.content
             originalText = file.content
+            conflictingFile = nil
             expectedSHA = file.sha256
             disconnected = false
         } catch {
@@ -410,6 +531,7 @@ struct RemoteWorkspaceView: View {
             selectedFile = rel
             editorText = ""
             originalText = ""
+            conflictingFile = nil
             expectedSHA = createdSHA
             disconnected = false
             files = try await client.listFiles()
@@ -422,7 +544,7 @@ struct RemoteWorkspaceView: View {
     }
 
     private func saveFile() async {
-        guard let selectedFile else { return }
+        guard let selectedFile, conflictingFile == nil else { return }
         busy = true
         defer { busy = false }
         error = nil
@@ -436,6 +558,9 @@ struct RemoteWorkspaceView: View {
             if hostInfo?.isGitRepo == true { gitStatus = try? await client.gitStatus() }
         } catch {
             if isConnectionError(error) { disconnected = true }
+            if error as? SSHRemoteError == .conflict {
+                conflictingFile = try? await client.readFile(path: selectedFile)
+            }
             // Keep `editorText` and `expectedSHA` intact on conflict or disconnect so drafts are never lost.
             self.error = error.localizedDescription
         }
