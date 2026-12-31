@@ -428,6 +428,13 @@ private enum ToolulaCLI {
         case "memory":
             let tree = try manager.resolveWorktree(args.options["worktree"] ?? "current")
             let db = manager.store
+            if args.positionals.dropFirst(2).first == "candidates" {
+                let candidates = try db.memoryCandidates(projectId: tree.projectId)
+                if args.isJSON { printJSON(CLIEnvelope(ok: true, result: candidates)) }
+                else if candidates.isEmpty { print("No memory candidates.") }
+                else { for item in candidates { print("[\(item.category.rawValue)] \(item.text)  (\(item.source))") } }
+                return
+            }
             let memory: ProjectMemory
             if args.flags.contains("save") || args.flags.contains("clear") {
                 guard args.flags.contains("save") != args.flags.contains("clear"),
@@ -667,21 +674,45 @@ private enum ToolulaCLI {
         }
         try db.syncFleetSessions()
         switch sub {
+        case "timeline":
+            let snapshot = try db.taskTimeline(runId: args.options["run"])
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: snapshot.events)) }
+            else if snapshot.events.isEmpty { print("No timeline events.") }
+            else { for event in snapshot.events { print("[\(event.kind.rawValue)] \(event.title) — \(event.detail)") } }
         case "backup":
             let id = try args.requireOption("run")
             guard var plan = try db.fleetPlan(runId: id) else { throw CLIError("Missing supervisor plan.") }
             if args.flags.contains("provider") { throw CLIError("Missing value for --provider") }
-            if let value = args.options["provider"] {
+            if args.flags.contains("chain") { throw CLIError("Missing value for --chain") }
+            if let value = args.options["chain"] {
+                let chain: [NativeAgent]
+                if value == "off" {
+                    chain = []
+                } else {
+                    let parsed = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                    guard !parsed.isEmpty else { throw CLIError("Provide comma-separated assistant names or off.") }
+                    chain = try parsed.map { raw in
+                        guard let provider = NativeAgent(rawValue: raw), provider != plan.provider else {
+                            throw CLIError("Invalid backup assistant '\(raw)'. Choose different native assistants or off.")
+                        }
+                        return provider
+                    }
+                }
+                try db.setFleetBackupChain(chain, for: plan)
+                plan.setBackupChain(chain)
+            } else if let value = args.options["provider"] {
                 let provider = NativeAgent(rawValue: value)
                 guard value == "off" || (provider != nil && provider != plan.provider) else {
                     throw CLIError("Choose a different native assistant or off.")
                 }
                 try db.setFleetBackup(provider, for: plan)
-                plan.backup = provider
+                plan.setBackupChain(provider.map { [$0] } ?? [])
             }
+            let chain = plan.backupChain.map(\.rawValue)
             let value = plan.backup?.rawValue ?? "off"
-            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: ["provider": value])) }
-            else { print(value) }
+            struct BackupInfo: Encodable { let provider: String; let chain: [String] }
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: BackupInfo(provider: value, chain: chain))) }
+            else { print(chain.isEmpty ? "off" : chain.joined(separator: ",")) }
         case "budget":
             let id = try args.requireOption("run")
             guard var plan = try db.fleetPlan(runId: id) else { throw CLIError("Missing supervisor plan.") }

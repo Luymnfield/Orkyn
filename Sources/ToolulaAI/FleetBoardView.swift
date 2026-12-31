@@ -86,6 +86,13 @@ struct FleetBoardView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button {
+                workbench.showTaskBoard = true
+            } label: {
+                Label("任务看板", systemImage: "checklist")
+            }
+            .buttonStyle(.studioSoft)
+            .controlSize(.small)
             if workbench.selectedWorktree != nil {
                 Button("返回工作区") {
                     workbench.showFleetBoard = false

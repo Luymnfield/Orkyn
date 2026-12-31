@@ -70,7 +70,7 @@ final class ContinuityTests: XCTestCase {
         try db.saveAgentSession(sid)
         try db.db.exec("DROP TABLE project_memory; DROP TABLE agent_progress; PRAGMA user_version=35")
         let upgraded = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try upgraded.db.userVersion, 37)
+        XCTAssertEqual(try upgraded.db.userVersion, 38)
         XCTAssertNotNil(try upgraded.agentSession(id: sid.id, worktreeId: tree.id))
         for i in 0..<24 {
             _ = try upgraded.saveProjectMemory("rule-\(i)", projectId: tree.projectId, revision: i)
@@ -112,5 +112,77 @@ final class ContinuityTests: XCTestCase {
         _ = try runtime.submit(session, prompt: "stop", launch: {})
         try runtime.cancel(active.id)
         XCTAssertEqual(try db.agentProgress(session: active.id).map(\.state), [.cancelled, .returned])
+    }
+
+    func testTimelineAggregatesRecoveryCheckpointMergeAndRemaining() throws {
+        let proposal = try FleetProposal.parse(#"""
+        {"title":"Photo App","tasks":[
+          {"id":1,"role":"UI","task":"Build grid","acceptance":"Renders","dependsOn":[]},
+          {"id":2,"role":"Index","task":"Dedupe","acceptance":"Unique","dependsOn":[1]}
+        ]}
+        """#)
+        var plan = FleetPlan(parentId: tree.id, goal: "Photo App", model: "local", proposal: proposal, provider: .codex)
+        plan.setBackupChain([.claude, .gemini])
+        try db.saveDraft(plan, replacing: nil)
+        let run = FleetRunRecord(id: plan.id, title: proposal.title, prompt: plan.goal, projectId: tree.projectId, parentWorktreeId: tree.id, strategy: .parallelTasks, status: .running)
+        try db.upsertFleetRun(run)
+        try db.db.run("UPDATE fleet_plans SET run_id=id WHERE id=?", [.text(plan.id)])
+        let w1 = FleetWorkerRecord(id: plan.workerId(1), runId: run.id, name: "ui", role: "UI", runner: .codex, worktreeId: tree.id, branch: "fleet/ui", status: .merged, summary: "Done")
+        let w2 = FleetWorkerRecord(id: plan.workerId(2), runId: run.id, name: "idx", role: "Index", runner: .gemini, worktreeId: tree.id, branch: "fleet/idx", status: .failed, summary: "Boom")
+        try db.upsertFleetWorker(w1)
+        try db.upsertFleetWorker(w2)
+        try db.db.run("INSERT INTO fleet_receipts(worker_id,head,summary) VALUES(?,?,?)",
+                      [.text(w1.id), .text("1234567890abcdef"), .text("Adopted grid")])
+        let now = Date().timeIntervalSince1970
+        try db.db.run("""
+            INSERT INTO fleet_recoveries(worker_id,hop,source_session,source_turn,source_provider,target,reason,successor,successor_turn,created_at)
+            VALUES(?,1,?,'t1','codex','claude','quota',?,'t2',?)
+            """, [.text(w2.id), .text(UUID().uuidString), .text(UUID().uuidString), .double(now)])
+        _ = try db.saveProjectMemory("use sha256", projectId: tree.projectId, revision: 0)
+
+        let snap = try db.taskTimeline(projectId: tree.projectId)
+        XCTAssertEqual(snap.remaining.count, 1)
+        XCTAssertEqual(snap.remaining[0].doneCount, 1)
+        XCTAssertEqual(snap.remaining[0].totalCount, 2)
+        XCTAssertEqual(snap.remaining[0].pendingRoles, ["#2 Index"])
+        XCTAssertTrue(snap.events.contains { $0.kind == .plan && $0.runId == run.id })
+        XCTAssertTrue(snap.events.contains { $0.kind == .recovery && $0.category == .handoff })
+        XCTAssertTrue(snap.events.contains { $0.kind == .merged && $0.title.contains("12345678") })
+        XCTAssertTrue(snap.events.contains { $0.kind == .memory && $0.category == .quality })
+    }
+
+    func testMemoryCandidatesExtractOnlyMergedFilterSecretsAndRespectDismissal() throws {
+        let proposal = try FleetProposal.parse(#"""
+        {"title":"Catalog","tasks":[
+          {"id":1,"role":"Index","task":"Hash dedupe","acceptance":"Unique","dependsOn":[]},
+          {"id":2,"role":"WIP","task":"Draft","acceptance":"Pending","dependsOn":[]}
+        ]}
+        """#)
+        let plan = FleetPlan(parentId: tree.id, goal: "Catalog", model: "local", proposal: proposal, provider: .codex)
+        try db.saveDraft(plan, replacing: nil)
+        let run = FleetRunRecord(id: plan.id, title: proposal.title, prompt: plan.goal, projectId: tree.projectId, parentWorktreeId: tree.id, strategy: .parallelTasks, status: .running)
+        try db.upsertFleetRun(run)
+        try db.db.run("UPDATE fleet_plans SET run_id=id WHERE id=?", [.text(plan.id)])
+        let merged = FleetWorkerRecord(id: plan.workerId(1), runId: run.id, name: "idx", role: "Index", runner: .codex, worktreeId: tree.id, branch: "fleet/idx", status: .merged)
+        let pending = FleetWorkerRecord(id: plan.workerId(2), runId: run.id, name: "wip", role: "WIP", runner: .codex, worktreeId: tree.id, branch: "fleet/wip", status: .inReview)
+        try db.upsertFleetWorker(merged)
+        try db.upsertFleetWorker(pending)
+        try db.db.run("INSERT INTO fleet_receipts(worker_id,head,summary) VALUES(?,?,?)",
+                      [.text(merged.id), .text("abcdef1234567890"), .text("Use content SHA-256 for deduplication.\nDo not leak sk-live-secret-token")])
+        try db.db.run("INSERT INTO fleet_receipts(worker_id,head,summary) VALUES(?,?,?)",
+                      [.text(pending.id), .text("9999999999999999"), .text("Unaccepted draft note")])
+
+        let initial = try db.memoryCandidates(projectId: tree.projectId)
+        XCTAssertEqual(initial.map(\.text), ["Use content SHA-256 for deduplication"])
+        XCTAssertFalse(initial.contains { $0.text.contains("sk-live") || $0.text.contains("Unaccepted") })
+
+        try db.dismissMemoryCandidate(projectId: tree.projectId, fingerprint: initial[0].id)
+        XCTAssertTrue(try db.memoryCandidates(projectId: tree.projectId).isEmpty)
+
+        // Appending enforces optimistic revision and prevents stale overwrite.
+        let saved = try db.appendProjectMemory(["Use SQLite WAL mode"], projectId: tree.projectId, revision: 0)
+        XCTAssertEqual(saved.revision, 1)
+        XCTAssertEqual(saved.text, "- Use SQLite WAL mode")
+        XCTAssertThrowsError(try db.appendProjectMemory(["stale"], projectId: tree.projectId, revision: 0))
     }
 }

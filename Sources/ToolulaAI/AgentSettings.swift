@@ -47,6 +47,7 @@ extension WorkbenchState {
         do {
             let session = try TerminalManager.shared.createSession(worktreeId: tree.id, workDir: tree.path, title: provider.name,
                                                                    shell: executable, arguments: arguments, extraEnv: AgentProcess.environment)
+            showTaskBoard = false
             showFleetBoard = false
             showBotsBoard = false
             terminals = TerminalManager.shared.list(worktreeId: tree.id)
@@ -63,6 +64,7 @@ extension WorkbenchState {
             if provider == .claude { environment.merge(try ClaudeAccounts(database).terminalEnvironment()) { _, new in new } }
             let session = try TerminalManager.shared.createSession(worktreeId: tree.id, workDir: tree.path, title: provider.name,
                                                                    shell: executable, arguments: AgentPreferences.arguments(provider), extraEnv: environment)
+            showTaskBoard = false
             showFleetBoard = false
             showBotsBoard = false
             terminals = TerminalManager.shared.list(worktreeId: tree.id)

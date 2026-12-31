@@ -53,7 +53,7 @@
 | 部分 | 终端恢复 | [Orkyn](../Sources/ToolulaAI/TerminalPaneView.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/main/daemon/history/restoration/terminal-checkpoint-serializer.ts) | 运行中终端和会话布局有入口，仍需跨重启还原终端历史与滚动位置。 |
 | 已有 | 恢复误关的会话 | [Orkyn](../Sources/ToolulaAI/ClosedChats.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/terminal/tab-lifecycle/reopen-closed-chat-tab.ts) | 本轮新增 ⇧⌘T，按当前工作区恢复，进程内保留最近 30 条关闭记录。 |
 | 缺口 | 跨窗口拖放标签 | [Orkyn](../Sources/ToolulaAI/WorkbenchState.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/tab-group/drag/tab-window-drop.ts) | 原窗口和目标窗口只保留一份标签，拖动中取消需原样保留草稿。 |
-| 部分 | 任务看板 | [Orkyn](../Sources/ToolulaAI/FleetBoardView.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/dashboard/board/AgentKanbanCard.tsx) | 已有分配台和任务导航，需统一跨项目筛选、责任人和批量操作。 |
+| 已有 | 任务看板 | [Orkyn](../Sources/ToolulaAI/TaskHubView.swift) · [Orca](https://github.com/stablyai/orca/blob/d6769dd0a1f69b43753536e2936da3129ea3cd06/src/renderer/src/components/dashboard/board/AgentKanbanCard.tsx) | 跨项目统一汇总原生会话、Fleet（含未启动任务）、Bot、PR 修复和余额等待，支持状态/项目/类型筛选、直达操作、全局时间线与记忆候选提炼。 |
 
 ## 助手、账号和编排
 

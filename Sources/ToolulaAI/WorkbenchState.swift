@@ -36,12 +36,15 @@ final class WorkbenchState: ObservableObject {
         static let launcherItems: [InspectorTab] = [.changes, .files, .terminal, .browser, .runtime, .context]
     }
 
+    @Published var showTaskBoard: Bool = false {
+        didSet { if showTaskBoard { showFleetBoard = false; showBotsBoard = false } }
+    }
     @Published var showFleetBoard: Bool = false {
-        didSet { if showFleetBoard { showBotsBoard = false } }
+        didSet { if showFleetBoard { showBotsBoard = false; showTaskBoard = false } }
     }
     @Published var showPositions = true
     @Published var showBotsBoard: Bool = false {
-        didSet { if showBotsBoard { showFleetBoard = false } }
+        didSet { if showBotsBoard { showFleetBoard = false; showTaskBoard = false } }
     }
     @Published var projects: [ProjectRecord] = []
     @Published var worktrees: [WorktreeRecord] = []
@@ -147,13 +150,13 @@ final class WorkbenchState: ObservableObject {
 
     var inspectorVisible: Bool {
         if revealInspector { return true }
-        return showInspector && selectedWorktree != nil && !showFleetBoard && !showBotsBoard
+        return showInspector && selectedWorktree != nil && !showTaskBoard && !showFleetBoard && !showBotsBoard
             && !studioTabActive && isSinglePane
     }
 
     func toggleInspector() {
         let next = !inspectorVisible
-        if !isSinglePane || studioTabActive || showFleetBoard || showBotsBoard || selectedWorktree == nil {
+        if !isSinglePane || studioTabActive || showTaskBoard || showFleetBoard || showBotsBoard || selectedWorktree == nil {
             revealInspector = next
         } else {
             revealInspector = false
@@ -534,6 +537,7 @@ final class WorkbenchState: ObservableObject {
                 try db.saveAgentSession(session)
                 sessionID = session.id
             }
+            showTaskBoard = false
             showFleetBoard = false
             showBotsBoard = false
             if let draft, let controller = try AgentWorkspace.shared.controller(id: sessionID, worktree: wt) {
@@ -603,6 +607,7 @@ final class WorkbenchState: ObservableObject {
             return
         }
         selectedWorktreeId = target.id
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         importingLocal = item.id
@@ -646,6 +651,7 @@ final class WorkbenchState: ObservableObject {
         let session = try TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path,
             title: title, shell: "/usr/bin/ssh", arguments: profile.arguments(forwards: forwards))
         terminals = TerminalManager.shared.list(worktreeId: wt.id)
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         openTab(WorkspaceTab(title: title, kind: .terminal(handle: session.handle)))
@@ -692,6 +698,7 @@ final class WorkbenchState: ObservableObject {
 
     func openAllChanges(_ scope: GitScope? = nil) {
         guard let tree = selectedWorktree else { return }
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         openTab(WorkspaceTab(title: String(localized: "全部改动"), kind: .changes))
@@ -706,6 +713,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     func openTasks(inLeaf preferredLeaf: UUID? = nil) {
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         openTab(WorkspaceTab(title: String(localized: "任务"), kind: .linear), inLeaf: preferredLeaf)
@@ -720,6 +728,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     func openGitHub(inLeaf preferredLeaf: UUID? = nil) {
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         openTab(WorkspaceTab(title: "GitHub", kind: .github), inLeaf: preferredLeaf)
@@ -734,6 +743,7 @@ final class WorkbenchState: ObservableObject {
 
     func openFileTab(path: String, line: Int? = nil, inLeaf preferredLeaf: UUID? = nil) {
         guard selectedWorktree != nil else { return }
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         let leaf = targetLeafId(preferred: preferredLeaf)
@@ -788,6 +798,7 @@ final class WorkbenchState: ObservableObject {
                 guard (try? CoreBridge.shared.database?.agentSession(id: id, worktreeId: tree)) != nil else { continue }
             default: continue
             }
+            showTaskBoard = false
             showFleetBoard = false
             showBotsBoard = false
             if let existing = activeLayout.location(of: entry.tab.kind) {
