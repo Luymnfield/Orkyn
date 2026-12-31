@@ -322,7 +322,7 @@ private struct BrowserLogButton: View {
 }
 
 @MainActor
-private final class EmbeddedBrowserController: NSObject, ObservableObject, WKNavigationDelegate {
+final class EmbeddedBrowserController: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var canGoBack = false
     @Published var canGoForward = false
     @Published var isLoading = false
@@ -356,9 +356,10 @@ private final class EmbeddedBrowserController: NSObject, ObservableObject, WKNav
         self.pageId = pageId
         if activeProfileId != profileId {
             switchProfile(profileId, currentURL: initialURL, restoring: true)
-        } else {
-            open(initialURL, restoring: webView.url == nil)
+        } else if webView.url == nil {
+            open(initialURL, restoring: true)
         }
+        // Otherwise the page is still open, for example after a look at the settings. Loading it again would lose what was typed there.
     }
 
     private func open(_ url: String, restoring: Bool) {
