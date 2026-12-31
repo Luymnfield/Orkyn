@@ -63,7 +63,8 @@ extension WorkbenchState {
             var environment = AgentProcess.environment
             if provider == .claude { environment.merge(try ClaudeAccounts(database).terminalEnvironment()) { _, new in new } }
             let session = try TerminalManager.shared.createSession(worktreeId: tree.id, workDir: tree.path, title: provider.name,
-                                                                   shell: executable, arguments: AgentPreferences.arguments(provider), extraEnv: environment)
+                                                                   shell: executable, arguments: AgentPreferences.arguments(provider), extraEnv: environment,
+                                                                   keeps: true, agent: provider.rawValue)
             showTaskBoard = false
             showFleetBoard = false
             showBotsBoard = false

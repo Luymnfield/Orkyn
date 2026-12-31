@@ -171,6 +171,7 @@ struct ShortcutSettings: View {
 struct PrivacySettings: View {
     @EnvironmentObject var chat: ChatStore
     @State private var backups: [URL] = []
+    @State private var restoring = RestoreStore.enabled
     @State private var spotlight = SpotlightIndex.enabled
     @State private var confirmDelete = false
     @State private var note: String?
@@ -178,6 +179,10 @@ struct PrivacySettings: View {
     var body: some View {
         PreferenceList {
             StorageSection()
+            PreferenceGroup("重新打开后恢复", "arrow.counterclockwise") {
+                PreferenceSwitch("恢复终端里的内容和网页的前进后退", isOn: Binding(get: { restoring }, set: { restoring = $0; RestoreStore.enabled = $0 }))
+                Text("终端输出和网页记录只存在这台 Mac 上，关闭标签时一起删除。命令不会自动重新运行。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+            }
             PreferenceGroup("聚焦搜索", "magnifyingglass") {
                 PreferenceSwitch("在聚焦搜索（⌘Space）里能搜到对话", isOn: Binding(get: { spotlight }, set: { v in
                     spotlight = v

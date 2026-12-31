@@ -117,7 +117,7 @@ struct ConversationView: View {
     let conversationId: UUID
     var inWorkbench: Bool = false
     var branchName: String? = nil
-    @State private var input = ""
+    @State private var input = UnsentText.load(UnsentText.chat)
     @StateObject private var keys = ComposerKeys()
     @FocusState private var typing: Bool
     @State private var images: [String] = []
@@ -488,6 +488,7 @@ struct ConversationView: View {
                             .padding(.vertical, 6)
                     }
                     TextEditor(text: $input)
+                        .onChange(of: input) { _, text in UnsentText.save(text, UnsentText.chat) }
                         .onChange(of: input.isEmpty) { _, empty in if !empty { prepareCLI() } }
                         .font(.system(size: 14))
                         .scrollContentBackground(.hidden)

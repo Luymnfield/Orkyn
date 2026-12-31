@@ -191,7 +191,13 @@ final class WorkbenchState: ObservableObject {
 
     @Published var inspectorTab: InspectorTab = .changes
     /// Defaults to `.changes` for immediate Git diff/file/terminal visibility; `nil` shows overview launcher.
-    @Published var inspectorPanel: InspectorTab? = .changes
+    @Published var inspectorPanel: InspectorTab? = WorkbenchState.savedPanel {
+        didSet { if oldValue != inspectorPanel { UserDefaults.standard.set(inspectorPanel?.rawValue ?? "", forKey: "inspectorPanel") } }
+    }
+    private static var savedPanel: InspectorTab? {
+        guard let saved = UserDefaults.standard.string(forKey: "inspectorPanel") else { return .changes }
+        return saved.isEmpty ? nil : InspectorTab(rawValue: saved) ?? .changes
+    }
     @Published var fileSearch: FileSearchMode?
     @Published var showIgnoredFiles = false
     @Published var gitSnapshot: GitSnapshot?
@@ -218,6 +224,7 @@ final class WorkbenchState: ObservableObject {
 
     private init() {
         reload()
+        forgetClosedTabs()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.tick()
@@ -230,6 +237,7 @@ final class WorkbenchState: ObservableObject {
     /// Every 3 seconds. In the background with no agent at work, Git is read every 15 seconds; ports are looked up less often still.
     private func tick() {
         ticks += 1
+        if ticks % 5 == 0 { Task.detached(priority: .utility) { TerminalManager.shared.save() } }
         let watched = NSApplication.shared.isActive || !activeAgents.isEmpty
         guard watched || ticks % 5 == 0 else { return }
         refreshRuntimeMetrics(ports: ticks % 5 == 0)
@@ -340,12 +348,12 @@ final class WorkbenchState: ObservableObject {
     }
 
     private func sanitizeLayout(_ node: WorkspacePaneNode) -> WorkspacePaneNode {
-        // Closed terminal handles from a previous app launch no longer exist in TerminalManager; keep other tabs intact.
+        // A terminal comes back when its tab is shown. Those that a bot or a fleet drove are not saved and go.
         switch node {
         case .leaf(let id, let tabs, let active):
             let kept = tabs.filter { tab in
                 if case .terminal(let handle) = tab.kind {
-                    return TerminalManager.shared.session(handle: handle) != nil
+                    return TerminalManager.shared.session(handle: handle) != nil || (RestoreStore.enabled && RestoreStore.shared.hasTerminal(handle))
                 }
                 return true
             }
@@ -353,6 +361,28 @@ final class WorkbenchState: ObservableObject {
             return .leaf(id: id, tabs: kept, activeTabId: nextActive)
         case .split(let id, let axis, let ratio, let first, let second):
             return .split(id: id, axis: axis, ratio: ratio, first: sanitizeLayout(first), second: sanitizeLayout(second))
+        }
+    }
+
+    /// Once per launch. Without every layout it is not known what may go.
+    private func forgetClosedTabs() {
+        guard let db = CoreBridge.shared.database, !worktrees.isEmpty else { return }
+        var names = Set<String>()
+        do { for tree in worktrees { names.formUnion(try db.loadLayout(forWorktreeId: tree.id)?.savedNames ?? []) } } catch { return }
+        RestoreStore.shared.prune(keeping: names)
+    }
+
+    /// The terminal of a tab from before the restart.
+    func restoreTerminal(_ handle: String, in tree: WorktreeRecord) -> TerminalSession? {
+        do {
+            let session = try TerminalManager.shared.restore(handle: handle, in: tree.path) { date in
+                TerminalSurface.divider + String(localized: "以上是重新打开 Orkyn 前的内容，\(date.formatted(date: .abbreviated, time: .shortened))") + " ──"
+            }
+            if tree.id == selectedWorktreeId { terminals = TerminalManager.shared.list(worktreeId: tree.id) }
+            return session
+        } catch {
+            lastError = error.localizedDescription
+            return nil
         }
     }
 
@@ -416,7 +446,7 @@ final class WorkbenchState: ObservableObject {
 
     func openInspector(_ tab: InspectorTab) {
         if tab == .terminal, terminals.isEmpty, let wt = selectedWorktree {
-            _ = try? TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path, title: "zsh")
+            _ = try? TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path, title: "zsh", keeps: true)
             terminals = TerminalManager.shared.list(worktreeId: wt.id)
         }
         inspectorTab = tab
@@ -678,7 +708,8 @@ final class WorkbenchState: ObservableObject {
         let suffix = forwards.isEmpty ? "" : " · " + forwards.map { "localhost:\($0.local)" }.joined(separator: ", ")
         let title = "SSH · " + profile.destination + suffix
         let session = try TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path,
-            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments(forwards: forwards))
+            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments(forwards: forwards),
+            keeps: true, again: (["ssh"] + profile.arguments(forwards: forwards)).map(\.shellQuoted).joined(separator: " "))
         terminals = TerminalManager.shared.list(worktreeId: wt.id)
         showTaskBoard = false
         showFleetBoard = false
@@ -693,7 +724,8 @@ final class WorkbenchState: ObservableObject {
                 worktreeId: wt.id,
                 workDir: folder.isEmpty ? wt.path : wt.path + "/" + folder,
                 title: title,
-                command: command
+                command: command,
+                keeps: true
             )
             terminals = TerminalManager.shared.list(worktreeId: wt.id)
             openTab(WorkspaceTab(title: title, kind: .terminal(handle: session.handle)), inLeaf: preferredLeaf)
@@ -854,6 +886,7 @@ final class WorkbenchState: ObservableObject {
                    case .terminal(let handle) = closing.kind {
                     TerminalManager.shared.closeSession(handle: handle)
                 }
+                if let closing = tabs.first(where: { $0.id == tabId }), case .browser(let page, _, _) = closing.kind { RestoreStore.shared.remove(page) }
                 if let closing = tabs.first(where: { $0.id == tabId }), case .agent(let id) = closing.kind {
                     AgentWorkspace.shared.close(id)
                 }
@@ -870,7 +903,7 @@ final class WorkbenchState: ObservableObject {
         let newTab: WorkspaceTab
         if let customTab {
             newTab = customTab
-        } else if let session = try? TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path, title: "zsh") {
+        } else if let session = try? TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path, title: "zsh", keeps: true) {
             newTab = WorkspaceTab(title: "zsh", kind: .terminal(handle: session.handle))
         } else {
             var conv = Conversation(model: ModelManager.shared.chatModel)
@@ -918,6 +951,7 @@ final class WorkbenchState: ObservableObject {
 }
 
 extension WorkbenchState {
+    func hasBrowserTab(_ page: String) -> Bool { layouts.values.contains { $0.savedNames.contains(page) } }
     func hasAgentTab(_ id: UUID) -> Bool { activeLayout.agentTab(id) != nil }
 }
 

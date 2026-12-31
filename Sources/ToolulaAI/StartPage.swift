@@ -35,6 +35,8 @@ final class NewTask: ObservableObject {
                 next.draft = old.draft
                 AgentWorkspace.shared.close(old.session.id)
                 try? database.discardPreparedAgentSessions(only: old.session.id)
+            } else {
+                next.draft = UnsentText.load(UnsentText.start)
             }
             self.tree = tree
             model = next

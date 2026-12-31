@@ -11,6 +11,7 @@ struct TerminalPaneView: View {
     @State private var surface: TerminalSurface?
     @State private var running = true
     @State private var quickCommand = ""
+    @State private var offersAgain = false
 
     private var session: TerminalSession? {
         TerminalManager.shared.session(handle: handle)
@@ -30,15 +31,24 @@ struct TerminalPaneView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             PaneLine()
+            if offersAgain, let old = session?.restored, let name = old.agent.flatMap(NativeAgent.init)?.name ?? old.command {
+                RunAgainBar(name: name) {
+                    offersAgain = false
+                    if let agent = old.agent.flatMap(NativeAgent.init) { workbench.startAgent(agent) } else { session?.write(name, enter: true) }
+                } dismiss: { offersAgain = false }
+                PaneLine()
+            }
             commandBar
         }
         .task(id: handle) {
-            guard let session else { surface = nil; running = false; return }
+            guard let session = session ?? workbench.restoreTerminal(handle, in: worktree) else { surface = nil; running = false; return }
             surface = TerminalSurface.display(for: session)
             running = session.info.running
+            offersAgain = session.restored != nil && !session.used
             while running && !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(350))
                 if !Task.isCancelled { running = session.info.running }
+                if offersAgain, session.used { offersAgain = false }
             }
         }
     }
@@ -175,6 +185,7 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         surfaces.setObject(surface, forKey: session)
         surface.view.terminalDelegate = surface
         surface.view.enableRectangularAreaChecksum = false
+        surface.view.changeScrollback(5_000)
         surface.view.setAccessibilityLabel(session.title)
         let size = surface.view.terminalDimensions
         surface.sizeChanged(source: surface.view, newCols: size.cols, newRows: size.rows)
@@ -182,7 +193,22 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
             guard !data.isEmpty else { return }
             surface.view.feed(byteArray: Array(data)[...])
         }
+        if let above = session.restored?.above, !session.used { surface.returnTo(above) }
         return surface
+    }
+
+    /// Starts the line between what was there before the restart and what is new.
+    static let divider = "── "
+
+    /// Back to where the person was reading, once the pane has its real size.
+    private func returnTo(_ above: Int) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, self.session?.used == false else { return }
+            guard let all = self.view.terminalContentSnapshot(region: .all, buffer: .normal),
+                  let end = all.rows.last(where: { $0.text.hasPrefix(Self.divider) }) else { return }
+            self.view.scrollTo(row: max(0, end.absoluteRow - all.dimensions.rows - above - all.capturedRange.lowerBound))
+        }
     }
 
     func clear() {
@@ -197,7 +223,11 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
     func send(source: TerminalView, data: ArraySlice<UInt8>) { session?.sendRaw(Data(data)) }
     func setTerminalTitle(source: TerminalView, title: String) {}
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-    func scrolled(source: TerminalView, position: Double) {}
+    func scrolled(source: TerminalView, position: Double) {
+        guard source.canScroll, position < 1 else { session?.scrolled(above: nil); return }
+        let shown = source.terminalContentSnapshot(region: .viewport)
+        session?.scrolled(above: shown.map { $0.liveTopRow - $0.capturedRange.lowerBound })
+    }
     func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
     func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
         guard let url = URL(string: link), ["https", "http"].contains(url.scheme?.lowercased() ?? ""),
