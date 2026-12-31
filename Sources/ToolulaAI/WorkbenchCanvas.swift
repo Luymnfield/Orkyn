@@ -202,7 +202,7 @@ struct WorkbenchCanvas: View {
                         Button { workbench.splitLeaf(leaf.id, axis: .vertical, chat: chat) } label: {
                             Label("上下分屏", systemImage: "rectangle.split.1x2")
                         }
-                    } label: { Image(systemName: "rectangle.split.2x1").frame(width: 24, height: 24) }
+                    } label: { Label("分屏", systemImage: "rectangle.split.2x1").labelStyle(.iconOnly).frame(width: 24, height: 24) }
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(Text("分屏"))
                 }
             }
@@ -341,7 +341,7 @@ private struct LeafPaneView: View {
                     Button("移回主窗口") { workbench.attachWindow(window) }
                 }
             } label: {
-                Image(systemName: "rectangle.split.2x1")
+                Label("分屏", systemImage: "rectangle.split.2x1").labelStyle(.iconOnly)
                     .font(.caption)
                     .frame(width: 22, height: 22)
             }
@@ -546,22 +546,24 @@ struct TabChip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Button(action: onSelect) {
-                HStack(spacing: 4) {
-                    Image(systemName: editors.dirty.contains(tab.id) ? "circle.fill" : icon)
-                        .font(.caption2)
-                        .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
-                    Text(verbatim: tab.title)
-                        .font(.callout.weight(selected ? .medium : .regular))
-                        .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
-                        .lineLimit(1)
-                        .frame(maxWidth: 218, alignment: .leading)
-                        .help(Text(verbatim: tab.title))
-                }
-                .contentShape(Rectangle())
+            // A Button here takes the mouse press, so the tab can never be dragged.
+            HStack(spacing: 4) {
+                Image(systemName: editors.dirty.contains(tab.id) ? "circle.fill" : icon)
+                    .font(.caption2)
+                    .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
+                Text(verbatim: tab.title)
+                    .font(.callout.weight(selected ? .medium : .regular))
+                    .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
+                    .lineLimit(1)
+                    .frame(maxWidth: 218, alignment: .leading)
+                    .help(Text(verbatim: tab.title))
             }
-            .buttonStyle(.plain)
-            .focusEffectDisabled()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onSelect)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: tab.title))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, onSelect)
 
             ZStack {
                 Button(action: onClose) {
@@ -632,7 +634,7 @@ private struct AddTabMenu: View {
                 Label("视频", systemImage: "film")
             }
         } label: {
-            Image(systemName: "plus")
+            Label("新建标签页", systemImage: "plus").labelStyle(.iconOnly)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: 24, height: 24)
@@ -641,7 +643,6 @@ private struct AddTabMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(workbench.selectedWorktree == nil)
-        .accessibilityLabel(Text("新建标签页"))
         .help(Text("新建标签页"))
     }
 }

@@ -105,6 +105,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>UTTypeDescription</key><string>Orkyn 对话</string>
     <key>UTTypeConformsTo</key><array><string>public.plain-text</string><string>public.utf8-plain-text</string></array>
     <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>toolulachat</string></array></dict>
+  </dict><dict>
+    <key>UTTypeIdentifier</key><string>com.toolula.workspace-tab</string>
+    <key>UTTypeDescription</key><string>Orkyn 标签页</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
   </dict></array>
   <key>NSServices</key><array>
     <dict>
@@ -196,7 +200,8 @@ if (( BETA )); then
   plutil -replace CFBundleName -string "Orkyn Beta" "$P"
   plutil -replace CFBundleDisplayName -string "Orkyn Beta" "$P"
   plutil -replace OrkynBeta -bool true "$P"
-  for K in SUFeedURL SUEnableAutomaticChecks SUAutomaticallyUpdate CFBundleURLTypes CFBundleDocumentTypes UTExportedTypeDeclarations NSServices; do plutil -remove $K "$P"; done
+  for K in SUFeedURL SUEnableAutomaticChecks SUAutomaticallyUpdate CFBundleURLTypes CFBundleDocumentTypes UTExportedTypeDeclarations.0 NSServices; do plutil -remove $K "$P"; done
+  # 只去掉对话文件类型; 标签页的拖放类型要留着, 没声明就拖不动
 fi
 SIGN_ID="-"
 if security find-certificate -c "Toolula Local Signing" >/dev/null 2>&1; then SIGN_ID="Toolula Local Signing"; fi

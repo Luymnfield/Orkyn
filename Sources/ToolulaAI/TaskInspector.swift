@@ -124,7 +124,7 @@ struct TaskInspector: View {
                 Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel(Text("关闭"))
             }.padding(16)
-            Divider()
+            PaneLine()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -159,7 +159,7 @@ struct TaskInspector: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Divider()
+            PaneLine()
             HStack {
                 if let secondary = item.secondaryAction {
                     Button { perform(secondary) } label: { Text(verbatim: secondary.title) }.buttonStyle(.studioSoft)
@@ -250,7 +250,7 @@ struct TaskInspector: View {
     private func block<Content: View>(_ title: LocalizedStringKey, _ symbol: String,
                                       @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Divider()
+            PaneLine()
             Label(title, systemImage: symbol).font(.caption.bold()).foregroundStyle(.secondary)
             content()
         }.font(.caption)

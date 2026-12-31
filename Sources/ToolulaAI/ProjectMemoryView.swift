@@ -14,7 +14,6 @@ struct ProjectMemoryButton: View {
                 Label("项目记忆", systemImage: "book.closed")
             }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text("项目记忆")).help(Text("项目记忆"))
         .sheet(isPresented: $visible) {
             if let db = CoreBridge.shared.database {
