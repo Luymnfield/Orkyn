@@ -53,6 +53,10 @@ extension AgentPermissionChannel {
             try send(response(["behavior": "deny", "message": "Not allowed in a shift. Use job_propose if the owner should do it."]))
             return false
         }
+        if let path = input[["Read": "file_path", "Grep": "path"][name] ?? ""] as? String, records.contains(path) {
+            try send(response(["behavior": "allow", "updatedInput": input]))
+            return false
+        }
         let presentation = ClaudePermissionPresentation(tool: name, request: request)
         if ClaudeDialog.tools.contains(name), name != ClaudeDialog.question || AgentQuestion.parse(input) != nil {
             try self.request(key, tool: name, detail: Self.pretty(input), context: "") { allow, answer in

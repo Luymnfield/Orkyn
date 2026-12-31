@@ -14,6 +14,9 @@ public enum AgentEvent: Sendable, Equatable {
     /// What the model has to read again with every step, and how much it can take at all. Either may come alone.
     case context(used: Int?, limits: [String: Int] = [:], model: String? = nil)
     case planning(Bool)
+    /// The agent's to-do list, complete or a single item.
+    case steps([AgentStep])
+    case step(id: String, title: String?, state: AgentStep.State?, removed: Bool = false)
     case compacted(before: Int, after: Int)
     case done
     case error(String)
@@ -113,6 +116,11 @@ extension NativeAgent {
                     context.append(.childStatus(parent: id, state: state, usage: usage))
                 }
             }
+            if type == "assistant", parent == nil {
+                context += blocks.filter { $0["type"] as? String == "tool_use" }.compactMap {
+                    AgentStep.claude($0["name"] as? String ?? "", $0["input"] as? AgentJSON ?? [:])
+                }
+            }
             return context + blocks.compactMap { block in
                 switch block["type"] as? String {
                 case "text" where type == "assistant" && parent == nil:
@@ -148,8 +156,10 @@ extension NativeAgent {
         case "thread.started":
             guard let id = (json["thread_id"] as? String).flatMap(UUID.init(uuidString:)) else { return [] }
             return [.session(id)]
-        case "item.started", "item.completed":
+        case "item.started", "item.updated", "item.completed":
             guard let item = json["item"] as? AgentJSON, let kind = item["type"] as? String else { return [] }
+            if kind == "todo_list" { return AgentStep.list(item["items"]).map { [.steps($0)] } ?? [] }
+            guard type != "item.updated" else { return [] }
             let finished = type == "item.completed"
             if kind == "agent_message", finished, let text = item["text"] as? String { return [.message(text)] }
             guard let id = item["id"] as? String else { return [] }
@@ -284,6 +294,10 @@ public struct AgentTurn {
                 session.entries[index].detail += prefix + String(detail.prefix(4096))
             }
             if let success { session.entries[index].succeeded = success }
+            if success == true, owner == nil, session.provider == .claude, session.entries[index].text == "TaskCreate",
+               let step = AgentStep.created(detail), let id = step.id {
+                session.updateStep(id, title: step.title, state: step.state, removed: false)
+            }
         case .steered(_, let text):
             streaming = false
             session.entries.append(AgentEntry(.user, text, detail: AgentEntry.steered))
@@ -296,6 +310,8 @@ public struct AgentTurn {
         case .planning(let on):
             guard session.duty == nil else { break }
             session.planning = on ? true : nil
+        case .steps(let list): session.steps = list.isEmpty ? nil : list
+        case let .step(id, title, state, removed): session.updateStep(id, title: title, state: state, removed: removed)
         case let .compacted(before, after):
             streaming = false
             session.entries.append(AgentEntry(.tool, AgentEntry.compacted, detail: "\(before) \(after)", succeeded: true))

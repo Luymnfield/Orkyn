@@ -335,7 +335,7 @@ private struct AgentConversation: View {
             do {
                 let (brief, transfer) = try await Task.detached {
                     let transfer = try database.prepareFleetTransfer(from: session)
-                    return (AgentHandoff.brief(session, directory: directory, to: target, fleet: transfer?.context), transfer)
+                    return (AgentHandoff.brief(session, directory: directory, to: target, fleet: transfer?.context, record: AgentHandoff.saveRecord(session)), transfer)
                 }.value
                 guard workbench.selectedWorktree?.id == session.worktreeId, !model.session.busy,
                       session.entries.last?.id == model.session.entries.last?.id else { return }
