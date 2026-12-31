@@ -22,6 +22,7 @@ struct GeneralSettings: View {
             if let database = CoreBridge.shared.database {
                 PreferenceGroup("并行", "square.stack.3d.up") { AgentCapacityPreference(database: database) }
             }
+            CleanupSettings()
             PreferenceGroup("启动", "power") {
                 PreferenceSwitch("登录 Mac 时自动打开", isOn: Binding(get: { automations.launchAtLogin },
                                                                        set: { automations.setLaunchAtLogin($0) }))

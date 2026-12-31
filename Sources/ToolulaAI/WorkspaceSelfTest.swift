@@ -92,6 +92,14 @@ enum WorkspaceSelfTest {
         let count = await WorkspaceTidier.remove(found)
         check("both are gone", count == 2 && workbench.worktrees.filter { $0.projectId == project.id }.count == 1 && !FileManager.default.fileExists(atPath: tree.path), "\(count)")
         await panel(TidySheet(project: project), "clean", CGSize(width: 460, height: 300))
+        if let half = try? manager.open(WorkspaceRequest(name: "Half done", start: .from("main")), project: project, parent: main).tree {
+            try? "1".write(toFile: half.path + "/half.txt", atomically: true, encoding: .utf8)
+            workbench.reload()
+            let kept = await WorkspaceTidier.kept(project)
+            check("the other one says why it stays", kept.map(\.reason) == [.unsaved], "\(kept.map(\.reason))")
+            await panel(TidySheet(project: project, showsKept: true), "kept", CGSize(width: 460, height: 340))
+        }
+        await panel(CleanupSettings().frame(width: 580), "rules", CGSize(width: 640, height: 330))
         OrchestrationSelfTest.shoot(out, "end")
     }
 

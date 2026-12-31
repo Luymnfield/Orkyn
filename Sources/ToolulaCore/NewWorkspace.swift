@@ -263,23 +263,52 @@ public struct FinishedWorkspace: Identifiable, Equatable, Sendable {
     public var id: String { tree.id }
 }
 
+/// Why a workspace is not removed.
+public enum KeptWorkspace: Equatable, Sendable {
+    /// The user has it open.
+    case open
+    case children, running, unsaved, unmerged
+    /// A local settings file that differs from the one in the main folder.
+    case settings(String)
+    /// The main folder, a folder without Git, or one that cannot be read.
+    case unknown
+}
+
+/// What may be removed without asking each time.
+public struct CleanupRules: Equatable, Sendable {
+    public static let mergedDays = 1, untouchedDays = 7
+    public var merged: Bool, untouched: Bool
+    public init(merged: Bool, untouched: Bool) { self.merged = merged; self.untouched = untouched }
+}
+
 extension WorkspaceManager {
     /// Nil when something would be lost, or when somebody still uses it.
     public func finished(_ tree: WorktreeRecord, pulls: [PullRequestStatus] = []) throws -> FinishedWorkspace? {
+        if case .success(let item) = try review(tree, pulls: pulls) { return item }
+        return nil
+    }
+
+    public enum Review: Equatable, Sendable { case success(FinishedWorkspace), kept(KeptWorkspace) }
+
+    /// Whether a workspace can go, and if not, why.
+    public func review(_ tree: WorktreeRecord, pulls: [PullRequestStatus] = []) throws -> Review {
         guard !tree.isMain, let project = try store.project(id: tree.projectId), project.kind == .git,
-              FileManager.default.fileExists(atPath: tree.path), try !inUse(tree) else { return nil }
+              FileManager.default.fileExists(atPath: tree.path) else { return .kept(.unknown) }
+        guard try store.db.query("SELECT 1 FROM worktrees WHERE parent_worktree_id=?", [.text(tree.id)]).isEmpty else { return .kept(.children) }
+        guard try !inUse(tree) else { return .kept(.running) }
         let git = GitWorkbench(root: tree.path), state = try git.snapshot()
-        guard state.changes.isEmpty, state.mergeHeads == nil, state.rebase == nil, let branch = state.branch else { return nil }
+        guard state.changes.isEmpty, state.mergeHeads == nil, state.rebase == nil else { return .kept(.unsaved) }
+        guard let branch = state.branch else { return .kept(.unmerged) }
         // A local settings file that was changed here exists nowhere else.
         for file in try git.ignoredFiles() where GitWorkbench.isLocalSettings(file) {
-            guard FileManager.default.contentsEqual(atPath: tree.path + "/" + file, andPath: project.rootPath + "/" + file) else { return nil }
+            guard FileManager.default.contentsEqual(atPath: tree.path + "/" + file, andPath: project.rootPath + "/" + file) else { return .kept(.settings(file)) }
         }
         let head = try git.text(["rev-parse", "HEAD"])
-        func done(_ reason: FinishedWorkspace.Reason) -> FinishedWorkspace { FinishedWorkspace(tree: tree, reason: reason, head: head) }
+        func done(_ reason: FinishedWorkspace.Reason) -> Review { .success(FinishedWorkspace(tree: tree, reason: reason, head: head)) }
         // Squashed commits never reach the main branch, so GitHub's word counts for exactly this commit.
         if let pull = pulls.first(where: { $0.state == .merged && $0.branch == branch && $0.head == head }) { return done(.merged(pull: pull.number)) }
         guard let base = WorkspaceManager.detectDefaultBaseRef(at: URL(fileURLWithPath: project.rootPath)), base != branch,
-              (try? git.git(["merge-base", "--is-ancestor", head, base])) != nil else { return nil }
+              (try? git.git(["merge-base", "--is-ancestor", head, base])) != nil else { return .kept(.unmerged) }
         // A fresh workspace is part of the main branch too, but nobody worked in it.
         let log = (try? git.text(["reflog", "show", "--format=%gs", "refs/heads/" + branch])) ?? ""
         return done(log.split(separator: "\n").contains { $0.hasPrefix("commit") } ? .merged(pull: nil) : .untouched)
@@ -301,13 +330,29 @@ extension WorkspaceManager {
         try store.listWorktrees(projectId: project).filter { !keep.contains($0.id) }.compactMap { try? finished($0, pulls: pulls[$0.id] ?? []) }
     }
 
-    /// The ones that may go by themselves: merged, and quiet for a day.
-    public func quiet(_ item: FinishedWorkspace, now: Date = Date()) throws -> Bool {
-        guard case .merged = item.reason else { return false }
+    /// The others, each with its reason.
+    public func keptWorkspaces(_ project: String, pulls: [String: [PullRequestStatus]] = [:], keep: Set<String> = []) throws -> [(tree: WorktreeRecord, reason: KeptWorkspace)] {
+        try store.listWorktrees(projectId: project).filter { !$0.isMain }.compactMap { tree in
+            if keep.contains(tree.id) { return (tree, .open) }
+            switch try? review(tree, pulls: pulls[tree.id] ?? []) {
+            case .success: return nil
+            case .kept(let reason): return (tree, reason)
+            case nil: return (tree, .unknown)
+            }
+        }
+    }
+
+    /// The ones that may go by themselves: allowed by a rule, and quiet for long enough.
+    public func quiet(_ item: FinishedWorkspace, rules: CleanupRules = CleanupRules(merged: true, untouched: false), now: Date = Date()) throws -> Bool {
+        let days: Int
+        switch item.reason {
+        case .merged: guard rules.merged else { return false }; days = CleanupRules.mergedDays
+        case .untouched: guard rules.untouched else { return false }; days = CleanupRules.untouchedDays
+        }
         let used = try store.db.query("SELECT max(updated_at) AS used FROM agent_sessions WHERE worktree_id=?", [.text(item.id)]).first?.double("used") ?? 0
         let index = try GitWorkbench(root: item.tree.path).text(["reflog", "-n", "1", "--format=%ct", "HEAD"])
         let last = max(used, Double(index) ?? now.timeIntervalSince1970, item.tree.createdAt.timeIntervalSince1970)
-        return now.timeIntervalSince1970 - last > 86_400
+        return now.timeIntervalSince1970 - last > Double(days) * 86_400
     }
 
     /// Looks once more, then removes the folder and its branch. The commits stay in the main branch.

@@ -14091,10 +14091,6 @@
   "Workspaces removed: %lld",
   "Entfernte Arbeitsbereiche: %lld"
  ],
- "已清理 %lld 个合并完的工作区": [
-  "Merged workspaces tidied up: %lld",
-  "Aufgeräumte gemergte Arbeitsbereiche: %lld"
- ],
  "有的工作区刚刚有变化，没有移除。": [
   "Some workspaces have just changed and were not removed.",
   "Einige Arbeitsbereiche haben sich gerade geändert und wurden nicht entfernt."
@@ -16390,5 +16386,69 @@
  "终端输出和网页记录只存在这台 Mac 上，关闭标签时一起删除。命令不会自动重新运行。": [
   "Terminal output and page history stay on this Mac and are deleted when you close the tab. Commands never run again by themselves.",
   "Terminalausgaben und Seitenverlauf bleiben auf diesem Mac und werden beim Schließen des Tabs gelöscht. Befehle werden nie von selbst erneut ausgeführt."
+ ],
+ "已自动清理 %lld 个工作区": [
+  "Removed %lld workspaces automatically",
+  "%lld Arbeitsbereiche automatisch entfernt"
+ ],
+ "自动清理工作区": [
+  "Clean Up Workspaces Automatically",
+  "Arbeitsbereiche automatisch aufräumen"
+ ],
+ "移除已经合并的": [
+  "Remove merged ones",
+  "Zusammengeführte entfernen"
+ ],
+ "分支合并一天后移除，对所有项目生效。": [
+  "Removed one day after the branch was merged, in every project.",
+  "Einen Tag nach dem Zusammenführen des Branches, in allen Projekten."
+ ],
+ "移除没有动过的": [
+  "Remove untouched ones",
+  "Unberührte entfernen"
+ ],
+ "建好后没提交过改动，并且 7 天没用。": [
+  "Nothing was ever committed there, and it was not used for 7 days.",
+  "Dort wurde nie etwas committet und sie wurden 7 Tage nicht benutzt."
+ ],
+ "有改动、没合并、正在使用或打开着的工作区从不移除。对话会移到主工作区。": [
+  "Workspaces with changes, unmerged work, or that are in use or open are never removed. Conversations move to the main workspace.",
+  "Arbeitsbereiche mit Änderungen, nicht zusammengeführter Arbeit oder in Benutzung werden nie entfernt. Unterhaltungen wandern in den Hauptarbeitsbereich."
+ ],
+ "最近自动清理的 %lld 个": [
+  "Recently removed: %lld",
+  "Zuletzt entfernt: %lld"
+ ],
+ "留下的 %lld 个": [
+  "Staying: %lld",
+  "Bleiben: %lld"
+ ],
+ "所有项目都已开启自动清理，可以在设置 → 通用里更改。": [
+  "Automatic cleanup is on for every project. Change it in Settings → General.",
+  "Automatisches Aufräumen ist für alle Projekte aktiv. Ändern unter Einstellungen → Allgemein."
+ ],
+ "打开着": [
+  "Open",
+  "Geöffnet"
+ ],
+ "还有从它分出去的工作区": [
+  "Other workspaces branch off it",
+  "Andere Arbeitsbereiche zweigen davon ab"
+ ],
+ "有没提交的改动": [
+  "Uncommitted changes",
+  "Nicht committete Änderungen"
+ ],
+ "还没合并": [
+  "Not merged yet",
+  "Noch nicht zusammengeführt"
+ ],
+ "%@ 在这里改过": [
+  "%@ was changed here",
+  "%@ wurde hier geändert"
+ ],
+ "无法检查": [
+  "Could not be checked",
+  "Konnte nicht geprüft werden"
  ]
 }
