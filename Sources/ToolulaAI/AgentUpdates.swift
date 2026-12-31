@@ -26,6 +26,10 @@ final class AgentUpdates: ObservableObject {
     var outdated: [NativeAgent] { AgentPreferences.ordered.filter { versions[$0]?.latest != nil } }
     /// Those that still need a click.
     var open: [NativeAgent] { outdated.filter { steps[$0] == nil } }
+    var working: [NativeAgent] { steps.filter { $0.value == .updating || $0.value == .waiting }.map(\.key) }
+    var failed: [NativeAgent] { outdated.filter { if case .failed = steps[$0] { true } else { false } } }
+    /// What the card shows: whatever is new, and what became of it.
+    var listed: [NativeAgent] { AgentPreferences.ordered.filter { paths[$0] != nil && (versions[$0]?.latest != nil || steps[$0] != nil) } }
 
     /// Once a day, and every minute while an update waits for an agent to finish.
     func start() {
@@ -223,19 +227,90 @@ struct AgentInstallations: View {
     }
 }
 
-/// In the status bar, only when a click would help.
+/// In the status bar, only when a click would help. The card opens in place, so nobody has to leave their work.
 struct AgentUpdateNotice: View {
-    @EnvironmentObject private var app: AppState
     @ObservedObject private var updates = AgentUpdates.shared
+    @State private var showing = false
 
     var body: some View {
-        let open = updates.open
-        if !updates.automatic, let first = open.first {
-            Button { app.openSettings(.agents) } label: {
-                Label { open.count == 1 ? Text("\(first.name) 有新版本") : Text("\(String(open.count)) 个智能体有新版本") } icon: { Image(systemName: "arrow.down.circle") }
-                    .foregroundStyle(PelorusTheme.accentText)
+        let open = updates.open, failed = updates.failed, working = updates.working
+        if showing || !updates.automatic && !(open.isEmpty && failed.isEmpty && working.isEmpty) {
+            Button { showing.toggle() } label: {
+                Label {
+                    if let first = open.first { open.count == 1 ? Text("\(first.name) 有新版本") : Text("\(String(open.count)) 个智能体有新版本") }
+                    else if !working.isEmpty { Text("正在更新…") }
+                    else if !failed.isEmpty { Text("更新没有成功") }
+                    else { Text("已更新") }
+                } icon: { Image(systemName: "arrow.down.circle") }
+                    .foregroundStyle(open.isEmpty && !failed.isEmpty && working.isEmpty ? PelorusTheme.amber : PelorusTheme.accentText)
             }
-            .buttonStyle(.plain).focusEffectDisabled().help(Text("打开智能体设置来更新"))
+            .buttonStyle(.plain).focusEffectDisabled().help(Text("查看并更新智能体"))
+            .popover(isPresented: $showing, arrowEdge: .top) { AgentUpdateCard { showing = false } }
+        }
+    }
+}
+
+/// Old version, new version and one button for each agent.
+struct AgentUpdateCard: View {
+    @EnvironmentObject private var app: AppState
+    @ObservedObject private var updates = AgentUpdates.shared
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("智能体更新").font(TypeScale.section)
+                Spacer()
+                Button(action: close) { Image(systemName: "xmark").frame(width: 22, height: 22).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle).keyboardShortcut(.cancelAction).accessibilityLabel(Text("关闭"))
+            }
+            ForEach(updates.listed, id: \.self) { agent in
+                FineRule()
+                row(agent)
+            }
+            FineRule()
+            HStack {
+                Button("智能体设置") { close(); app.openSettings(.agents) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle)
+                Spacer()
+                if updates.open.count > 1 { Button("全部更新") { updates.updateAll() }.buttonStyle(.pelorusPrimary) }
+            }
+        }
+        .font(.callout).foregroundStyle(PelorusTheme.ink)
+        .padding(16).frame(width: 340)
+    }
+
+    private func row(_ agent: NativeAgent) -> some View {
+        let version = updates.versions[agent], step = updates.steps[agent]
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                ProviderMark(name: agent.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: agent.name).font(.body.weight(.medium))
+                    Text(verbatim: [version?.current, version?.latest].compactMap { $0 }.joined(separator: " → "))
+                        .font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
+                }.lineLimit(1)
+                Spacer(minLength: 8)
+                action(agent, step)
+            }
+            if case .failed(let why) = step {
+                Text(verbatim: why).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Link("安装说明", destination: agent.website).font(.caption)
+            } else if step == .waiting {
+                Text("它正在使用中。用完后会自动更新，你不用等。").font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder private func action(_ agent: NativeAgent, _ step: AgentUpdates.Step?) -> some View {
+        switch step {
+        case .updating, .installing: HStack(spacing: 7) { ProgressView().controlSize(.small); Text("正在更新…") }.foregroundStyle(PelorusTheme.subtle)
+        case .waiting: Button("现在就更新") { updates.update(agent, now: true) }.buttonStyle(.studioSoft).help(Text("正在进行的任务可能会中断。"))
+        case .failed: Button("重试") { updates.update(agent) }.buttonStyle(.studioSoft)
+        case .done: Label("已更新", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live)
+        case nil:
+            // One prominent button at a time: with several updates it is the one for all of them.
+            if updates.open.count > 1 { Button("更新") { updates.update(agent) }.buttonStyle(.studioSoft) }
+            else { Button("更新") { updates.update(agent) }.buttonStyle(.pelorusPrimary) }
         }
     }
 }
