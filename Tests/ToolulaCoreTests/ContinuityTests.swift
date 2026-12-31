@@ -70,7 +70,7 @@ final class ContinuityTests: XCTestCase {
         try db.saveAgentSession(sid)
         try db.db.exec("DROP TABLE project_memory; DROP TABLE agent_progress; PRAGMA user_version=35")
         let upgraded = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try upgraded.db.userVersion, 38)
+        XCTAssertEqual(try upgraded.db.userVersion, 39)
         XCTAssertNotNil(try upgraded.agentSession(id: sid.id, worktreeId: tree.id))
         for i in 0..<24 {
             _ = try upgraded.saveProjectMemory("rule-\(i)", projectId: tree.projectId, revision: i)

@@ -5,15 +5,10 @@ import ToolulaCore
 /// Items appear only when they carry information.
 struct StatusBar: View {
     @ObservedObject var workbench: WorkbenchState
-    @EnvironmentObject var chat: ChatStore
-    @EnvironmentObject var automations: AutomationStore
     @EnvironmentObject var app: AppState
     @ObservedObject private var usage = ModelUsageBridge.shared
     @ObservedObject private var models = ModelManager.shared
-    @ObservedObject private var bots = BotOrchestrator.shared
-    @ObservedObject private var fleet = FleetOrchestrator.shared
     @ObservedObject private var daemon = DaemonBridge.shared
-    @ObservedObject private var github = GitHubMonitor.shared
     @ObservedObject private var positions = PositionCenter.shared
 
     struct Tool: Identifiable {
@@ -47,16 +42,11 @@ struct StatusBar: View {
         }
     }
 
-    private var running: Int {
-        bots.runs.filter { $0.status == .running }.count + workbench.activeAgents.count
-    }
-
-    private var pending: Int {
-        chat.approvals.count + (automations.approval == nil ? 0 : 1) + bots.pendingRequests.count + bots.unpublishedReplies
-            + fleet.pendingRequests.count + workbench.agentReviews.count + github.pendingRepairs.count
-    }
+    @Environment(\.taskHub) private var taskHub
 
     var body: some View {
+        let pending = taskHub.pendingCount
+        let running = taskHub.runningCount
         HStack(spacing: Space.m) {
             if !tools.isEmpty {
                 Button { app.openSettings(.codex) } label: { Image(systemName: "person.crop.circle").font(.body) }

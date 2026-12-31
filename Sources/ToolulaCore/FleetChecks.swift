@@ -99,8 +99,12 @@ extension ToolulaDatabase {
                    [.text(check.id), .text(worker.id), .text(check.state.rawValue), .text(try check.json)])
     }
 
-    public func recheck(_ workerId: String) throws {
+    public func recheck(_ workerId: String, expectedCheck: String? = nil) throws {
         try db.transaction {
+            if let expectedCheck {
+                guard let check = try latestChecks()[workerId], check.id == expectedCheck,
+                      [.conflict, .failed, .changesRequested, .error].contains(check.state) else { throw FleetPlanError.stale }
+            }
             guard let w = try listFleetWorkers().first(where: { $0.id == workerId }),
                   let plan = try fleetPlan(runId: w.runId), plan.checks != nil, w.status == .inReview,
                   let id = w.nativeSessionID, let session = try agentSession(id: id, worktreeId: w.worktreeId),

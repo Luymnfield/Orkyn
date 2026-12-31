@@ -95,18 +95,35 @@ final class WorkbenchState: ObservableObject {
             try runtime.decide(item.id, allow: allow, answer: answer)
             reviewError = nil
         } catch { reviewError = error.localizedDescription }
-        if let latest = try? runtime.reviews() { agentReviews = latest }
+        reloadReviews()
+    }
+
+    // A synchronous refresh can finish while the background observer is still reading.
+    private var agentRefreshRevision = 0
+
+    private func publishAgents(_ jobs: [AgentRuntime.Active], _ requests: [AgentRuntime.Review]) {
+        if requests != agentReviews { agentReviews = requests }
+        if jobs != activeAgents {
+            activeAgents = jobs
+            if !GitHubMonitor.shared.repairs.isEmpty { GitHubMonitor.shared.reloadRepairs() }
+        }
     }
 
     func reloadReviews() {
-        guard let database = CoreBridge.shared.database, let latest = try? AgentRuntime(store: database).reviews(), latest != agentReviews else { return }
-        agentReviews = latest
+        guard let database = CoreBridge.shared.database else { return }
+        let runtime = AgentRuntime(store: database)
+        do {
+            let jobs = try runtime.active()
+            let requests = try runtime.reviews()
+            agentRefreshRevision &+= 1
+            publishAgents(jobs, requests)
+        } catch { lastError = error.localizedDescription }
     }
 
     func refreshFleetState() {
         guard let db = CoreBridge.shared.database else { return }
         do {
-            activeAgents = try AgentRuntime(store: db).active()
+            reloadReviews()
             worktrees = try db.listWorktrees()
         } catch { lastError = error.localizedDescription }
     }
@@ -116,6 +133,7 @@ final class WorkbenchState: ObservableObject {
         let runtime = AgentRuntime(store: database)
         while !Task.isCancelled {
             do {
+                let revision = agentRefreshRevision
                 let ids = AgentWorkspace.shared.openSessionIDs
                 let (jobs, requests, versions) = try await Task.detached(priority: .utility) {
                     try runtime.resumeQueue()
@@ -128,11 +146,7 @@ final class WorkbenchState: ObservableObject {
                     return try (runtime.active(), runtime.reviews(), versions)
                 }.value
                 AgentWorkspace.shared.refreshExternalTurns(versions)
-                if requests != agentReviews { agentReviews = requests }
-                if jobs != activeAgents {
-                    activeAgents = jobs
-                    if !GitHubMonitor.shared.repairs.isEmpty { GitHubMonitor.shared.reloadRepairs() }
-                }
+                if revision == agentRefreshRevision { publishAgents(jobs, requests) }
             } catch {
                 if lastError != error.localizedDescription { lastError = error.localizedDescription }
             }

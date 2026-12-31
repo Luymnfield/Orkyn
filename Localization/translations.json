@@ -16134,5 +16134,113 @@
  "移回主窗口": [
   "Move back to main window",
   "Zurück ins Hauptfenster"
+ ],
+ "任务详情": [
+  "Task details",
+  "Aufgabendetails"
+ ],
+ "全选": [
+  "Select all",
+  "Alle auswählen"
+ ],
+ "取消全选": [
+  "Deselect all",
+  "Auswahl aufheben"
+ ],
+ "取消归档": [
+  "Unarchive",
+  "Aus Archiv holen"
+ ],
+ "多选": [
+  "Select",
+  "Auswählen"
+ ],
+ "实时监控": [
+  "Live activity",
+  "Live-Aktivität"
+ ],
+ "审查用量": [
+  "Review usage",
+  "Verbrauch bei Prüfung"
+ ],
+ "将重新提交失败的请求或重新执行验收检查，可能产生费用。": [
+  "Retry failed requests or run checks again. Charges may apply.",
+  "Fehlgeschlagene Anfragen oder Prüfungen werden wiederholt. Es können Kosten anfallen."
+ ],
+ "已保留轮次，选择任务后可恢复。": [
+  "Turn saved. Select the task to resume.",
+  "Runde gespeichert. Zum Fortsetzen die Aufgabe auswählen."
+ ],
+ "已归档": [
+  "Archived",
+  "Archiviert"
+ ],
+ "已暂停": [
+  "Paused",
+  "Pausiert"
+ ],
+ "归档": [
+  "Archive",
+  "Archivieren"
+ ],
+ "当前没有匹配的任务": [
+  "No matching tasks",
+  "Keine passenden Aufgaben"
+ ],
+ "待处理 (%@)": [
+  "Inbox (%@)",
+  "Posteingang (%@)"
+ ],
+ "执行用量": [
+  "Execution usage",
+  "Verbrauch bei Ausführung"
+ ],
+ "执行记录": [
+  "Run history",
+  "Ausführungen"
+ ],
+ "执行轨迹": [
+  "Execution trace",
+  "Ausführungsverlauf"
+ ],
+ "接管记录": [
+  "Failover history",
+  "Übernahmeverlauf"
+ ],
+ "文件改动": [
+  "File changes",
+  "Dateiänderungen"
+ ],
+ "暂停本地执行并保留工作区。已发出的远程请求可能继续计费。": [
+  "Local execution pauses and the checkout stays reserved. Remote requests already sent may still incur charges.",
+  "Die lokale Ausführung pausiert, der Arbeitsbereich bleibt reserviert. Bereits gesendete Anfragen können weiter Kosten verursachen."
+ ],
+ "最近回复": [
+  "Latest reply",
+  "Letzte Antwort"
+ ],
+ "本轮用量": [
+  "Turn usage",
+  "Verbrauch dieser Runde"
+ ],
+ "检查失败": [
+  "Failed checks",
+  "Fehlgeschlagene Prüfungen"
+ ],
+ "用量按助手上报，≈ 表示估算": [
+  "Agent usage · ≈ estimated",
+  "Verbrauch je Assistent · ≈ geschätzt"
+ ],
+ "监控": [
+  "Monitor",
+  "Monitor"
+ ],
+ "等待结果": [
+  "Awaiting result",
+  "Warten auf Ergebnis"
+ ],
+ "跳过不适用的任务": [
+  "Ineligible tasks skipped",
+  "Nicht passende Aufgaben übersprungen"
  ]
 }

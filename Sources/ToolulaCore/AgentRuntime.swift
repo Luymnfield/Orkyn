@@ -14,6 +14,8 @@ public struct AgentRuntime: Sendable {
         public var ahead: Int?
         /// True when another task uses the same checkout.
         public var waitsForCheckout: Bool?
+        public var turnID: UUID?
+        public var manuallyPaused: Bool?
     }
 
     private let store: ToolulaDatabase
@@ -48,11 +50,11 @@ public struct AgentRuntime: Sendable {
 
     private func turns() throws -> [Active] {
         try sql.query("""
-            SELECT s.id,s.worktree_id,s.provider,s.title,t.owner_pid,t.cancel_requested,t.waiting_credit,
+            SELECT s.id,s.worktree_id,s.provider,s.title,t.owner_pid,t.cancel_requested,t.waiting_credit,t.turn_id,t.manual_pause,
                 EXISTS(SELECT 1 FROM agent_reviews r WHERE r.turn_id=t.turn_id AND r.decision IS NULL) AS pending
             FROM agent_turns t JOIN agent_sessions s ON s.id=t.session_id
             UNION ALL
-            SELECT s.id,s.worktree_id,s.provider,s.title,NULL,0,0,1
+            SELECT s.id,s.worktree_id,s.provider,s.title,NULL,0,0,r.turn_id,0,1
             FROM agent_reviews r JOIN agent_sessions s ON s.id=r.session_id WHERE r.provider_key IS NULL
             """).compactMap { row in
             guard let id = row.string("id").flatMap(UUID.init(uuidString:)),
@@ -61,7 +63,9 @@ public struct AgentRuntime: Sendable {
                   let title = row.string("title") else { return nil }
             let state: Active.State = row.bool("cancel_requested") ? .stopping :
                 row.bool("pending") ? .awaitingApproval : (row.int("owner_pid") != nil ? .running : row.bool("waiting_credit") ? .waitingCredit : .queued)
-            return Active(id: id, worktreeId: worktree, provider: provider, title: title, state: state)
+            return Active(id: id, worktreeId: worktree, provider: provider, title: title, state: state,
+                          turnID: row.string("turn_id").flatMap(UUID.init(uuidString:)),
+                          manuallyPaused: row.bool("manual_pause") ? true : nil)
         }
     }
 
@@ -185,6 +189,49 @@ public struct AgentRuntime: Sendable {
         return rows.first?.string("turn_id").flatMap(UUID.init(uuidString:))
     }
 
+    /// Compare the turn under the write lock. Never pause a replacement or bypass a review.
+    public func setPaused(_ paused: Bool, session: UUID, turn: UUID, launch: (() throws -> Void)? = nil) throws {
+        try sql.transaction {
+            let args: [SQLValue] = [.text(session.uuidString), .text(turn.uuidString)]
+            guard let row = try sql.query("""
+                SELECT * FROM agent_turns WHERE session_id=? AND turn_id=? AND cancel_requested=0
+                """, args).first, row.bool("manual_pause") != paused else { throw AgentRunError.wrongSession }
+            if paused {
+                guard !row.bool("waiting_credit"),
+                      try sql.query("SELECT 1 FROM agent_reviews WHERE session_id=? AND decision IS NULL", [args[0]]).isEmpty
+                else { throw AgentRunError.wrongSession }
+            }
+            try sql.run("UPDATE agent_turns SET manual_pause=? WHERE session_id=? AND turn_id=?",
+                        [.int(paused ? 1 : 0)] + args)
+            if !paused && row.int("owner_pid") == nil {
+                if let launch { try launch() } else { _ = try BotRuntime.launchHelper(action: "agent-drain") }
+            }
+        }
+        AgentSignal.post(session)
+    }
+
+    /// A retry is a new, reviewable turn. Never replay a command or approve a pending tool.
+    public func retryFailed(session id: UUID, tree: String, turn: String, launch: (() throws -> Void)? = nil) throws {
+        try sql.transaction {
+            guard let session = try store.agentSession(id: id, worktreeId: tree),
+                  !session.busy, session.duty == nil,
+                  let progress = try store.agentProgress(session: id).first, progress.id == turn,
+                  progress.state == .failed, progress.unresolved == 0,
+                  let prompt = session.entries.last(where: { $0.kind == .user }),
+                  prompt.id.uuidString == turn, session.entries.last?.kind == .failure,
+                  try sql.query("SELECT 1 FROM agent_queue WHERE session_id=?", [.text(id.uuidString)]).isEmpty,
+                  try sql.query("""
+                    SELECT 1 FROM agent_progress p LEFT JOIN fleet_workers f ON p.worker_id=f.id
+                    WHERE p.turn_id=? AND p.worker_id IS NOT NULL AND
+                        (f.conversation_id IS NOT ? OR f.status IS NOT 'failed' OR EXISTS (
+                            SELECT 1 FROM fleet_recoveries r WHERE r.worker_id=f.id AND r.successor IS NULL AND r.error IS NULL))
+                    """, [.text(turn), .text(id.uuidString)]).isEmpty
+            else { throw AgentRunError.wrongSession }
+            _ = try enqueue(session, prompt: prompt.text, requireApproval: session.requireApproval, launch: launch)
+        }
+        AgentSignal.post(id)
+    }
+
     public func cancel(_ id: UUID, expectedTurn: UUID? = nil) throws {
         try sql.transaction {
             if let pending = try sql.query("SELECT * FROM agent_reviews WHERE session_id=? AND provider_key IS NULL",
@@ -287,7 +334,7 @@ public struct AgentRuntime: Sendable {
             JOIN agent_sessions s ON s.id=t.session_id JOIN worktrees w ON w.id=s.worktree_id
             LEFT JOIN fleet_workers f ON f.conversation_id=s.id
             LEFT JOIN fleet_recoveries recovery ON recovery.successor_turn=t.turn_id
-            WHERE t.owner_pid IS NULL AND (recovery.worker_id IS NULL OR NOT EXISTS
+            WHERE t.owner_pid IS NULL AND t.manual_pause=0 AND (recovery.worker_id IS NULL OR NOT EXISTS
                 (SELECT 1 FROM agent_limits WHERE id=1 AND autonomy_paused=1)) AND (t.waiting_credit=0 OR \(ClaudeAccounts.readySQL)) ORDER BY t.rowid
             """)
         if queued.isEmpty { return ([], [], 0) }
@@ -525,13 +572,22 @@ public struct AgentRuntime: Sendable {
                                                  database: sql, turn: job.key, claudeEnvironment: environment, codexHome: codexHome,
                                                  geminiHome: geminiHome, keep: keep,
                                                  message: index == 0 && !job.retrying && prompt == job.prompt ? UUID(uuidString: job.key) : nil)
+                    let pause = AgentPause(process: process)
                     let watcher = Task {
                         while !Task.isCancelled {
-                            if (try? cancelled(job.key)) == true { process.cancel(); return }
+                            if let control = try? sql.query("SELECT cancel_requested,manual_pause FROM agent_turns WHERE turn_id=? AND owner_pid=?",
+                                                            [.text(job.key), .int(Int64(getpid()))]) {
+                                guard let row = control.first, !row.bool("cancel_requested") else {
+                                    pause.finish()
+                                    process.cancel()
+                                    return
+                                }
+                                pause.apply(row.bool("manual_pause"))
+                            }
                             try await Task.sleep(for: .milliseconds(150))
                         }
                     }
-                    defer { watcher.cancel() }
+                    defer { watcher.cancel(); pause.finish() }
                     var lastSave = Date.distantPast
                     var lastObservation = Date.distantPast
                     // Stream at display speed. A long transcript takes longer to save and is saved less often.

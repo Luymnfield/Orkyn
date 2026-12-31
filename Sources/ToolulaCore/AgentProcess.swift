@@ -33,6 +33,13 @@ public final class AgentProcess: @unchecked Sendable {
 
     public init() {}
 
+    fileprivate func pauseSignal(_ paused: Bool) -> Bool {
+        guard process.isRunning else { return false }
+        let pid = process.processIdentifier
+        guard pid > 1 else { return false }
+        return kill(getpgid(pid) == pid ? -pid : pid, paused ? SIGSTOP : SIGCONT) == 0
+    }
+
     public func cancel() {
         guard process.isRunning else { return }
         let pid = process.processIdentifier
@@ -247,8 +254,17 @@ public final class AgentProcess: @unchecked Sendable {
                         } else {
                             let open = channel?.closed == false
                             let goesOn = try channel?.receiveClaude(line) { continuation.yield($0) } ?? false
-                            // After its result, a CLI that still has background tasks is only waited for.
-                            if !keep || open { for event in provider.events(line: line) where !goesOn || event != .done { continuation.yield(event) } }
+                            // Keep late child telemetry, without treating another result as the main answer.
+                            for event in provider.events(line: line) where !goesOn || event != .done {
+                                if keep && !open {
+                                    guard channel?.hasBackgroundTasks == true else { continue }
+                                    switch event {
+                                    case .childStatus, .child, .tool(_, _, _, _, .some): break
+                                    default: continue
+                                    }
+                                }
+                                continuation.yield(event)
+                            }
                         }
                         if keep, let channel, channel.closed, channel.hasBackgroundTasks { try? writer.close() }
                     }
@@ -274,6 +290,29 @@ public final class AgentProcess: @unchecked Sendable {
                     continuation.finish(throwing: error)
                 }
             }
+        }
+    }
+}
+
+/// The host owns the Process, never a PID read from disk. A late poll cannot suspend a reused CLI.
+final class AgentPause: @unchecked Sendable {
+    private let lock = NSLock()
+    private let process: AgentProcess
+    private var suspended = false
+    private var finished = false
+
+    init(process: AgentProcess) { self.process = process }
+
+    func apply(_ value: Bool) {
+        lock.withLock {
+            if !finished, suspended != value, process.pauseSignal(value) { suspended = value }
+        }
+    }
+
+    func finish() {
+        lock.withLock {
+            if suspended { _ = process.pauseSignal(false); suspended = false }
+            finished = true
         }
     }
 }

@@ -5,24 +5,27 @@ import ToolulaCore
 struct TaskHubView: View {
     @ObservedObject var workbench: WorkbenchState
     @ObservedObject private var fleet = FleetOrchestrator.shared
-    @ObservedObject private var bots = BotOrchestrator.shared
     @ObservedObject private var github = GitHubMonitor.shared
     @ObservedObject private var positions = PositionCenter.shared
     @EnvironmentObject var app: AppState
-    @EnvironmentObject var chat: ChatStore
-    @EnvironmentObject var automations: AutomationStore
 
     enum Mode: String, CaseIterable, Identifiable {
-        case tasks, timeline
+        case tasks, monitor, timeline, archived
         var id: String { rawValue }
         var title: String {
             switch self {
             case .tasks: return String(localized: "任务")
+            case .monitor: return String(localized: "监控")
+            case .archived: return String(localized: "已归档")
             case .timeline: return String(localized: "时间线")
             }
         }
     }
 
+    @AppStorage("taskArchives") private var archive = Data()
+    @State private var picking = false
+    @State private var picked: Set<String> = []
+    @State private var request: BatchRequest?
     @State private var mode: Mode = .tasks
     @State private var timelineCategory: TaskTimelineEvent.Category? = nil
     @State private var timelineSnapshot = TaskTimelineSnapshot(events: [], remaining: [])
@@ -34,8 +37,9 @@ struct TaskHubView: View {
     @State private var kind: TaskHubKind = .all
     @State private var projectId: String? = nil
     @State private var query = ""
-    @State private var history: [TaskSession] = []
+    @Environment(\.taskHub) private var snapshot
     @State private var actionError: String?
+    @State private var selection: TaskHubItem.Source?
 
     private var activeProjectId: String? {
         if let projectId { return projectId }
@@ -43,48 +47,99 @@ struct TaskHubView: View {
         return nil
     }
 
-    private var snapshot: TaskHubSnapshot {
-        TaskHubBuilder.build(
-            projects: workbench.projects,
-            worktrees: workbench.worktrees,
-            activeAgents: workbench.activeAgents,
-            agentReviews: workbench.agentReviews,
-            sessions: history,
-            runs: fleet.runs,
-            workers: fleet.workers,
-            plans: fleet.plans,
-            meters: fleet.meters,
-            checks: fleet.checks,
-            checkpoints: fleet.checkpoints,
-            progress: fleet.progress,
-            recoveries: fleet.recoveries,
-            advanceErrors: fleet.advanceErrors,
-            bots: bots.bots,
-            botRuns: bots.runs,
-            pendingBotIDs: Set(bots.pendingRequests.map(\.id)),
-            waitingBotIDs: bots.waitingCreditIDs,
-            backgroundBotIDs: bots.backgroundIDs,
-            unpublishedBotRunIDs: Set(bots.githubReplies.map(\.runID)).union(bots.chatReplies.map(\.runID)),
-            pendingRepairs: github.pendingRepairs,
-            chatApprovalCount: chat.approvals.count,
-            hasAutomationApproval: automations.approval != nil
-        )
-    }
-
-    private var pendingPopupCount: Int {
-        chat.approvals.count + (automations.approval == nil ? 0 : 1)
-            + bots.pendingRequests.count + bots.unpublishedReplies
-            + fleet.pendingRequests.count + workbench.agentReviews.count
-            + github.pendingRepairs.count
-    }
-
     var body: some View {
-        let snap = snapshot
+        let snap = TaskArchive.partition(snapshot, data: archive, archived: mode == .archived)
         let filtered = snap.filtered(filter: filter, kind: kind, projectId: projectId, query: query)
 
+        let selected = filtered.first { $0.source == selection }
+        GeometryReader { proxy in
+            let narrow = proxy.size.width < 1020
+            let compact = proxy.size.width < 880 || selected != nil
+            ZStack(alignment: .trailing) {
+                board(snap, filtered, compact: compact)
+                    .padding(.trailing, selected != nil && !narrow ? 350 : 0)
+                    .accessibilityHidden(narrow && selected != nil)
+                    .allowsHitTesting(!narrow || selected == nil)
+                if let selected {
+                    TaskInspector(item: selected, close: { selection = nil }, perform: perform)
+                        .id(selected.id)
+                        .frame(width: narrow ? proxy.size.width : 350)
+                        .overlay(alignment: .leading) { PelorusTheme.border.frame(width: 1) }
+                }
+            }
+        }
+        .onChange(of: filtered.map(\.id)) { _, visible in
+            picked.formIntersection(visible)
+            if let selection, !filtered.contains(where: { $0.source == selection }) { self.selection = nil }
+        }
+        .onAppear {
+            fleet.reload()
+            github.reloadRepairs()
+            reloadTimelineAndCandidates()
+            #if TOOLULA_SELFTEST
+            if SelfTest.isActive {
+                let args = CommandLine.arguments
+                if args.contains("--task-hub-monitor") { mode = .monitor }
+                if args.contains("--task-hub-batch") { picking = true; picked = Set(snap.items.map(\.id)) }
+                if args.contains("--task-hub-timeline") { mode = .timeline }
+                if args.contains("--task-hub-detail") { selection = snap.items.first { $0.bucket == .running }?.source }
+                if args.contains("--task-hub-worker") { selection = snap.items.first { $0.kind == .fleet }?.source }
+                if args.contains("--memory-candidates") { showCandidates = true }
+            }
+            #endif
+        }
+        .onChange(of: workbench.activeAgents.count) { _, _ in reloadTimelineAndCandidates() }
+        .onChange(of: fleet.workers.count) { _, _ in reloadTimelineAndCandidates() }
+        .onChange(of: projectId) { _, _ in reloadTimelineAndCandidates() }
+        .onChange(of: mode) { _, next in
+            selection = nil; picking = false; picked.removeAll()
+            if next == .timeline { reloadTimelineAndCandidates() }
+            if next == .archived { filter = .all }
+        }
+        .sheet(item: $request) { batch in
+            VStack(alignment: .leading, spacing: 14) {
+                HStack { Text(batch.operation.title).font(.headline); Text(verbatim: "× \(batch.entries.count)") }
+                if batch.operation == .retry { Text("将重新提交失败的请求或重新执行验收检查，可能产生费用。") }
+                if batch.operation == .pause { Text("暂停本地执行并保留工作区。已发出的远程请求可能继续计费。") }
+                if batch.skipped > 0 { Text("跳过不适用的任务").foregroundStyle(.secondary) + Text(verbatim: " · \(batch.skipped)") }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(batch.entries.map(\.0)) { item in
+                            Text(verbatim: item.title + " · " + item.who).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }.frame(maxHeight: 180)
+                HStack {
+                    Spacer()
+                    Button("取消") { request = nil }.keyboardShortcut(.cancelAction)
+                    Button(batch.operation.title) {
+                        guard let db = CoreBridge.shared.database else { return }
+                        let failures = batch.execute(database: db, archive: &archive)
+                        actionError = failures.isEmpty ? nil : failures.joined(separator: "\n")
+                        request = nil; picked.removeAll()
+                        workbench.reloadReviews(); fleet.reload()
+                    }.buttonStyle(.pelorusPrimary)
+                }
+            }.padding(22).frame(width: 440)
+        }
+        .sheet(isPresented: $showCandidates) {
+            if let pid = activeProjectId, let db = CoreBridge.shared.database {
+                ProjectMemoryCandidatesSheet(projectId: pid, db: db) { _ in
+                    reloadTimelineAndCandidates()
+                }
+            }
+        }
+        .sheet(isPresented: $showMemoryEditor) {
+            if let pid = activeProjectId, let db = CoreBridge.shared.database {
+                ProjectMemoryEditor(projectId: pid, db: db).id(pid)
+            }
+        }
+    }
+
+    private func board(_ snap: TaskHubSnapshot, _ filtered: [TaskHubItem], compact: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                header
+                header(compact: compact)
                 if positions.autonomyPaused {
                     autonomyPausedBanner
                 }
@@ -104,95 +159,74 @@ struct TaskHubView: View {
                     .pelorusCard(elevated: true, cornerRadius: 10)
                 }
                 summaryStrip(snap)
-                filterBar
+                filterBar(compact: compact)
+                if picking { batchBar(filtered) }
                 if mode == .timeline {
                     timelineSection
+                } else if mode == .monitor {
+                    AgentMonitor(items: filtered, active: workbench.activeAgents) { selection = $0.source }
                 } else if filtered.isEmpty {
                     emptyState(totalCount: snap.items.count)
                 } else {
                     groupedList(filtered)
                 }
             }
-            .padding(28)
+            .padding(compact ? 16 : 28)
             .frame(maxWidth: 1020)
             .frame(maxWidth: .infinity)
         }
         .background(PelorusTheme.canvas)
-        .onAppear {
-            loadHistory()
-            fleet.reload()
-            github.reloadRepairs()
-            reloadTimelineAndCandidates()
-            #if TOOLULA_SELFTEST
-            if SelfTest.isActive {
-                let args = CommandLine.arguments
-                if args.contains("--task-hub-timeline") { mode = .timeline }
-                if args.contains("--memory-candidates") { showCandidates = true }
-            }
-            #endif
-        }
-        .onChange(of: workbench.activeAgents.count) { _, _ in loadHistory(); reloadTimelineAndCandidates() }
-        .onChange(of: fleet.workers.count) { _, _ in loadHistory(); reloadTimelineAndCandidates() }
-        .onChange(of: projectId) { _, _ in reloadTimelineAndCandidates() }
-        .onChange(of: mode) { _, next in if next == .timeline { reloadTimelineAndCandidates() } }
-        .sheet(isPresented: $showCandidates) {
-            if let pid = activeProjectId, let db = CoreBridge.shared.database {
-                ProjectMemoryCandidatesSheet(projectId: pid, db: db) { _ in
-                    reloadTimelineAndCandidates()
-                }
-            }
-        }
-        .sheet(isPresented: $showMemoryEditor) {
-            if let pid = activeProjectId, let db = CoreBridge.shared.database {
-                ProjectMemoryEditor(projectId: pid, db: db).id(pid)
-            }
-        }
     }
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: 14) {
-            PelorusMark(size: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("任务看板")
-                    .font(PelorusTheme.editorialFont(size: 26, weight: .semibold))
-                Text("跨项目一眼看清谁在做、卡在哪里，以及下一步操作。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if activeProjectId != nil, candidateCount > 0 {
-                Button {
-                    showCandidates = true
-                } label: {
-                    Label("记忆候选 (\(String(candidateCount)))", systemImage: "sparkles")
+    private func header(compact: Bool) -> some View {
+        let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
+            HStack(spacing: 12) {
+                PelorusMark(size: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("任务看板")
+                        .font(PelorusTheme.editorialFont(size: 26, weight: .semibold))
+                    Text("跨项目一眼看清谁在做、卡在哪里，以及下一步操作。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.studioSoft)
+                Spacer()
+            }
+            HStack(spacing: 8) {
+                if activeProjectId != nil, candidateCount > 0 {
+                    Button {
+                        showCandidates = true
+                    } label: {
+                        Label("记忆候选 (\(String(candidateCount)))", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.studioSoft)
+                    .controlSize(.small)
+                }
+                if let pid = activeProjectId {
+                    ProjectMemoryButton(projectId: pid)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(PelorusTheme.surfaceMuted, in: Capsule())
+                        .overlay(Capsule().stroke(PelorusTheme.border))
+                        .font(.caption.weight(.medium))
+                }
+                if snapshot.pendingCount > 0 {
+                    Button {
+                        app.showRequests = true
+                    } label: {
+                        Label("待处理 (\(String(snapshot.pendingCount)))", systemImage: "tray.full")
+                    }
+                    .buttonStyle(.studioSoft)
+                    .controlSize(.small)
+                }
+                Button {
+                    workbench.showFleetBoard = true
+                } label: {
+                    Label("新建计划", systemImage: "plus")
+                }
+                .buttonStyle(.pelorusPrimary)
                 .controlSize(.small)
             }
-            if let pid = activeProjectId {
-                ProjectMemoryButton(projectId: pid)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(PelorusTheme.surfaceMuted, in: Capsule())
-                    .overlay(Capsule().stroke(PelorusTheme.border))
-                    .font(.caption.weight(.medium))
-            }
-            if pendingPopupCount > 0 {
-                Button {
-                    app.showRequests = true
-                } label: {
-                    Label("待审批 (\(String(pendingPopupCount)))", systemImage: "tray.full")
-                }
-                .buttonStyle(.studioSoft)
-                .controlSize(.small)
-            }
-            Button {
-                workbench.showFleetBoard = true
-            } label: {
-                Label("新建计划", systemImage: "plus")
-            }
-            .buttonStyle(.pelorusPrimary)
-            .controlSize(.small)
         }
     }
 
@@ -233,7 +267,7 @@ struct TaskHubView: View {
         let selected = filter == target
         return Button {
             filter = selected ? .all : target
-            if mode != .tasks { mode = .tasks }
+            if mode == .timeline { mode = .tasks }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
@@ -262,7 +296,7 @@ struct TaskHubView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var filterBar: some View {
+    private func filterBar(compact: Bool) -> some View {
         HStack(spacing: 10) {
             Picker("视图", selection: $mode) {
                 ForEach(Mode.allCases) { option in
@@ -271,9 +305,9 @@ struct TaskHubView: View {
             }
             .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(maxWidth: 132)
+            .frame(maxWidth: 250)
 
-            if mode == .tasks {
+            if mode != .timeline {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .font(.caption)
@@ -320,15 +354,18 @@ struct TaskHubView: View {
                 .frame(maxWidth: 160)
             }
 
-            if mode == .tasks {
-                Picker("类型", selection: $kind) {
+            if mode != .timeline {
+                if mode != .monitor {
+                    Button(picking ? "完成" : "多选") {
+                        picking.toggle(); picked.removeAll(); selection = nil
+                    }.buttonStyle(.studioSoft).controlSize(.small)
+                }
+                let types = Picker("类型", selection: $kind) {
                     ForEach(TaskHubKind.allCases) { option in
                         Text(verbatim: option.title).tag(option)
                     }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 280)
+                }.labelsHidden()
+                types.pickerStyle(.menu).frame(maxWidth: 96)
 
                 if filter != .all || kind != .all || projectId != nil || !query.isEmpty {
                     Button("重置") {
@@ -442,6 +479,24 @@ struct TaskHubView: View {
         }
     }
 
+    private func batchBar(_ items: [TaskHubItem]) -> some View {
+        let chosen = items.filter { picked.contains($0.id) }
+        let operations: [BatchOperation] = mode == .archived ? [.unarchive] : [.pause, .resume, .retry, .archive]
+        return HStack {
+            Button(chosen.count == items.count ? "取消全选" : "全选") {
+                picked = chosen.count == items.count ? [] : Set(items.map(\.id))
+            }
+            Text(verbatim: "\(chosen.count) / \(items.count)").monospacedDigit().foregroundStyle(.secondary)
+            Spacer()
+            ForEach(operations) { operation in
+                let batch = BatchRequest(operation, items: chosen, active: workbench.activeAgents, fleet: fleet)
+                Button { request = batch } label: {
+                    HStack { Text(operation.title); Text(verbatim: "\(batch.entries.count)").monospacedDigit() }
+                }.disabled(batch.entries.isEmpty)
+            }
+        }.buttonStyle(.studioSoft).controlSize(.small)
+    }
+
     private func groupedList(_ items: [TaskHubItem]) -> some View {
         let groups: [(TaskHubFilter, Color)] = [
             (.needsYou, PelorusTheme.amber),
@@ -471,7 +526,19 @@ struct TaskHubView: View {
                                 if index > 0 {
                                     PaneLine().padding(.leading, 40)
                                 }
-                                TaskHubRow(item: item, perform: perform)
+                                HStack(spacing: 0) {
+                                    if picking {
+                                        Toggle(item.title, isOn: Binding(get: { picked.contains(item.id) }, set: { on in
+                                            if on { picked.insert(item.id) } else { picked.remove(item.id) }
+                                        })).toggleStyle(.checkbox).labelsHidden().padding(.leading, 14)
+                                    }
+                                    TaskHubRow(item: item, perform: perform) {
+                                        if picking {
+                                            if !picked.insert(item.id).inserted { picked.remove(item.id) }
+                                        } else { selection = item.source }
+                                    }
+                                }
+                                .background(selection == item.source || picked.contains(item.id) ? PelorusTheme.accent.opacity(0.09) : .clear)
                             }
                         }
                         .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 12))
@@ -552,11 +619,6 @@ struct TaskHubView: View {
                 fleet.retryCheck(worker)
             }
         }
-    }
-
-    private func loadHistory() {
-        guard let db = CoreBridge.shared.database else { return }
-        history = (try? TaskSession.history(db)) ?? []
     }
 
     private func reloadTimelineAndCandidates() {
@@ -661,6 +723,7 @@ private struct TimelineEventRow: View {
 private struct TaskHubRow: View {
     let item: TaskHubItem
     let perform: (TaskHubAction) -> Void
+    let inspect: () -> Void
 
     private var toneColor: Color {
         switch item.tone {
@@ -742,11 +805,15 @@ private struct TaskHubRow: View {
                 }
             }
             .contentShape(Rectangle())
-            .onTapGesture {
-                if case .cancelSession = item.primaryAction.kind { return }
-                if case .cancelFleetWorker = item.primaryAction.kind { return }
-                perform(item.primaryAction)
+            .onTapGesture(perform: inspect)
+
+            Button(action: inspect) {
+                Image(systemName: "sidebar.right")
             }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(Text("任务详情"))
+            .accessibilityLabel(Text("任务详情"))
 
             HStack(spacing: 6) {
                 if let secondary = item.secondaryAction {

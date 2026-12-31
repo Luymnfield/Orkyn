@@ -13,6 +13,15 @@ public struct FleetRecoveryRecord: Codable, Equatable, Identifiable, Sendable {
     public let error: String?
     public let createdAt: Date
 
+    public var reasonLabel: String {
+        switch reason {
+        case "quota": return String(localized: "额度耗尽")
+        case "worker-exit": return String(localized: "执行器异常退出")
+        case "cli-exit": return String(localized: "进程提前退出")
+        default: return reason
+        }
+    }
+
     public var id: String { "\(workerId)#\(hop)" }
 }
 

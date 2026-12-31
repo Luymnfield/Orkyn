@@ -8,10 +8,9 @@ struct WorkbenchSidebar: View {
     @ObservedObject var fleet = FleetOrchestrator.shared
     @ObservedObject var bots = BotOrchestrator.shared
     @ObservedObject var models = ModelManager.shared
-    @ObservedObject var github = GitHubMonitor.shared
+    @Environment(\.taskHub) private var taskHub
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatStore
-    @EnvironmentObject var automations: AutomationStore
 
     @State private var newChildParent: WorktreeRecord?
     @State private var tidying: ProjectRecord?
@@ -232,24 +231,13 @@ struct WorkbenchSidebar: View {
                 }
             }
             SidebarNavRow(icon: "magnifyingglass", title: "搜索", active: searchOpen) { searchOpen.toggle() }
-            let pending =
-                chat.approvals.count + (automations.approval == nil ? 0 : 1)
-                + bots.pendingRequests.count + bots.unpublishedReplies + fleet.pendingRequests.count + workbench.agentReviews.count
-                + github.pendingRepairs.count
-                + workbench.waitingForCredit.count + bots.waitingCreditIDs.count
+            let pending = taskHub.pendingCount
             if pending > 0 {
                 SidebarNavRow(icon: "tray.full", title: "待处理", badge: String(pending)) { app.showRequests = true }
             }
             if app.section == .workspace {
                 let count = fleet.activeWorkersCount + fleet.unresolvedMailboxCount
-                let approvalsOnly = chat.approvals.count + (automations.approval == nil ? 0 : 1)
-                    + bots.pendingRequests.count + bots.unpublishedReplies + fleet.pendingRequests.count
-                    + workbench.agentReviews.count + github.pendingRepairs.count
-                let hubCount = approvalsOnly + fleet.workers.filter { $0.status == .failed }.count
-                    + fleet.checks.values.filter { [.conflict, .failed, .changesRequested, .error].contains($0.state) }.count
-                let runningHub = workbench.activeAgents.filter { $0.state == .running }.count
-                    + bots.runs.filter { $0.status == .running }.count
-                let badge: String? = hubCount > 0 ? String(hubCount) : (runningHub > 0 ? String(runningHub) : nil)
+                let badge = taskHub.attentionCount > 0 ? String(taskHub.attentionCount) : nil
                 SidebarNavRow(
                     icon: "checklist", title: "任务看板", badge: badge, active: workbench.showTaskBoard
                 ) {
@@ -647,8 +635,8 @@ private struct WorktreeTreeRow: View {
                         workbench.openAgent(job.provider, id: job.id)
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: job.state.icon)
-                                .foregroundStyle(job.state == .running ? PelorusTheme.live : PelorusTheme.subtle)
+                            Image(systemName: job.manuallyPaused == true ? "pause.circle" : job.state.icon)
+                                .foregroundStyle(job.state == .running && job.manuallyPaused != true ? PelorusTheme.live : PelorusTheme.subtle)
                                 .frame(width: 14)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: job.title.isEmpty ? job.provider.name : job.title).fontWeight(.medium).lineLimit(1)

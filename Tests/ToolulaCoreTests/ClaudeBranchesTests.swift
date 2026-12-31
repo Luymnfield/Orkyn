@@ -231,3 +231,26 @@ final class ClaudeBranchesTests: XCTestCase {
         XCTAssertEqual(AgentCommands.search("", in: list).count, 5)
     }
 }
+
+extension ClaudeBranchesTests {
+    func testAsyncLaunchAndFinalTaskStatusAreIndependent() throws {
+        var session = AgentSession(worktreeId: tree.id, provider: .claude)
+        var turn = AgentTurn()
+        func feed(_ line: String) throws {
+            for event in NativeAgent.claude.events(line: Data(line.utf8)) { try turn.apply(event, to: &session) }
+        }
+        try feed(#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Agent"}]}}"#)
+        try feed(#"{"type":"system","subtype":"task_started","tool_use_id":"a","prompt":"not persisted"}"#)
+        try feed(#"{"type":"user","tool_use_result":{"isAsync":true},"message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"launched"}]}}"#)
+        XCTAssertEqual(session.entries.first?.succeeded, true)
+        XCTAssertEqual(session.entries.first?.childState, .running)
+        try feed(#"{"type":"system","subtype":"task_progress","tool_use_id":"a","usage":{"total_tokens":32}}"#)
+        try feed(#"{"type":"system","subtype":"task_notification","tool_use_id":"a","status":"failed","summary":"missing index","usage":{"total_tokens":47}}"#)
+        XCTAssertEqual(session.entries.count, 1)
+        XCTAssertEqual(session.entries.first?.childState, .failed)
+        XCTAssertEqual(session.entries.first?.childResponse, "missing index")
+        XCTAssertEqual(session.entries.first?.childTokens, 47)
+        XCTAssertNil(turn.usage)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(session), as: UTF8.self).contains("not persisted"))
+    }
+}
