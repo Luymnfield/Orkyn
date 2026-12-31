@@ -82,11 +82,13 @@ read -r initialized
 read -r start
 echo '{"id":2,"result":{"thread":{"id":"REMOTE_ID"}}}'
 read -r prompt
+echo "$prompt" | grep -q 'project-wide-photo-rule'
 case "$prompt" in
   *"approved integration test failed"*)
     echo "$start" | grep -q resume
     echo "$prompt" | grep -q 'failed integration'
     echo "$prompt" | grep -q 'grid-v1'
+    echo "$prompt" | grep -q 'automaticProgress'
     "$TOOLULA_TEST_HOME/Orkyn.app/Contents/MacOS/toolula" fleet checkpoint --revision 1 --done grid-v2 --verification pending --next retest >/dev/null
     test -f ui.txt
     echo index > ui.txt
@@ -186,6 +188,8 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert plan == fleet('plan', '--worktree', 'path:' + str(repo))
     print('PASS  streamed plan, restored draft, no worker before confirmation')
     assert plan['autoAdvance'] and plan['proposal']['suggestedTokens'] == 80000
+    subprocess.run([tools / "toolula", "project", "memory", "--worktree", "path:" + str(repo),
+                    "--save", "--revision", "0"], env=env, input="project-wide-photo-rule", text=True, check=True)
     snapshot('batch-1', '--launch-plan', '--verify-plan')
     for count in (2, 4):
         for _ in range(50):
@@ -245,6 +249,10 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     print('PASS  later workers inherited both prerequisite changes')
     report = fleet('report', '--run', plan['id'])
     assert report['completed'] and all(t['mergedCommit'] for t in report['tasks'])
+    for item in report['tasks']:
+        assert any(p['state'] == 'returned' and p['lastResponse'] for p in item['progress'])
+    assert len(report['tasks'][0]['progress']) == 2
+    print('PASS  project memory reaches all worktrees and repair, automatic progress for all tasks')
     history = report['tasks'][0]['checkpoints']
     assert [c['done'] for c in history] == ['grid-v2', 'grid-v1']
     assert 'blocker' not in history[0] and history[1]['blocker'] == 'wrong-index'

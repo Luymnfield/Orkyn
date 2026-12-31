@@ -139,6 +139,13 @@ public enum AgentHandoff {
             guard !path.isEmpty, path.count < 400, seen.insert(path).inserted else { continue }
             files.append(path)
         }
+        for entry in entries where entry.kind == .tool && entry.text == "Diff" && entry.succeeded == true {
+            for line in entry.detail.split(separator: "\n", omittingEmptySubsequences: false) {
+                guard line.hasPrefix("#") else { break }
+                let path = String(line)
+                if path.count < 400, seen.insert(path).inserted { files.append(path) }
+            }
+        }
         return files
     }
 

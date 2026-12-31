@@ -477,7 +477,7 @@ extension FleetPlanTests {
             try db.db.exec("DROP TABLE fleet_checkpoints")
             try db.db.setUserVersion(34)
             let other = WorkspaceManager(store: try ToolulaDatabase(layout: manager.layout), layout: manager.layout)
-            XCTAssertEqual(try other.store.db.userVersion, 35)
+            XCTAssertEqual(try other.store.db.userVersion, 36)
             try manager.dispatchPlan(plan, expected: [1,2]) {}
             let workers = try db.listFleetWorkers().sorted { $0.id < $1.id }
             let root = try XCTUnwrap(db.worktree(id: plan.parentId))

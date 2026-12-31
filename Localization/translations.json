@@ -15595,6 +15595,62 @@
   "Sending transfers this Fleet task to the new agent with the same workspace, budget and acceptance criteria.",
   "Beim Senden übernimmt der neue Agent die Fleet-Aufgabe mit demselben Arbeitsbereich, Budget und denselben Abnahmekriterien."
  ],
+ "项目记忆": [
+  "Project memory",
+  "Projektwissen"
+ ],
+ "历史版本": [
+  "Version history",
+  "Versionsverlauf"
+ ],
+ "自动进度": [
+  "Automatic progress",
+  "Automatischer Fortschritt"
+ ],
+ "已回复，待核实": [
+  "Reply received, unverified",
+  "Antwort erhalten, ungeprüft"
+ ],
+ "执行器中断，请核对改动": [
+  "Worker interrupted. Check changes.",
+  "Ausführung unterbrochen. Änderungen prüfen."
+ ],
+ "已拒绝": [
+  "Declined",
+  "Abgelehnt"
+ ],
+ "工具调用成功 %@ · 失败 %@ · 结果未知 %@": [
+  "Tool calls · %@ succeeded · %@ failed · %@ unknown",
+  "Werkzeugaufrufe · %@ erfolgreich · %@ fehlgeschlagen · %@ unklar"
+ ],
+ "清空项目记忆及历史版本？": [
+  "Clear project memory and all versions?",
+  "Projektwissen und alle Versionen löschen?"
+ ],
+ "等待助手输出…": [
+  "Waiting for the agent…",
+  "Warten auf den Assistenten…"
+ ],
+ "记录架构约定、关键决策和验收命令…": [
+  "Record conventions, decisions and verification commands…",
+  "Konventionen, Entscheidungen und Prüfbefehle festhalten…"
+ ],
+ "保留草稿，基于最新版本编辑": [
+  "Keep draft and edit against latest version",
+  "Entwurf behalten und mit der neuesten Version weiterarbeiten"
+ ],
+ "保存后，本项目所有工作区的新编程请求都会附带这些内容，所选助手可见。请勿填写密钥。": [
+  "New coding requests across this project will share this text with the selected agent. Keep secrets out.",
+  "Neue Programmieranfragen in diesem Projekt teilen diesen Text mit dem gewählten Assistenten. Keine Geheimnisse eintragen."
+ ],
+ "项目记忆最多 4096 个字符，不能包含空字符。": [
+  "Use up to 4096 characters without null bytes.",
+  "Maximal 4096 Zeichen ohne Nullbytes."
+ ],
+ "项目记忆已更新。请重新加载后合并修改。": [
+  "Project memory changed. Review the latest version before saving.",
+  "Das Projektwissen wurde geändert. Prüfe vor dem Speichern die aktuelle Version."
+ ],
  "允许手机使用 Git": [
   "Allow phone to use Git",
   "Git auf dem Telefon erlauben"

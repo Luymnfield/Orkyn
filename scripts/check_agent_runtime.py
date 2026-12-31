@@ -111,6 +111,8 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
 
     until(lambda: len(status()["entries"]) >= 2)
     assert status()["busy"]
+    progress = call("runtime", "agent-progress", "--session", sid)
+    assert len(progress) == 1 and progress[0]["state"] == "running" and "图片索引" in progress[0]["lastResponse"], progress
     # No submitting process is alive during this checkpoint.
     (folder / "advance").touch()
     until(lambda: len(status()["entries"]) == 3)
@@ -120,6 +122,9 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     (folder / "finish").touch()
     until(lambda: not status()["busy"])
     completed = status()
+    final_progress = call("runtime", "agent-progress", "--session", sid)
+    assert len(final_progress) == 1 and final_progress[0]["id"] == progress[0]["id"]
+    assert final_progress[0]["state"] == "returned" and final_progress[0]["lastResponse"] == "回归测试完成。"
     assert completed["remoteID"].lower() == remote
     assert [entry["kind"] for entry in completed["entries"]] == ["user", "assistant", "assistant", "assistant"]
     assert (folder / "launches").read_text().splitlines() == ["started"]
@@ -142,6 +147,13 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert len((folder / "launches").read_text().splitlines()) == 2
     print("PASS  serialized checkout, queued cancellation, running cancellation")
 
+    memory = ("project", "memory", "--worktree", "path:" + str(folder))
+    assert call(*memory)["revision"] == 0
+    assert call(*memory, "--save", "--revision", "0", prompt="project-specific-answer")["revision"] == 1
+    assert call(*memory)["text"] == "project-specific-answer"
+    stale = subprocess.run([cli, *memory, "--save", "--revision", "0", "--json"], env=env, input="stale",
+                           capture_output=True, text=True, timeout=15)
+    assert stale.returncode != 0 and not json.loads(stale.stdout)["ok"]
     # Saturate the actual scheduler in this disposable home before submitting one more turn.
     database, = home.glob("*/Data/toolula-core.sqlite")
     with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
@@ -168,6 +180,7 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     until(lambda: not call("runtime", "agent-status"))
     for path, key in zip(checkouts, sessions):
         assert (path / "launches").read_text().splitlines() == ["started"]
+        assert "project-specific-answer" not in (path / "prompts").read_text()
         assert call("runtime", "agent-status", "--session", key)["entries"][-1]["kind"] == "assistant"
     print(f"PASS  {capacity} worktrees in parallel, automatic pickup of the waiting turn")
     # Verify both directions with the GUI and scheduling daemon absent.
@@ -192,6 +205,9 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert call("runtime", "status", "--run", bot)["status"] == "completed"
     assert status()["entries"][-1]["kind"] == "assistant"
     assert (folder / "bot-launches").read_text().splitlines() == ["started"]
+    assert "project-specific-answer" in (folder / "prompts").read_text().splitlines()[-1]
+    assert call(*memory, "--clear", "--revision", "1")["text"] == ""
+    print("PASS  automatic progress across processes, project memory, stale write and isolation")
     print("PASS  native turn -> Bot -> native turn in one checkout with no GUI")
     if args.app:
         snapshot("4-requests", "--needs-you-test")

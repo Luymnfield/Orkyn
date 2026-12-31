@@ -22,6 +22,7 @@ public struct FleetContext: Encodable, Sendable {
         public let testCommand: String?
         public let testExit: Int32?
     }
+    public let automaticProgress: AgentProgress?
     public let goal: String
     public let assignment: FleetProposal.Assignment
     public let current: Evidence
@@ -33,14 +34,15 @@ public struct FleetContext: Encodable, Sendable {
         let path = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("toolula").path ?? "toolula"
         let cli = CLIAgentDiscovery.shellSingleQuoted(path)
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.outputFormatting = [.sortedKeys]
         // The assignment and goal already appear in the initial prompt.
         struct Updates: Encodable {
+            let automaticProgress: AgentProgress?
             let current: Evidence
             let prerequisites: [Evidence]
             let notes: [[String: String]]
         }
-        let updates = Updates(current: current, prerequisites: prerequisites, notes: notes)
+        let updates = Updates(automaticProgress: automaticProgress, current: current, prerequisites: prerequisites, notes: notes)
         let payload = String(decoding: try encoder.encode(updates), as: UTF8.self)
         return """
         From this checkout read \(cli) fleet context --json on resuming or before finishing. Check the actual diff.
@@ -100,7 +102,7 @@ extension ToolulaDatabase {
         let notes = try listMailboxMessages(runId: plan.id).lazy
             .filter { $0.toName == plan.workerId(task.id) && $0.kind == .handoff }.prefix(8)
             .reversed().map { ["from": $0.fromName, "note": AgentHandoff.clip($0.body, 800)] }
-        return try FleetContext(goal: plan.goal, assignment: task, current: evidence(task), prerequisites: prior, notes: Array(notes))
+        return try FleetContext(automaticProgress: workerProgress(plan.workerId(task.id), limit: 1).first, goal: plan.goal, assignment: task, current: evidence(task), prerequisites: prior, notes: Array(notes))
     }
 }
 
