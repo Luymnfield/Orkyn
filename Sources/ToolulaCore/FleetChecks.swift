@@ -66,7 +66,7 @@ public struct FleetVerdict: Decodable, Sendable {
 }
 
 extension ToolulaDatabase {
-    private func checks(_ clause: String, _ values: [SQLValue] = []) throws -> [FleetCheck] {
+    func checks(_ clause: String, _ values: [SQLValue] = []) throws -> [FleetCheck] {
         try db.query("SELECT payload FROM fleet_checks " + clause, values).map { row in
             try JSONDecoder().decode(FleetCheck.self, from: Data((row.string("payload") ?? "").utf8))
         }

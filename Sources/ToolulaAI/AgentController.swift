@@ -8,6 +8,7 @@ final class AgentController: ObservableObject {
     @Published private(set) var terminal: TerminalSession?
     @Published private(set) var stopping = false
     @Published var warning: String?
+    @Published var pendingTransfer: FleetTransfer?
     @Published var draft = "" {
         didSet { if oldValue.isEmpty, !draft.isEmpty { warmUp() } }
     }
@@ -187,7 +188,7 @@ final class AgentController: ObservableObject {
         do {
             if let injectedExecutable {
                 // In-process fixture for tests with a private database and a scripted CLI.
-                session = try runtime.submit(session, prompt: prompt, requireApproval: requireApproval, launch: {})
+                session = try runtime.submit(session, prompt: prompt, requireApproval: requireApproval, takingOver: pendingTransfer, launch: {})
                 Task {
                     do { try await runtime.drain(executable: injectedExecutable) }
                     catch { warning = error.localizedDescription }
@@ -195,11 +196,12 @@ final class AgentController: ObservableObject {
             } else {
                 // The warm helper claims the turn at once. Another helper follows in case it is gone.
                 let warm = host?.isRunning == true
-                session = try runtime.submit(session, prompt: prompt, requireApproval: requireApproval, launch: {
+                session = try runtime.submit(session, prompt: prompt, requireApproval: requireApproval, takingOver: pendingTransfer, launch: {
                     guard warm else { return try AgentRuntime.launchDrain() }
                     DispatchQueue.global().asyncAfter(deadline: .now() + 1) { try? AgentRuntime.launchDrain() }
                 })
             }
+            pendingTransfer = nil
             if text == nil { draft = ""; pictures = [] }
             queued = !requireApproval
             queueTitle = "排队中"

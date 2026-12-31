@@ -137,6 +137,8 @@ extension WorkspaceManager {
 extension WorkspaceManager {
     public func checkFleetWorker(_ worker: FleetWorkerRecord, merging: Bool, target: String? = nil) throws {
         guard let id = worker.nativeSessionID else { return }
+        guard try store.listFleetWorkers(runId: worker.runId).first(where: { $0.id == worker.id })?.nativeSessionID == id
+        else { throw FleetPlanError.stale }
         guard let session = try store.agentSession(id: id, worktreeId: worker.worktreeId), !session.busy else {
             throw FleetPlanError.busy
         }

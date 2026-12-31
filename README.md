@@ -146,7 +146,7 @@ Open a project in **Code**. Choose **New coding session** and select **Claude Co
 
 - **Chat** displays the response and expandable command, file and tool activity. Stop interrupts the current turn. Check the worktree for partial changes before retrying.
 - **Terminal** becomes available between turns when the CLI supplies a session ID. Review any trust prompts in the terminal. Use `/exit` to return to Chat. Both modes resume the same ID. The Codex terminal requires a CLI with `resume --no-daemon` support so it can release the session when you exit. The local transcript marks the handoff and leaves terminal-only messages in the CLI’s history.
-- **Hand off** (the arrow in the session header) opens a new Codex, Claude Code or Gemini CLI session with a brief in the composer: the original request, the latest instruction, files the session edited, `git status` and the most recent progress, capped at 12,000 characters. Orkyn builds it locally without calling a model. Review or edit it before sending. The other CLI gets only this brief, not the original transcript.
+- **Hand off** (the arrow in the session header) opens a new Codex, Claude Code or Gemini CLI session with a brief in the composer: the original request, the latest instruction, files the session edited, `git status` and the most recent progress, capped at 12,000 characters. Orkyn builds it locally without calling a model. Review or edit it before sending. Repeated handoffs keep a short history of prior replies and preserve the original goal as the conversation title. The other CLI receives the brief and, for supervisor tasks, fresh Fleet context. It does not receive the full transcript.
 - Use the **model menu in the composer** to change the model and effort for the next turn. The list comes from the installed CLI, so it matches the models and effort levels of your account. Search to enter any other name the CLI accepts. The conversation keeps its context.
 - Orkyn starts the CLI when you begin typing and keeps it running between turns, so replies start about as fast as in the CLI itself. An idle CLI closes after 20 minutes, when you close the tab or when you quit. At most three stay open. **Confirm before running** starts it only after approval.
 - **Local sessions** appear automatically in the Code sidebar. Orkyn groups Claude Code and Codex sessions under the closest matching project, including subfolders and nested worktrees. Before you add a project, you can select a session to add its folder and continue working. Use **Search** to find sessions by title or folder.
@@ -265,7 +265,7 @@ If the next identity cannot resume the moved thread, Orkyn retries once from a b
 
 ### Handoff between assistants
 
-**Settings → Cross-assistant relay** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Fleet workers never hand off.
+**Settings → Cross-assistant relay** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Automatic quota relay excludes Fleet workers. You can hand off an idle supervisor task manually from its session header.
 
 ### Supervisor plans and isolated workers
 
@@ -311,6 +311,23 @@ New supervisor plans preview Git integration by default. Under **Pre-merge check
 "$cli" fleet report --run "$run_id" --json
 ```
 
+#### Hand off a supervisor task
+
+Open the worker’s conversation and use the arrow in its header to choose another assistant. Review the draft, then send it. The first successful submission moves the worker to the new session and leaves a link in the old one. The branch, worktree, budget, approval requirement and acceptance criteria stay with the task. Opening a draft leaves ownership unchanged. Finish or remove queued messages first. If another agent takes over or the source conversation or checkpoint changes, reopen the current worker and prepare a fresh draft.
+
+From the worker checkout, use the bundled CLI path shown in the assignment. Read the current assignment and evidence before resuming. After each milestone or blocker, save a cumulative update with the revision you read. Start at zero if there is no `current.lastCheckpoint`.
+
+```sh
+toolula fleet context --json
+toolula fleet checkpoint --revision 0 --done 'Added the photo index in Index.swift' \
+  --verification 'Duplicate import test fails' --blocker 'Existing rows have no ID' \
+  --next 'Backfill IDs and rerun the duplicate import test'
+```
+
+Each field takes up to 1,024 UTF-8 bytes. Omit `--blocker` when resolved. If a revision conflicts, read the current context and reconcile the reports before writing again. The active plan shows the latest update. **Acceptance report** and `fleet report --run ID --json` show previous revisions, newest first.
+
+The runtime prompts workers to save updates. A worker that stops before saving can leave an incomplete record. Check the actual branch and test results. Agent reports cannot approve a merge or release a dependency. Dependent tasks receive the latest checkpoints, recorded commits, final summaries and check results along their dependency chain. Directed notes go only to their recipient. The model may see this information, so keep secrets out of reports and notes.
+
 #### Team notes
 
 From a supervisor worker checkout, use the bundled CLI path supplied in its prompt. For example, task 1 can send a short message to task 3 before that checkout exists.
@@ -332,11 +349,11 @@ cli="$PWD/build/Orkyn.app/Contents/MacOS/toolula"
 "$cli" fleet workers --run "$run_id"
 ```
 
-For an isolated end-to-end check, run `./build_app.sh --selftest` then `python3 scripts/check_fleet_plan.py`. The test uses a loopback model fixture, a scripted Codex process and a real disposable Git repository. It checks draft restoration, parallel dispatch, two-way notes, a real failing unittest, a single scripted repair, automatic retesting, isolated model review, reviewed merges, and automatic continuation with the GUI closed. UI captures go to `build/fleet-check`.
+For an isolated end-to-end check, run `./build_app.sh --selftest` then `python3 scripts/check_fleet_plan.py`. The test uses a loopback model fixture, a scripted Codex process and a real disposable Git repository. It checks draft restoration, parallel dispatch, two-way notes, checkpoint revision conflicts and scoped handoffs, a real failing unittest, a single scripted repair, automatic retesting, isolated model review, reviewed merges, and automatic continuation with the GUI closed. UI captures go to `build/fleet-check`.
 
 ### Detached Chat turns
 
-Orkyn runs up to two native Chat turns in distinct worktrees. Additional turns wait in the local database. Native Chat and background CLI Bots share checkout occupancy checks across their two queues. A blocked job can start when the previous worker releases that directory, even with Orkyn closed. Interactive terminals and unrelated editors are outside those queues.
+Orkyn runs up to six native Chat turns in distinct worktrees by default. You can set the limit from one to twelve. Additional turns wait in the local database. Native Chat and background CLI Bots share checkout occupancy checks across their two queues. A blocked job can start when the previous worker releases that directory, even with Orkyn closed. Interactive terminals and unrelated editors are outside those queues.
 
 Use a registered checkout and an installed provider (`claude`, `codex` or `gemini`). The submit command accepts a prompt on standard input or via `--prompt`. The internal `runtime agent-drain` helper starts automatically.
 

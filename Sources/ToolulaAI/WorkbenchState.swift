@@ -523,7 +523,7 @@ final class WorkbenchState: ObservableObject {
         }
     }
 
-    func openAgent(_ provider: NativeAgent, id: UUID? = nil, inLeaf leaf: UUID? = nil, draft: String? = nil) {
+    func openAgent(_ provider: NativeAgent, id: UUID? = nil, inLeaf leaf: UUID? = nil, draft: String? = nil, transfer: FleetTransfer? = nil) {
         guard let wt = selectedWorktree, let db = CoreBridge.shared.database else { return }
         do {
             let sessionID: UUID
@@ -537,6 +537,7 @@ final class WorkbenchState: ObservableObject {
             showFleetBoard = false
             showBotsBoard = false
             if let draft, let controller = try AgentWorkspace.shared.controller(id: sessionID, worktree: wt) {
+                if let transfer { controller.pendingTransfer = transfer }
                 controller.load(draft)
             }
             let kind = WorkspaceTabKind.agent(sessionId: sessionID)

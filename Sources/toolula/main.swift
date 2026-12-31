@@ -618,6 +618,22 @@ private enum ToolulaCLI {
             else { print("Sent to task #\(recipient)") }
             return
         }
+        if sub == "context" {
+            let context = try manager.taskContext()
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: context)) }
+            else { printJSON(context) }
+            return
+        }
+        if sub == "checkpoint" {
+            guard let revision = Int(try args.requireOption("revision")), !args.flags.contains("blocker") else {
+                throw CLIError("Expected a revision number and a value for any supplied --blocker.")
+            }
+            let entry = try manager.checkpointTask(revision: revision, done: args.requireOption("done"),
+                verification: args.requireOption("verification"), next: args.requireOption("next"), blocker: args.options["blocker"])
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: entry)) }
+            else { print("Saved checkpoint #\(entry.revision)") }
+            return
+        }
         if sub == "inbox" {
             let notes = try manager.taskInbox()
             if args.isJSON { printJSON(CLIEnvelope(ok: true, result: notes)) }
@@ -673,6 +689,11 @@ private enum ToolulaCLI {
                 for item in report.tasks {
                     print("#\(item.task.id) \(item.task.role) · \(item.worker?.status.rawValue ?? "pending") · \(item.mergedCommit ?? "-")")
                     print(item.task.acceptance)
+                    for entry in item.checkpoints {
+                        print("  #\(entry.revision) \(entry.done) · \(entry.verification)")
+                        if let blocker = entry.blocker { print("  Blocked by \(blocker)") }
+                        print("  Next · \(entry.next)")
+                    }
                     for check in item.checks {
                         print("  \(check.state.rawValue)  \(check.test?.command ?? "Git")  \(check.detail) \(check.review)")
                         if !check.log.isEmpty { print(check.log) }
@@ -1668,7 +1689,7 @@ private enum ToolulaCLI {
           project list|add|show                Manage registered Git & folder projects
           worktree list|current|show|create|set|rm|changes|diff|merge
                                                Manage isolated worktrees, diffs & merges
-          fleet runners|plan|list|workers|send|inbox|mailbox|post|resolve|check|budget|report|adopt
+          fleet runners|plan|list|workers|context|checkpoint|send|inbox|mailbox|post|resolve|check|budget|report|adopt
                                                Inspect & coordinate multi-agent fleets
           bots list|create|show|enable|pause|runs|connector-add|rm
           bots team --bot <id> [--allow <id> | --remove <id>]
@@ -1738,6 +1759,8 @@ private struct AgentContextSchema: Encodable {
             .init(name: "worktree merge", summary: "Commit & merge a child worktree branch into its parent"),
             .init(name: "fleet runners", summary: "Discover installed local CLI agents (claude, codex, gemini, aider)"),
             .init(name: "fleet send", summary: "Send a note from a worker checkout to --to <task number> --body <text>"),
+            .init(name: "fleet context", summary: "Current assignment, checkpoints, checks, prerequisite receipts and directed notes"),
+            .init(name: "fleet checkpoint", summary: "Save progress from the worker checkout with --revision N --done TEXT --verification TEXT --next TEXT [--blocker TEXT]"),
             .init(name: "fleet inbox", summary: "Read messages for the current worker checkout"),
             .init(name: "fleet check", summary: "Recheck the integration snapshot for --worker <id>"),
             .init(name: "fleet budget", summary: "Show or update --run <id> [--tokens N|off] [--usd N|off] [--rate USD-per-million|off]"),

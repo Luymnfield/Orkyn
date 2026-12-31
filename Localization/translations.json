@@ -15571,6 +15571,30 @@
   "The phone can edit allowed files or commit staged changes (never pushes directly). Enable only for your own phone.",
   "Das Telefon darf erlaubte Dateien bearbeiten oder gestagte Änderungen committen (kein direkter Push). Nur für das eigene Telefon aktivieren."
  ],
+ "交接记录 #%@": [
+  "Handoff #%@",
+  "Übergabe Nr. %@"
+ ],
+ "下一步": [
+  "Next step",
+  "Nächster Schritt"
+ ],
+ "阻塞原因": [
+  "Blocker",
+  "Hindernis"
+ ],
+ "验证记录": [
+  "Verification notes",
+  "Prüfnotizen"
+ ],
+ "交接说明": [
+  "Handoff brief",
+  "Übergabebericht"
+ ],
+ "发送后，此助手将接手原 Fleet 任务，沿用工作区、预算与验收标准。": [
+  "Sending transfers this Fleet task to the new agent with the same workspace, budget and acceptance criteria.",
+  "Beim Senden übernimmt der neue Agent die Fleet-Aufgabe mit demselben Arbeitsbereich, Budget und denselben Abnahmekriterien."
+ ],
  "允许手机使用 Git": [
   "Allow phone to use Git",
   "Git auf dem Telefon erlauben"
