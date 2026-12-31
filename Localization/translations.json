@@ -16299,16 +16299,32 @@
   "Choose agent and model",
   "Agent und Modell wählen"
  ],
- "描述任务，/ 使用命令和技能，@ 引用文件": [
-  "Describe the task, / for commands and skills, @ to mention files",
-  "Aufgabe beschreiben, / für Befehle und Skills, @ für Dateien"
- ],
- "描述任务，@ 引用文件": [
-  "Describe the task, @ to mention files",
-  "Aufgabe beschreiben, @ für Dateien"
- ],
  "打不开 Orkyn 的数据。请重新启动应用后再试。": [
   "Orkyn's data could not be opened. Restart the app and try again.",
   "Die Daten von Orkyn lassen sich nicht öffnen. Starte die App neu und versuche es noch einmal."
+ ],
+ "描述任务，/ 使用命令和技能，@ 引用文件，# 引用议题": [
+  "Describe the task, / for commands and skills, @ for files, # for issues",
+  "Aufgabe beschreiben, / für Befehle und Skills, @ für Dateien, # für Issues"
+ ],
+ "描述任务，@ 引用文件，# 引用议题": [
+  "Describe the task, @ for files, # for issues",
+  "Aufgabe beschreiben, @ für Dateien, # für Issues"
+ ],
+ "引用议题": [
+  "Mention an issue",
+  "Issue erwähnen"
+ ],
+ "正在读取议题…": [
+  "Loading issues…",
+  "Issues werden geladen …"
+ ],
+ "没有未关闭的议题。输入编号可以引用已关闭的议题或 PR。": [
+  "No open issues. Type a number to mention a closed issue or a PR.",
+  "Keine offenen Issues. Mit einer Nummer lassen sich geschlossene Issues und PRs erwähnen."
+ ],
+ "这个项目没有关联 GitHub 仓库，所以没有议题可以引用。": [
+  "This project has no GitHub repository, so there are no issues to mention.",
+  "Dieses Projekt hat kein GitHub-Repository, daher gibt es keine Issues zum Erwähnen."
  ]
 }

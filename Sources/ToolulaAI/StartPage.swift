@@ -203,7 +203,7 @@ private struct StartComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             AgentComposerField(model: model, worktree: worktree, focused: $focused, keys: keys,
-                               hint: provider == .claude ? "描述任务，/ 使用命令和技能，@ 引用文件" : "描述任务，@ 引用文件")
+                               hint: provider == .claude ? "描述任务，/ 使用命令和技能，@ 引用文件，# 引用议题" : "描述任务，@ 引用文件，# 引用议题")
             if let warning = model.warning { Text(verbatim: warning).font(.caption).foregroundStyle(PelorusTheme.amber).textSelection(.enabled) }
             if !model.installed {
                 HStack {
@@ -241,7 +241,16 @@ private struct StartComposer: View {
             focused = true
             return true
         }
-        .onAppear { focused = true }
+        .task {
+            // After another project or agent is chosen, the old field first has to let go of the keyboard.
+            for _ in 0..<10 where keys.editor == nil {
+                focused = false
+                await Task.yield()
+                focused = true
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return }
+            }
+        }
         .onChange(of: model.session.entries.isEmpty) { _, empty in if !empty { NewTask.shared.open(in: workbench) } }
     }
 
