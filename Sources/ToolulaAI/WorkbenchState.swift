@@ -36,18 +36,22 @@ final class WorkbenchState: ObservableObject {
         static let launcherItems: [InspectorTab] = [.changes, .files, .terminal, .browser, .runtime, .context]
     }
 
+    @Published var showTaskBoard: Bool = false {
+        didSet { if showTaskBoard { showFleetBoard = false; showBotsBoard = false } }
+    }
     @Published var showFleetBoard: Bool = false {
-        didSet { if showFleetBoard { showBotsBoard = false } }
+        didSet { if showFleetBoard { showBotsBoard = false; showTaskBoard = false } }
     }
     @Published var showPositions = true
     @Published var showBotsBoard: Bool = false {
-        didSet { if showBotsBoard { showFleetBoard = false } }
+        didSet { if showBotsBoard { showFleetBoard = false; showTaskBoard = false } }
     }
     @Published var projects: [ProjectRecord] = []
     @Published var worktrees: [WorktreeRecord] = []
     @Published var selectedWorktreeId: String? {
         didSet {
             if oldValue != selectedWorktreeId {
+                restorePanes(selectedWorktreeId)
                 gitSnapshot = nil
                 gitError = nil
                 changedFiles = []
@@ -62,7 +66,14 @@ final class WorkbenchState: ObservableObject {
         }
     }
     @Published var layouts: [String: WorkspacePaneNode] = [:]
-    @Published var focusedLeafId: UUID?
+    @Published var paneWindows: [UUID: UUID] = [:]
+    @Published var focusedLeafId: UUID? {
+        didSet {
+            if let tree = selectedWorktreeId {
+                UserDefaults.standard.set(focusedLeafId?.uuidString, forKey: "paneFocus." + tree)
+            }
+        }
+    }
     @Published var agentHistoryLeaf: UUID?
     @Published var agentTitles: [UUID: String] = [:]
     /// Claude Code and Codex sessions on this Mac, keyed by the standardized project folder that owns them.
@@ -84,18 +95,35 @@ final class WorkbenchState: ObservableObject {
             try runtime.decide(item.id, allow: allow, answer: answer)
             reviewError = nil
         } catch { reviewError = error.localizedDescription }
-        if let latest = try? runtime.reviews() { agentReviews = latest }
+        reloadReviews()
+    }
+
+    // A synchronous refresh can finish while the background observer is still reading.
+    private var agentRefreshRevision = 0
+
+    private func publishAgents(_ jobs: [AgentRuntime.Active], _ requests: [AgentRuntime.Review]) {
+        if requests != agentReviews { agentReviews = requests }
+        if jobs != activeAgents {
+            activeAgents = jobs
+            if !GitHubMonitor.shared.repairs.isEmpty { GitHubMonitor.shared.reloadRepairs() }
+        }
     }
 
     func reloadReviews() {
-        guard let database = CoreBridge.shared.database, let latest = try? AgentRuntime(store: database).reviews(), latest != agentReviews else { return }
-        agentReviews = latest
+        guard let database = CoreBridge.shared.database else { return }
+        let runtime = AgentRuntime(store: database)
+        do {
+            let jobs = try runtime.active()
+            let requests = try runtime.reviews()
+            agentRefreshRevision &+= 1
+            publishAgents(jobs, requests)
+        } catch { lastError = error.localizedDescription }
     }
 
     func refreshFleetState() {
         guard let db = CoreBridge.shared.database else { return }
         do {
-            activeAgents = try AgentRuntime(store: db).active()
+            reloadReviews()
             worktrees = try db.listWorktrees()
         } catch { lastError = error.localizedDescription }
     }
@@ -105,6 +133,7 @@ final class WorkbenchState: ObservableObject {
         let runtime = AgentRuntime(store: database)
         while !Task.isCancelled {
             do {
+                let revision = agentRefreshRevision
                 let ids = AgentWorkspace.shared.openSessionIDs
                 let (jobs, requests, versions) = try await Task.detached(priority: .utility) {
                     try runtime.resumeQueue()
@@ -117,8 +146,7 @@ final class WorkbenchState: ObservableObject {
                     return try (runtime.active(), runtime.reviews(), versions)
                 }.value
                 AgentWorkspace.shared.refreshExternalTurns(versions)
-                if requests != agentReviews { agentReviews = requests }
-                if jobs != activeAgents { activeAgents = jobs }
+                if revision == agentRefreshRevision { publishAgents(jobs, requests) }
             } catch {
                 if lastError != error.localizedDescription { lastError = error.localizedDescription }
             }
@@ -144,13 +172,13 @@ final class WorkbenchState: ObservableObject {
 
     var inspectorVisible: Bool {
         if revealInspector { return true }
-        return showInspector && selectedWorktree != nil && !showFleetBoard && !showBotsBoard
+        return showInspector && selectedWorktree != nil && !showTaskBoard && !showFleetBoard && !showBotsBoard
             && !studioTabActive && isSinglePane
     }
 
     func toggleInspector() {
         let next = !inspectorVisible
-        if !isSinglePane || studioTabActive || showFleetBoard || showBotsBoard || selectedWorktree == nil {
+        if !isSinglePane || studioTabActive || showTaskBoard || showFleetBoard || showBotsBoard || selectedWorktree == nil {
             revealInspector = next
         } else {
             revealInspector = false
@@ -497,10 +525,11 @@ final class WorkbenchState: ObservableObject {
         return layout.firstLeafId
     }
 
-    private func updateActiveLayout(_ transform: (WorkspacePaneNode) -> WorkspacePaneNode) {
+    func updateActiveLayout(_ transform: (WorkspacePaneNode) -> WorkspacePaneNode) {
         guard let wid = selectedWorktreeId else { return }
         let updated = transform(layouts[wid] ?? .emptyLeaf())
         layouts[wid] = updated
+        persistPanes(updated)
         if let focused = focusedLeafId, !updated.containsLeaf(focused) {
             focusedLeafId = updated.firstLeafId
         }
@@ -520,7 +549,7 @@ final class WorkbenchState: ObservableObject {
         }
     }
 
-    func openAgent(_ provider: NativeAgent, id: UUID? = nil, inLeaf leaf: UUID? = nil, draft: String? = nil) {
+    func openAgent(_ provider: NativeAgent, id: UUID? = nil, inLeaf leaf: UUID? = nil, draft: String? = nil, transfer: FleetTransfer? = nil) {
         guard let wt = selectedWorktree, let db = CoreBridge.shared.database else { return }
         do {
             let sessionID: UUID
@@ -531,9 +560,11 @@ final class WorkbenchState: ObservableObject {
                 try db.saveAgentSession(session)
                 sessionID = session.id
             }
+            showTaskBoard = false
             showFleetBoard = false
             showBotsBoard = false
             if let draft, let controller = try AgentWorkspace.shared.controller(id: sessionID, worktree: wt) {
+                if let transfer { controller.pendingTransfer = transfer }
                 controller.load(draft)
             }
             let kind = WorkspaceTabKind.agent(sessionId: sessionID)
@@ -599,6 +630,7 @@ final class WorkbenchState: ObservableObject {
             return
         }
         selectedWorktreeId = target.id
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         importingLocal = item.id
@@ -635,12 +667,14 @@ final class WorkbenchState: ObservableObject {
         openTab(WorkspaceTab(title: title, kind: .chat(conversationId: conv.id)), inLeaf: preferredLeaf)
     }
 
-    func openSSH(_ profile: SSHWorkspace) throws {
+    func openSSH(_ profile: SSHWorkspace, forwards: [SSHWorkspace.Forward] = []) throws {
         guard let wt = selectedWorktree else { throw AgentRunError.wrongSession }
-        let title = "SSH · " + profile.destination
+        let suffix = forwards.isEmpty ? "" : " · " + forwards.map { "localhost:\($0.local)" }.joined(separator: ", ")
+        let title = "SSH · " + profile.destination + suffix
         let session = try TerminalManager.shared.createSession(worktreeId: wt.id, workDir: wt.path,
-            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments)
+            title: title, shell: "/usr/bin/ssh", arguments: profile.arguments(forwards: forwards))
         terminals = TerminalManager.shared.list(worktreeId: wt.id)
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         openTab(WorkspaceTab(title: title, kind: .terminal(handle: session.handle)))
@@ -687,6 +721,7 @@ final class WorkbenchState: ObservableObject {
 
     func openAllChanges(_ scope: GitScope? = nil) {
         guard let tree = selectedWorktree else { return }
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         openTab(WorkspaceTab(title: String(localized: "全部改动"), kind: .changes))
@@ -701,6 +736,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     func openTasks(inLeaf preferredLeaf: UUID? = nil) {
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         openTab(WorkspaceTab(title: String(localized: "任务"), kind: .linear), inLeaf: preferredLeaf)
@@ -715,6 +751,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     func openGitHub(inLeaf preferredLeaf: UUID? = nil) {
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         openTab(WorkspaceTab(title: "GitHub", kind: .github), inLeaf: preferredLeaf)
@@ -729,6 +766,7 @@ final class WorkbenchState: ObservableObject {
 
     func openFileTab(path: String, line: Int? = nil, inLeaf preferredLeaf: UUID? = nil) {
         guard selectedWorktree != nil else { return }
+        showTaskBoard = false
         showFleetBoard = false
         showBotsBoard = false
         let leaf = targetLeafId(preferred: preferredLeaf)
@@ -771,8 +809,36 @@ final class WorkbenchState: ObservableObject {
         }
     }
 
+    private var closedChats = ClosedChats()
+
+    func reopenChat() -> Bool {
+        guard let tree = selectedWorktreeId else { return false }
+        while let entry = closedChats.pop(in: tree) {
+            switch entry.tab.kind {
+            case .chat(let id):
+                guard AppDelegate.current?.chat?.conversations.contains(where: { $0.id == id }) == true else { continue }
+            case .agent(let id):
+                guard (try? CoreBridge.shared.database?.agentSession(id: id, worktreeId: tree)) != nil else { continue }
+            default: continue
+            }
+            showTaskBoard = false
+            showFleetBoard = false
+            showBotsBoard = false
+            if let existing = activeLayout.location(of: entry.tab.kind) {
+                selectTab(existing.tab, inLeaf: existing.leaf)
+            } else {
+                openTab(entry.tab, inLeaf: entry.leaf)
+            }
+            return true
+        }
+        return false
+    }
+
     func closeTab(_ tabId: UUID, inLeaf leafId: UUID) {
         guard EditorRegistry.shared.close([tabId]) else { return }
+        if let tab = findLeaf(in: activeLayout, id: leafId)?.1.first(where: { $0.id == tabId }) {
+            closedChats.record([tab], leaf: leafId, worktree: selectedWorktreeId)
+        }
         githubModels[tabId] = nil
         changesModels[tabId] = nil
         updateActiveLayout { node in
@@ -807,6 +873,7 @@ final class WorkbenchState: ObservableObject {
             newTab = WorkspaceTab(title: String(localized: "新对话"), kind: .chat(conversationId: conv.id))
         }
         let newLeafId = UUID()
+        paneWindows[newLeafId] = paneWindows[leafId]
         focusedLeafId = newLeafId
         updateActiveLayout { node in
             node.splittingLeaf(leafId, axis: axis, newTab: newTab, newLeafId: newLeafId)
@@ -818,6 +885,7 @@ final class WorkbenchState: ObservableObject {
         guard activeLayout.id != leafId else { return }
         let tabs = findLeaf(in: activeLayout, id: leafId)?.1 ?? []
         guard EditorRegistry.shared.close(tabs.map(\.id)) else { return }
+        closedChats.record(tabs, leaf: leafId, worktree: selectedWorktreeId)
         for tab in tabs {
             githubModels[tab.id] = nil
             changesModels[tab.id] = nil
@@ -848,12 +916,7 @@ extension WorkbenchState {
 
 extension WorkspacePaneNode {
     func agentTab(_ id: UUID) -> (UUID, UUID)? {
-        switch self {
-        case .leaf(let leaf, let tabs, _):
-            return tabs.first { $0.kind == .agent(sessionId: id) }.map { (leaf, $0.id) }
-        case .split(_, _, _, let first, let second):
-            return first.agentTab(id) ?? second.agentTab(id)
-        }
+        location(of: .agent(sessionId: id))
     }
 }
 

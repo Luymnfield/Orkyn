@@ -8,9 +8,9 @@ struct WorkbenchSidebar: View {
     @ObservedObject var fleet = FleetOrchestrator.shared
     @ObservedObject var bots = BotOrchestrator.shared
     @ObservedObject var models = ModelManager.shared
+    @Environment(\.taskHub) private var taskHub
     @EnvironmentObject var app: AppState
     @EnvironmentObject var chat: ChatStore
-    @EnvironmentObject var automations: AutomationStore
 
     @State private var newChildParent: WorktreeRecord?
     @State private var tidying: ProjectRecord?
@@ -129,6 +129,7 @@ struct WorkbenchSidebar: View {
         let active = section == .home ? ![.workspace,.chat].contains(app.section) : app.section == section
         return Button {
             searchOpen = false
+            workbench.showTaskBoard = false
             workbench.showFleetBoard = false
             workbench.showBotsBoard = false
             app.section = section
@@ -230,15 +231,19 @@ struct WorkbenchSidebar: View {
                 }
             }
             SidebarNavRow(icon: "magnifyingglass", title: "搜索", active: searchOpen) { searchOpen.toggle() }
-            let pending =
-                chat.approvals.count + (automations.approval == nil ? 0 : 1)
-                + bots.pendingRequests.count + bots.unpublishedReplies + fleet.pendingRequests.count + workbench.agentReviews.count
-                + workbench.waitingForCredit.count + bots.waitingCreditIDs.count
+            let pending = taskHub.pendingCount
             if pending > 0 {
                 SidebarNavRow(icon: "tray.full", title: "待处理", badge: String(pending)) { app.showRequests = true }
             }
             if app.section == .workspace {
                 let count = fleet.activeWorkersCount + fleet.unresolvedMailboxCount
+                let badge = taskHub.attentionCount > 0 ? String(taskHub.attentionCount) : nil
+                SidebarNavRow(
+                    icon: "checklist", title: "任务看板", badge: badge, active: workbench.showTaskBoard
+                ) {
+                    searchOpen = false
+                    workbench.showTaskBoard = true
+                }
                 HStack(spacing: 0) {
                     SidebarNavRow(
                         icon: "square.stack.3d.up", title: "分配台", badge: count > 0 ? String(count) : nil, active: workbench.showFleetBoard
@@ -257,6 +262,7 @@ struct WorkbenchSidebar: View {
             } else if app.section == .chat {
                 SidebarNavRow(icon: "folder.badge.plus", title: "添加项目") {
                     if workbench.pickAndAddProject() {
+                        workbench.showTaskBoard = false
                         workbench.showFleetBoard = false
                         workbench.showBotsBoard = false
                         app.section = .workspace
@@ -508,6 +514,7 @@ private struct WorktreeTreeRow: View {
                     Button {
                         expanded = true
                         app.section = .workspace
+                        workbench.showTaskBoard = false
                         workbench.showFleetBoard = false
                         workbench.showBotsBoard = false
                         workbench.selectedWorktreeId = worktree.id
@@ -628,8 +635,8 @@ private struct WorktreeTreeRow: View {
                         workbench.openAgent(job.provider, id: job.id)
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: job.state.icon)
-                                .foregroundStyle(job.state == .running ? PelorusTheme.live : PelorusTheme.subtle)
+                            Image(systemName: job.manuallyPaused == true ? "pause.circle" : job.state.icon)
+                                .foregroundStyle(job.state == .running && job.manuallyPaused != true ? PelorusTheme.live : PelorusTheme.subtle)
                                 .frame(width: 14)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: job.title.isEmpty ? job.provider.name : job.title).fontWeight(.medium).lineLimit(1)
@@ -671,6 +678,7 @@ private struct WorktreeTreeRow: View {
                 if sessions.count > 3 {
                     Button {
                         app.section = .workspace
+                        workbench.showTaskBoard = false
                         workbench.showFleetBoard = false
                         workbench.showBotsBoard = false
                         workbench.selectedWorktreeId = worktree.id

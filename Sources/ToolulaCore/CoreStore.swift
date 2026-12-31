@@ -688,6 +688,87 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(31)
             }
         }
+        if version < 32 {
+            try db.transaction {
+                try db.exec(Self.githubRepairSchema)
+                try db.setUserVersion(32)
+            }
+        }
+        if version < 33 {
+            try db.transaction {
+                try db.exec(Positions.eventSchema)
+                try db.setUserVersion(33)
+            }
+        }
+        if version < 34 {
+            try db.transaction {
+                if try db.query("SELECT 1 FROM pragma_table_info('agent_limits') WHERE name='autonomy_paused'").isEmpty {
+                    try db.exec(ToolulaDatabase.autonomySchema)
+                }
+                try db.setUserVersion(34)
+            }
+        }
+        if version < 35 {
+            try db.transaction {
+                try db.exec("""
+                CREATE TABLE IF NOT EXISTS fleet_checkpoints (
+                    worker_id TEXT NOT NULL REFERENCES fleet_workers(id) ON DELETE CASCADE,
+                    revision INTEGER NOT NULL,
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY(worker_id, revision)
+                );
+                """)
+                try db.setUserVersion(35)
+            }
+        }
+        if version < 36 {
+            try db.transaction {
+                try db.exec("""
+                CREATE TABLE IF NOT EXISTS agent_progress (
+                    turn_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    worker_id TEXT REFERENCES fleet_workers(id) ON DELETE CASCADE,
+                    payload TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS progress_session ON agent_progress(session_id);
+                CREATE INDEX IF NOT EXISTS progress_worker ON agent_progress(worker_id) WHERE worker_id IS NOT NULL;
+                CREATE TRIGGER IF NOT EXISTS cleanup_session_progress AFTER DELETE ON agent_sessions
+                    BEGIN DELETE FROM agent_progress WHERE session_id=OLD.id AND worker_id IS NULL; END;
+                CREATE TABLE IF NOT EXISTS project_memory (
+                    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                    revision INTEGER NOT NULL,
+                    body TEXT NOT NULL,
+                    updated_at REAL NOT NULL,
+                    PRIMARY KEY(project_id, revision)
+                );
+                """)
+                try db.setUserVersion(36)
+            }
+        }
+        if version < 37 {
+            try db.transaction {
+                if try db.query("SELECT 1 FROM pragma_table_info('agent_turns') WHERE name='reviewed'").isEmpty {
+                    try db.exec("ALTER TABLE agent_turns ADD COLUMN reviewed INTEGER NOT NULL DEFAULT 0")
+                }
+                try db.exec(Self.recoverySchema)
+                try db.setUserVersion(37)
+            }
+        }
+        if version < 38 {
+            try db.transaction {
+                try migrateRecoveriesToMultiHop()
+                try db.exec(Self.memoryDismissedSchema)
+                try db.setUserVersion(38)
+            }
+        }
+        if version < 39 {
+            try db.transaction {
+                if try db.query("SELECT 1 FROM pragma_table_info('agent_turns') WHERE name='manual_pause'").isEmpty {
+                    try db.exec("ALTER TABLE agent_turns ADD COLUMN manual_pause INTEGER NOT NULL DEFAULT 0")
+                }
+                try db.setUserVersion(39)
+            }
+        }
     }
 
     // MARK: - Projects

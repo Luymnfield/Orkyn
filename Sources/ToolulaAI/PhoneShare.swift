@@ -29,13 +29,15 @@ final class PhoneShare: ObservableObject {
     }
 
     /// `direct` uses Tailscale. Otherwise the owner brings an SSH tunnel.
-    func start(tree: WorktreeRecord, session: AgentHistoryItem?, handle: String?, writable: Bool, direct: Bool) {
+    func start(tree: WorktreeRecord, session: AgentHistoryItem?, handle: String?, writable: Bool,
+               allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false, direct: Bool) {
         stop()
         guard let db = CoreBridge.shared.database else { return }
         do {
             let terminal = handle.flatMap { TerminalManager.shared.session(handle: $0) }
             guard terminal?.handle == handle else { throw AgentRunError.wrongSession }
-            let scope = try RemoteWorkspace(db: db, worktree: tree.id, session: session?.id, terminal: terminal, writable: writable)
+            let scope = try RemoteWorkspace(db: db, worktree: tree.id, session: session?.id, terminal: terminal,
+                                            writable: writable, allowFiles: allowFiles, allowGit: allowGit, allowWorkspace: allowWorkspace)
             let listener = PelorusDaemonServer(db: db, layout: CoreBridge.shared.layout, port: 0, remote: scope)
             _ = try listener.start()
             server = listener
@@ -120,6 +122,9 @@ struct PhonePage: FormPage {
     @State private var session: UUID?
     @State private var handle: String?
     @State private var writable = false
+    @State private var allowFiles = false
+    @State private var allowGit = false
+    @State private var allowWorkspace = false
     @State private var other = false
 
     var body: some View {
@@ -146,6 +151,7 @@ struct PhonePage: FormPage {
     }
 
     private func reload() {
+        allowWorkspace = false
         sessions = (try? CoreBridge.shared.database?.agentHistory(worktreeId: workbench.selectedWorktreeId ?? "")) ?? []
         session = sessions.first?.id
         handle = nil
@@ -154,14 +160,14 @@ struct PhonePage: FormPage {
     // MARK: Before
 
     private var ready: Bool { if case .ready = phone.network { true } else { false } }
-    private var nothing: Bool { session == nil && handle == nil || workbench.selectedWorktree == nil }
+    private var nothing: Bool { session == nil && handle == nil && !allowFiles && !allowGit || workbench.selectedWorktree == nil }
     private var terminals: [TerminalInfo] { workbench.terminals.filter(\.running) }
 
     private var choice: some View {
         SettingsPanel {
             title("在手机上看什么", "iphone")
             if sessions.isEmpty && terminals.isEmpty {
-                hint("这个工作区还没有对话。先在主窗口开始一个，再回到这里。")
+                hint("这个工作区还没有对话或终端，可仅开启文件或 Git 差异访问。")
             } else {
                 row("对话") {
                     Picker("对话", selection: $session) {
@@ -177,11 +183,24 @@ struct PhonePage: FormPage {
                         }.labelsHidden().frame(maxWidth: 300, alignment: .trailing)
                     }
                 }
-                Picker("手机可以做什么", selection: $writable) {
-                    Text("只能查看").tag(false)
-                    Text("可以发消息和批准").tag(true)
-                }.pickerStyle(.segmented).labelsHidden()
-                hint(!writable ? "手机上只能看，不能发送任何东西。" : handle == nil ? "手机可以继续这段对话，也可以批准或拒绝它的请求。" : "手机还可以在这个终端里执行任何命令。只给自己的手机打开。")
+            }
+            Picker("手机可以做什么", selection: $writable) {
+                Text("只能查看").tag(false)
+                Text("可以发消息和批准").tag(true)
+            }.pickerStyle(.segmented).labelsHidden()
+            Toggle("允许手机访问文件", isOn: $allowFiles).controlSize(.small)
+            Toggle("允许手机使用 Git", isOn: $allowGit).controlSize(.small)
+            if workspaceEligible {
+                Toggle("允许每台设备创建一个隔离工作区", isOn: $allowWorkspace).controlSize(.small)
+                if allowWorkspace { hint("只使用当前提交。新任务需在 Mac 上批准。") }
+            }
+            if !writable {
+                hint("手机上只能看，不能发送或修改任何东西。")
+            } else {
+                if allowFiles || allowGit { hint("手机可在授权范围内编辑文件或提交暂存改动（不直接推送到远端）。只给自己的手机打开。") }
+                else if session != nil { hint("手机可以继续这段对话，也可以批准或拒绝它的请求。") }
+                // A shared terminal always carries its own warning.
+                if handle != nil { hint("手机还可以在这个终端里执行任何命令。只给自己的手机打开。") }
             }
         }
     }
@@ -221,9 +240,15 @@ struct PhonePage: FormPage {
         }
     }
 
+    private var workspaceEligible: Bool {
+        guard writable, session != nil, let tree = workbench.selectedWorktree else { return false }
+        return workbench.projects.contains { $0.id == tree.projectId && $0.kind == .git }
+    }
+
     private func start(direct: Bool) {
         guard let tree = workbench.selectedWorktree else { return }
-        phone.start(tree: tree, session: sessions.first { $0.id == session }, handle: handle, writable: writable, direct: direct)
+        phone.start(tree: tree, session: sessions.first { $0.id == session }, handle: handle,
+                    writable: writable, allowFiles: allowFiles, allowGit: allowGit, allowWorkspace: workspaceEligible && allowWorkspace, direct: direct)
     }
 
     private func openTailscale() {
@@ -243,7 +268,7 @@ struct PhonePage: FormPage {
                 VStack(alignment: .leading, spacing: 4) {
                     title("正在共享", "iphone.radiowaves.left.and.right")
                     Text(verbatim: phone.name).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
-                    Text(phone.writable ? "可以发消息和批准" : "只能查看").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text(phone.writable ? "可操作" : "只能查看").font(.callout).foregroundStyle(PelorusTheme.subtle)
                 }
                 Spacer()
                 Button("停止共享", role: .destructive) { phone.stop() }.buttonStyle(.studioSoft)
@@ -271,7 +296,8 @@ struct PhonePage: FormPage {
     private func connect(_ share: RemoteWorkspace, _ url: URL) -> some View {
         let direct = url.scheme == "https"
         return SettingsPanel {
-            if let code = share.currentCode {
+            if let invitation = share.pendingInvitation {
+                let code = invitation.code
                 HStack(alignment: .top, spacing: 20) {
                     if direct, let image = PhoneShare.code(url.absoluteString + "#" + code) {
                         Image(nsImage: image).interpolation(.none).resizable().frame(width: 176, height: 176)
@@ -288,7 +314,13 @@ struct PhonePage: FormPage {
                             Text(verbatim: "127.0.0.1:\(String(phone.port ?? 0)) → 127.0.0.1:\(String(phone.port ?? 0))").font(.callout.monospaced()).textSelection(.enabled)
                         }
                         Text(verbatim: url.absoluteString).font(.callout.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: code).font(.title2.monospacedDigit().weight(.semibold)).textSelection(.enabled)
+                        HStack {
+                            Text(verbatim: code).font(.title2.monospacedDigit().weight(.semibold)).textSelection(.enabled)
+                            Text(invitation.writable ? "可操作" : "只能查看").font(.caption)
+                        }
+                        if invitation.writable {
+                            Button("换成只读配对码") { _ = share.invite(readOnly: true) }.buttonStyle(.studioSoft)
+                        }
                         Text("两分钟内有效，只能用一次。").font(.caption).foregroundStyle(PelorusTheme.tertiary)
                     }
                 }
@@ -296,6 +328,9 @@ struct PhonePage: FormPage {
                 HStack {
                     Text(share.devices.isEmpty ? "二维码已过期。" : "已连上。").foregroundStyle(PelorusTheme.subtle)
                     Spacer()
+                    if phone.writable {
+                        Button("只读配对码") { _ = share.invite(readOnly: true) }.buttonStyle(.studioSoft)
+                    }
                     if share.devices.isEmpty { Button("换一个新的") { _ = share.invite() }.buttonStyle(.pelorusPrimary) }
                     else { Button("再连一台") { _ = share.invite() }.buttonStyle(.studioSoft) }
                 }
@@ -311,6 +346,12 @@ struct PhonePage: FormPage {
                     Text(verbatim: device.name)
                     Text(verbatim: String(device.id.uuidString.prefix(4))).font(.caption.monospaced()).foregroundStyle(PelorusTheme.tertiary)
                     Spacer()
+                    Text(device.online ? "在线" : "离线").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    if phone.writable {
+                        Toggle("可操作", isOn: Binding(get: { device.writable },
+                            set: { share.setWritable($0, for: device.id) }))
+                            .toggleStyle(.switch).controlSize(.small).fixedSize()
+                    }
                     Button("断开", role: .destructive) { share.revoke(device.id) }.buttonStyle(.studioSoft)
                 }
             }

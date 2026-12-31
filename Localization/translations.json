@@ -11287,9 +11287,9 @@
   "Each account uses its own GEMINI_CLI_HOME, so sign-ins and session history stay separate. Requires Gemini CLI 0.68 or later. Choose Google sign-in in the Terminal window that opens, then close it.",
   "Jedes Konto nutzt ein eigenes GEMINI_CLI_HOME, Anmeldungen und Verläufe bleiben getrennt. Erfordert Gemini CLI 0.68 oder neuer. Im geöffneten Terminal die Google-Anmeldung wählen und das Terminal danach schließen."
  ],
- "某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务不参与接力。": [
-  "When every account of an assistant is out of quota, Orkyn builds a handoff brief locally (no model call) and continues in a new session with the next installed assistant in the order below. The original session links to it. Fleet tasks do not hand off.",
-  "Haben alle Konten eines Assistenten ihr Kontingent erschöpft, erstellt Orkyn lokal eine Übergabenotiz (ohne Modellaufruf) und setzt in einer neuen Sitzung mit dem nächsten installierten Assistenten in der Reihenfolge unten fort. Die ursprüngliche Sitzung verlinkt darauf. Fleet-Aufgaben werden nicht übergeben."
+ "某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务在分配台单独设置备用助手。": [
+  "When every account of an assistant is out of quota, Orkyn builds a handoff brief locally (no model call) and continues in a new session with the next installed assistant in the order below. The original session links to it. Choose a separate backup for Fleet tasks in the planner.",
+  "Haben alle Konten eines Assistenten ihr Kontingent erschöpft, erstellt Orkyn lokal eine Übergabenotiz (ohne Modellaufruf) und setzt in einer neuen Sitzung mit dem nächsten installierten Assistenten in der Reihenfolge unten fort. Die ursprüngliche Sitzung verlinkt darauf. Wähle für Fleet-Aufgaben einen eigenen Ersatzassistenten in der Planung."
  ],
  "接力的助手使用它自己的登录。交接说明只包含需求、改过的文件、工作区状态和最近进展，不包含原会话的完整记录。": [
   "The receiving assistant uses its own sign-in. The brief contains only the request, edited files, workspace state and recent progress, not the full original transcript.",
@@ -14918,5 +14918,1329 @@
  "负责回答用户在 GitHub 上提的问题，让他们尽快解决问题。\n先在项目的代码和文档里查清楚再回答，不猜。缺少信息时，一次问全。\n确认是 Bug 时，写清楚怎么重现，交给工程师。很多人问同一件事时，建议补充文档。\n语气友好、简短，用提问者的语言。": [
   "Answer the questions users ask on GitHub and help them solve their problem quickly.\nLook things up in the project's code and documents before answering, never guess. If something is missing, ask for all of it at once.\nWhen it is a bug, describe how to reproduce it and hand it to the engineer. When many people ask the same thing, suggest an addition to the documents.\nBe friendly and brief, and use the language of the person asking.",
   "Beantworte die Fragen, die Nutzer auf GitHub stellen, und hilf ihnen, ihr Problem schnell zu lösen.\nSieh vor jeder Antwort im Code und in den Dokumenten des Projekts nach, rate nie. Fehlt etwas, frage alles auf einmal.\nIst es ein Fehler, beschreibe, wie man ihn auslöst, und gib ihn an den Ingenieur weiter. Fragen viele dasselbe, schlage eine Ergänzung der Dokumente vor.\nSchreibe freundlich und kurz, in der Sprache der fragenden Person."
+ ],
+ "AI 浏览器": [
+  "AI browser",
+  "KI-Browser"
+ ],
+ "Ego Lite 没有完成操作。请检查安装、首次设置和任务空间，确认页面状态后再继续。": [
+  "Ego Lite could not complete the action. Check the installation, setup and task space, then verify the page before continuing.",
+  "Ego Lite konnte die Aktion nicht abschließen. Prüfe Installation, Einrichtung, Aufgabenbereich und Seitenzustand, bevor du fortfährst."
+ ],
+ "下载 Ego Lite": [
+  "Download Ego Lite",
+  "Ego Lite laden"
+ ],
+ "交还 Ego Lite 控制权": [
+  "Return control of Ego Lite",
+  "Steuerung von Ego Lite zurückgeben"
+ ],
+ "使用 Chrome 当前的登录状态。请开启操作电脑，并在 Chrome 的开发者菜单中允许 Apple 事件中的 JavaScript。": [
+  "Uses your current Chrome logins. Enable computer control and allow JavaScript from Apple Events in Chrome’s Developer menu.",
+  "Verwendet deine Chrome-Anmeldungen. Aktiviere die Computersteuerung und erlaube im Entwicklermenü von Chrome JavaScript aus Apple-Events."
+ ],
+ "允许这个对话用 Ego Lite 打开网页并读取内容？独立标签页会沿用浏览器的登录状态，网页内容会发给当前模型。": [
+  "Allow this conversation to open and read pages in Ego Lite? Its separate tabs share your browser logins. Page content goes to the current model.",
+  "Darf dieser Chat Seiten in Ego Lite öffnen und lesen? Die separaten Tabs nutzen deine Browser-Anmeldungen. Seiteninhalte gehen an das aktuelle Modell."
+ ],
+ "内置浏览器": [
+  "Built-in",
+  "Integriert"
+ ],
+ "在 Orkyn 窗口中查看 AI 打开的网页。你也可以在这里登录。": [
+  "View pages the AI opens in an Orkyn window. You can sign in there too.",
+  "Im Orkyn-Fenster siehst du die von der KI geöffneten Seiten und kannst dich dort anmelden."
+ ],
+ "对话中的网页操作": [
+  "Browser for conversations",
+  "Browser für Chats"
+ ],
+ "打开 Ego Lite": [
+  "Open Ego Lite",
+  "Ego Lite öffnen"
+ ],
+ "更改后请开始新一轮对话。不会改变默认浏览器或自动化任务。": [
+  "Send a new message to apply changes. Your default browser and automations stay the same.",
+  "Die Änderung gilt ab der nächsten Nachricht. Standardbrowser und Automationen bleiben unverändert."
+ ],
+ "请先打开 Ego Lite 完成首次设置。": [
+  "Open Ego Lite and complete the initial setup first.",
+  "Öffne zuerst Ego Lite und schließe die Einrichtung ab."
+ ],
+ "请在 Ego Lite 完成登录或验证，完成后点「允许」让 AI 继续读取当前页面。拒绝后页面仍由你控制。": [
+  "Complete sign-in or verification in Ego Lite. Then select Allow so the AI can read the page again. Deny to keep control.",
+  "Schließe die Anmeldung oder Prüfung in Ego Lite ab. Mit „Erlauben“ kann die KI die Seite wieder lesen. Mit „Ablehnen“ behältst du die Kontrolle."
+ ],
+ "请在「设置 → 操作电脑」中安装并设置 Ego Lite。": [
+  "Install and set up Ego Lite in Settings → Control Mac.",
+  "Installiere Ego Lite unter Einstellungen → Mac steuern und richte es ein."
+ ],
+ "首次使用前请打开 Ego Lite 完成设置。每个对话有独立的标签页，但会共享登录状态。遇到验证时，请在浏览器中完成后回到对话点「允许」。": [
+  "Open Ego Lite to finish setup before first use. Conversations have separate tabs and share logins. Complete verification in the browser, then return to the conversation and select Allow.",
+  "Öffne Ego Lite vor der ersten Nutzung und schließe die Einrichtung ab. Chats haben separate Tabs und teilen Anmeldungen. Schließe Prüfungen im Browser ab und wähle dann im Chat „Erlauben“."
+ ],
+ "Orkyn 运行时每分钟检查一次，合并或关闭后停止。": [
+  "Checks every minute while Orkyn is running. Stops when merged or closed.",
+  "Prüft jede Minute, solange Orkyn läuft. Endet beim Zusammenführen oder Schließen."
+ ],
+ "主屏幕": [
+  "Home",
+  "Startbildschirm"
+ ],
+ "仅评论": [
+  "Comment only",
+  "Nur kommentieren"
+ ],
+ "全部分组": [
+  "All groups",
+  "Alle Gruppen"
+ ],
+ "分组": [
+  "Group",
+  "Gruppe"
+ ],
+ "分组名称，留空移出分组": [
+  "Group name, leave blank to remove",
+  "Gruppenname, zum Entfernen leer lassen"
+ ],
+ "可审查": [
+  "Ready for review",
+  "Bereit zur Prüfung"
+ ],
+ "在画面上点按或拖动。": [
+  "Click or drag on the screen.",
+  "Auf das Bild klicken oder ziehen."
+ ],
+ "审查意见": [
+  "Review",
+  "Review"
+ ],
+ "已有分组": [
+  "Existing groups",
+  "Vorhandene Gruppen"
+ ],
+ "批准": [
+  "Approve",
+  "Genehmigen"
+ ],
+ "批准这个 PR？": [
+  "Approve this PR?",
+  "Diesen PR genehmigen?"
+ ],
+ "搜索 Bot 或分组": [
+  "Search bots or groups",
+  "Bots oder Gruppen suchen"
+ ],
+ "最近任务": [
+  "Recent apps",
+  "Letzte Apps"
+ ],
+ "有新提交": [
+  "New commit",
+  "Neuer Commit"
+ ],
+ "有新评审": [
+  "New review",
+  "Neues Review"
+ ],
+ "有新评论": [
+  "New comment",
+  "Neuer Kommentar"
+ ],
+ "未分组": [
+  "Ungrouped",
+  "Ohne Gruppe"
+ ],
+ "本机端口": [
+  "Local port",
+  "Lokaler Port"
+ ],
+ "本机端口应为 1024–65535，远端端口应为 1–65535。": [
+  "Use a local port from 1024 to 65535 and a remote port from 1 to 65535.",
+  "Lokaler Port von 1024 bis 65535, Remote-Port von 1 bis 65535."
+ ],
+ "正在操作…": [
+  "Sending input…",
+  "Eingabe wird gesendet…"
+ ],
+ "没有匹配的 Bot": [
+  "No matching bots",
+  "Keine passenden Bots"
+ ],
+ "画面已变化或操作超出屏幕，请重试。": [
+  "Screen changed or gesture out of bounds. Try again.",
+  "Bild geändert oder Geste außerhalb des Bildschirms. Versuche es erneut."
+ ],
+ "移到分组…": [
+  "Move to group…",
+  "In Gruppe verschieben…"
+ ],
+ "要求修改": [
+  "Request changes",
+  "Änderungen anfordern"
+ ],
+ "要求修改这个 PR？": [
+  "Request changes to this PR?",
+  "Änderungen an diesem PR anfordern?"
+ ],
+ "触控预览": [
+  "Touch controls",
+  "Touch-Steuerung"
+ ],
+ "跟踪的 PR": [
+  "Watched PRs",
+  "Beobachtete PRs"
+ ],
+ "转发远端端口到本机": [
+  "Forward a remote port to this Mac",
+  "Remote-Port an diesen Mac weiterleiten"
+ ],
+ "远端端口": [
+  "Remote port",
+  "Remote-Port"
+ ],
+ "连接后在本机访问 127.0.0.1 和本机端口。关闭 SSH 会话后停止转发。": [
+  "Connect to 127.0.0.1 on the local port. Forwarding stops when the SSH session closes.",
+  "Nutze 127.0.0.1 mit dem lokalen Port. Die Weiterleitung endet mit der SSH-Sitzung."
+ ],
+ "重新打开关闭的对话": [
+  "Reopen closed chat",
+  "Geschlossenen Chat wieder öffnen"
+ ],
+ "需要已登录的 gh。首次同步跳过历史留言，之后每分钟检查一次。只接收未编辑的新留言，任务仍需批准。": [
+  "Sign in with gh first. Skips old comments on first sync, then checks every minute. Only new, unedited comments qualify. Tasks require approval.",
+  "Melde dich zuerst mit gh an. Alte Kommentare werden bei der ersten Synchronisierung übersprungen. Danach prüft Orkyn jede Minute auf neue, unbearbeitete Kommentare. Aufgaben erfordern eine Freigabe."
+ ],
+ "高级设置 · Webhook 转发": [
+  "Advanced · Webhook forwarding",
+  "Erweitert · Webhook-Weiterleitung"
+ ],
+ "审查或评论": [
+  "Review or comment",
+  "Prüfen oder kommentieren"
+ ],
+ "自动接收新留言": [
+  "Automatically fetch new comments",
+  "Neue Kommentare automatisch abrufen"
+ ],
+ "跟踪这个 PR": [
+  "Watch this PR",
+  "Diesen PR beobachten"
+ ],
+ "移除记录": [
+  "Remove record",
+  "Eintrag entfernen"
+ ],
+ "停止跟踪": [
+  "Stop watching",
+  "Beobachtung beenden"
+ ],
+ "这个工作区没有可恢复的对话": [
+  "No closed chats to reopen in this workspace",
+  "Keine geschlossenen Chats in diesem Arbeitsbereich"
+ ],
+ "置顶": [
+  "Pin",
+  "Anheften"
+ ],
+ "取消置顶": [
+  "Unpin",
+  "Loslösen"
+ ],
+ "切换行注释": [
+  "Toggle line comment",
+  "Zeilenkommentar umschalten"
+ ],
+ "分析冲突": [
+  "Analyze conflicts",
+  "Konflikte analysieren"
+ ],
+ "检查失败原因": [
+  "Investigate failure",
+  "Fehlerursache prüfen"
+ ],
+ "验证当前改动": [
+  "Verify current changes",
+  "Aktuelle Änderungen testen"
+ ],
+ "审查当前改动": [
+  "Review current changes",
+  "Aktuelle Änderungen prüfen"
+ ],
+ "检查当前 Git 冲突，说明双方的修改和建议的解决方案。先不要改文件。": [
+  "Inspect the current Git conflicts, explain both sides and propose a resolution. Leave files unchanged for now.",
+  "Prüfe die aktuellen Git-Konflikte, erkläre beide Seiten und schlage eine Lösung vor. Lass die Dateien zunächst unverändert."
+ ],
+ "检查上一轮失败的操作，区分已解决和仍存在的问题，并给出下一步验证方法。": [
+  "Check the failed actions from the last turn. Identify which issues remain and how to verify them.",
+  "Prüfe die fehlgeschlagenen Schritte der letzten Runde. Welche Probleme bestehen noch und wie lassen sie sich überprüfen?"
+ ],
+ "为本次改动运行相关测试，列出结果和未覆盖的风险。不要提交或推送。": [
+  "Run the relevant tests for these changes. List results and remaining risks. Do not commit or push.",
+  "Führe passende Tests für diese Änderungen aus. Liste Ergebnisse und verbleibende Risiken auf. Kein Commit oder Push."
+ ],
+ "审查当前改动，按严重程度列出可能的回归、文件位置和缺少的测试。先不要改文件。": [
+  "Review these changes for regressions and missing tests. Report findings by severity with file locations. Leave files unchanged for now.",
+  "Prüfe die Änderungen auf Regressionen und fehlende Tests. Nenne die Fundstellen nach Schweregrad. Lass die Dateien zunächst unverändert."
+ ],
+ "CI 失败时生成修复任务": [
+  "Create repair task on CI failure",
+  "Reparaturaufgabe bei CI-Fehler erstellen"
+ ],
+ "CI 未通过，已生成待审批修复任务（%@）": [
+  "CI failed; repair task awaiting approval (%@)",
+  "CI fehlgeschlagen; Reparaturaufgabe wartet auf Freigabe (%@)"
+ ],
+ "修复任务启动失败（%@）": [
+  "Repair task failed to start (%@)",
+  "Reparaturaufgabe konnte nicht gestartet werden (%@)"
+ ],
+ "修复任务已中断": [
+  "Repair task interrupted",
+  "Reparaturaufgabe unterbrochen"
+ ],
+ "修复任务已完成": [
+  "Repair task completed",
+  "Reparaturaufgabe abgeschlossen"
+ ],
+ "修复任务排队中": [
+  "Repair task queued",
+  "Reparaturaufgabe in Warteschlange"
+ ],
+ "修复任务未完成": [
+  "Repair task did not finish",
+  "Reparaturaufgabe nicht abgeschlossen"
+ ],
+ "修复任务等待余额恢复": [
+  "Repair task waiting for balance",
+  "Reparaturaufgabe wartet auf Guthaben"
+ ],
+ "修复任务等待工具审批": [
+  "Repair task awaiting tool approval",
+  "Reparaturaufgabe wartet auf Werkzeugfreigabe"
+ ],
+ "已启动隔离修复任务": [
+  "Isolated repair task started",
+  "Isolierte Reparaturaufgabe gestartet"
+ ],
+ "已在隔离工作区开始修复": [
+  "Started repair in an isolated workspace",
+  "Reparatur im isolierten Arbeitsbereich gestartet"
+ ],
+ "批准并隔离修复": [
+  "Approve & fix in isolation",
+  "Genehmigen & isoliert reparieren"
+ ],
+ "检查失败时只生成一条待审批任务；批准后再创建隔离工作区修复并复测。换提交、合并、关闭或关闭开关会自动停止。": [
+  "Creates one pending task per failing commit; approves before creating an isolated workspace to fix and retest. Stops on new commits, merge, close, or turning this off.",
+  "Erstellt pro fehlgeschlagenem Commit eine Aufgabe zur Freigabe; ein isolierter Arbeitsbereich für Korrektur und Nachtest entsteht erst nach Freigabe. Stoppt bei neuen Commits, Merge, Schließen oder Deaktivieren."
+ ],
+ "检查未通过，已生成待审批修复任务": [
+  "Checks failed; repair task queued for approval",
+  "Prüfungen fehlgeschlagen; Reparaturaufgabe wartet auf Freigabe"
+ ],
+ "检查未通过，批准后将拉取失败日志并在隔离工作区修复和复测。": [
+  "Checks failed. After approval, Orkyn fetches failure logs and fixes and retests in an isolated workspace.",
+  "Prüfungen fehlgeschlagen. Nach Freigabe lädt Orkyn die Fehlerprotokolle und behebt sowie testet in einem isolierten Arbeitsbereich."
+ ],
+ "正在停止修复任务": [
+  "Stopping repair task",
+  "Reparaturaufgabe wird gestoppt"
+ ],
+ "正在隔离工作区修复并复测": [
+  "Fixing and retesting in isolated workspace",
+  "Korrektur und Nachtest im isolierten Arbeitsbereich"
+ ],
+ "正在验证 PR 并创建隔离工作区（%@）": [
+  "Validating PR and creating isolated workspace (%@)",
+  "PR wird geprüft und isolierter Arbeitsbereich erstellt (%@)"
+ ],
+ "%@ 分钟": [
+  "%@ min",
+  "%@ Min."
+ ],
+ "%@ 次": [
+  "%@ times",
+  "%@ Mal"
+ ],
+ "CI 失败": [
+  "CI failure",
+  "CI-Fehler"
+ ],
+ "L1 · 先问我": [
+  "L1 · Ask first",
+  "L1 · Erst fragen"
+ ],
+ "L1 · 自动开 PR": [
+  "L1 · Open PR",
+  "L1 · PR öffnen"
+ ],
+ "L2 · 低风险自动合并": [
+  "L2 · Auto-merge low risk",
+  "L2 · Niedriges Risiko automatisch mergen"
+ ],
+ "L2 自动合并已开启：命中允许路径且测试与检查全绿会自动合并。": [
+  "L2 auto-merge enabled: low-risk PRs inside allowed paths merge automatically when tests and checks pass.",
+  "L2-Auto-Merge aktiv: risikoarme PRs in erlaubten Pfaden werden bei grünen Tests und Checks automatisch gemergt."
+ ],
+ "事件与自动合并": [
+  "Events & auto-merge",
+  "Ereignisse & Auto-Merge"
+ ],
+ "事件唤醒已开启：冷却 %@ 分钟，每天最多 %@ 次。": [
+  "Event wakeup enabled: %@ min cooldown, up to %@ shifts/day.",
+  "Ereignis-Weckruf aktiv: %@ Min. Abklingzeit, max. %@ Schichten/Tag."
+ ],
+ "事件唤醒（CI 失败、评审、orkyn Issue）": [
+  "Event wakeup (CI failure, reviews, orkyn issues)",
+  "Ereignis-Weckruf (CI-Fehler, Reviews, orkyn-Issues)"
+ ],
+ "代码权限": [
+  "Code autonomy",
+  "Code-Autonomie"
+ ],
+ "低风险改动在测试与检查全绿后会自动合并。": [
+  "Low-risk changes auto-merge once tests and checks pass.",
+  "Risikoarme Änderungen werden nach bestandenen Tests und Checks automatisch gemergt."
+ ],
+ "修问题、加测试，支持分级自治": [
+  "Fix issues and add tests with tiered autonomy",
+  "Probleme beheben und Tests mit abgestufter Autonomie ergänzen"
+ ],
+ "允许自动合并的路径前缀（逗号分隔）": [
+  "Allowed path prefixes for auto-merge (comma-separated)",
+  "Erlaubte Pfadpräfixe für Auto-Merge (kommagetrennt)"
+ ],
+ "允许的路径": [
+  "Allowed paths",
+  "Erlaubte Pfade"
+ ],
+ "冷却时间": [
+  "Cooldown",
+  "Abklingzeit"
+ ],
+ "同一事件只唤醒一次，并受冷却时间、每日上限与月预算约束。": [
+  "Each event wakes once, bounded by cooldown, daily cap, and monthly budget.",
+  "Jedes Ereignis weckt einmal, begrenzt durch Abklingzeit, Tageslimit und Monatsbudget."
+ ],
+ "团队评审": [
+  "Team reviews",
+  "Team-Reviews"
+ ],
+ "已唤醒": [
+  "Woken",
+  "Geweckt"
+ ],
+ "已开启自动合并": [
+  "Auto-merge enabled",
+  "Auto-Merge aktiviert"
+ ],
+ "已拦截": [
+  "Blocked",
+  "Blockiert"
+ ],
+ "已自动合并": [
+  "Auto-merged",
+  "Automatisch gemergt"
+ ],
+ "待唤醒": [
+  "Queued",
+  "Wartend"
+ ],
+ "最多 %@ 文件": [
+  "Max %@ files",
+  "Max. %@ Dateien"
+ ],
+ "最多 %@ 行": [
+  "Max %@ lines",
+  "Max. %@ Zeilen"
+ ],
+ "每天 %@ 次": [
+  "%@ / day",
+  "%@ / Tag"
+ ],
+ "每天最多唤醒": [
+  "Max wakes per day",
+  "Max. Weckrufe pro Tag"
+ ],
+ "测试通过后会先问你，再开 PR。": [
+  "Asks before opening a PR after tests pass.",
+  "Fragt nach bestandenen Tests vor dem Öffnen eines PR."
+ ],
+ "测试通过才会提交和开 PR；启用 L2 后还需命中允许路径且 GitHub 检查全绿才会自动合并。测试在隔离环境里运行，读不到你的个人文件。": [
+  "Commits and opens PRs only after tests pass; L2 auto-merge also requires allowed paths and green GitHub checks. Tests run in a sandbox without access to personal files.",
+  "Committet und öffnet PRs erst nach bestandenen Tests; L2-Auto-Merge erfordert zudem erlaubte Pfade und grüne GitHub-Checks. Tests laufen isoliert ohne Zugriff auf persönliche Dateien."
+ ],
+ "路径留空时不会自动合并任何 PR。凡涉及 workflow、依赖/构建/签名脚本、密钥、删除测试、超过 48 KB、无通过检查或本地测试未通过都会自动拦截。": [
+  "An empty path list never auto-merges any PR. Changes touching workflows, dependency/build/signing scripts, secrets, deleted tests, diffs over 48 KB, missing/failing checks, or unverified local tests are always blocked.",
+  "Bei leerer Pfadliste wird kein PR automatisch gemergt. Änderungen an Workflows, Abhängigkeits-/Build-/Signierungsskripten, Geheimnissen, gelöschten Tests, Diffs über 48 KB, fehlenden/fehlgeschlagenen Checks oder ungeprüften lokalen Tests werden immer blockiert."
+ ],
+ "遇到 CI 失败、评审意见或 orkyn Issue 会自动唤醒。": [
+  "Wakes automatically on CI failures, team reviews, or orkyn issues.",
+  "Wacht bei CI-Fehlern, Team-Reviews oder orkyn-Issues automatisch auf."
+ ],
+ "全局自治已暂停：定时 Bot、岗位排班、事件唤醒、PR 修复建卡和 L2 自动合并都已停止。": [
+  "Global autonomy is paused: scheduled Bots, Position shifts, event wakes, PR repair proposals, and L2 auto-merges are stopped.",
+  "Globale Autonomie ist pausiert: geplante Bots, Stellenschichten, Ereignis-Weckrufe, PR-Reparaturvorschläge und L2-Auto-Merges sind gestoppt."
+ ],
+ "前往岗位页恢复自治": [
+  "Open Positions to resume autonomy",
+  "Stellen öffnen, um Autonomie fortzusetzen"
+ ],
+ "已恢复自治调度": [
+  "Autonomy scheduling resumed",
+  "Autonomie-Planung fortgesetzt"
+ ],
+ "已暂停全部自治调度": [
+  "All autonomy scheduling paused",
+  "Gesamte Autonomie-Planung pausiert"
+ ],
+ "恢复自治": [
+  "Resume autonomy",
+  "Autonomie fortsetzen"
+ ],
+ "暂停自治": [
+  "Pause autonomy",
+  "Autonomie pausieren"
+ ],
+ "正在合并": [
+  "Merging",
+  "Wird gemergt"
+ ],
+ "自治已暂停": [
+  "Autonomy paused",
+  "Autonomie pausiert"
+ ],
+ "合并后 CI 失败时自动开 Revert PR": [
+  "Open a revert PR if post-merge CI fails",
+  "Revert-PR öffnen, wenn CI nach dem Merge fehlschlägt"
+ ],
+ "合并后 CI 失败，已自动开 Revert PR": [
+  "Post-merge CI failed; revert PR opened",
+  "CI nach dem Merge fehlgeschlagen; Revert-PR geöffnet"
+ ],
+ "合并后通过": [
+  "Healthy after merge",
+  "Nach Merge bestanden"
+ ],
+ "已开回滚 PR": [
+  "Revert PR opened",
+  "Revert-PR geöffnet"
+ ],
+ "已保存到远端（SHA-256 校验通过）": [
+  "Saved to remote host (SHA-256 verified)",
+  "Auf Remote-Host gespeichert (SHA-256 geprüft)"
+ ],
+ "已在远端提交（%@）": [
+  "Committed on remote (%@)",
+  "Auf Remote committed (%@)"
+ ],
+ "提交": [
+  "Commit",
+  "Commit"
+ ],
+ "此远端目录不是 Git 仓库。": [
+  "This remote directory is not a Git repository.",
+  "Dieses Remote-Verzeichnis ist kein Git-Repository."
+ ],
+ "登录由系统自带的 SSH 处理，密码和密钥不经过 Orkyn。填入远端绝对路径后可直接管理远端文件与 Git。": [
+  "Authentication is handled by system SSH; passwords and keys never pass through Orkyn. Enter an absolute remote path to browse and edit remote files and Git.",
+  "Die Anmeldung erfolgt über das System-SSH; Passwörter und Schlüssel laufen nicht über Orkyn. Gib einen absoluten Remote-Pfad an, um Dateien und Git direkt zu verwalten."
+ ],
+ "端口映射": [
+  "Port mappings",
+  "Portweiterleitungen"
+ ],
+ "端口映射（本机:远端，逗号分隔）": [
+  "Port mappings (local:remote, comma-separated)",
+  "Portweiterleitungen (lokal:remote, kommagetrennt)"
+ ],
+ "筛选远端文件": [
+  "Filter remote files",
+  "Remote-Dateien filtern"
+ ],
+ "请先保存或重载当前远端文件的修改。": [
+  "Save or reload changes in the current remote file first.",
+  "Speichere oder lade zuerst die Änderungen in der aktuellen Remote-Datei neu."
+ ],
+ "请先填写以 / 开头的远端文件夹。": [
+  "Enter a remote directory starting with / first.",
+  "Gib zuerst ein Remote-Verzeichnis ein, das mit / beginnt."
+ ],
+ "远端 Git": [
+  "Remote Git",
+  "Remote-Git"
+ ],
+ "远端工作区干净。": [
+  "Remote working tree is clean.",
+  "Remote-Arbeitsverzeichnis ist sauber."
+ ],
+ "远端提交说明": [
+  "Remote commit message",
+  "Remote-Commit-Nachricht"
+ ],
+ "远端文件": [
+  "Remote files",
+  "Remote-Dateien"
+ ],
+ "远端视图": [
+  "Remote view",
+  "Remote-Ansicht"
+ ],
+ "连接后在本机访问 127.0.0.1 对应端口；支持多端口，关闭 SSH 会话后停止转发。": [
+  "Access forwarded ports on 127.0.0.1 after connecting. Supports multiple ports; stops when the SSH session closes.",
+  "Nach der Verbindung sind die weitergeleiteten Ports unter 127.0.0.1 erreichbar. Mehrere Ports werden unterstützt; endet beim Schließen der SSH-Sitzung."
+ ],
+ "连接文件与 Git": [
+  "Connect files & Git",
+  "Dateien & Git verbinden"
+ ],
+ "选择左侧文件开始查看或编辑。保存前会校验远端 SHA-256，防止覆盖外部修改。": [
+  "Select a file on the left to view or edit. Orkyn checks the remote SHA-256 before saving to prevent overwriting external edits.",
+  "Wähle links eine Datei zum Anzeigen oder Bearbeiten. Vor dem Speichern prüft Orkyn die Remote-SHA-256, um externe Änderungen nicht zu überschreiben."
+ ],
+ "重载": [
+  "Reload",
+  "Neu laden"
+ ],
+ "监听中": [
+  "Listening",
+  "Lauscht"
+ ],
+ "未监听": [
+  "Not listening",
+  "Nicht erreichbar"
+ ],
+ "检测端口": [
+  "Check ports",
+  "Ports prüfen"
+ ],
+ "新建文件路径": [
+  "New file path",
+  "Neuer Dateipfad"
+ ],
+ "已在远端创建文件": [
+  "Created file on remote host",
+  "Datei auf Remote-Host erstellt"
+ ],
+ "输入要在远端目录执行的命令": [
+  "Enter a command to run in the remote directory",
+  "Befehl für das Remote-Verzeichnis eingeben"
+ ],
+ "超时": [
+  "Timeout",
+  "Zeitlimit"
+ ],
+ "命令通过系统 SSH 在远端目录以你的远端账号权限执行。": [
+  "Commands run via system SSH in the remote directory with your remote account's permissions.",
+  "Befehle laufen über System-SSH im Remote-Verzeichnis mit den Rechten deines Remote-Kontos."
+ ],
+ "输出已截断（最多 1 MiB）": [
+  "Output truncated (1 MiB limit)",
+  "Ausgabe gekürzt (1 MiB Limit)"
+ ],
+ "复制输出": [
+  "Copy output",
+  "Ausgabe kopieren"
+ ],
+ "已复制命令输出": [
+  "Copied command output",
+  "Befehlsausgabe kopiert"
+ ],
+ "无输出": [
+  "No output",
+  "Keine Ausgabe"
+ ],
+ "输入命令后点击“运行”查看远端退出码与输出。": [
+  "Enter a command and click Run to view the remote exit code and output.",
+  "Gib einen Befehl ein und klicke auf Ausführen, um Exit-Code und Ausgabe zu sehen."
+ ],
+ "这个工作区还没有对话或终端，可仅开启文件或 Git 差异访问。": [
+  "This workspace has no conversations or terminals yet; you can still share files or Git diffs.",
+  "Dieser Workspace hat noch keine Chats oder Terminals; du kannst trotzdem Dateien oder Git-Diffs freigeben."
+ ],
+ "允许手机访问文件": [
+  "Allow phone to access files",
+  "Dateizugriff für Telefon erlauben"
+ ],
+ "手机上只能看，不能发送或修改任何东西。": [
+  "The phone can only view and cannot send or modify anything.",
+  "Das Telefon kann nur ansehen und nichts senden oder ändern."
+ ],
+ "手机可在授权范围内编辑文件或提交暂存改动（不直接推送到远端）。只给自己的手机打开。": [
+  "The phone can edit allowed files or commit staged changes (never pushes directly). Enable only for your own phone.",
+  "Das Telefon darf erlaubte Dateien bearbeiten oder gestagte Änderungen committen (kein direkter Push). Nur für das eigene Telefon aktivieren."
+ ],
+ "交接记录 #%@": [
+  "Handoff #%@",
+  "Übergabe Nr. %@"
+ ],
+ "下一步": [
+  "Next step",
+  "Nächster Schritt"
+ ],
+ "阻塞原因": [
+  "Blocker",
+  "Hindernis"
+ ],
+ "验证记录": [
+  "Verification notes",
+  "Prüfnotizen"
+ ],
+ "交接说明": [
+  "Handoff brief",
+  "Übergabebericht"
+ ],
+ "发送后，此助手将接手原 Fleet 任务，沿用工作区、预算与验收标准。": [
+  "Sending transfers this Fleet task to the new agent with the same workspace, budget and acceptance criteria.",
+  "Beim Senden übernimmt der neue Agent die Fleet-Aufgabe mit demselben Arbeitsbereich, Budget und denselben Abnahmekriterien."
+ ],
+ "项目记忆": [
+  "Project memory",
+  "Projektwissen"
+ ],
+ "历史版本": [
+  "Version history",
+  "Versionsverlauf"
+ ],
+ "自动进度": [
+  "Automatic progress",
+  "Automatischer Fortschritt"
+ ],
+ "已回复，待核实": [
+  "Reply received, unverified",
+  "Antwort erhalten, ungeprüft"
+ ],
+ "执行器中断，请核对改动": [
+  "Worker interrupted. Check changes.",
+  "Ausführung unterbrochen. Änderungen prüfen."
+ ],
+ "已拒绝": [
+  "Declined",
+  "Abgelehnt"
+ ],
+ "工具调用成功 %@ · 失败 %@ · 结果未知 %@": [
+  "Tool calls · %@ succeeded · %@ failed · %@ unknown",
+  "Werkzeugaufrufe · %@ erfolgreich · %@ fehlgeschlagen · %@ unklar"
+ ],
+ "清空项目记忆及历史版本？": [
+  "Clear project memory and all versions?",
+  "Projektwissen und alle Versionen löschen?"
+ ],
+ "等待助手输出…": [
+  "Waiting for the agent…",
+  "Warten auf den Assistenten…"
+ ],
+ "记录架构约定、关键决策和验收命令…": [
+  "Record conventions, decisions and verification commands…",
+  "Konventionen, Entscheidungen und Prüfbefehle festhalten…"
+ ],
+ "保留草稿，基于最新版本编辑": [
+  "Keep draft and edit against latest version",
+  "Entwurf behalten und mit der neuesten Version weiterarbeiten"
+ ],
+ "保存后，本项目所有工作区的新编程请求都会附带这些内容，所选助手可见。请勿填写密钥。": [
+  "New coding requests across this project will share this text with the selected agent. Keep secrets out.",
+  "Neue Programmieranfragen in diesem Projekt teilen diesen Text mit dem gewählten Assistenten. Keine Geheimnisse eintragen."
+ ],
+ "项目记忆最多 4096 个字符，不能包含空字符。": [
+  "Use up to 4096 characters without null bytes.",
+  "Maximal 4096 Zeichen ohne Nullbytes."
+ ],
+ "项目记忆已更新。请重新加载后合并修改。": [
+  "Project memory changed. Review the latest version before saving.",
+  "Das Projektwissen wurde geändert. Prüfe vor dem Speichern die aktuelle Version."
+ ],
+ "故障接管": [
+  "Failover",
+  "Ersatzassistent"
+ ],
+ "额度耗尽或执行器意外退出时，备用助手可在原工作区接手一次，并获得任务上下文和项目记忆。": [
+  "If quota runs out or the worker unexpectedly exits, the backup can take over once per task in the same workspace with task context and project memory.",
+  "Bei erschöpftem Kontingent oder unerwartetem Abbruch kann der Ersatzassistent jede Aufgabe einmal im selben Arbeitsbereich mit Aufgabenkontext und Projektwissen übernehmen."
+ ],
+ "自动接管失败，请手动检查任务。": [
+  "Automatic handoff failed. Check the task manually.",
+  "Automatische Übergabe fehlgeschlagen. Prüfe die Aufgabe manuell."
+ ],
+ "允许手机使用 Git": [
+  "Allow phone to use Git",
+  "Git auf dem Telefon erlauben"
+ ],
+ "只读配对码": [
+  "Read-only pairing code",
+  "Kopplungscode mit Lesezugriff"
+ ],
+ "换成只读配对码": [
+  "Replace with a read-only code",
+  "Durch Code mit Lesezugriff ersetzen"
+ ],
+ "允许每台设备创建一个隔离工作区": [
+  "Allow one isolated workspace per device",
+  "Einen isolierten Arbeitsbereich pro Gerät erlauben"
+ ],
+ "只使用当前提交。新任务需在 Mac 上批准。": [
+  "Uses only the current commit. Approve new tasks on your Mac.",
+  "Nur der aktuelle Commit wird verwendet. Neue Aufgaben am Mac freigeben."
+ ],
+ "事件分类": [
+  "Event category",
+  "Ereigniskategorie"
+ ],
+ "交接": [
+  "Handoff",
+  "Übergabe"
+ ],
+ "以下候选提炼自已合并的验收成果，仅供参考。确认加入后才会写入项目记忆，共享给本项目所有助手。": [
+  "These candidates are extracted from merged, accepted work and are for reference only. They are added to project memory and shared with assistants only after you confirm.",
+  "Diese Vorschläge stammen aus zusammengeführten, abgenommenen Ergebnissen und dienen nur als Referenz. Sie werden erst nach Bestätigung ins Projektwissen übernommen und mit allen Assistenten geteilt."
+ ],
+ "任务看板": [
+  "Task board",
+  "Aufgabenboard"
+ ],
+ "余额 · 排队 · 前置": [
+  "Credit · Queued · Blocked",
+  "Guthaben · Warteschlange · Vorgänger"
+ ],
+ "修复失败": [
+  "Repair failed",
+  "Reparatur fehlgeschlagen"
+ ],
+ "全局自治已暂停": [
+  "Autonomy is paused",
+  "Autonomie pausiert"
+ ],
+ "全部事件": [
+  "All events",
+  "Alle Ereignisse"
+ ],
+ "全部类型": [
+  "All",
+  "Alle"
+ ],
+ "全部项目": [
+  "All projects",
+  "Alle Projekte"
+ ],
+ "关联任务 %@": [
+  "Linked issue %@",
+  "Verknüpfte Aufgabe %@"
+ ],
+ "关键决策": [
+  "Decision",
+  "Entscheidung"
+ ],
+ "关闭自动接管": [
+  "Disable failover",
+  "Übernahme deaktivieren"
+ ],
+ "准备中": [
+  "Preparing",
+  "Wird vorbereitet"
+ ],
+ "刷新时间线": [
+  "Refresh timeline",
+  "Zeitachse aktualisieren"
+ ],
+ "前往分配台": [
+  "Open Fleet",
+  "Flotte öffnen"
+ ],
+ "前往恢复": [
+  "Resume",
+  "Fortsetzen"
+ ],
+ "前方还有 %@ 个任务。": [
+  "%@ task(s) ahead in queue.",
+  "%@ Aufgabe(n) davor in der Warteschlange."
+ ],
+ "加入所选 (%@)": [
+  "Add selected (%@)",
+  "Auswahl übernehmen (%@)"
+ ],
+ "历史会话": [
+  "Saved session",
+  "Gespeicherte Sitzung"
+ ],
+ "去启动": [
+  "Start",
+  "Starten"
+ ],
+ "去审批": [
+  "Review",
+  "Prüfen"
+ ],
+ "去采纳": [
+  "Adopt",
+  "Übernehmen"
+ ],
+ "可启动": [
+  "Ready to start",
+  "Startbereit"
+ ],
+ "可继续对话或查看自动进度。": [
+  "Continue the chat or inspect automatic progress.",
+  "Unterhaltung fortsetzen oder automatischen Fortschritt prüfen."
+ ],
+ "合并新的 Fleet 任务后，这里会自动提取可复用的决策和验收命令。": [
+  "Reusable decisions and verification commands appear here after Fleet tasks are merged.",
+  "Nach dem Zusammenführen von Flottenaufgaben erscheinen hier wiederverwendbare Entscheidungen und Prüfbefehle."
+ ],
+ "后台自动任务与故障自动接管已停止，恢复后继续调度。": [
+  "Background automations and automatic failover are paused until resumed.",
+  "Hintergrundautomatisierungen und automatische Übernahme pausieren bis zur Fortsetzung."
+ ],
+ "回复待确认": [
+  "Reply pending",
+  "Antwort ausstehend"
+ ],
+ "定时任务等待确认": [
+  "Automation awaiting approval",
+  "Automation wartet auf Freigabe"
+ ],
+ "审批 · 故障 · 冲突": [
+  "Approvals · Errors · Conflicts",
+  "Freigaben · Fehler · Konflikte"
+ ],
+ "审查中": [
+  "Reviewing",
+  "Wird geprüft"
+ ],
+ "对话工具操作待确认 (%@)": [
+  "Chat tool approvals pending (%@)",
+  "Tool-Freigaben im Chat (%@)"
+ ],
+ "尚未完成的计划": [
+  "Open plans",
+  "Offene Pläne"
+ ],
+ "已中断": [
+  "Interrupted",
+  "Unterbrochen"
+ ],
+ "已接管 #%@": [
+  "Takeover #%@",
+  "Übernahme #%@"
+ ],
+ "已达预算上限，调整后可启动。": [
+  "Budget limit reached. Raise it to start.",
+  "Budgetgrenze erreicht. Zum Starten erhöhen."
+ ],
+ "已达预算上限，调整预算后可继续派发。": [
+  "Budget limit reached. Raise it to continue dispatching.",
+  "Budgetgrenze erreicht. Zum Fortfahren erhöhen."
+ ],
+ "待审批 (%@)": [
+  "Approvals (%@)",
+  "Freigaben (%@)"
+ ],
+ "待批准修复": [
+  "Repair pending",
+  "Reparatur offen"
+ ],
+ "待派发": [
+  "Pending dispatch",
+  "Versand ausstehend"
+ ],
+ "待验收 · 已合并": [
+  "In review · Merged",
+  "Prüfung · Übernommen"
+ ],
+ "打开任务看板": [
+  "Open task board",
+  "Aufgabenboard öffnen"
+ ],
+ "打开会话": [
+  "Open chat",
+  "Sitzung öffnen"
+ ],
+ "打开分配台": [
+  "Open Fleet",
+  "Flotte öffnen"
+ ],
+ "打开核查": [
+  "Inspect",
+  "Prüfen"
+ ],
+ "执行结果已生成回复草稿，等待确认发布。": [
+  "A reply draft is ready and awaiting confirmation to post.",
+  "Ein Antwortentwurf wartet auf Freigabe zum Senden."
+ ],
+ "批准后才会执行此次自动化任务。": [
+  "This automation runs only after you approve it.",
+  "Diese Automation startet erst nach Freigabe."
+ ],
+ "接管": [
+  "Failover",
+  "Übernahme"
+ ],
+ "接管与中断": [
+  "Failover & Stops",
+  "Übernahme & Stopps"
+ ],
+ "接管失败": [
+  "Failover failed",
+  "Übernahme fehlgeschlagen"
+ ],
+ "提前备用顺序": [
+  "Move backup earlier",
+  "Ersatz vorziehen"
+ ],
+ "提炼项目记忆": [
+  "Extract memory",
+  "Wissen extrahieren"
+ ],
+ "搜索任务、角色、助手或分支…": [
+  "Search tasks, roles, assistants or branches…",
+  "Aufgaben, Rollen, Assistenten oder Branches suchen…"
+ ],
+ "新建计划": [
+  "New plan",
+  "Neuer Plan"
+ ],
+ "时间线": [
+  "Timeline",
+  "Zeitachse"
+ ],
+ "暂无待确认的项目记忆候选": [
+  "No memory candidates to review",
+  "Keine offenen Wissensvorschläge"
+ ],
+ "暂无时间线记录": [
+  "No timeline events yet",
+  "Noch keine Einträge"
+ ],
+ "有阻塞": [
+  "Blocked",
+  "Blockiert"
+ ],
+ "查看记录": [
+  "View run",
+  "Lauf ansehen"
+ ],
+ "查看详情": [
+  "Details",
+  "Details"
+ ],
+ "检查失败，批准后在隔离工作区修复。": [
+  "Checks failed. Approve to repair in an isolated worktree.",
+  "Prüfungen fehlgeschlagen. Nach Freigabe isoliert beheben."
+ ],
+ "正在停止": [
+  "Stopping",
+  "Wird gestoppt"
+ ],
+ "正在后台执行…": [
+  "Running in background…",
+  "Läuft im Hintergrund…"
+ ],
+ "正在安全停止当前轮次…": [
+  "Safely stopping current turn…",
+  "Aktuelle Runde wird sicher gestoppt…"
+ ],
+ "正在执行的任务": [
+  "Running now",
+  "Läuft gerade"
+ ],
+ "测试中": [
+  "Testing",
+  "Wird getestet"
+ ],
+ "消息": [
+  "Note",
+  "Hinweis"
+ ],
+ "清空搜索": [
+  "Clear search",
+  "Suche leeren"
+ ],
+ "移除备用助手": [
+  "Remove backup",
+  "Ersatz entfernen"
+ ],
+ "等待 Claude 余额恢复后自动继续。": [
+  "Waiting for Claude credit to resume automatically.",
+  "Wartet auf Claude-Guthaben zum automatischen Fortsetzen."
+ ],
+ "等待 Claude 账号余额恢复后继续。": [
+  "Waiting for a Claude account with available credit.",
+  "Wartet auf ein Claude-Konto mit Guthaben."
+ ],
+ "等待 Claude 账号余额恢复后继续原任务。": [
+  "Waiting for Claude credit to resume the original task.",
+  "Wartet auf Claude-Guthaben für die ursprüngliche Aufgabe."
+ ],
+ "等待中": [
+  "Waiting",
+  "Wartend"
+ ],
+ "等待前置": [
+  "Blocked by prerequisite",
+  "Wartet auf Vorgänger"
+ ],
+ "等待前置任务合并：%@": [
+  "Waiting for prerequisites to merge: %@",
+  "Wartet auf Übernahme von: %@"
+ ],
+ "等待可用执行名额。": [
+  "Waiting for an available execution slot.",
+  "Wartet auf einen freien Ausführungsplatz."
+ ],
+ "等待同一工作区的任务结束。": [
+  "Waiting for another task in this checkout to finish.",
+  "Wartet auf eine andere Aufgabe im selben Arbeitsbereich."
+ ],
+ "等待同一工作区的其他任务完成。": [
+  "Waiting for other tasks in this checkout to finish.",
+  "Wartet auf andere Aufgaben im selben Arbeitsbereich."
+ ],
+ "等待审查": [
+  "Awaiting review",
+  "Wartet auf Prüfung"
+ ],
+ "等待确认工具操作或执行请求。": [
+  "Waiting to approve a tool call or run request.",
+  "Wartet auf Freigabe für Tool-Aufruf oder Start."
+ ],
+ "等待输出…": [
+  "Waiting for output…",
+  "Warte auf Ausgabe…"
+ ],
+ "编辑后再加入项目记忆": [
+  "Edit before adding to memory",
+  "Vor dem Übernehmen bearbeiten"
+ ],
+ "自动修复中": [
+  "Auto-repairing",
+  "Automatische Reparatur"
+ ],
+ "自动推进暂停": [
+  "Auto-advance paused",
+  "Auto-Fortsetzung pausiert"
+ ],
+ "计划启动、进度变化、故障接管、交接记录和验收结果会按时间顺序汇总在这里。": [
+  "Plan starts, progress updates, failovers, checkpoints and checks appear here in order.",
+  "Planstarts, Fortschritt, Übernahmen, Übergaben und Prüfungen erscheinen hier chronologisch."
+ ],
+ "记忆候选": [
+  "Memory drafts",
+  "Wissensvorschläge"
+ ],
+ "记忆候选 (%@)": [
+  "Memory drafts (%@)",
+  "Wissensvorschläge (%@)"
+ ],
+ "请确认是否允许对话中的工具调用。": [
+  "Confirm whether to allow the pending chat tool call.",
+  "Bestätige den ausstehenden Tool-Aufruf im Chat."
+ ],
+ "跨项目一眼看清谁在做、卡在哪里，以及下一步操作。": [
+  "See who is working, what is blocked and what to click next across projects.",
+  "Sieh projektübergreifend, wer arbeitet, was stockt und was als Nächstes zu tun ist."
+ ],
+ "进度": [
+  "Progress",
+  "Fortschritt"
+ ],
+ "进度与交接": [
+  "Progress & Handoffs",
+  "Fortschritt & Übergaben"
+ ],
+ "重新加载": [
+  "Reload",
+  "Neu laden"
+ ],
+ "重置筛选": [
+  "Reset filters",
+  "Filter zurücksetzen"
+ ],
+ "重试检查": [
+  "Retry check",
+  "Prüfung wiederholen"
+ ],
+ "需要我": [
+  "Needs you",
+  "Aktion nötig"
+ ],
+ "项目约定": [
+  "Convention",
+  "Konvention"
+ ],
+ "预算暂停": [
+  "Budget paused",
+  "Budget pausiert"
+ ],
+ "额度耗尽或执行器意外退出时，按顺序在原工作区自动接手（每个备用助手最多一次），并保留任务上下文和项目记忆。": [
+  "If quota runs out or a worker exits unexpectedly, backups take over in order in the same checkout (once per backup), keeping task context and project memory.",
+  "Bei erschöpftem Kontingent oder Absturz übernehmen Ersatzassistenten der Reihe nach im selben Arbeitsbereich (je einmal) mit Kontext und Projektwissen."
+ ],
+ "验收": [
+  "Check",
+  "Prüfung"
+ ],
+ "验收与记忆": [
+  "Checks & Memory",
+  "Prüfung & Wissen"
+ ],
+ "验收命令": [
+  "Check command",
+  "Prüfbefehl"
+ ],
+ "任务在远端账号下依次执行，断开后继续。每项最长 24 小时，保留前 64 KiB 输出。": [
+  "Tasks run in order under your remote account, even after disconnect. Each gets up to 24 hours and retains the first 64 KiB of output.",
+  "Aufgaben laufen nacheinander unter deinem Remote-Konto, auch nach der Trennung. Pro Aufgabe maximal 24 Stunden und die ersten 64 KiB Ausgabe."
+ ],
+ "启动远端常驻助手？": [
+  "Start the remote agent?",
+  "Remote-Agent starten?"
+ ],
+ "完成当前任务后停止": [
+  "Stop after current task",
+  "Nach aktueller Aufgabe anhalten"
+ ],
+ "将写入远端用户目录并继续未执行的任务。停止后保留队列。": [
+  "Saves state in the remote home directory and resumes pending jobs. Stopping keeps the queue.",
+  "Speichert den Status im Remote-Benutzerordner und setzt offene Aufgaben fort. Die Warteschlange bleibt beim Stoppen erhalten."
+ ],
+ "常驻助手": [
+  "Resident agent",
+  "Dauerhafter Agent"
+ ],
+ "断开后继续运行，沿用上方超时。远端保留前 64 KiB 输出。": [
+  "Keeps running after disconnect until the timeout above. The host keeps the first 64 KiB of output.",
+  "Läuft nach der Trennung bis zum obigen Zeitlimit weiter. Der Host behält die ersten 64 KiB der Ausgabe."
+ ],
+ "清除已结束记录": [
+  "Clear finished jobs",
+  "Beendete Einträge löschen"
+ ],
+ "登录 Linux 时自动启动": [
+  "Start at Linux login",
+  "Bei Linux-Anmeldung starten"
+ ],
+ "远端未检测到编程助手，目前只能执行 Bash 命令。": [
+  "No coding agent found on the host. Only Bash commands are available.",
+  "Kein Programmieragent auf dem Host gefunden. Nur Bash verfügbar."
+ ],
+ "移入分屏": [
+  "Move to pane",
+  "In Bereich verschieben"
+ ],
+ "移到新窗口": [
+  "Move to new window",
+  "In neues Fenster verschieben"
+ ],
+ "移回主窗口": [
+  "Move back to main window",
+  "Zurück ins Hauptfenster"
+ ],
+ "任务详情": [
+  "Task details",
+  "Aufgabendetails"
+ ],
+ "全选": [
+  "Select all",
+  "Alle auswählen"
+ ],
+ "取消全选": [
+  "Deselect all",
+  "Auswahl aufheben"
+ ],
+ "取消归档": [
+  "Unarchive",
+  "Aus Archiv holen"
+ ],
+ "多选": [
+  "Select",
+  "Auswählen"
+ ],
+ "实时监控": [
+  "Live activity",
+  "Live-Aktivität"
+ ],
+ "审查用量": [
+  "Review usage",
+  "Verbrauch bei Prüfung"
+ ],
+ "将重新提交失败的请求或重新执行验收检查，可能产生费用。": [
+  "Retry failed requests or run checks again. Charges may apply.",
+  "Fehlgeschlagene Anfragen oder Prüfungen werden wiederholt. Es können Kosten anfallen."
+ ],
+ "已保留轮次，选择任务后可恢复。": [
+  "Turn saved. Select the task to resume.",
+  "Runde gespeichert. Zum Fortsetzen die Aufgabe auswählen."
+ ],
+ "已归档": [
+  "Archived",
+  "Archiviert"
+ ],
+ "已暂停": [
+  "Paused",
+  "Pausiert"
+ ],
+ "归档": [
+  "Archive",
+  "Archivieren"
+ ],
+ "当前没有匹配的任务": [
+  "No matching tasks",
+  "Keine passenden Aufgaben"
+ ],
+ "待处理 (%@)": [
+  "Inbox (%@)",
+  "Posteingang (%@)"
+ ],
+ "执行用量": [
+  "Execution usage",
+  "Verbrauch bei Ausführung"
+ ],
+ "执行记录": [
+  "Run history",
+  "Ausführungen"
+ ],
+ "执行轨迹": [
+  "Execution trace",
+  "Ausführungsverlauf"
+ ],
+ "接管记录": [
+  "Failover history",
+  "Übernahmeverlauf"
+ ],
+ "文件改动": [
+  "File changes",
+  "Dateiänderungen"
+ ],
+ "暂停本地执行并保留工作区。已发出的远程请求可能继续计费。": [
+  "Local execution pauses and the checkout stays reserved. Remote requests already sent may still incur charges.",
+  "Die lokale Ausführung pausiert, der Arbeitsbereich bleibt reserviert. Bereits gesendete Anfragen können weiter Kosten verursachen."
+ ],
+ "最近回复": [
+  "Latest reply",
+  "Letzte Antwort"
+ ],
+ "本轮用量": [
+  "Turn usage",
+  "Verbrauch dieser Runde"
+ ],
+ "检查失败": [
+  "Failed checks",
+  "Fehlgeschlagene Prüfungen"
+ ],
+ "用量按助手上报，≈ 表示估算": [
+  "Agent usage · ≈ estimated",
+  "Verbrauch je Assistent · ≈ geschätzt"
+ ],
+ "监控": [
+  "Monitor",
+  "Monitor"
+ ],
+ "等待结果": [
+  "Awaiting result",
+  "Warten auf Ergebnis"
+ ],
+ "跳过不适用的任务": [
+  "Ineligible tasks skipped",
+  "Nicht passende Aufgaben übersprungen"
  ]
 }

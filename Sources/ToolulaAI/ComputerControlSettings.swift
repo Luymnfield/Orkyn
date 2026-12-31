@@ -6,6 +6,8 @@ struct ComputerControlSettings: View {
     @ObservedObject private var control = ComputerControl.shared
     @ObservedObject private var tools = AgentToolHost.shared
     @State private var coverage: [(NativeAgent, AgentCoverage)] = []
+    @AppStorage(AgentBrowser.key) private var browser = AgentBrowser.builtIn
+    @State private var egoApp: URL?
     @State private var confirmReset = false
     @State private var issue: String?
 
@@ -46,6 +48,41 @@ struct ComputerControlSettings: View {
                 }
                 if let issue { Text(verbatim: issue).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
             }
+            PreferenceGroup("AI 浏览器", "globe") {
+                Picker("对话中的网页操作", selection: $browser) {
+                    Text("内置浏览器").tag(AgentBrowser.builtIn)
+                    Text(verbatim: "Chrome").tag(AgentBrowser.chrome)
+                    Text(verbatim: "Ego Lite").tag(AgentBrowser.ego)
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                switch browser {
+                case .builtIn:
+                    Text("在 Orkyn 窗口中查看 AI 打开的网页。你也可以在这里登录。")
+                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                case .chrome:
+                    Text("使用 Chrome 当前的登录状态。请开启操作电脑，并在 Chrome 的开发者菜单中允许 Apple 事件中的 JavaScript。")
+                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    if !ChromeControl.installed { Text("这台 Mac 没有安装 Google Chrome。").foregroundStyle(PelorusTheme.amber) }
+                case .ego:
+                    HStack {
+                        StatusBadge(text: egoApp == nil ? String(localized: "未安装") : String(localized: "已安装"),
+                                    color: egoApp == nil ? PelorusTheme.amber : PelorusTheme.live)
+                        Spacer()
+                        if let egoApp {
+                            Button { NSWorkspace.shared.open(egoApp) } label: { Label("打开 Ego Lite", systemImage: "arrow.up.forward.app") }
+                        } else {
+                            Link(destination: URL(string: "https://www.egolite.ai/")!) {
+                                Label("下载 Ego Lite", systemImage: "arrow.up.right.square")
+                            }
+                        }
+                    }
+                    Text("首次使用前请打开 Ego Lite 完成设置。每个对话有独立的标签页，但会共享登录状态。遇到验证时，请在浏览器中完成后回到对话点「允许」。")
+                        .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                }
+                Text("更改后请开始新一轮对话。不会改变默认浏览器或自动化任务。")
+                    .font(.caption).foregroundStyle(PelorusTheme.subtle)
+            }
+            .onChange(of: browser) { EgoBrowser.shared.reset() }
             PreferenceGroup("智能体的 Orkyn 工具", "wrench.and.screwdriver") {
                 PreferenceSwitch("让对话里的 Agent 使用 Orkyn 工具", detail: "Claude Code、Codex 等 Agent 可以直接画图、生成视频和音乐、修照片、操作电脑。操作每个程序前会在对话里问你一次。改动从下一条消息起生效。", isOn: $tools.enabled)
                 FineRule()
@@ -73,6 +110,7 @@ struct ComputerControlSettings: View {
     }
 
     private func check() {
+        egoApp = EgoCLI.application
         control.refreshPermissions()
         coverage = NativeAgent.allCases.map { ($0, AgentCoverage.of($0)) }
     }

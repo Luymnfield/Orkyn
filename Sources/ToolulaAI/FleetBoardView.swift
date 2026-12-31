@@ -86,6 +86,13 @@ struct FleetBoardView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button {
+                workbench.showTaskBoard = true
+            } label: {
+                Label("任务看板", systemImage: "checklist")
+            }
+            .buttonStyle(.studioSoft)
+            .controlSize(.small)
             if workbench.selectedWorktree != nil {
                 Button("返回工作区") {
                     workbench.showFleetBoard = false
@@ -365,6 +372,7 @@ struct FleetBoardView: View {
                         WorkerCard(
                             worker: worker,
                             check: fleet.checks[worker.id],
+                            checkpoint: fleet.checkpoints[worker.id],
                             meter: fleet.meters[worker.runId],
                             retryCheck: { fleet.retryCheck(worker) },
                             onOpenWorkspace: {
@@ -452,6 +460,7 @@ private struct FlowWorkerChips: View {
 private struct WorkerCard: View {
     let worker: FleetWorkerRecord
     let check: FleetCheck?
+    let checkpoint: FleetCheckpoint?
     let meter: FleetMeter?
     let retryCheck: () -> Void
     let onOpenWorkspace: () -> Void
@@ -486,7 +495,7 @@ private struct WorkerCard: View {
                 Text(verbatim: worker.role)
                     .font(.callout.weight(.semibold))
                     .lineLimit(1)
-                Text(verbatim: worker.runner.displayName)
+                Text(verbatim: worker.runner == .custom && worker.nativeSessionID != nil ? worker.modelId : worker.runner.displayName)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)
@@ -526,6 +535,9 @@ private struct WorkerCard: View {
                 .padding(8)
                 .background(PelorusTheme.surfaceMuted.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
 
+            if let checkpoint, worker.status == .merged || worker.status == .discarded {
+                FleetCheckpointRow(entry: checkpoint)
+            }
             if let check {
                 FleetCheckRow(check: check, retry: worker.status == .inReview ? retryCheck : nil)
             }

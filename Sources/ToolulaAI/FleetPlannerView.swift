@@ -59,6 +59,7 @@ struct FleetPlannerView: View {
                     Label(parent.name + " · " + (parent.branch ?? "HEAD"), systemImage: "arrow.triangle.branch")
                         .lineLimit(1).help(parent.path)
                     Spacer()
+                    ProjectMemoryButton(projectId: parent.projectId)
                     Picker("主管模型", selection: $chosenModel) {
                         Text(verbatim: models.model(models.chatModel)?.displayName ?? models.chatModel).tag("")
                         ForEach(models.chatModels.filter { $0.id != models.chatModel }) { model in
@@ -104,6 +105,11 @@ struct FleetPlannerView: View {
                         save(updated)
                     }
                     FleetCheckSettings(plan: draft, path: parent.path, save: save)
+                    FleetBackupPicker(plan: draft) { chain in
+                        var updated = draft
+                        updated.setBackupChain(chain)
+                        save(updated)
+                    }
                     if draft.proposal.tasks.contains(where: { !$0.dependsOn.isEmpty }) {
                         Toggle("采纳前置改动后，自动启动就绪任务", isOn: Binding(get: { draft.automatic }, set: { enabled in
                             var updated = draft
@@ -115,6 +121,7 @@ struct FleetPlannerView: View {
                         Picker("执行器", selection: Binding(get: { draft.provider }, set: { provider in
                             var updated = draft
                             updated.provider = provider
+                            updated.setBackupChain(updated.backupChain)
                             save(updated)
                         })) {
                             ForEach(AgentPreferences.offered, id: \.self) { agent in
@@ -233,6 +240,99 @@ private struct PlanRows: View {
     }
 }
 
+private struct FleetBackupPicker: View {
+    let plan: FleetPlan
+    let save: ([NativeAgent]) -> Void
+
+    var body: some View {
+        let chain = plan.backupChain
+        let remaining = AgentPreferences.offered.filter { $0 != plan.provider && !chain.contains($0) }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("故障接管")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        Text(verbatim: plan.provider.name)
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(PelorusTheme.surfaceMuted, in: Capsule())
+                        ForEach(Array(chain.enumerated()), id: \.element) { index, agent in
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.tertiary)
+                            HStack(spacing: 4) {
+                                Text(verbatim: agent.name)
+                                    .font(.caption2.weight(.medium))
+                                if index > 0 {
+                                    Button {
+                                        var next = chain
+                                        next.swapAt(index, index - 1)
+                                        save(next)
+                                    } label: {
+                                        Image(systemName: "chevron.left")
+                                            .font(.system(size: 8, weight: .bold))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityLabel(Text("提前备用顺序"))
+                                }
+                                Button {
+                                    save(chain.filter { $0 != agent })
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 8, weight: .bold))
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("移除备用助手"))
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(PelorusTheme.accent.opacity(0.12), in: Capsule())
+                            .foregroundStyle(PelorusTheme.accentText)
+                        }
+                        if chain.count < FleetPlan.maxBackups && !remaining.isEmpty {
+                            Menu {
+                                ForEach(remaining, id: \.self) { agent in
+                                    Button(agent.name) {
+                                        save(chain + [agent])
+                                    }
+                                    .disabled(agent.executable == nil)
+                                }
+                                if !chain.isEmpty {
+                                    Divider()
+                                    Button("关闭自动接管", role: .destructive) { save([]) }
+                                }
+                            } label: {
+                                Label(chain.isEmpty ? "添加备用" : "再加备用", systemImage: "plus")
+                                    .font(.caption2.weight(.medium))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(PelorusTheme.surfaceMuted, in: Capsule())
+                                    .overlay(Capsule().stroke(PelorusTheme.border))
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
+                        } else if !chain.isEmpty {
+                            Button("关闭") { save([]) }
+                                .buttonStyle(.plain)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Text("额度耗尽或执行器意外退出时，按顺序在原工作区自动接手（每个备用助手最多一次），并保留任务上下文和项目记忆。")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 struct ActiveFleetPlan: View {
     let plan: FleetPlan
     let workers: [FleetWorkerRecord]
@@ -250,8 +350,21 @@ struct ActiveFleetPlan: View {
                 Text("主管计划 · 已合并 \(String(done))/\(String(total))").font(.callout.weight(.medium))
             }
             ProgressView(value: Double(done), total: Double(total)).tint(PelorusTheme.accent)
+            ForEach(workers) { worker in
+                if worker.status != .merged, worker.status != .discarded {
+                    if let checkpoint = fleet.checkpoints[worker.id] {
+                        FleetCheckpointRow(entry: checkpoint, role: worker.role)
+                    }
+                    if let progress = fleet.progress[worker.id] {
+                        AutomaticProgressRow(item: progress, role: worker.role)
+                    }
+                }
+            }
             let meter = fleet.meters[plan.id] ?? FleetMeter(plan: plan)
             FleetBudgetView(plan: plan, meter: meter) { fleet.setBudget($0, for: plan) }
+            if done < total {
+                FleetBackupPicker(plan: plan) { fleet.setBackupChain($0, for: plan) }.disabled(fleet.dispatching)
+            }
             if workers.count < total {
                 Toggle("采纳前置改动后，自动启动就绪任务", isOn: Binding(get: { plan.automatic }, set: {
                     fleet.setAutomatic($0, for: plan)
@@ -285,7 +398,7 @@ struct ActiveFleetPlan: View {
             }
             FleetReportButton(runId: plan.id)
             FleetHandoffLog(items: fleet.mailbox(for: plan.id).filter {
-                ($0.kind == .handoff && $0.id.hasPrefix("note_")) || ($0.kind == .result && $0.toName == "fleet")
+                ($0.kind == .handoff && ($0.id.hasPrefix("note_") || $0.id.hasPrefix("recovery_"))) || ($0.kind == .result && $0.toName == "fleet")
             })
         }.padding(16).pelorusCard(elevated: true, cornerRadius: 10)
     }

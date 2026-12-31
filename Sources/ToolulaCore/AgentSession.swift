@@ -160,6 +160,14 @@ public struct AgentEntry: Identifiable, Codable, Sendable {
     public var text: String
     public var detail: String
     public var succeeded: Bool?
+    /// Local entry references survive reloads, forks and repeated CLI tool identifiers.
+    public internal(set) var parentTool: UUID?
+    public enum ChildState: String, Codable, Sendable { case running, completed, failed, stopped }
+    public internal(set) var childState: ChildState?
+    public internal(set) var childTokens: Int?
+    public internal(set) var childUSD: Double?
+    public internal(set) var childResponse: String?
+    public internal(set) var turnUsage: FleetUsage?
 
     public init(_ kind: Kind, _ text: String = "", detail: String = "", succeeded: Bool? = nil) {
         self.kind = kind
@@ -202,6 +210,9 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     public var entries: [AgentEntry] = []
     public var busy = false
     public var requireApproval: Bool?
+    // Pin the reviewed project and revision, never the contents, to this turn.
+    var memoryProject: String?
+    var memoryRevision: Int?
     public private(set) var terminalOwner: Int32?
 
     static func validEffort(_ value: String) -> Bool {
@@ -219,7 +230,7 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     }
 
     public var title: String {
-        (branched == true ? "↳ " : "") + String((duty?.title ?? entries.first { $0.kind == .user }.map { AgentAttachments.readable($0.text) } ?? provider.name).prefix(48))
+        (branched == true ? "↳ " : "") + String((duty?.title ?? entries.first { $0.kind == .user }.map { AgentAttachments.readable(AgentHandoff.originalGoal($0.text) ?? $0.text) } ?? provider.name).prefix(48))
             .replacingOccurrences(of: "\n", with: " ")
     }
 

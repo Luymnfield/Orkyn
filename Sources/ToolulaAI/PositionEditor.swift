@@ -82,7 +82,14 @@ struct PositionEditor: FormPage {
         // Everything that leaves this Mac without a question is named.
         var alone: [String] = []
         if position.publishes, position.autonomous { alone.append(String(localized: "它会自己发布到已连接的平台。")) }
-        if position.codes, position.opensPulls { alone.append(String(localized: "测试通过后它会自己开 PR，合并由你来。")) }
+        if position.codes {
+            switch position.codeAutonomy {
+            case .draft: alone.append(String(localized: "测试通过后会先问你，再开 PR。"))
+            case .pullRequest: alone.append(String(localized: "测试通过后它会自己开 PR，合并由你来。"))
+            case .autoMergeLowRisk: alone.append(String(localized: "低风险改动在测试与检查全绿后会自动合并。"))
+            }
+            if position.wakePolicy.enabled { alone.append(String(localized: "遇到 CI 失败、评审意见或 orkyn Issue 会自动唤醒。")) }
+        }
         if alone.isEmpty { alone = [String(localized: "对外的内容都先给你看。")] }
         return String(localized: "\(when)，\(cost)。\(alone.joined(separator: " "))")
     }
@@ -137,6 +144,46 @@ struct PositionEditor: FormPage {
                 DatePicker("几点", selection: PlainTime.picker($position.minute), displayedComponents: .hourAndMinute).labelsHidden()
             }
             DayPills(days: $position.weekdays)
+            if position.codes {
+                FineRule()
+                Toggle("事件唤醒（CI 失败、评审、orkyn Issue）", isOn: Binding(
+                    get: { position.wakePolicy.enabled },
+                    set: { on in var p = position.wakePolicy; p.enabled = on; position.wakePolicy = p }
+                ))
+                if position.wakePolicy.enabled {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 14) {
+                            Toggle("CI 失败", isOn: Binding(
+                                get: { position.wakePolicy.onCIFailure },
+                                set: { on in var p = position.wakePolicy; p.onCIFailure = on; position.wakePolicy = p }
+                            )).toggleStyle(.checkbox)
+                            Toggle("团队评审", isOn: Binding(
+                                get: { position.wakePolicy.onReviewComment },
+                                set: { on in var p = position.wakePolicy; p.onReviewComment = on; position.wakePolicy = p }
+                            )).toggleStyle(.checkbox)
+                            Toggle("orkyn Issue", isOn: Binding(
+                                get: { position.wakePolicy.onLabeledIssue },
+                                set: { on in var p = position.wakePolicy; p.onLabeledIssue = on; position.wakePolicy = p }
+                            )).toggleStyle(.checkbox)
+                        }
+                        HStack(spacing: 16) {
+                            row("冷却时间") {
+                                Stepper("\(String(position.wakePolicy.cooldownMinutes)) 分钟", value: Binding(
+                                    get: { position.wakePolicy.cooldownMinutes },
+                                    set: { v in var p = position.wakePolicy; p.cooldownMinutes = v; position.wakePolicy = p }
+                                ), in: 5...240, step: 5).fixedSize()
+                            }
+                            row("每天最多唤醒") {
+                                Stepper("\(String(position.wakePolicy.maxWakeShiftsPerDay)) 次", value: Binding(
+                                    get: { position.wakePolicy.maxWakeShiftsPerDay },
+                                    set: { v in var p = position.wakePolicy; p.maxWakeShiftsPerDay = v; position.wakePolicy = p }
+                                ), in: 1...20).fixedSize()
+                            }
+                        }
+                        hint("同一事件只唤醒一次，并受冷却时间、每日上限与月预算约束。")
+                    }
+                }
+            }
         }
     }
 
@@ -159,7 +206,47 @@ struct PositionEditor: FormPage {
             FineRule()
             ability("制作图片和视频", "配图、宣传图和短视频", "photo", $position.makesMedia)
             FineRule()
-            ability("写代码并开 PR", "修问题、加测试，合并永远由你来", "chevron.left.forwardslash.chevron.right", $position.codes, git: true)
+            ability("写代码并开 PR", "修问题、加测试，支持分级自治", "chevron.left.forwardslash.chevron.right", $position.codes, git: true)
+            if position.codes {
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker("代码权限", selection: $position.codeAutonomy) {
+                        Text("L1 · 先问我").tag(PositionCodeAutonomy.draft)
+                        Text("L1 · 自动开 PR").tag(PositionCodeAutonomy.pullRequest)
+                        Text("L2 · 低风险自动合并").tag(PositionCodeAutonomy.autoMergeLowRisk)
+                    }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
+                    if position.codeAutonomy == .autoMergeLowRisk {
+                        field("允许自动合并的路径前缀（逗号分隔）") {
+                            TextField("允许的路径", text: Binding(
+                                get: { position.riskPolicy.allowedPaths.joined(separator: ", ") },
+                                set: { text in
+                                    var p = position.riskPolicy
+                                    p.allowedPaths = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                                    position.riskPolicy = p
+                                }
+                            ), prompt: Text(verbatim: "Tests/, docs/")).studioField()
+                        }
+                        HStack(spacing: 12) {
+                            Stepper("最多 \(String(position.riskPolicy.maxChangedFiles)) 文件", value: Binding(
+                                get: { position.riskPolicy.maxChangedFiles },
+                                set: { v in var p = position.riskPolicy; p.maxChangedFiles = v; position.riskPolicy = p }
+                            ), in: 1...50).fixedSize()
+                            Stepper("最多 \(String(position.riskPolicy.maxChangedLines)) 行", value: Binding(
+                                get: { position.riskPolicy.maxChangedLines },
+                                set: { v in var p = position.riskPolicy; p.maxChangedLines = v; position.riskPolicy = p }
+                            ), in: 10...2000, step: 20).fixedSize()
+                            Stepper("每天 \(String(position.riskPolicy.maxAutoMergesPerDay)) 次", value: Binding(
+                                get: { position.riskPolicy.maxAutoMergesPerDay },
+                                set: { v in var p = position.riskPolicy; p.maxAutoMergesPerDay = v; position.riskPolicy = p }
+                            ), in: 1...10).fixedSize()
+                        }.font(.caption)
+                        Toggle("合并后 CI 失败时自动开 Revert PR", isOn: Binding(
+                            get: { position.riskPolicy.autoRevertOnPostMergeFailure },
+                            set: { on in var p = position.riskPolicy; p.autoRevertOnPostMergeFailure = on; position.riskPolicy = p }
+                        )).toggleStyle(.checkbox).font(.callout)
+                        hint("路径留空时不会自动合并任何 PR。凡涉及 workflow、依赖/构建/签名脚本、密钥、删除测试、超过 48 KB、无通过检查或本地测试未通过都会自动拦截。")
+                    }
+                }.padding(.leading, 40)
+            }
             FineRule()
             ability("回答 GitHub 上的用户问题", "先查代码和文档，草稿由你发出", "bubble.left.and.bubble.right", $position.answers, git: true)
             HStack(alignment: .top, spacing: 8) {
@@ -222,8 +309,7 @@ struct PositionEditor: FormPage {
                 if position.codes {
                     field("测试命令") { TextField("测试命令", text: $position.testCommand, prompt: Text(verbatim: "npm test")).font(.body.monospaced()).studioField() }
                     row("测试时可以上网") { Toggle("测试时可以上网", isOn: $position.testsOnline).labelsHidden() }
-                    row("开 PR 前先问我") { Toggle("开 PR 前先问我", isOn: Binding { !position.opensPulls } set: { position.opensPulls = !$0 }).labelsHidden() }
-                    hint("测试通过才会提交和开 PR，合并永远由你来。测试在隔离环境里运行，读不到你的个人文件；只有下载依赖时才需要上网。在 GitHub 给 Issue 加上 orkyn 标签，它就会处理。")
+                    hint("测试通过才会提交和开 PR；启用 L2 后还需命中允许路径且 GitHub 检查全绿才会自动合并。测试在隔离环境里运行，读不到你的个人文件。")
                 }
             }
         }

@@ -5,14 +5,11 @@ import ToolulaCore
 /// Items appear only when they carry information.
 struct StatusBar: View {
     @ObservedObject var workbench: WorkbenchState
-    @EnvironmentObject var chat: ChatStore
-    @EnvironmentObject var automations: AutomationStore
     @EnvironmentObject var app: AppState
     @ObservedObject private var usage = ModelUsageBridge.shared
     @ObservedObject private var models = ModelManager.shared
-    @ObservedObject private var bots = BotOrchestrator.shared
-    @ObservedObject private var fleet = FleetOrchestrator.shared
     @ObservedObject private var daemon = DaemonBridge.shared
+    @ObservedObject private var positions = PositionCenter.shared
 
     struct Tool: Identifiable {
         let id: UsageAgentKind
@@ -45,16 +42,11 @@ struct StatusBar: View {
         }
     }
 
-    private var running: Int {
-        bots.runs.filter { $0.status == .running }.count + workbench.activeAgents.count
-    }
-
-    private var pending: Int {
-        chat.approvals.count + (automations.approval == nil ? 0 : 1) + bots.pendingRequests.count + bots.unpublishedReplies
-            + fleet.pendingRequests.count + workbench.agentReviews.count
-    }
+    @Environment(\.taskHub) private var taskHub
 
     var body: some View {
+        let pending = taskHub.pendingCount
+        let running = taskHub.runningCount
         HStack(spacing: Space.m) {
             if !tools.isEmpty {
                 Button { app.openSettings(.codex) } label: { Image(systemName: "person.crop.circle").font(.body) }
@@ -76,9 +68,27 @@ struct StatusBar: View {
 
             PhoneShareNotice()
             AgentUpdateNotice()
+            if positions.autonomyPaused {
+                Button {
+                    app.closeSettings()
+                    app.section = .workspace
+                    workbench.showPositions = true
+                    workbench.showBotsBoard = true
+                } label: {
+                    Label("自治已暂停", systemImage: "pause.circle.fill").foregroundStyle(PelorusTheme.amber)
+                }
+                .buttonStyle(.plain).focusEffectDisabled().help(Text("前往岗位页恢复自治"))
+            }
             if running > 0 {
-                Label { Text("\(String(running)) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
-                    .foregroundStyle(PelorusTheme.subtle)
+                Button {
+                    app.closeSettings()
+                    app.section = .workspace
+                    workbench.showTaskBoard = true
+                } label: {
+                    Label { Text("\(String(running)) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
+                        .foregroundStyle(PelorusTheme.subtle)
+                }
+                .buttonStyle(.plain).focusEffectDisabled().help(Text("打开任务看板"))
             }
             if pending > 0 {
                 Button { app.showRequests = true } label: {

@@ -30,6 +30,22 @@ final class ChatToolsTests: XCTestCase {
         return c
     }
 
+    func testEgoControlAlwaysNeedsAnExplicitHandoff() async throws {
+        var c = sample()
+        c.autoApprove = true
+        store.conversations = [c]
+        let resume = ToolCall(id: "1", name: "ego_resume", arguments: "{}")
+        let answer = Task { await self.store.askApproval(c.id, resume, "Resume") }
+        defer { answer.cancel() }
+        for _ in 0..<100 where store.approvals.isEmpty {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let pending = try XCTUnwrap(store.approvals.first)
+        store.answerApproval(pending.id, false)
+        let allowed = await answer.value
+        XCTAssertFalse(allowed)
+    }
+
     func testBranchKeepsUpToMessageAndLeavesOriginal() {
         let c = sample()
         store.conversations = [c]

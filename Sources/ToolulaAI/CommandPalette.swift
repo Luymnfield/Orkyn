@@ -104,6 +104,12 @@ struct CommandPalette: View {
             c.append(.init(id: command.id, kind: .page, icon: command.icon, title: command.title,
                            subtitle: command.shortcut, keywords: command.keywords) { command.perform(app) })
         }
+        c.append(.init(id: "task-board", kind: .page, icon: "checklist",
+                       title: String(localized: "任务看板"),
+                       keywords: "task board kanban overview fleet agents 任务 看板 总览 多agent") {
+            app.section = .workspace
+            workbench.showTaskBoard = true
+        })
         if let tree = workbench.selectedWorktree, workbench.projects.contains(where: { $0.id == tree.projectId && $0.kind == .git }) {
             c.append(.init(id: "github", kind: .page, icon: "point.3.connected.trianglepath.dotted",
                            title: "GitHub", subtitle: tree.name, keywords: "PR Issues Actions CI") {

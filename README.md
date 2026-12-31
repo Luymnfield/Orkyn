@@ -146,7 +146,7 @@ Open a project in **Code**. Choose **New coding session** and select **Claude Co
 
 - **Chat** displays the response and expandable command, file and tool activity. Stop interrupts the current turn. Check the worktree for partial changes before retrying.
 - **Terminal** becomes available between turns when the CLI supplies a session ID. Review any trust prompts in the terminal. Use `/exit` to return to Chat. Both modes resume the same ID. The Codex terminal requires a CLI with `resume --no-daemon` support so it can release the session when you exit. The local transcript marks the handoff and leaves terminal-only messages in the CLI’s history.
-- **Hand off** (the arrow in the session header) opens a new Codex, Claude Code or Gemini CLI session with a brief in the composer: the original request, the latest instruction, files the session edited, `git status` and the most recent progress, capped at 12,000 characters. Orkyn builds it locally without calling a model. Review or edit it before sending. The other CLI gets only this brief, not the original transcript.
+- **Hand off** (the arrow in the session header) opens a new Codex, Claude Code or Gemini CLI session with a brief in the composer: the original request, the latest instruction, files the session edited, `git status` and the most recent progress, capped at 12,000 characters. Orkyn builds it locally without calling a model. Review or edit it before sending. Repeated handoffs keep a short history of prior replies and preserve the original goal as the conversation title. The other CLI receives the brief and, for supervisor tasks, fresh Fleet context. It does not receive the full transcript.
 - Use the **model menu in the composer** to change the model and effort for the next turn. The list comes from the installed CLI, so it matches the models and effort levels of your account. Search to enter any other name the CLI accepts. The conversation keeps its context.
 - Orkyn starts the CLI when you begin typing and keeps it running between turns, so replies start about as fast as in the CLI itself. An idle CLI closes after 20 minutes, when you close the tab or when you quit. At most three stay open. **Confirm before running** starts it only after approval.
 - **Local sessions** appear automatically in the Code sidebar. Orkyn groups Claude Code and Codex sessions under the closest matching project, including subfolders and nested worktrees. Before you add a project, you can select a session to add its folder and continue working. Use **Search** to find sessions by title or folder.
@@ -160,6 +160,16 @@ Open a file from **Files** or **⌘P**. Markdown starts in the editor. Choose **
 The workspace opens PDFs in a continuous native PDF view. Use the magnifier buttons or **Fit to window** to resize a PDF or image. PDF and image previews read up to 64 MiB from regular files inside the checkout. The image preview shows the first frame with up to 4,096 pixels on the longest edge. Encrypted PDFs, unsupported image encodings and images above 150 megapixels may require an external viewer.
 
 Run `swift test --filter WorkspacePreviewTests` and `python3 scripts/check_previews.py` with the self-test app. PDFKit draws pages in a separate layer. The script checks the visible page text in the window and verifies that the files remain unchanged.
+
+### Browser for AI conversations
+
+The built-in WebKit browser gives each conversation its own page, history and element handles. Website sign-ins are shared. A closed browser window may be released when several conversations are open. The browser window title includes the beginning of the conversation ID.
+
+Choose **Settings → Control Mac → AI browser**. The built-in browser is the default. Chrome uses your existing tabs and needs computer control enabled for the local assistant. Changing this setting leaves workspace previews, scheduled automations and your macOS default browser alone.
+
+For **Ego Lite**, install the [official Mac app](https://www.egolite.ai/) in Applications, open it and complete setup. Start a new conversation if an existing agent has cached its tools. Each conversation gets separate tabs in the active Ego Lite profile. They can share signed-in sessions, and page content goes to the selected model. Choose a dedicated profile if needed.
+
+Orkyn asks before opening a space and before each click or input. When Ego Lite hands control to you, complete the step in its window and select **Allow** in Orkyn to resume. **Deny** leaves control with you. Orkyn controls the original task tab and does not automatically follow pop-ups. If you quit Orkyn, change browsers or reset permissions, close any leftover tabs in Ego Lite.
 
 ### Browser design mode
 
@@ -214,7 +224,7 @@ Add a GitHub.com remote to a Git project, install [GitHub CLI](https://cli.githu
 - **Issues** lists issues separately from pull requests. The filter searches the current 25-item page. Include closed items to look up resolved work.
 - **CI** lists Actions runs and their jobs. Failed steps are shown where available. Active checks in the selected detail refresh every 45 seconds while visible. Use refresh to discover new runs and the GitHub link to open full logs. Detail responses show at most 100 records of each type.
 - **Review draft** prepares a new local agent draft from a bounded excerpt of GitHub content. Review the draft before sending it to the provider. **Fix in worktree** creates a child checkout from your local commit. The PR or run revision must match the checkout. For issues the current commit is the base. Local uncommitted edits are excluded. Review the request in **Needs You**. After approval, normal queue, cancellation and managed Claude credit recovery apply. A repair does not automatically publish its result.
-- **New draft PR** uses a branch already pushed to the same repository under the same name. Enter a base branch and verify the account and destination. **Comment** submits an issue comment or a PR review with the COMMENT event. Publishing requires confirmation. When the result is uncertain, check GitHub before submitting again.
+- **New draft PR** uses a branch already pushed to the same repository under the same name. Enter a base branch and verify the account and destination. **Review or comment** lets you comment, approve or request changes on another author's open, ready PR. Reviews target the displayed commit. Issues, drafts and your own PRs only offer comments. **Watch this PR** checks once a minute while Orkyn is running and stops on merge or closure. Manage tracked PRs from the bell menu. This is a snapshot monitor and can miss intermediate changes or replies in existing threads. Publishing requires confirmation. When the result is uncertain, check GitHub before submitting again.
 
 GitHub Enterprise hosts and cross-repository draft creation are outside this workflow. The app does not fetch arbitrary fork code. Remote access depends on your CLI account and repository permissions. Run `swift test --filter GitHubTests` and, with the self-test app built, `python3 scripts/check_github.py` for offline coverage using a temporary remote and a simulated CLI.
 
@@ -255,7 +265,7 @@ If the next identity cannot resume the moved thread, Orkyn retries once from a b
 
 ### Handoff between assistants
 
-**Settings → Cross-assistant relay** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Fleet workers never hand off.
+**Settings → Cross-assistant relay** is off by default. When on, and every account of one assistant is out of quota (all Claude keys, all Codex identities, all Gemini logins), Orkyn builds a brief locally and continues in a new session with the next installed assistant in your order. The original conversation links to it. Background Bots continue in the same run. The receiving CLI uses its own sign-in; managed Claude keys are not charged by a Bot handoff. Fleet has a separate per-plan **Failover** setting. You can also hand off an idle supervisor task manually from its session header.
 
 ### Supervisor plans and isolated workers
 
@@ -301,6 +311,53 @@ New supervisor plans preview Git integration by default. Under **Pre-merge check
 "$cli" fleet report --run "$run_id" --json
 ```
 
+#### Project memory and automatic progress
+
+[中文交接指南](docs/AGENT_HANDOFF.md)
+
+Use the book button in a native coding conversation or **Project memory** in the planner to record conventions, decisions and verification commands. All worktrees of the same registered project share this document. It starts empty. New native coding turns, including Fleet workers and their replacements, share the saved text with the selected assistant. Planner requests, Bots and duty shifts do not receive it through this feature. Avoid secrets. Saving requires the current revision, and you can load a previous version into your draft. Limits are 4,096 characters, 16 KiB and 20 versions.
+
+A submitted turn uses the version selected at submission only if it is still current at launch. Changing or clearing the document while a turn waits for approval suppresses that attachment. Clearing removes its version history. It cannot recall copies already sent to a provider or included in an existing approval preview. The runtime treats the text as reference material and never promotes transcripts into project memory automatically.
+
+From a registered worktree, read the current revision before replacing the document. These examples assume a new document.
+
+```sh
+toolula project memory --json
+printf '%s' 'Keep public names stable. Run swift test before review.' | toolula project memory --save --revision 0
+toolula project memory --clear --revision 1
+```
+
+Open **Automatic progress** in the conversation header or run `toolula runtime agent-progress --session UUID --json` for the latest 30 observations. The runtime updates one record per turn as events arrive, including a bounded reply excerpt, reported file edits, tool outcomes and interruption state. Records omit raw tool output. A process can exit before it reports a change. Check the actual diff and tests even when the assistant replied successfully. An interrupted or failed turn can supply context for a follow-up. Stopped or failed turns still hold queued messages until you release them.
+
+#### Hand off a supervisor task
+
+Open the worker’s conversation and use the arrow in its header to choose another assistant. Review the draft, then send it. The first successful submission moves the worker to the new session and leaves a link in the old one. The branch, worktree, budget, approval requirement and acceptance criteria stay with the task. Opening a draft leaves ownership unchanged. Finish or remove queued messages first. If another agent takes over or the source conversation or checkpoint changes, reopen the current worker and prepare a fresh draft.
+
+From the worker checkout, use the bundled CLI path shown in the assignment. Read the current assignment and evidence before resuming. After each milestone or blocker, save a cumulative update with the revision you read. Start at zero if there is no `current.lastCheckpoint`.
+
+```sh
+toolula fleet context --json
+toolula fleet checkpoint --revision 0 --done 'Added the photo index in Index.swift' \
+  --verification 'Duplicate import test fails' --blocker 'Existing rows have no ID' \
+  --next 'Backfill IDs and rerun the duplicate import test'
+```
+
+Each field takes up to 1,024 UTF-8 bytes. Omit `--blocker` when resolved. If a revision conflicts, read the current context and reconcile the reports before writing again. The active plan shows the latest update. **Acceptance report** and `fleet report --run ID --json` show previous revisions, newest first.
+
+The runtime prompts workers to save updates. A worker that stops before saving can leave an incomplete record. Check the actual branch and test results. Agent reports cannot approve a merge or release a dependency. Dependent tasks receive the latest checkpoints, recorded commits, final summaries and check results along their dependency chain. Directed notes go only to their recipient. The model may see this information, so keep secrets out of reports and notes.
+
+**Failover** defaults to off. Pick a backup in the draft or active plan. The CLI can show or change an active plan’s setting.
+
+```sh
+toolula fleet backup --run ID
+toolula fleet backup --run ID --provider claude
+toolula fleet backup --run ID --provider off
+```
+
+If the runtime detects a dead helper, an unavailable or unexpectedly terminated CLI, or exhausted quota, it can transfer each worker once to the configured backup. Managed Claude credit waiting takes precedence when enabled. The replacement uses the same checkout and receives its assignment, acceptance criteria, recent progress, checkpoint, dependency evidence and directed notes. Check **Team activity** for the outcome. Both turns count against the plan budget. The original conversation links to the replacement. Existing approval requirements still apply.
+
+Cancellation, a tool permission request, an unresolved tool result, queued user input, a paused budget or the global stop can prevent automatic transfer. A live but unresponsive helper is left alone. Check the workspace yourself in these cases. Changing the backup affects future transfers. Stop an already submitted replacement from its conversation.
+
 #### Team notes
 
 From a supervisor worker checkout, use the bundled CLI path supplied in its prompt. For example, task 1 can send a short message to task 3 before that checkout exists.
@@ -322,11 +379,11 @@ cli="$PWD/build/Orkyn.app/Contents/MacOS/toolula"
 "$cli" fleet workers --run "$run_id"
 ```
 
-For an isolated end-to-end check, run `./build_app.sh --selftest` then `python3 scripts/check_fleet_plan.py`. The test uses a loopback model fixture, a scripted Codex process and a real disposable Git repository. It checks draft restoration, parallel dispatch, two-way notes, a real failing unittest, a single scripted repair, automatic retesting, isolated model review, reviewed merges, and automatic continuation with the GUI closed. UI captures go to `build/fleet-check`.
+For an isolated end-to-end check, run `./build_app.sh --selftest` then `python3 scripts/check_fleet_plan.py`. Add `--failover`, `--failover quota` or `--failover empty` to simulate a CLI crash, quota exhausted mid-turn or no credit at the start. A scripted Claude process checks the handoff and finishes the task. The test uses a loopback model fixture, a scripted Codex process and a real disposable Git repository. It checks draft restoration, parallel dispatch, two-way notes, checkpoint revision conflicts and scoped handoffs, a real failing unittest, a single scripted repair, automatic retesting, isolated model review, reviewed merges, and automatic continuation with the GUI closed. UI captures go to `build/fleet-check`.
 
 ### Detached Chat turns
 
-Orkyn runs up to two native Chat turns in distinct worktrees. Additional turns wait in the local database. Native Chat and background CLI Bots share checkout occupancy checks across their two queues. A blocked job can start when the previous worker releases that directory, even with Orkyn closed. Interactive terminals and unrelated editors are outside those queues.
+Orkyn runs up to six native Chat turns in distinct worktrees by default. You can set the limit from one to twelve. Additional turns wait in the local database. Native Chat and background CLI Bots share checkout occupancy checks across their two queues. A blocked job can start when the previous worker releases that directory, even with Orkyn closed. Interactive terminals and unrelated editors are outside those queues.
 
 Use a registered checkout and an installed provider (`claude`, `codex` or `gemini`). The submit command accepts a prompt on standard input or via `--prompt`. The internal `runtime agent-drain` helper starts automatically.
 
@@ -433,11 +490,12 @@ Run `swift test --filter BotRuntimeTests` for authorization, duplicates and rest
 Let selected GitHub accounts request work from a Bot by commenting on an issue or pull request. The comment only creates a request. You approve it locally, and the reply goes back to the same thread after you review it.
 
 1. Bind a CLI Bot to a project and add a **github** connector whose target is the repository, for example `octo/photoshelf`.
-2. On the Bots board choose **GitHub triggers**, enter the repository and the GitHub logins allowed to send commands, and choose **Add**. Orkyn creates a webhook secret and copies it.
-3. With the gateway running, choose **Copy forward command** and run it in a terminal. It uses the [gh webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/using-the-github-cli-to-forward-webhooks-for-testing) extension (`gh extension install cli/gh-webhook`), which needs admin access to the repository. It receives `issue_comment` events from GitHub and replays them to the local gateway, so the gateway never needs a public address. GitHub describes this forwarding as a testing tool. The webhook exists only while the command runs, and comments made while it is stopped are not replayed.
-4. Comment `/orkyn check duplicate imports and add tests`. When several Bots are bound, start with a Bot name or ID: `/orkyn PhotoShelf Fixer: …`.
+2. On the Bots board choose **GitHub triggers**, enter the repository and the GitHub logins allowed to send commands, and choose **Add**. Orkyn creates a webhook secret. You can copy it from the repository menu if needed.
+3. With an authenticated GitHub CLI, enable **Automatically fetch new comments**. The first successful sync skips existing comments. Orkyn then polls once a minute while running and saves its cursor across restarts. Edited comments are ignored. Only the comment, author and link are available from this feed. A backlog spanning ten full pages without a known comment stops the cursor from advancing. Check the repository before resetting the baseline by toggling polling off and on.
+4. Alternatively, with the gateway running, open **Advanced · Webhook forwarding**, choose **Copy command** and run it in a terminal. It uses the [gh webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/using-the-github-cli-to-forward-webhooks-for-testing) extension (`gh extension install cli/gh-webhook`), which needs admin access to the repository. It receives `issue_comment` events from GitHub and replays them to the local gateway, so the gateway never needs a public address. GitHub describes this forwarding as a testing tool. The webhook exists only while the command runs, and comments made while it is stopped are not replayed.
+5. Comment `/orkyn check duplicate imports and add tests`. When several Bots are bound, start with a Bot name or ID: `/orkyn PhotoShelf Fixer: …`.
 
-Once a trigger exists, every GitHub event for that repository needs a valid `X-Hub-Signature-256`. Unsigned or forged requests, repeated delivery IDs, accounts outside the list and comments that don't start with the command never create a request. Each comment creates at most one request per Bot. The request appears in **Needs You** with the comment's author and link. The Bot receives the issue title, link and task. The prompt marks them as untrusted input, and the Bot uses its own instructions, memory and permissions. Orkyn checks the trigger, the account list and the Bot's connector again at approval, at retry and before the job starts. Removing an account or the connector withdraws pending work.
+Once a trigger exists, every incoming GitHub webhook for that repository needs a valid `X-Hub-Signature-256`. Unsigned or forged requests, repeated delivery IDs, accounts outside the list and comments that don't start with the command never create a request. Each comment creates at most one request per Bot. The request appears in **Needs You** with the comment's author and link. The Bot receives the link, task and, for webhooks, the issue title. The prompt marks them as untrusted input, and the Bot uses its own instructions, memory and permissions. Orkyn checks the trigger, the account list and the Bot's connector again at approval, at retry and before the job starts. Removing an account or the connector withdraws pending work.
 
 When the run finishes or fails, Needs You shows the reply draft. **Publish to GitHub** posts it as one issue comment through your `gh` account. **Dismiss** drops it. If Orkyn can't confirm whether GitHub accepted the comment, check the thread before choosing **Checked, publish again**. Turn on **Publish replies automatically** for a repository only if you accept unreviewed Bot output in that thread. Rejected or cancelled requests never get a reply.
 
@@ -506,9 +564,11 @@ Run `swift test --filter ChatTriggerTests` for member lists, commands, revocatio
 
 Open **Go → Remote & Devices** (⌥⌘R) or choose it in a worktree’s **+** menu.
 
-* **Server** opens an interactive SSH terminal in the current worktree. Enter a host or choose a name from `~/.ssh/config`, optionally a port and an absolute remote path. Orkyn remembers the last target per worktree. OpenSSH handles authentication and host verification. This tab runs commands remotely. The file tree, editor, Git and local Agent working directory remain local.
-* **Phone** shares one saved native Agent session, one live terminal, or both. Default access is read-only. Enabling control lets the phone submit turns, approve or decline requests, enter commands and interrupt the selected terminal. A terminal can run arbitrary commands as its user. Only grant control to a trusted device.
-* **Simulators** lists available iOS runtimes and Android virtual devices, with start, screenshot and shutdown controls. Use Xcode and the Android SDK in `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `~/Library/Android/sdk`. After starting an Android virtual device, refresh when it appears in adb. Physical Android devices are excluded.
+* **Server** opens an interactive SSH terminal in the current worktree. Enter a host or choose a name from `~/.ssh/config`, optionally a port and an absolute remote path. Orkyn remembers the last target per worktree. OpenSSH handles authentication and host verification. Forward remote loopback ports to 127.0.0.1 on this Mac for the lifetime of the SSH session. The remote panel includes files, an editor, Git and commands. The local Agent keeps its original working directory. On Linux, **Run in background** starts one bounded job per account and directory. Reconnect to see its exit status and the first 64 KiB of output. Remove the finished record before starting another job. This requires nohup, setsid, timeout and flock.
+* **Resident agent** queues jobs for a Linux account and workspace. Choose Bash or an installed remote coding CLI. Jobs run sequentially after disconnect. Stop drains the current job and preserves queued work. User-level systemd startup at login is optional on supported hosts. The queue retains 32 records, up to 64 KiB of output per job, with a 24-hour timeout. See [setup and acceptance](docs/ROADMAP.md).
+* **Phone** shares one saved native Agent session, one live terminal, or both. Default access is read-only. Enabling control lets the phone submit turns, queue follow-ups, stop the displayed turn, approve or decline requests, enter commands and interrupt the selected terminal. A terminal can run arbitrary commands as its user. Only grant control to a trusted device. File access and Git access are separate opt-ins. Pair up to eight devices, issue read-only codes and adjust each device within the original sharing permissions. An open file follows changes automatically unless it has an unsaved draft.
+* **Isolated workspace** is an additional opt-in for writable phone access to an ordinary Git agent session. Each grant may start one new worktree from the selected commit. The new task awaits approval on the Mac. The phone can check its status, while the original file and conversation permissions stay scoped to the shared worktree.
+* **Simulators** lists available iOS runtimes and Android virtual devices, with start, screenshot and shutdown controls. Use Xcode and the Android SDK in `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `~/Library/Android/sdk`. The list refreshes automatically. Enable **Touch controls** to tap and swipe on the Android preview. Home, Back and Recent apps are also available. Physical Android devices are excluded.
 
 The phone connects through your own [Tailscale](https://tailscale.com/download) network. Install Tailscale on the Mac and the phone, sign in to the same account, choose **Show QR code** and scan it. The link pairs the phone by itself; the code in it is valid for two minutes and for one phone. While sharing, Orkyn runs `tailscale serve` for one random port, so nothing is published on the internet and your other Tailscale settings stay as they are. Tailscale may ask once to enable HTTPS certificates. This enters the Mac's name in the public certificate log.
 

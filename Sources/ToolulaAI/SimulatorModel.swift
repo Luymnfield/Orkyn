@@ -105,6 +105,17 @@ final class Simulators: ObservableObject {
 
     func show(_ device: SimulatorDevice) async { await work(device, "正在打开…") { try $0.show(device) } }
 
+    func input(_ input: SimulatorTools.AndroidInput, on device: SimulatorDevice) async {
+        guard awake.contains(device), busy[device.id] == nil else { return }
+        await work(device, "正在操作…") { try $0.input(input, on: device) }
+        if notice?.problem != true {
+            let tools = tools
+            try? await Task.sleep(for: .milliseconds(200))
+            if let image = await Task.detached(operation: { try? tools.preview(device) }).value,
+               awake.contains(device) { pictures[device.id] = image }
+        }
+    }
+
     func switchAppearance(_ device: SimulatorDevice) async {
         await work(device, "正在切换…") { try $0.switchAppearance(device) }
         await look()

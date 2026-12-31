@@ -177,7 +177,10 @@ public final class PelorusDaemonServer: @unchecked Sendable {
             )
         }
 
-        let listener = try NWListener(using: params, on: NWEndpoint.Port(rawValue: requestedPort) ?? .any)
+        // On macOS Network.framework, passing a non-zero port to both `requiredLocalEndpoint` and `on:` fails with EINVAL.
+        let listener = params.requiredLocalEndpoint != nil
+            ? try NWListener(using: params)
+            : try NWListener(using: params, on: NWEndpoint.Port(rawValue: requestedPort) ?? .any)
 
         let readySem = DispatchSemaphore(value: 0)
         var startupError: Error?
@@ -499,6 +502,24 @@ public final class PelorusDaemonServer: @unchecked Sendable {
             case ("GET", "/v1/status"):
                 let report = try db.statusReport(layout: layout)
                 try sendEnvelope(conn: conn, result: report)
+
+            case ("GET", "/v1/autonomy"):
+                try sendEnvelope(conn: conn, result: try db.autonomyStatus())
+
+            case ("POST", "/v1/autonomy"):
+                guard let obj = try? JSONSerialization.jsonObject(with: req.body) as? [String: Any],
+                      let paused = obj["paused"] as? Bool else {
+                    sendError(conn: conn, status: "400 Bad Request", message: "Expected {\"paused\": true|false}")
+                    return
+                }
+                try db.setAutonomyPaused(paused)
+                let status = try db.autonomyStatus()
+                broadcastSSE(event: "autonomy.changed", data: [
+                    "paused": .bool(status.paused),
+                    "queuedPositionEvents": .number(Double(status.queuedPositionEvents)),
+                    "pendingRepairs": .number(Double(status.pendingRepairs))
+                ])
+                try sendEnvelope(conn: conn, result: status)
 
             case ("GET", "/v1/projects"):
                 let list = try workspaces.listProjects(includeHidden: req.query["include_hidden"] == "1")

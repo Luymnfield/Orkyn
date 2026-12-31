@@ -35,6 +35,7 @@ private final class CodeTextView: NSTextView {
         if window?.firstResponder === self, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            let editor = delegate as? CodeEditor {
             switch event.charactersIgnoringModifiers {
+            case "/" where editor.lineComment != nil: editor.toggleComment(); return true
             case "s": editor.save(); return true
             case "f": editor.find(replace: false); return true
             default: break
@@ -57,7 +58,11 @@ private final class CodeTextView: NSTextView {
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = super.menu(for: event)
-        guard let menu, let editor = delegate as? CodeEditor, CodeEditor.finds(editor.language) else { return menu }
+        guard let menu, let editor = delegate as? CodeEditor else { return menu }
+        if editor.lineComment != nil {
+            menu.insertItem(MenuItem(String(localized: "切换行注释")) { [weak editor] in editor?.toggleComment() }, at: 0)
+        }
+        guard CodeEditor.finds(editor.language) else { return menu }
         let place = characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
         menu.insertItem(MenuItem(String(localized: "跳转到定义")) { [weak editor] in editor?.openDefinition(at: place) }, at: 0)
         menu.insertItem(.separator(), at: 1)
@@ -184,6 +189,50 @@ final class CodeEditor: NSObject, ObservableObject, NSTextViewDelegate {
         scroll.hasVerticalRuler = true
         scroll.rulersVisible = true
         view.delegate = self
+    }
+
+    var lineComment: String? {
+        switch language {
+        case "py", "pyi", "rb", "sh", "zsh", "bash", "yaml", "yml", "toml", "pl", "r": return "#"
+        case "lua", "sql", "hs": return "--"
+        case "swift", "m", "mm", "c", "cc", "cpp", "h", "hpp", "cs", "ts", "tsx", "js", "mjs", "cjs",
+             "jsx", "java", "kt", "kts", "dart", "go", "rs", "scala", "php", "jsonc": return "//"
+        default: return nil
+        }
+    }
+
+    /// Replace the selected lines in one edit so Undo restores indentation and line endings together.
+    func toggleComment() {
+        guard view.isEditable, !view.hasMarkedText(), let marker = lineComment else { return }
+        let source = view.string as NSString
+        let selection = view.selectedRange()
+        let range = source.lineRange(for: selection)
+        let block = source.substring(with: range)
+        let lines = block.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let content = lines.map { $0.drop(while: { $0 == " " || $0 == "\t" }) }.filter { !$0.isEmpty }
+        guard !content.isEmpty else { return }
+        let remove = content.allSatisfy { $0.hasPrefix(marker) }
+        var result = ""
+        var start = block.startIndex
+        for line in lines {
+            result += block[start..<line.startIndex]
+            let text = line.drop(while: { $0 == " " || $0 == "\t" })
+            result += line[..<text.startIndex]
+            if !text.isEmpty {
+                if remove {
+                    let rest = text.dropFirst(marker.count)
+                    result += rest.first == " " ? rest.dropFirst() : rest
+                } else { result += marker + " " + text }
+            }
+            start = line.endIndex
+        }
+        view.insertText(result, replacementRange: range)
+        if selection.length == 0 {
+            let at = max(range.location, selection.location + result.utf16.count - range.length)
+            view.setSelectedRange(NSRange(location: at, length: 0))
+        } else {
+            view.setSelectedRange(NSRange(location: range.location, length: result.utf16.count))
+        }
     }
 
     func undoManager(for view: NSTextView) -> UndoManager? { history }

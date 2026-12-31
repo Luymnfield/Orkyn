@@ -27,8 +27,11 @@ final class FleetOrchestrator: ObservableObject {
     @Published var lastError: String?
     @Published var plans: [String: FleetPlan] = [:]
     @Published var dispatching = false
+    @Published var progress: [String: AgentProgress] = [:]
+    @Published var checkpoints: [String: FleetCheckpoint] = [:]
     @Published var checks: [String: FleetCheck] = [:]
     @Published var meters: [String: FleetMeter] = [:]
+    @Published var recoveries: [String: [FleetRecoveryRecord]] = [:]
     private var reviewing = false
 
     func setBudget(_ budget: FleetBudget, for plan: FleetPlan) {
@@ -69,6 +72,17 @@ final class FleetOrchestrator: ObservableObject {
         } catch { lastError = error.localizedDescription }
     }
     @Published var advanceErrors: [String: String] = [:]
+
+    func setBackup(_ provider: NativeAgent?, for plan: FleetPlan) {
+        setBackupChain(provider.map { [$0] } ?? [], for: plan)
+    }
+
+    func setBackupChain(_ chain: [NativeAgent], for plan: FleetPlan) {
+        do {
+            try db?.setFleetBackupChain(chain, for: plan)
+            reload()
+        } catch { lastError = error.localizedDescription }
+    }
 
     func setAutomatic(_ enabled: Bool, for plan: FleetPlan) {
         do {
@@ -170,6 +184,9 @@ final class FleetOrchestrator: ObservableObject {
             try db.syncFleetSessions()
             advanceErrors = try db.fleetAdvanceErrors()
             checks = try db.latestChecks()
+            progress = try db.latestFleetProgress()
+            checkpoints = try db.latestFleetCheckpoints()
+            recoveries = try db.latestFleetRecoveries()
             runs = try db.listFleetRuns()
             plans = try Dictionary(uniqueKeysWithValues: runs.compactMap { run in
                 try db.fleetPlan(runId: run.id).map { (run.id, $0) }
@@ -331,6 +348,12 @@ final class FleetOrchestrator: ObservableObject {
         if !plans.isEmpty {
             do {
                 try db.syncFleetSessions()
+                let observations = try db.latestFleetProgress()
+                if observations != progress { progress = observations }
+                let updates = try db.latestFleetCheckpoints()
+                if updates != checkpoints { checkpoints = updates }
+                let hops = try db.latestFleetRecoveries()
+                if hops != recoveries { recoveries = hops }
                 let latest = try db.latestChecks()
                 if latest != checks { checks = latest }
                 let current = try db.listFleetWorkers()

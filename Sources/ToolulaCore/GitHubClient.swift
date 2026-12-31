@@ -19,6 +19,7 @@ public struct GitHubItem: Decodable, Identifiable, Sendable {
     public let state: String?
     public let draft: Bool?
     public let merged: Bool?
+    public let mergeCommitSha: String?
     public let head: Ref?
     public let base: Ref?
     public let updatedAt: String
@@ -38,6 +39,11 @@ public struct GitHubItem: Decodable, Identifiable, Sendable {
     public let autoMerge: AutoMerge?
     public struct AutoMerge: Decodable, Sendable { public let mergeMethod: String? }
     public var sha: String? { head?.sha ?? headSha }
+    public func canReview(as account: String) -> Bool {
+        guard let author = user?.login, !author.isEmpty, !account.isEmpty else { return false }
+        return head != nil && state == "open" && merged != true && draft != true
+            && author.lowercased() != account.lowercased()
+    }
     public var heading: String { title ?? displayTitle ?? name ?? "CI" }
     public var section: GitHubSection { head != nil ? .pulls : number != nil ? .issues : .actions }
     public var reference: String { "#\(number ?? runNumber ?? id)" }
@@ -232,6 +238,12 @@ public struct GitHubClient: Sendable {
         return latest
     }
 
+    public func commitChecks(sha: String) async throws -> [GitHubCheck] {
+        guard Self.validSHA(sha) else { throw GitHubIssue.invalid }
+        let checks: Checks = try await request("\(root)/commits/\(sha)/check-runs?per_page=100")
+        return checks.checkRuns
+    }
+
     /// A missing checks scope should not hide the review or its discussion.
     public func detail(_ selection: GitHubItem) async throws -> GitHubDetail {
         let item = try await current(selection)
@@ -311,7 +323,7 @@ public struct GitHubClient: Sendable {
         guard reply.data[name]?.thread.isResolved == resolved else { throw GitHubIssue.uncertain }
     }
 
-    private static func validSHA(_ value: String) -> Bool {
+    static func validSHA(_ value: String) -> Bool {
         value.utf8.count == 40 && value.allSatisfy(\.isHexDigit)
     }
 
@@ -330,14 +342,23 @@ public struct GitHubClient: Sendable {
         return user.login
     }
 
-    public func comment(_ body: String, on detail: GitHubDetail, tree: WorktreeRecord, head: String, as account: String) async throws {
+    public enum Review: String, Sendable {
+        case comment = "COMMENT", approve = "APPROVE", changes = "REQUEST_CHANGES"
+    }
+
+    public func comment(_ body: String, on detail: GitHubDetail, tree: WorktreeRecord, head: String,
+                        as account: String, review: Review = .comment) async throws {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.utf8.count <= 60000, let number = detail.item.number else { throw GitHubIssue.invalid }
+        guard review == .approve || !text.isEmpty, text.utf8.count <= 60000,
+              review == .comment || detail.item.canReview(as: account),
+              let number = detail.item.number else { throw GitHubIssue.invalid }
         try await validate(detail, tree: tree, head: head)
         guard try await login() == account else { throw GitHubIssue.auth }
         if let sha = detail.item.head?.sha {
-            let _: Receipt = try await request("\(root)/pulls/\(number)/reviews",
-                payload: ["event": "COMMENT", "commit_id": sha, "body": text])
+            guard Self.validSHA(sha) else { throw GitHubIssue.invalid }
+            var fields = ["event": review.rawValue, "commit_id": sha]
+            if !text.isEmpty { fields["body"] = text }
+            let _: Receipt = try await request("\(root)/pulls/\(number)/reviews", payload: fields)
         } else {
             let _: Receipt = try await request("\(root)/issues/\(number)/comments", payload: ["body": text])
         }
@@ -457,7 +478,10 @@ public struct GitHubClient: Sendable {
 extension GitHubClient {
     /// Never check out a fork or a remote ref. Pin the new branch to an existing local commit.
     public func prepareRepair(_ detail: GitHubDetail, tree: WorktreeRecord, head: String,
-                              provider: NativeAgent, manager: WorkspaceManager) async throws -> AgentSession {
+                              provider: NativeAgent, manager: WorkspaceManager,
+                              requireApproval: Bool = true,
+                              launch: (() throws -> Void)? = nil,
+                              stillAuthorized: (() throws -> Bool)? = nil) async throws -> AgentSession {
         guard detail.item.sha == head || detail.item.section == .issues,
               let source = try manager.store.worktree(id: tree.id), source.path == tree.path,
               source.projectId == tree.projectId, try manager.store.project(id: tree.projectId)?.kind == .git
@@ -465,13 +489,18 @@ extension GitHubClient {
         let prompt = try await withLogs(detail).prompt(repair: true, base: head)
         try await validate(detail, tree: tree, head: head)
         try Task.checkCancellation()
+        if let stillAuthorized, try !stillAuthorized() { throw GitHubRepairError.revoked }
         let child = try manager.createWorktree(name: "github-\(detail.item.section.rawValue)-\(detail.item.number ?? detail.item.id)",
             projectSelector: "id:\(tree.projectId)", parentSelector: "id:\(tree.id)", baseBranch: head,
             comment: detail.item.url(in: repo).absoluteString)
         do {
             guard try GitWorkbench(root: child.path).snapshot().head == head else { throw GitHubIssue.stale }
+            if let stillAuthorized, try !stillAuthorized() { throw GitHubRepairError.revoked }
             let session = AgentSession(worktreeId: child.id, provider: provider)
-            return try AgentRuntime(store: manager.store).submit(session, prompt: prompt, requireApproval: true)
+            return try AgentRuntime(store: manager.store).submit(
+                session, prompt: prompt, requireApproval: requireApproval,
+                launch: requireApproval ? nil : launch
+            )
         } catch {
             try? manager.removeWorktree(selector: "id:\(child.id)")
             throw error

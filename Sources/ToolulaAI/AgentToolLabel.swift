@@ -51,8 +51,9 @@ struct AgentToolLabel: Equatable {
         case "computer" where ours, "computer_batch" where ours, "app_read" where ours, "app_click" where ours, "app_key" where ours:
             self.init(icon: "cursorarrow", title: String(localized: "操作电脑"), target: "")
         case "open_app" where ours: self.init(icon: "app", title: String(localized: "打开 App"), target: "")
+        case "ego_open" where ours: self.init(icon: "globe", title: "Ego Lite", target: "")
         case "chrome_open" where ours, "browser_open" where ours: self.init(icon: "globe", title: String(localized: "打开网页"), target: "")
-        case "chrome_click" where ours, "browser_click" where ours:
+        case "ego_click" where ours, "chrome_click" where ours, "browser_click" where ours:
             self.init(icon: "globe", title: String(localized: "点击网页元素"), target: "")
         case "generate_image" where ours: self.init(icon: "photo", title: String(localized: "生成图片"), target: "")
         case "generate_video" where ours: self.init(icon: "film", title: String(localized: "生成视频"), target: "")

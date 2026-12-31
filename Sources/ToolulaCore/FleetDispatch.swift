@@ -16,7 +16,12 @@ extension ToolulaDatabase {
 
     public func saveDraft(_ plan: FleetPlan, replacing previous: FleetPlan?) throws {
         try plan.budget?.validate()
-        guard try plan.proposal.validated() == plan.proposal,
+        let rawChain = plan.backups ?? (plan.backup.map { [$0] } ?? [])
+        guard !rawChain.contains(plan.provider),
+              Set(rawChain).count == rawChain.count,
+              rawChain.count <= FleetPlan.maxBackups,
+              plan.backup == nil || plan.backup != plan.provider,
+              try plan.proposal.validated() == plan.proposal,
               !plan.goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw FleetPlanError.malformed }
         let payload = String(decoding: try JSONEncoder().encode(plan), as: UTF8.self)
         try db.transaction {
@@ -137,6 +142,8 @@ extension WorkspaceManager {
 extension WorkspaceManager {
     public func checkFleetWorker(_ worker: FleetWorkerRecord, merging: Bool, target: String? = nil) throws {
         guard let id = worker.nativeSessionID else { return }
+        guard try store.listFleetWorkers(runId: worker.runId).first(where: { $0.id == worker.id })?.nativeSessionID == id
+        else { throw FleetPlanError.stale }
         guard let session = try store.agentSession(id: id, worktreeId: worker.worktreeId), !session.busy else {
             throw FleetPlanError.busy
         }

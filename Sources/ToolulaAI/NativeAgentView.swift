@@ -142,9 +142,11 @@ private struct AgentConversation: View {
     let worktree: WorktreeRecord
     @ObservedObject var workbench: WorkbenchState
     @State private var confirmExit = false
+    @State private var showingProgress = false
     @State private var picking = false
     @State private var dropping = false
     @State private var returning: AgentEntry?
+    @State private var dismissedFollowUp: UUID?
     @StateObject private var keys = ComposerKeys()
     @AppStorage(SendKey.key) private var sendKey = SendKey.enter
     @ObservedObject private var agents = AgentModels.shared
@@ -154,6 +156,10 @@ private struct AgentConversation: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if model.pendingTransfer != nil {
+                Label("发送后，此助手将接手原 Fleet 任务，沿用工作区、预算与验收标准。", systemImage: "arrow.triangle.swap")
+                    .font(.caption).foregroundStyle(PelorusTheme.accentText).padding(10)
+            }
             if let warning = model.warning {
                 Text(verbatim: warning).foregroundStyle(PelorusTheme.amber).padding(12).textSelection(.enabled)
             }
@@ -186,6 +192,7 @@ private struct AgentConversation: View {
         } message: {
             Text("正在执行的命令可能会中断。也可以在终端输入 /exit 正常退出。")
         }
+        .sheet(isPresented: $showingProgress) { SessionProgressView(session: model.session.id) }
         .sheet(item: $returning) { entry in
             ReturnSheet(model: model, entry: entry) { branch in show(branch, of: entry, instead: true) }
         }
@@ -267,16 +274,18 @@ private struct AgentConversation: View {
             }.buttonStyle(.plain)
             .disabled(!model.installed || model.session.ownRemoteID == nil || (model.session.busy && model.terminal == nil) || model.stopping)
             .help(Text("收到会话 ID 后，可在两轮对话之间切换到终端"))
+            if model.session.duty == nil { ProjectMemoryButton(projectId: worktree.projectId, compact: true) }
             Menu {
+                Button("自动进度") { showingProgress = true }
+                Divider()
                 ForEach(AgentPreferences.offered.filter { $0 != provider }, id: \.self) { target in
                     Button(String(format: String(localized: "交接给 %@"), target.name)) { handOff(to: target) }
-                        .disabled(target.executable == nil)
+                        .disabled(target.executable == nil || model.session.busy || model.terminal != nil || !model.session.entries.contains { $0.kind == .user })
                 }
             } label: {
                 Image(systemName: "arrowshape.turn.up.right").frame(width: 22, height: 22)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .disabled(model.session.busy || model.terminal != nil || !model.session.entries.contains { $0.kind == .user })
             .accessibilityLabel(Text("交接给其他助手"))
             .help(Text("在本地整理交接说明并开新会话，不调用模型。发送前可以修改。"))
             Button { workbench.agentHistoryLeaf = workbench.focusedLeaf.id } label: {
@@ -321,9 +330,17 @@ private struct AgentConversation: View {
         let session = model.session
         let directory = worktree.path
         let leaf = workbench.focusedLeaf.id
+        guard let database = CoreBridge.shared.database else { return }
         Task {
-            let brief = await Task.detached { AgentHandoff.brief(session, directory: directory, to: target) }.value
-            workbench.openAgent(target, inLeaf: leaf, draft: brief)
+            do {
+                let (brief, transfer) = try await Task.detached {
+                    let transfer = try database.prepareFleetTransfer(from: session)
+                    return (AgentHandoff.brief(session, directory: directory, to: target, fleet: transfer?.context), transfer)
+                }.value
+                guard workbench.selectedWorktree?.id == session.worktreeId, !model.session.busy,
+                      session.entries.last?.id == model.session.entries.last?.id else { return }
+                workbench.openAgent(target, inLeaf: leaf, draft: brief, transfer: transfer)
+            } catch { model.warning = error.localizedDescription }
         }
     }
 
@@ -385,6 +402,21 @@ private struct AgentConversation: View {
                         focused = true
                     }.controlSize(.small)
                 }.font(.caption)
+            }
+            if model.installed, model.draft.isEmpty, model.pictures.isEmpty, model.queue.isEmpty,
+               !model.awaitingApproval, dismissedFollowUp != model.session.entries.last?.id,
+               let state = workbench.gitSnapshot, state.root == worktree.path,
+               let next = AgentFollowUp.next(model.session, conflicts: !state.conflicts.isEmpty, changed: !state.changes.isEmpty) {
+                HStack {
+                    Button {
+                        model.load(next.prompt)
+                        focused = true
+                    } label: { Label { Text(verbatim: next.title) } icon: { Image(systemName: "text.bubble") } }
+                        .buttonStyle(.plain).help(Text(verbatim: next.prompt))
+                    Spacer()
+                    Button { dismissedFollowUp = model.session.entries.last?.id } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.plain).accessibilityLabel(Text("关闭"))
+                }.font(.caption).foregroundStyle(PelorusTheme.subtle)
             }
             if model.session.entries.isEmpty && model.installed {
                 Text("退出 Orkyn 后仍会继续，点击停止可取消任务。")
@@ -535,7 +567,14 @@ private struct AgentEntryView: View, Equatable {
                         AgentPictureStrip(pictures: pictures, size: 96)
                             .frame(width: CGFloat(min(pictures.count, 4)) * 104 - 8)
                     }
-                    if !words.isEmpty { Text(verbatim: words).textSelection(.enabled) }
+                    if let goal = AgentHandoff.originalGoal(words) {
+                        DisclosureGroup {
+                            Text(verbatim: words).textSelection(.enabled).padding(.top, 6)
+                        } label: {
+                            Label("交接说明", systemImage: "arrow.triangle.swap").font(.callout.weight(.medium))
+                        }
+                        Text(verbatim: goal).lineLimit(3).textSelection(.enabled)
+                    } else if !words.isEmpty { Text(verbatim: words).textSelection(.enabled) }
                 }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 15))
@@ -651,6 +690,7 @@ extension AgentRuntime.Active.State {
 
 extension AgentRuntime.Active {
     var displayTitle: LocalizedStringKey {
+        if manuallyPaused == true { return "已暂停" }
         guard state == .queued else { return state.displayTitle }
         if waitsForCheckout == true { return "等待工作区空闲" }
         return ahead.map(QueuePlace.title) ?? state.displayTitle

@@ -52,7 +52,7 @@ private struct ParsedArgs {
     }
 
     private static func isBoolFlag(_ name: String) -> Bool {
-        ["json", "help", "include-hidden", "no-parent", "unread", "read", "force", "staged", "rm", "unresolved", "auto-approve", "disabled", "refresh", "execute-schedules", "require-approval", "rotate", "post", "dismiss", "checked", "all"].contains(name)
+        ["json", "help", "save", "clear", "include-hidden", "no-parent", "unread", "read", "force", "staged", "rm", "unresolved", "auto-approve", "disabled", "refresh", "execute-schedules", "require-approval", "rotate", "post", "dismiss", "checked", "all"].contains(name)
     }
 
     func requireOption(_ name: String) throws -> String {
@@ -227,6 +227,9 @@ private enum ToolulaCLI {
 
         case "runtime":
             try handleRuntime(args, layout: layout, db: db)
+
+        case "autonomy":
+            try handleAutonomy(args, db: db)
 
         case "serve":
             try handleServe(args, layout: layout, db: db)
@@ -422,6 +425,38 @@ private enum ToolulaCLI {
     private static func handleProject(_ args: ParsedArgs, manager: WorkspaceManager) throws {
         let sub = args.positionals.dropFirst().first ?? "list"
         switch sub {
+        case "memory":
+            let tree = try manager.resolveWorktree(args.options["worktree"] ?? "current")
+            let db = manager.store
+            if args.positionals.dropFirst(2).first == "candidates" {
+                let candidates = try db.memoryCandidates(projectId: tree.projectId)
+                if args.isJSON { printJSON(CLIEnvelope(ok: true, result: candidates)) }
+                else if candidates.isEmpty { print("No memory candidates.") }
+                else { for item in candidates { print("[\(item.category.rawValue)] \(item.text)  (\(item.source))") } }
+                return
+            }
+            let memory: ProjectMemory
+            if args.flags.contains("save") || args.flags.contains("clear") {
+                guard args.flags.contains("save") != args.flags.contains("clear"),
+                      let revision = Int(try args.requireOption("revision")) else {
+                    throw CLIError("Use --save or --clear with --revision N.")
+                }
+                var body = ""
+                if args.flags.contains("save") {
+                    let bytes = FileHandle.standardInput.readDataToEndOfFile()
+                    guard let text = String(data: bytes, encoding: .utf8),
+                          !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        throw CLIError("Expected UTF-8 text on stdin. Use --clear to erase memory.")
+                    }
+                    body = text
+                }
+                memory = try db.saveProjectMemory(body, projectId: tree.projectId, revision: revision)
+            } else {
+                memory = try db.projectMemory(projectId: tree.projectId)
+            }
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: memory)) }
+            else { print("Project \(memory.projectId) · revision \(memory.revision)\n\(memory.text)") }
+
         case "list":
             let list = try manager.listProjects(includeHidden: args.flags.contains("include-hidden"))
             if args.isJSON {
@@ -615,6 +650,22 @@ private enum ToolulaCLI {
             else { print("Sent to task #\(recipient)") }
             return
         }
+        if sub == "context" {
+            let context = try manager.taskContext()
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: context)) }
+            else { printJSON(context) }
+            return
+        }
+        if sub == "checkpoint" {
+            guard let revision = Int(try args.requireOption("revision")), !args.flags.contains("blocker") else {
+                throw CLIError("Expected a revision number and a value for any supplied --blocker.")
+            }
+            let entry = try manager.checkpointTask(revision: revision, done: args.requireOption("done"),
+                verification: args.requireOption("verification"), next: args.requireOption("next"), blocker: args.options["blocker"])
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: entry)) }
+            else { print("Saved checkpoint #\(entry.revision)") }
+            return
+        }
         if sub == "inbox" {
             let notes = try manager.taskInbox()
             if args.isJSON { printJSON(CLIEnvelope(ok: true, result: notes)) }
@@ -623,6 +674,45 @@ private enum ToolulaCLI {
         }
         try db.syncFleetSessions()
         switch sub {
+        case "timeline":
+            let snapshot = try db.taskTimeline(runId: args.options["run"])
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: snapshot.events)) }
+            else if snapshot.events.isEmpty { print("No timeline events.") }
+            else { for event in snapshot.events { print("[\(event.kind.rawValue)] \(event.title) — \(event.detail)") } }
+        case "backup":
+            let id = try args.requireOption("run")
+            guard var plan = try db.fleetPlan(runId: id) else { throw CLIError("Missing supervisor plan.") }
+            if args.flags.contains("provider") { throw CLIError("Missing value for --provider") }
+            if args.flags.contains("chain") { throw CLIError("Missing value for --chain") }
+            if let value = args.options["chain"] {
+                let chain: [NativeAgent]
+                if value == "off" {
+                    chain = []
+                } else {
+                    let parsed = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                    guard !parsed.isEmpty else { throw CLIError("Provide comma-separated assistant names or off.") }
+                    chain = try parsed.map { raw in
+                        guard let provider = NativeAgent(rawValue: raw), provider != plan.provider else {
+                            throw CLIError("Invalid backup assistant '\(raw)'. Choose different native assistants or off.")
+                        }
+                        return provider
+                    }
+                }
+                try db.setFleetBackupChain(chain, for: plan)
+                plan.setBackupChain(chain)
+            } else if let value = args.options["provider"] {
+                let provider = NativeAgent(rawValue: value)
+                guard value == "off" || (provider != nil && provider != plan.provider) else {
+                    throw CLIError("Choose a different native assistant or off.")
+                }
+                try db.setFleetBackup(provider, for: plan)
+                plan.setBackupChain(provider.map { [$0] } ?? [])
+            }
+            let chain = plan.backupChain.map(\.rawValue)
+            let value = plan.backup?.rawValue ?? "off"
+            struct BackupInfo: Encodable { let provider: String; let chain: [String] }
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: BackupInfo(provider: value, chain: chain))) }
+            else { print(chain.isEmpty ? "off" : chain.joined(separator: ",")) }
         case "budget":
             let id = try args.requireOption("run")
             guard var plan = try db.fleetPlan(runId: id) else { throw CLIError("Missing supervisor plan.") }
@@ -676,6 +766,11 @@ private enum ToolulaCLI {
                 for item in report.tasks {
                     print("#\(item.task.id) \(item.task.role) · \(item.worker?.status.rawValue ?? "pending") · \(item.mergedCommit ?? "-")")
                     print(item.task.acceptance)
+                    for entry in item.checkpoints {
+                        print("  #\(entry.revision) \(entry.done) · \(entry.verification)")
+                        if let blocker = entry.blocker { print("  Blocked by \(blocker)") }
+                        print("  Next · \(entry.next)")
+                    }
                     for check in item.checks {
                         print("  \(check.state.rawValue)  \(check.test?.command ?? "Git")  \(check.detail) \(check.review)")
                         if !check.log.isEmpty { print(check.log) }
@@ -1237,6 +1332,12 @@ private enum ToolulaCLI {
                 }
             }
             return
+        case "agent-progress":
+            guard let id = UUID(uuidString: try args.requireOption("session")) else { throw CLIError("Invalid session UUID.") }
+            let items = try db.agentProgress(session: id)
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: items)) }
+            else { printJSON(items) }
+            return
         case "agent-status", "agent-cancel":
             let agents = AgentRuntime(store: db)
             try agents.recover()
@@ -1341,25 +1442,152 @@ private enum ToolulaCLI {
         }
 
         let runtime = BotRuntime(store: db, layout: layout)
+        let positions = Positions(store: db, channels: [])
         let execute = args.flags.contains("execute-schedules")
+        var watchTask: Task<Void, Never>?
+        var nextWatchPoll = Date.distantPast
+        var positionTask: Task<Void, Never>?
+        var nextPositionPoll = Date.distantPast
+        func pollWatchesIfDue() {
+            guard watchTask == nil, Date() >= nextWatchPoll else { return }
+            guard (try? db.githubWatches().isEmpty) == false else {
+                nextWatchPoll = Date().addingTimeInterval(60)
+                return
+            }
+            nextWatchPoll = Date().addingTimeInterval(60)
+            watchTask = Task {
+                let results = await db.pollGitHubWatches()
+                var hadError = false
+                for item in results {
+                    if item.error != nil { hadError = true }
+                    if !item.changes.isEmpty {
+                        server.broadcastSSE(event: "github.pr.changed", data: [
+                            "repo": .string(item.watch.repo),
+                            "number": .number(Double(item.watch.number)),
+                            "changes": .array(item.changes.map { .string($0.rawValue) })
+                        ])
+                    }
+                    if let repair = item.repair {
+                        server.broadcastSSE(event: "github.repair.queued", data: [
+                            "repairId": .string(repair.id),
+                            "repo": .string(repair.repo),
+                            "number": .number(Double(repair.number)),
+                            "headSHA": .string(repair.headSHA)
+                        ])
+                    }
+                }
+                DispatchQueue.main.async {
+                    if hadError { nextWatchPoll = Date().addingTimeInterval(300) }
+                    watchTask = nil
+                }
+            }
+        }
+        func pollPositionGitHubIfDue() {
+            guard positionTask == nil, Date() >= nextPositionPoll else { return }
+            guard (try? db.autonomyPaused()) == false else {
+                return
+            }
+            let pulls = (try? positions.openPulls()) ?? []
+            let watchers = (try? positions.needsGitHubPolling()) ?? []
+            let healthDue = (try? positions.hasPendingPostMergeChecks()) ?? false
+            guard !pulls.isEmpty || !watchers.isEmpty || healthDue else {
+                nextPositionPoll = Date().addingTimeInterval(120)
+                return
+            }
+            let interval: TimeInterval = (watchers.isEmpty && !healthDue) ? 300 : 120
+            nextPositionPoll = Date().addingTimeInterval(interval)
+            positionTask = Task {
+                var hadError = false
+                do {
+                    if !pulls.isEmpty { try await positions.follow(pulls) }
+                } catch {
+                    hadError = true
+                    FileHandle.standardError.write(Data("Positions follow: \(error.localizedDescription)\n".utf8))
+                }
+                do {
+                    if !watchers.isEmpty { try await positions.pollIssueEvents() }
+                } catch {
+                    hadError = true
+                    FileHandle.standardError.write(Data("Positions issues: \(error.localizedDescription)\n".utf8))
+                }
+                do {
+                    let health = try await positions.checkPostMergeHealth()
+                    for outcome in health where outcome.status == .revertOpened {
+                        server.broadcastSSE(event: "position.revert.opened", data: [
+                            "positionId": .string(outcome.positionId),
+                            "number": .number(Double(outcome.prNumber)),
+                            "mergeSHA": .string(outcome.mergeSHA),
+                            "url": .string(outcome.revertURL ?? "")
+                        ])
+                    }
+                } catch {
+                    hadError = true
+                    FileHandle.standardError.write(Data("Positions health: \(error.localizedDescription)\n".utf8))
+                }
+                server.broadcastSSE(event: "position.events.updated", data: [
+                    "hadError": .bool(hadError)
+                ])
+                DispatchQueue.main.async {
+                    if hadError { nextPositionPoll = Date().addingTimeInterval(300) }
+                    positionTask = nil
+                }
+            }
+        }
         func scheduleCLI() {
             do {
                 try AgentRuntime(store: db).resumeQueue()
                 try WorkspaceManager(store: db, layout: layout).resumeFleet()
-                for run in try runtime.scheduleDue() {
-                    server.broadcastSSE(event: "bot.triggered", data: [
-                        "botId": .string(run.botId), "runId": .string(run.id), "reason": .string(run.triggerReason)
+                for ended in try positions.sync() {
+                    server.broadcastSSE(event: "position.shift.ended", data: [
+                        "positionId": .string(ended.position),
+                        "shiftId": .string(ended.id),
+                        "status": .string(ended.status.rawValue)
                     ])
                 }
-                if try runtime.hasPendingWork() { try BotRuntime.launchWorker() }
+                if try !db.autonomyPaused() {
+                    for run in try runtime.scheduleDue() {
+                        server.broadcastSSE(event: "bot.triggered", data: [
+                            "botId": .string(run.botId), "runId": .string(run.id), "reason": .string(run.triggerReason)
+                        ])
+                    }
+                    if try runtime.hasPendingWork() { try BotRuntime.launchWorker() }
+                    for position in try positions.due() {
+                        do {
+                            let shift = try positions.start(position.id)
+                            server.broadcastSSE(event: "position.shift.started", data: [
+                                "positionId": .string(position.id),
+                                "shiftId": .string(shift.id),
+                                "reason": .string("schedule")
+                            ])
+                        } catch {
+                            FileHandle.standardError.write(Data("Position \(position.name): \(error.localizedDescription)\n".utf8))
+                        }
+                    }
+                    for item in try positions.dueByEvents() {
+                        do {
+                            let shift = try positions.start(item.position.id, triggerEvents: item.events)
+                            server.broadcastSSE(event: "position.shift.started", data: [
+                                "positionId": .string(item.position.id),
+                                "shiftId": .string(shift.id),
+                                "reason": .string("event"),
+                                "eventCount": .number(Double(item.events.count))
+                            ])
+                        } catch {
+                            FileHandle.standardError.write(Data("Position \(item.position.name): \(error.localizedDescription)\n".utf8))
+                        }
+                    }
+                }
             } catch {
                 FileHandle.standardError.write(Data("Runtime: \(error.localizedDescription)\n".utf8))
             }
+            pollWatchesIfDue()
+            pollPositionGitHubIfDue()
         }
         if execute { scheduleCLI() }
         // Background Bot schedule & heartbeat ticker (30s) when running standalone daemon
         let timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
             if execute { scheduleCLI() }
+            guard (try? db.autonomyPaused()) == false else { return }
             guard let bots = try? db.listBots() else { return }
             let now = Date()
             for var bot in bots where bot.enabled {
@@ -1419,6 +1647,42 @@ private enum ToolulaCLI {
         sigInt.resume()
         sigTerm.resume()
         withExtendedLifetime((sigInt, sigTerm)) { RunLoop.main.run() }
+    }
+
+    private static func handleAutonomy(_ args: ParsedArgs, db: ToolulaDatabase) throws {
+        let sub = args.positionals.dropFirst().first ?? "status"
+        switch sub {
+        case "status":
+            let status = try db.autonomyStatus()
+            if args.isJSON {
+                printJSON(CLIEnvelope(ok: true, result: status))
+            } else {
+                print("Autonomy:               \(status.paused ? "PAUSED" : "RUNNING")")
+                print("Enabled bots:           \(status.enabledBots)")
+                print("Active positions:       \(status.activePositions)")
+                print("Queued position events: \(status.queuedPositionEvents)")
+                print("Pending PR repairs:     \(status.pendingRepairs)")
+                print("Pending bot requests:   \(status.pendingBotRuns)")
+            }
+        case "pause":
+            try db.setAutonomyPaused(true)
+            let status = try db.autonomyStatus()
+            if args.isJSON {
+                printJSON(CLIEnvelope(ok: true, result: status))
+            } else {
+                print("Autonomy paused.")
+            }
+        case "resume":
+            try db.setAutonomyPaused(false)
+            let status = try db.autonomyStatus()
+            if args.isJSON {
+                printJSON(CLIEnvelope(ok: true, result: status))
+            } else {
+                print("Autonomy resumed.")
+            }
+        default:
+            throw CLIError("Usage: toolula autonomy status|pause|resume [--json]")
+        }
     }
 
     private static func handleDaemon(_ args: ParsedArgs, layout: CorePathLayout) throws {
@@ -1505,10 +1769,10 @@ private enum ToolulaCLI {
           status                               Show runtime database and index status
           sync                                 Index legacy ~/Toolula JSON data into SQLite
           agent-context                        Print machine-readable command schema
-          project list|add|show                Manage registered Git & folder projects
+          project list|add|show|memory                Manage registered Git & folder projects
           worktree list|current|show|create|set|rm|changes|diff|merge
                                                Manage isolated worktrees, diffs & merges
-          fleet runners|plan|list|workers|send|inbox|mailbox|post|resolve|check|budget|report|adopt
+          fleet runners|plan|list|workers|context|checkpoint|send|inbox|mailbox|post|resolve|check|budget|report|adopt
                                                Inspect & coordinate multi-agent fleets
           bots list|create|show|enable|pause|runs|connector-add|rm
           bots team --bot <id> [--allow <id> | --remove <id>]
@@ -1531,6 +1795,7 @@ private enum ToolulaCLI {
           runtime agent-requests
           runtime agent-approve|agent-reject --request <uuid>
           runtime agent-status [--session <uuid>]
+          runtime agent-progress --session <uuid>
           runtime agent-cancel --session <uuid>
           runtime submit --bot <name> [--prompt <text>]
           runtime approve|reject|cancel|retry|status --run <id>
@@ -1565,6 +1830,8 @@ private struct AgentContextSchema: Encodable {
         commands: [
             .init(name: "status", summary: "Show Orkyn SQLite database and counts"),
             .init(name: "sync", summary: "Index legacy ~/Toolula JSON files into SQLite + FTS5"),
+            .init(name: "project memory", summary: "Show notes for [--worktree SELECTOR], --save from stdin or --clear with --revision N"),
+            .init(name: "runtime agent-progress", summary: "Latest 30 automatic observations for --session UUID"),
             .init(name: "project list", summary: "List registered Git repositories and folder workspaces"),
             .init(name: "project add", summary: "Register a Git repository or folder workspace"),
             .init(name: "project show", summary: "Show one registered project"),
@@ -1578,8 +1845,11 @@ private struct AgentContextSchema: Encodable {
             .init(name: "worktree merge", summary: "Commit & merge a child worktree branch into its parent"),
             .init(name: "fleet runners", summary: "Discover installed local CLI agents (claude, codex, gemini, aider)"),
             .init(name: "fleet send", summary: "Send a note from a worker checkout to --to <task number> --body <text>"),
+            .init(name: "fleet context", summary: "Current assignment, checkpoints, checks, prerequisite receipts and directed notes"),
+            .init(name: "fleet checkpoint", summary: "Save progress from the worker checkout with --revision N --done TEXT --verification TEXT --next TEXT [--blocker TEXT]"),
             .init(name: "fleet inbox", summary: "Read messages for the current worker checkout"),
             .init(name: "fleet check", summary: "Recheck the integration snapshot for --worker <id>"),
+            .init(name: "fleet backup", summary: "Show or set one automatic failover per task --run <id> [--provider <agent>|off]"),
             .init(name: "fleet budget", summary: "Show or update --run <id> [--tokens N|off] [--usd N|off] [--rate USD-per-million|off]"),
             .init(name: "fleet report", summary: "Acceptance criteria, verification history and merges for --run <id> [--format markdown]"),
             .init(name: "fleet plan", summary: "Show a supervisor draft (--worktree) or a dispatched plan (--run)"),
@@ -1616,6 +1886,7 @@ private struct AgentContextSchema: Encodable {
             .init(name: "runtime retry", summary: "Retry a failed or cancelled job with --run"),
             .init(name: "runtime status", summary: "Read a background job with --run or list recent jobs"),
             .init(name: "runtime watch", summary: "Run scheduled CLI Bots without the GUI"),
+            .init(name: "autonomy status|pause|resume", summary: "Inspect or toggle the global autonomy Kill Switch"),
             .init(name: "serve", summary: "Start the Orkyn HTTP/SSE daemon, Bot cron loop, and inbound webhook gateway"),
             .init(name: "daemon status", summary: "Inspect the currently active Orkyn daemon endpoint and PID"),
             .init(name: "webhook send", summary: "Send a test event to the active webhook gateway"),
