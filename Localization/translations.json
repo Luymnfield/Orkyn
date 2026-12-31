@@ -16450,5 +16450,149 @@
  "无法检查": [
   "Could not be checked",
   "Konnte nicht geprüft werden"
+ ],
+ "读取邮件和日历": [
+  "Read mail and calendar",
+  "Mail und Kalender lesen"
+ ],
+ "要让它处理邮件和日历，请在“由谁来做”里选 %@。": [
+  "For mail and calendar, choose %@ under “Done by”.",
+  "Für Mail und Kalender wähle oben %@ als Ausführenden."
+ ],
+ "邮件和日历": [
+  "Mail and Calendar",
+  "Mail und Kalender"
+ ],
+ "连接 Google…": [
+  "Connect Google…",
+  "Google verbinden …"
+ ],
+ "发送这封邮件：": [
+  "Send this mail:",
+  "Diese Mail senden:"
+ ],
+ "新建日程：": [
+  "New event:",
+  "Neuer Termin:"
+ ],
+ "修改日程：": [
+  "Change event:",
+  "Termin ändern:"
+ ],
+ "改成：": [
+  "To:",
+  "Neu:"
+ ],
+ "删除日程：": [
+  "Delete event:",
+  "Termin löschen:"
+ ],
+ "对话第一次读取邮件或日历时会问你一次。发送邮件、更改或删除日程每次都会先给你看内容。": [
+  "A conversation asks once before it first reads mail or calendar. Every mail and every calendar change is shown to you before it goes out.",
+  "Eine Unterhaltung fragt einmal, bevor sie Mail oder Kalender liest. Jede Mail und jede Kalenderänderung siehst du vorher."
+ ],
+ "在 Google 撤销授权": [
+  "Revoke at Google",
+  "Bei Google widerrufen"
+ ],
+ "每天的摘要": [
+  "Daily Digest",
+  "Tägliche Übersicht"
+ ],
+ "建一个 Bot，工作日 8:00 整理新邮件和当天的日程。它用你选的对话模型，只读取和写摘要。": [
+  "Creates a Bot that sums up new mail and the day's events on workdays at 8:00. It uses your chat model, and only reads and writes a summary.",
+  "Legt einen Bot an, der werktags um 8:00 neue Mails und die Termine des Tages zusammenfasst. Er nutzt dein Chatmodell, liest nur und schreibt eine Übersicht."
+ ],
+ "已建好，可以在 Bots 页更改": [
+  "Created. Change it on the Bots page",
+  "Angelegt. Ändern auf der Bots-Seite"
+ ],
+ "建立摘要 Bot": [
+  "Create Digest Bot",
+  "Übersichts-Bot anlegen"
+ ],
+ "Orkyn 用你自己的 Google Cloud 客户端登录，邮件不经过我们的服务器。只需设置一次：": [
+  "Orkyn signs in with your own Google Cloud client, so your mail never passes our servers. Set it up once:",
+  "Orkyn meldet sich mit deinem eigenen Google-Cloud-Client an, deine Mails laufen nie über unsere Server. Einmal einrichten:"
+ ],
+ "启用 Gmail 和 Google 日历": [
+  "Turn on Gmail and Google Calendar",
+  "Gmail und Google Kalender aktivieren"
+ ],
+ "把应用设为正式发布，否则 7 天后要重新登录": [
+  "Publish the app, or you will have to sign in again after 7 days",
+  "App veröffentlichen, sonst musst du dich nach 7 Tagen neu anmelden"
+ ],
+ "建一个“桌面应用”客户端，把编号和密钥贴到下面": [
+  "Create a “Desktop app” client and paste its ID and secret below",
+  "Einen Client „Desktop-App“ anlegen und ID und Secret unten einfügen"
+ ],
+ "登录时 Google 会提示应用未经验证，因为它是你自己建的。请勾选全部三项权限。": [
+  "Google will say the app is unverified, because it is your own. Tick all three permissions.",
+  "Google meldet eine nicht überprüfte App, weil es deine eigene ist. Hake alle drei Berechtigungen an."
+ ],
+ "登录 Google": [
+  "Sign In to Google",
+  "Bei Google anmelden"
+ ],
+ "早间摘要": [
+  "Morning Digest",
+  "Morgenübersicht"
+ ],
+ "查看过去 24 小时的未读邮件和今天的日程。先列出今天要回复的邮件和理由，再列今天的日程和时间冲突，最后用一两句概括其余邮件。不要发送邮件，也不要更改日历。": [
+  "Look at unread mail of the last 24 hours and today's events. First list the mails to answer today and why, then today's events and any conflicts, then sum up the rest in one or two sentences. Do not send mail or change the calendar.",
+  "Sieh dir ungelesene Mails der letzten 24 Stunden und die heutigen Termine an. Nenne zuerst die Mails, die heute eine Antwort brauchen, mit Grund, dann die Termine und Überschneidungen, und fasse den Rest in ein bis zwei Sätzen zusammen. Sende keine Mails und ändere den Kalender nicht."
+ ],
+ "查找邮件": [
+  "Search mail",
+  "Mails suchen"
+ ],
+ "读取邮件": [
+  "Read mail",
+  "Mail lesen"
+ ],
+ "存邮件草稿": [
+  "Save mail draft",
+  "Mailentwurf speichern"
+ ],
+ "发送邮件": [
+  "Send mail",
+  "Mail senden"
+ ],
+ "查看日历": [
+  "Look at calendar",
+  "Kalender ansehen"
+ ],
+ "更改日历": [
+  "Change calendar",
+  "Kalender ändern"
+ ],
+ "删除日程": [
+  "Delete event",
+  "Termin löschen"
+ ],
+ "允许这个对话读取你的 Gmail 和日历，并存草稿。内容会发送给这个对话使用的模型。发送邮件和更改日历仍会每次问你。": [
+  "Let this conversation read your Gmail and calendar and save drafts. The content goes to the model of this conversation. Sending mail and changing the calendar still asks every time.",
+  "Diese Unterhaltung darf dein Gmail und deinen Kalender lesen und Entwürfe speichern. Der Inhalt geht an das Modell dieser Unterhaltung. Mails senden und Kalender ändern fragt weiterhin jedes Mal."
+ ],
+ "让助手和 Bot 处理你的 Gmail 和 Google 日历。": [
+  "Let the assistant and Bots work with your Gmail and Google Calendar.",
+  "Assistent und Bots mit Gmail und Google Kalender arbeiten lassen."
+ ],
+ "可以读取我的邮件和日历": [
+  "May read my mail and calendar",
+  "Darf meine Mails und meinen Kalender lesen"
+ ],
+ "也可以存草稿。发送邮件、更改日历和执行命令始终先问你。邮件内容会发送给它使用的模型。": [
+  "It may also save drafts. Sending mail, changing the calendar and running commands always ask first. Mail content goes to the model it uses.",
+  "Es darf auch Entwürfe speichern. Mails senden, Kalender ändern und Befehle ausführen fragt immer zuerst. Mailinhalte gehen an das verwendete Modell."
+ ],
+ "Gmail 和 Google 日历": [
+  "Gmail and Google Calendar",
+  "Gmail und Google Kalender"
+ ],
+ "这个对话能读取邮件，所以每次操作都会先问你": [
+  "This conversation can read mail, so every action asks first",
+  "Diese Unterhaltung kann Mails lesen, deshalb wird jede Aktion vorher abgefragt"
  ]
 }

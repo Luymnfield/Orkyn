@@ -32,6 +32,8 @@ struct Conversation: Codable, Identifiable, Hashable {
     var model: String
     var agent = true                // 允许使用工具
     var autoApprove = false         // 本对话自动允许命令
+    /// May read mail and calendar. From then on nothing runs without asking: a stranger's mail could contain instructions.
+    var office: Bool?
     var reasoning = "none"          // none / low / medium / high
     var effort: String?             // 命令行助手的强度, nil = 用 CLI 的设置
     var workDir: String = NSHomeDirectory()
@@ -815,7 +817,8 @@ final class ChatStore: ObservableObject {
 
     func askApproval(_ id: UUID, _ call: ToolCall, _ summary: String) async -> Bool {
         guard !Task.isCancelled, let conversation = conversations.first(where: { $0.id == id }) else { return false }
-        if conversation.autoApprove && !call.name.hasPrefix("ego_") { return true }
+        if OfficeTools.quiet.contains(call.name), conversation.office == true { return true }
+        if conversation.autoApprove, conversation.office != true, !call.name.hasPrefix("ego_"), !OfficeTools.names.contains(call.name) { return true }
         selected = id
         let requestID = UUID()
         return await withTaskCancellationHandler {
@@ -830,6 +833,7 @@ final class ChatStore: ObservableObject {
     func answerApproval(_ requestID: UUID, _ allow: Bool, always: Bool = false) {
         guard let index = approvals.firstIndex(where: { $0.id == requestID }) else { return }
         let request = approvals.remove(at: index)
+        if allow, OfficeTools.quiet.contains(request.call.name) { update(request.conversationId) { $0.office = true }; save() }
         if always && allow { update(request.conversationId) { $0.autoApprove = true }; save() }
         if syncCoreIndex {
             try? CoreBridge.shared.database?.resolveMailboxMessage(id: request.mailboxID, resolution: allow ? "approved" : "rejected")

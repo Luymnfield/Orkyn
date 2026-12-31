@@ -330,7 +330,7 @@ struct VideoMaker: @unchecked Sendable {
 /// Google's sign-in for desktop apps: the browser returns to a port of this Mac that is open only meanwhile.
 @MainActor
 enum GoogleSignIn {
-    static func run(_ keys: GoogleKeys) async throws -> GoogleKeys {
+    static func run(_ keys: GoogleKeys, for scopes: [String] = GoogleKeys.scopes) async throws -> GoogleKeys {
         func random() -> String { Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString().filter { $0.isLetter || $0.isNumber } + "abcdefgh" }
         let state = random(), verifier = random() + random()
         let parameters = NWParameters.tcp
@@ -360,13 +360,13 @@ enum GoogleSignIn {
         for try await event in events {
             if event == "ready" {
                 redirect = "http://127.0.0.1:\(listener.port?.rawValue ?? 0)"
-                NSWorkspace.shared.open(GoogleAccount(keys: keys).signInPage(redirect: redirect, state: state, verifier: verifier))
+                NSWorkspace.shared.open(GoogleAccount(keys: keys, scopes: scopes).signInPage(redirect: redirect, state: state, verifier: verifier))
                 continue
             }
             guard let code = answer(event, state: state) else { continue }
             guard !code.isEmpty else { throw PositionStudio.Failure(String(localized: "你没有允许访问，Google 没有连接。")) }
             let back = redirect
-            return try await Task.detached { try GoogleAccount(keys: keys).finish(code: code, redirect: back, verifier: verifier) }.value
+            return try await Task.detached { try GoogleAccount(keys: keys, scopes: scopes).finish(code: code, redirect: back, verifier: verifier) }.value
         }
         throw CancellationError()
     }

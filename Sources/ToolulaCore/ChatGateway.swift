@@ -11,6 +11,7 @@ public struct ChatCredentials: Sendable {
         case linear = "linear.api"
         case x = "x.api"
         case google = "google.api"
+        case office = "google.office"
         case social = "social.api"
         case feishu = "feishu.app"
     }
@@ -106,6 +107,14 @@ public struct ChatCredentials: Sendable {
     public func x() -> XKeys? { read(.x).flatMap { try? JSONDecoder().decode(XKeys.self, from: Data($0.utf8)) } }
 
     public func google() -> GoogleKeys? { read(.google).flatMap { try? JSONDecoder().decode(GoogleKeys.self, from: Data($0.utf8)) } }
+
+    /// Mail and calendar. A separate permission of its own.
+    public func office() -> GoogleKeys? { read(.office).flatMap { try? JSONDecoder().decode(GoogleKeys.self, from: Data($0.utf8)) } }
+
+    public func setOffice(_ keys: GoogleKeys?) throws {
+        guard let keys else { return try remove(.office) }
+        try write(.office, String(decoding: JSONEncoder().encode(keys), as: UTF8.self))
+    }
 
     public func setGoogle(_ keys: GoogleKeys?) throws {
         guard let keys else { return try remove(.google) }

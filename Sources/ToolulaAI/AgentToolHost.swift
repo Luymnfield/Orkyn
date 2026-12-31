@@ -104,7 +104,7 @@ final class AgentToolHost: ObservableObject {
 
     func tools() -> [[String: Any]] {
         var out: [[String: Any]] = Tools.definitions(photo: photoStore != nil, delegate: true, computer: true, browser: .selected).compactMap {
-            guard let f = $0["function"] as? [String: Any], let name = f["name"] as? String, Self.borrowed.contains(name) else { return nil }
+            guard let f = $0["function"] as? [String: Any], let name = f["name"] as? String, Self.borrowed.contains(name) || OfficeTools.names.contains(name) else { return nil }
             return ["name": name, "description": f["description"] ?? "", "inputSchema": f["parameters"] ?? ["type": "object"]]
         }
         func add(_ name: String, _ text: String, _ properties: [String: Any], _ required: [String]) {
@@ -247,6 +247,8 @@ final class AgentToolHost: ObservableObject {
         let json = String(decoding: try JSONSerialization.data(withJSONObject: arguments), as: UTF8.self)
         guard let folder = try runtime?.runningDirectory(session) else { throw CancellationError() }
         let context = ToolContext(workDir: URL(fileURLWithPath: folder), browserSession: session, approve: { [weak self] call, summary in
+            if OfficeTools.quiet.contains(call.name) { return (try? await self?.grant(session, "office", String(localized: "读取邮件和日历"), summary)) != nil }
+            if OfficeTools.asking.contains(call.name) { return (try? await self?.ask(session, OfficeTools.title(call.name), summary)) != nil }
             // The app or browser was approved for this conversation before the tool ran.
             if ["app_click", "app_type", "app_key", "app_menu", "chrome_type", "browser_type"].contains(call.name) { return true }
             let title = call.name == "ego_resume" ? String(localized: "交还 Ego Lite 控制权") : (call.name.hasPrefix("ego_") ? "Ego Lite" : call.name)
@@ -511,8 +513,11 @@ struct AgentToolRequests: View {
                 Label { Text(verbatim: item.tool.isEmpty ? item.provider.name : item.tool) } icon: {
                     Image(systemName: "hand.raised").foregroundStyle(PelorusTheme.accentText)
                 }.font(.callout.weight(.semibold))
-                Text(verbatim: String(item.detail.prefix(1500))).font(.callout).foregroundStyle(PelorusTheme.subtle)
-                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                // All of it: whoever approves a mail has to be able to read its end.
+                AdaptiveScroll {
+                    Text(verbatim: item.detail).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: 320).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
                     Button("拒绝") { workbench.decide(item, allow: false) }

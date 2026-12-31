@@ -86,6 +86,8 @@ public struct BotRecord: Codable, Sendable, Identifiable, Hashable {
     public var connectors: [BotConnectorBinding]
     /// Set for Bots created from a pod member. Nil for custom Bots.
     public var species: PodSpecies?
+    /// May read the owner's mail and calendar and save drafts without asking. Runs that others request never may.
+    public var office: Bool?
     public var lastRunAt: Date?
     public var nextRunAt: Date?
     public var lastHeartbeatAt: Date?
