@@ -89,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppUpdates.shared.start()
         AgentUpdates.shared.start()
         // Left behind if the app was killed before a warmed-up conversation was used.
-        try? CoreBridge.shared.database?.discardPreparedAgentSessions()
+        try? CoreBridge.shared.database?.discardPreparedAgentSessions(keeping: NewTask.shared.model?.session.id)
         // 后台常驻: 主窗口关掉后隐藏 Dock 图标, 留在菜单栏
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
             guard BackgroundMode.enabled, let w = note.object as? NSWindow, w.identifier?.rawValue.contains("main") == true else { return }

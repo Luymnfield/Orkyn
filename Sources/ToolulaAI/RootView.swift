@@ -42,10 +42,7 @@ final class AppState: ObservableObject {
     func newChat(_ chat: ChatStore) {
         let workbench = WorkbenchState.shared
         if section == .workspace, workbench.selectedWorktree != nil {
-            workbench.showTaskBoard = false
-            workbench.showFleetBoard = false
-            workbench.showBotsBoard = false
-            workbench.openNewChat(chat: chat)
+            workbench.start()
         } else {
             section = .chat
             chat.newConversation()

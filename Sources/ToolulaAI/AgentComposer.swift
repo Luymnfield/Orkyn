@@ -20,6 +20,7 @@ struct AgentComposerField: View {
     /// Where the list was closed with Esc. It stays closed for that reference.
     @State private var closed: Int?
     @ObservedObject var keys: ComposerKeys
+    var hint: LocalizedStringKey = "描述你想完成的任务…"
 
     private struct Query: Equatable { let text: String, command: Bool }
     private enum Choice: Identifiable {
@@ -41,7 +42,7 @@ struct AgentComposerField: View {
                     Text("此智能体看不到图片，只会收到文件路径。").font(.caption).foregroundStyle(PelorusTheme.amber)
                 }
             }
-            TextField(model.session.busy ? "继续写，会在这一轮结束后发送…" : "描述你想完成的任务…", text: $model.draft, axis: .vertical)
+            TextField(model.session.busy ? "继续写，会在这一轮结束后发送…" : hint, text: $model.draft, axis: .vertical)
                 .lineLimit(2...8).textFieldStyle(.plain).font(.system(size: 15)).focused(focused)
                 .disabled(!model.installed)
                 .background { ComposerKeyView(keys: keys) }
