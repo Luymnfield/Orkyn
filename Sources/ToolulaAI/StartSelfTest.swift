@@ -5,6 +5,56 @@ import ToolulaCore
 /// The page for a new conversation, inside a test home. The message waits for approval, so no agent runs.
 @MainActor
 enum StartSelfTest {
+    /// Types `#` into the page's field. The issues come from a scripted `gh`.
+    static func issues(out: URL) async {
+        var log = ""
+        func check(_ name: String, _ passed: Bool, _ detail: String = "") { log += "\(passed ? "ok" : "FAILED"): \(name) \(passed ? "" : detail)\n" }
+        defer { try? log.write(to: out.deletingPathExtension().appendingPathExtension("issues.txt"), atomically: true, encoding: .utf8) }
+        guard let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty, let app = AppDelegate.current?.app else { return check("test home", false) }
+        app.section = .workspace
+        let workbench = WorkbenchState.shared, task = NewTask.shared
+        workbench.addProject(path: home + "/Plain", kind: .folder)
+        workbench.addProject(path: home + "/PhotoShelf", kind: .git)
+        workbench.start()
+        try? await Task.sleep(for: .seconds(2))
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.contains("main") == true }) else { return check("window", false) }
+        func key(_ text: String, _ code: UInt16 = 0) async {
+            if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) {
+                NSApp.postEvent(event, atStart: false)
+            }
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        func type(_ text: String, wait: Double = 1.5) async { for c in text { await key(String(c)) }; try? await Task.sleep(for: .seconds(wait)) }
+        var draft: String { task.model?.draft ?? "" }
+        let base = "https://github.com/PhotoShelf/desktop/"
+        check("the field has the focus", window.firstResponder is NSTextView)
+        await type("Fix #")
+        OrchestrationSelfTest.shoot(out, "list")
+        await type("thumb")
+        await key("\r", 36)
+        try? await Task.sleep(for: .milliseconds(400))
+        check("Return picks by title and does not send", draft == "Fix #37 (\(base)issues/37) " && task.model?.session.entries.isEmpty == true, draft)
+        await type("and #12", wait: 2.5)
+        OrchestrationSelfTest.shoot(out, "number")
+        await key("\t", 48)
+        try? await Task.sleep(for: .milliseconds(400))
+        check("a closed pull request is found by its number", draft.hasSuffix("and #12 (\(base)pull/12) "), draft)
+        await type("#")
+        await key("\u{1B}", 53)
+        await key("\t", 48)
+        check("Esc closes the list", draft.trimmingCharacters(in: .whitespaces).hasSuffix("#"), draft)
+
+        guard let plain = workbench.worktrees.first(where: { $0.path.hasSuffix("/Plain") }) else { return check("plain project", false) }
+        task.model?.draft = ""
+        workbench.selectedWorktreeId = plain.id
+        workbench.start()
+        try? await Task.sleep(for: .seconds(1.5))
+        await type("#")
+        check("the field takes text in a project without GitHub", draft == "#", draft)
+        OrchestrationSelfTest.shoot(out, "none")
+    }
+
     static func run(out: URL) async {
         var log = ""
         func check(_ name: String, _ passed: Bool) { log += "\(passed ? "ok" : "FAILED"): \(name)\n" }

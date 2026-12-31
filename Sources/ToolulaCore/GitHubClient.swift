@@ -4,6 +4,17 @@ public enum GitHubSection: String, Sendable, CaseIterable {
     case pulls = "PR", issues = "Issues", actions = "CI"
 }
 
+/// Text, or nothing if GitHub sends something else under this name.
+@propertyWrapper
+public struct TextOrNothing: Decodable, Sendable {
+    public let wrappedValue: String?
+    init(_ value: String?) { wrappedValue = value }
+    public init(from decoder: Decoder) throws { wrappedValue = try? decoder.singleValueContainer().decode(String.self) }
+}
+extension KeyedDecodingContainer {
+    func decode(_ type: TextOrNothing.Type, forKey key: Key) throws -> TextOrNothing { try decodeIfPresent(type, forKey: key) ?? TextOrNothing(nil) }
+}
+
 public struct GitHubItem: Decodable, Identifiable, Sendable {
     public struct Ref: Decodable, Sendable {
         public let ref: String
@@ -28,7 +39,8 @@ public struct GitHubItem: Decodable, Identifiable, Sendable {
     public let runNumber: Int?
     public let headBranch: String?
     public let headSha: String?
-    public let status: String?
+    /// The state of a workflow run. Issues have an object with this name.
+    @TextOrNothing public var status: String?
     public let conclusion: String?
     public let nodeId: String?
     /// Unknown while GitHub is still working it out.
@@ -167,7 +179,7 @@ public struct GitHubClient: Sendable {
     public init(repo: GitHubRepository) {
         self.repo = repo
         #if TOOLULA_SELFTEST
-        if ProcessInfo.processInfo.arguments.contains("--github-test"),
+        if ProcessInfo.processInfo.arguments.contains(where: { ["--github-test", "--issue-mention-test"].contains($0) }),
            let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty {
             cli = GitHubCLI(binary: home + "/fixture-gh")
             return

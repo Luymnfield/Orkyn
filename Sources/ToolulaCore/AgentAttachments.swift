@@ -135,18 +135,19 @@ public enum AgentAttachments {
 
 /// `@file` in a message.
 public enum AgentMention {
-    /// The reference the caret is in: its range including the `@`, and what was typed after it.
-    public static func token(in text: String, caret: Int) -> (range: NSRange, query: String)? {
+    /// The reference the caret is in: its range including the `@` or `#`, and what was typed after it.
+    public static func token(in text: String, caret: Int, mark: Character = "@") -> (range: NSRange, query: String)? {
+        guard let sign = mark.utf16.first else { return nil }
         let whole = text as NSString
         guard caret > 0, caret <= whole.length else { return nil }
         var start = caret
         while start > 0 {
             start -= 1
             let c = whole.character(at: start)
-            if c == 64 {
+            if c == sign {
                 // Not in an address such as name@example.com. Chinese text has no space before it.
                 if start > 0, let before = UnicodeScalar(whole.character(at: start - 1)),
-                   before.isASCII, CharacterSet.alphanumerics.contains(before) || "._-/".unicodeScalars.contains(before) { return nil }
+                   before.isASCII, CharacterSet.alphanumerics.contains(before) || "._-/#&=?".unicodeScalars.contains(before) { return nil }
                 return (NSRange(location: start, length: caret - start), whole.substring(with: NSRange(location: start + 1, length: caret - start - 1)))
             }
             if let scalar = UnicodeScalar(c), CharacterSet.whitespacesAndNewlines.contains(scalar) { return nil }

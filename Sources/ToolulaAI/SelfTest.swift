@@ -494,6 +494,7 @@ extension AppDelegate {
                 app.showRequests = true
             }
             if args.contains("--orchestration-test") { await OrchestrationSelfTest.run(out: out) }
+            if args.contains("--issue-mention-test") { await StartSelfTest.issues(out: out) }
             if args.contains("--start-test") { await StartSelfTest.run(out: out) }
             if args.contains("--conversation-shots") { await ConversationSelfTest.shots(out: out) }
             if args.contains("--chat-tools-test") { await ChatToolsSelfTest.run(out: out, real: args.contains("--real")) }

@@ -7,7 +7,7 @@ extension NativeAgent {
     var seesPictures: Bool { self != .deepseek }
 }
 
-/// The message field of a coding conversation, with pictures and `@` file references.
+/// The message field of a coding conversation, with pictures, `@` file references and `#` issues.
 struct AgentComposerField: View {
     @ObservedObject var model: AgentController
     let worktree: WorktreeRecord
@@ -22,13 +22,21 @@ struct AgentComposerField: View {
     @ObservedObject var keys: ComposerKeys
     var hint: LocalizedStringKey = "描述你想完成的任务…"
 
-    private struct Query: Equatable { let text: String, command: Bool }
+    /// Why there is nothing to choose from.
+    @State private var note: String?
+
+    private struct Query: Equatable {
+        enum Kind { case file, command, issue }
+        let text: String, kind: Kind
+        var command: Bool { kind == .command }
+    }
     private enum Choice: Identifiable {
-        case file(ProjectFileSearch.Hit), command(ClaudeControl.Command)
+        case file(ProjectFileSearch.Hit), command(ClaudeControl.Command), issue(IssueMention)
         var id: String {
             switch self {
             case .file(let hit): hit.id
             case .command(let command): "/" + command.name
+            case .issue(let issue): issue.id
             }
         }
     }
@@ -36,6 +44,11 @@ struct AgentComposerField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if query != nil, !choices.isEmpty { list }
+            else if query?.kind == .issue, let note {
+                Text(verbatim: note).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
+            }
             if !model.pictures.isEmpty {
                 AgentPictureStrip(pictures: model.pictures) { picture in model.pictures.removeAll { $0 == picture } }
                 if !model.session.provider.seesPictures {
@@ -67,6 +80,12 @@ struct AgentComposerField: View {
                             Text(verbatim: "/" + command.name).fontWeight(.semibold).foregroundStyle(i == index ? PelorusTheme.accentText : PelorusTheme.ink)
                                 .layoutPriority(1)
                             Text(verbatim: command.detail).foregroundStyle(PelorusTheme.subtle).help(Text(verbatim: command.detail))
+                        case .issue(let issue):
+                            Text(verbatim: "#\(issue.number)").fontWeight(.semibold).monospacedDigit()
+                                .foregroundStyle(i == index ? PelorusTheme.accentText : PelorusTheme.ink).layoutPriority(1)
+                            Text(verbatim: issue.title).help(Text(verbatim: issue.title))
+                            if let note = issue.note { Text(verbatim: note).font(.caption).foregroundStyle(PelorusTheme.subtle).layoutPriority(1) }
+                            if several { Text(verbatim: issue.repository.name).font(.caption).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle) }
                         }
                         Spacer(minLength: 0)
                         if i == index { Image(systemName: "return").font(.caption).foregroundStyle(PelorusTheme.accentText) }
@@ -82,7 +101,12 @@ struct AgentComposerField: View {
         }
         .font(.callout).padding(6)
         .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
-        .accessibilityElement(children: .contain).accessibilityLabel(query?.command == true ? Text("命令") : Text("引用文件"))
+        .accessibilityElement(children: .contain).accessibilityLabel(query?.command == true ? Text("命令") : query?.kind == .issue ? Text("引用议题") : Text("引用文件"))
+    }
+
+    /// The same number can exist in a fork and where it came from.
+    private var several: Bool {
+        Set(choices.compactMap { if case .issue(let issue) = $0 { issue.repository.id } else { nil } }).count > 1
     }
 
     private func token() -> (range: NSRange, query: Query)? {
@@ -90,9 +114,10 @@ struct AgentComposerField: View {
               editor.selectedRange().length == 0 else { return nil }
         let caret = editor.selectedRange().location
         if model.session.provider == .claude, let name = AgentCommands.query(in: model.draft, caret: caret) {
-            return (NSRange(location: 0, length: caret), Query(text: name, command: true))
+            return (NSRange(location: 0, length: caret), Query(text: name, kind: .command))
         }
-        return AgentMention.token(in: model.draft, caret: caret).map { ($0.range, Query(text: $0.query, command: false)) }
+        if let issue = AgentMention.token(in: model.draft, caret: caret, mark: "#") { return (issue.range, Query(text: issue.query, kind: .issue)) }
+        return AgentMention.token(in: model.draft, caret: caret).map { ($0.range, Query(text: $0.query, kind: .file)) }
     }
 
     private func follow() {
@@ -100,7 +125,7 @@ struct AgentComposerField: View {
         let token = token()
         if token?.range.location != closed { closed = nil }
         let next = closed == nil ? token?.query : nil
-        if next == nil || next?.command != query?.command { choices = [] }
+        if next == nil || next?.kind != query?.kind { choices = []; note = nil }
         query = next
     }
 
@@ -112,6 +137,7 @@ struct AgentComposerField: View {
             if !Task.isCancelled { show(all, for: query) }
             return
         }
+        if query.kind == .issue { return await searchIssues(query.text) }
         if files == nil || Date().timeIntervalSince(listed) > 10 {
             let root = URL(fileURLWithPath: worktree.path)
             guard let latest = try? await WorktreeFiles(root: root) else { return }
@@ -122,6 +148,30 @@ struct AgentComposerField: View {
               !Task.isCancelled else { return }
         choices = found.hits.map(Choice.file)
         index = 0
+    }
+
+    private func searchIssues(_ text: String) async {
+        do {
+            if choices.isEmpty { note = String(localized: "正在读取议题…") }
+            let all = try await ProjectIssues.shared.list(in: worktree.path)
+            guard !Task.isCancelled else { return }
+            var found = IssueMention.search(text, in: all)
+            choices = found.map(Choice.issue)
+            index = 0
+            note = all.isEmpty && text.isEmpty ? String(localized: "没有未关闭的议题。输入编号可以引用已关闭的议题或 PR。") : nil
+            // Closed issues and pull requests are not in the list. Wait until the number is typed out.
+            guard let number = Int(text), number > 0, !all.contains(where: { $0.number == number }) else { return }
+            try await Task.sleep(for: .milliseconds(350))
+            let more = await ProjectIssues.shared.find(number, in: worktree.path)
+            guard !Task.isCancelled, !more.isEmpty else { return }
+            found = Array((more + found).prefix(7))
+            choices = found.map(Choice.issue)
+            index = 0
+        } catch {
+            guard !Task.isCancelled else { return }
+            choices = []
+            note = error.localizedDescription
+        }
     }
 
     private func show(_ commands: [ClaudeControl.Command], for query: Query) {
@@ -138,6 +188,7 @@ struct AgentComposerField: View {
         switch choice {
         case .file(let hit): text = AgentMention.reference(hit.path) + (hit.line.map { ":\($0)" } ?? "")
         case .command(let command): text = "/" + command.name
+        case .issue(let issue): text = issue.reference
         }
         // Through the field itself, so that the caret stays behind it and undo works.
         editor.insertText(text + " ", replacementRange: token.range)
@@ -165,7 +216,7 @@ struct AgentComposerField: View {
                 }
             }
         }
-        guard modifiers.isEmpty, query != nil, !choices.isEmpty else { return false }
+        guard modifiers.isEmpty, let query, !choices.isEmpty || (event.keyCode == 53 && query.kind == .issue && note != nil) else { return false }
         switch event.keyCode {
         case 125: index = (index + 1) % choices.count
         case 126: index = (index + choices.count - 1) % choices.count
