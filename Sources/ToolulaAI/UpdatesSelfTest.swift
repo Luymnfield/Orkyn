@@ -15,6 +15,12 @@ enum UpdatesSelfTest {
         updates.show(paths, base, [:])
         try? await Task.sleep(for: .seconds(0.5))
         await shoot("notice")
+        func card(_ name: String) async { await ConversationSelfTest.picture(AgentUpdateCard {}.environmentObject(app).background(PelorusTheme.canvas), CGSize(width: 340, height: 330), out, name) }
+        await card("card")
+        updates.show(paths, base, [.claude: .waiting, .kimi: .failed(String(localized: "连不上下载服务器。请检查网络后再试。"))])
+        await card("cardbusy")
+        await shoot("noticefailed")
+        updates.show(paths, base, [:])
         app.openSettings(.agents)
         await shoot("open")
         updates.show(paths, base, [.claude: .waiting, .kimi: .updating, .deepseek: .failed(String(localized: "连不上下载服务器。请检查网络后再试。"))])

@@ -9499,9 +9499,25 @@
   "%@ agents have new versions",
   "Neue Versionen für %@ Agenten"
  ],
- "打开智能体设置来更新": [
-  "Open the agent settings to update",
-  "Agenteneinstellungen öffnen, um zu aktualisieren"
+ "更新": [
+  "Update",
+  "Aktualisieren"
+ ],
+ "智能体更新": [
+  "Agent updates",
+  "Agenten-Updates"
+ ],
+ "智能体设置": [
+  "Agent settings",
+  "Agenteneinstellungen"
+ ],
+ "更新没有成功": [
+  "Update failed",
+  "Update fehlgeschlagen"
+ ],
+ "查看并更新智能体": [
+  "View and update agents",
+  "Agenten ansehen und aktualisieren"
  ],
  "找不到 npm。": [
   "npm was not found.",
