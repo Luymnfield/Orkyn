@@ -7,14 +7,24 @@ final class OfficeAccount: ObservableObject {
     static let shared = OfficeAccount()
     @Published private(set) var keys = ChatCredentials().office()
 
-    func connect(_ keys: GoogleKeys) async -> String? {
+    /// What the person typed before signing in. Kept while the app runs, so looking up the next value elsewhere loses nothing; never written to disk.
+    @Published var client = ""
+    @Published var secret = ""
+    @Published private(set) var busy = false
+    @Published private(set) var error: String?
+
+    func connect(with signIn: (GoogleKeys) async throws -> GoogleKeys = { try await GoogleSignIn.run($0, for: GoogleOffice.scopes) }) async {
+        guard !busy else { return }
+        busy = true
+        error = nil
+        defer { busy = false }
         do {
-            let ready = try await GoogleSignIn.run(keys, for: GoogleOffice.scopes)
+            let ready = try await signIn(GoogleKeys(client: client, secret: secret))
             try ChatCredentials().setOffice(ready)
-            self.keys = ready
-            NSApp.activate(ignoringOtherApps: true)
-            return nil
-        } catch { return error.localizedDescription }
+            keys = ready
+            (client, secret) = ("", "")
+            NSApp?.activate(ignoringOtherApps: true)
+        } catch { self.error = error.localizedDescription }
     }
 
     #if TOOLULA_SELFTEST
@@ -56,7 +66,7 @@ enum OfficeTools {
         func said(_ text: String) -> [String: Any] { ["type": "string", "description": text] }
         let mail: [String: Any] = ["to": list, "cc": list, "subject": str, "body": said("纯文本"), "reply_to": said("回复某封邮件时填它的 message_id")]
         return [
-            fn("mail_search", "在用户的 Gmail 里找邮件，返回发件人、主题、摘要和 message_id", ["query": said("Gmail 搜索语法，如 is:unread newer_than:1d、from:anna"), "limit": ["type": "integer"]], ["query"]),
+            fn("mail_search", "在用户的 Gmail 里找邮件，返回发件人、主题、摘要和 message_id", ["query": said("Gmail 搜索语法，如 newer_than:1d、from:anna。已读和未读都会找到；用户只要未读邮件时才加 is:unread"), "limit": ["type": "integer"]], ["query"]),
             fn("mail_read", "读一封邮件的正文", ["message_id": str], ["message_id"]),
             fn("mail_draft", "在 Gmail 里存一份草稿，不会发出", mail, ["to", "subject", "body"]),
             fn("mail_send", "发送邮件（每次都会先让用户看内容并确认）。用户没有明确要求发送时用 mail_draft", mail, ["to", "subject", "body"]),
@@ -143,10 +153,6 @@ enum OfficeTools {
 
 struct OfficeSettings: View {
     @ObservedObject private var account = OfficeAccount.shared
-    @State private var client = ""
-    @State private var secret = ""
-    @State private var busy = false
-    @State private var error: String?
     @State private var made = false
 
     var body: some View {
@@ -161,7 +167,7 @@ struct OfficeSettings: View {
                         Link("在 Google 撤销授权", destination: URL(string: "https://myaccount.google.com/connections")!)
                     }
                 } else { setup }
-                if let error { Text(verbatim: error).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+                if let error = account.error { Text(verbatim: error).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             }
             if account.keys != nil {
                 PreferenceGroup("每天的摘要", "sun.max") {
@@ -172,7 +178,7 @@ struct OfficeSettings: View {
                 }
             }
         }
-        .onAppear { if client.isEmpty, let known = ChatCredentials().google() { client = known.client; secret = known.secret } }
+        .onAppear { if account.client.isEmpty, account.secret.isEmpty, let known = ChatCredentials().google() { account.client = known.client; account.secret = known.secret } }
     }
 
     @ViewBuilder private var setup: some View {
@@ -183,18 +189,13 @@ struct OfficeSettings: View {
             step(2, "把应用设为正式发布，否则 7 天后要重新登录", "https://console.cloud.google.com/auth/audience")
             step(3, "建一个“桌面应用”客户端，把编号和密钥贴到下面", "https://console.cloud.google.com/auth/clients")
         }
-        TextField("客户端编号", text: $client, prompt: Text(verbatim: "….apps.googleusercontent.com")).studioField()
-        SecureField("客户端密钥", text: $secret).studioField()
+        TextField("客户端编号", text: $account.client, prompt: Text(verbatim: "….apps.googleusercontent.com")).studioField()
+        SecureField("客户端密钥", text: $account.secret).studioField()
         Text("登录时 Google 会提示应用未经验证，因为它是你自己建的。请勾选全部三项权限。").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         HStack {
-            Button("登录 Google") {
-                do {
-                    let keys = try GoogleKeys(client: client, secret: secret)
-                    busy = true
-                    Task { error = await account.connect(keys); busy = false; if error == nil { secret = "" } }
-                } catch { self.error = error.localizedDescription }
-            }.buttonStyle(.pelorusPrimary).disabled(busy || client.isEmpty || secret.isEmpty)
-            if busy { ProgressView().controlSize(.small); Text("在浏览器里完成登录").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+            Button("登录 Google") { Task { await account.connect() } }
+                .buttonStyle(.pelorusPrimary).disabled(account.busy || account.client.isEmpty || account.secret.isEmpty)
+            if account.busy { ProgressView().controlSize(.small); Text("在浏览器里完成登录").font(.callout).foregroundStyle(PelorusTheme.subtle) }
         }
     }
 

@@ -55,6 +55,20 @@ final class OfficeToolsTests: XCTestCase {
         return done
     }
 
+    func testWhatWasTypedStaysUntilSignedIn() async throws {
+        let account = OfficeAccount()
+        (account.client, account.secret) = ("1-a.apps.googleusercontent.com", "GOCSPX-abcdefgh")
+        await account.connect { _ in throw BotRuntime.Failure("Closed") }
+        XCTAssertEqual(account.error, "Closed")
+        XCTAssertEqual(account.secret, "GOCSPX-abcdefgh")
+        XCTAssertFalse(account.busy)
+        await account.connect { keys in var ready = keys; ready.refresh = "r"; ready.channel = "me@example.com"; return ready }
+        defer { account.disconnect() }
+        XCTAssertNil(account.error)
+        XCTAssertEqual(account.keys?.channel, "me@example.com")
+        XCTAssertEqual(account.client + account.secret, "")
+    }
+
     func testReadingAsksOnceAndSendingEveryTime() async throws {
         var conversation = Conversation(model: "main")
         conversation.autoApprove = true

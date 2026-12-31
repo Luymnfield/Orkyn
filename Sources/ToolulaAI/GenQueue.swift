@@ -112,7 +112,7 @@ final class GenQueue: ObservableObject {
                 // 队列全部做完: 一条汇总通知 (单个任务的通知由生成本身发)
                 if waiting.isEmpty, jobs.filter({ $0.finished != nil && $0.finished! > Date().addingTimeInterval(-3600) }).count > 1 {
                     let done = jobs.filter { $0.state == .done }.count
-                    Notifier.send(title: String(localized: "队列里的任务都做完了"), body: String(localized: "完成 \(done) 个"), link: "toolula://tasks")
+                    Notifier.send(title: String(localized: "队列里的任务都做完了"), body: String(localized: "完成 \(String(done)) 个"), link: "toolula://tasks")
                 }
             }
             worker = nil
@@ -293,7 +293,7 @@ struct TaskCenterView: View {
     func elapsed(_ j: GenQueue.Job) -> String {
         guard let s = j.started, let f = j.finished else { return "" }
         let t = Int(f.timeIntervalSince(s))
-        return t >= 60 ? String(localized: "\(t / 60) 分 \(t % 60) 秒") : String(localized: "\(t) 秒")
+        return t >= 60 ? String(localized: "\(String(t / 60)) 分 \(String(t % 60)) 秒") : String(localized: "\(t) 秒")
     }
 
     func progressRow(icon: String, title: String, step: Int, steps: Int, stage: String, cancel: @escaping () -> Void, open: @escaping () -> Void) -> some View {

@@ -354,7 +354,7 @@ struct BotsBoardView: FormPage {
         case .octopus:
             guard bot.enabled else { return String(localized: "已暂停，任务不再等待") }
             let held = bots.quotaHolds.count
-            if held > 0 { return String(localized: "\(held) 个定时任务在等额度") }
+            if held > 0 { return String(localized: "\(String(held)) 个定时任务在等额度") }
             let policy = bots.podSettings(QuotaPolicy.self, for: bot) ?? .standard
             let limits = String(localized: "上限 5 小时 \("\(Int(policy.sessionLimit))%") · 每周 \("\(Int(policy.weeklyLimit))%")")
             return limits

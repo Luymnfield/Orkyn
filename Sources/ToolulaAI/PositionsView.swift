@@ -477,7 +477,7 @@ struct PositionsView: View {
                 }
             }
             if position.wakePolicy.enabled {
-                Label("事件唤醒已开启：冷却 \(position.wakePolicy.cooldownMinutes) 分钟，每天最多 \(position.wakePolicy.maxWakeShiftsPerDay) 次。", systemImage: "bolt.fill")
+                Label("事件唤醒已开启：冷却 \(String(position.wakePolicy.cooldownMinutes)) 分钟，每天最多 \(String(position.wakePolicy.maxWakeShiftsPerDay)) 次。", systemImage: "bolt.fill")
                     .font(.callout).foregroundStyle(PelorusTheme.accentText)
             }
             if position.answers {

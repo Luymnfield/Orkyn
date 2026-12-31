@@ -92,7 +92,7 @@ struct StatusBar: View {
             }
             if pending > 0 {
                 Button { app.showRequests = true } label: {
-                    Label("待处理 \(pending)", systemImage: "tray.full").foregroundStyle(PelorusTheme.amber)
+                    Label("待处理 \(String(pending))", systemImage: "tray.full").foregroundStyle(PelorusTheme.amber)
                 }
                 .buttonStyle(.plain).focusEffectDisabled().help(Text("打开待处理"))
             }
