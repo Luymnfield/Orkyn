@@ -517,10 +517,10 @@ struct ConversationView: View {
                             chat.update(conversationId) { $0.autoApprove.toggle() }
                             chat.save()
                         } label: {
-                            ComposerToggle(icon: conv.autoApprove ? "checkmark.shield.fill" : "shield", title: "自动允许", on: conv.autoApprove)
+                            ComposerToggle(icon: conv.autoApprove ? "checkmark.shield.fill" : "shield", title: "自动允许", on: conv.autoApprove && conv.office != true)
                         }
-                        .buttonStyle(.plain)
-                        .help(conv.autoApprove ? Text("已开启自动允许命令") : Text("执行命令前询问确认"))
+                        .buttonStyle(.plain).disabled(conv.office == true)
+                        .help(conv.office == true ? Text("这个对话能读取邮件，所以每次操作都会先问你") : conv.autoApprove ? Text("已开启自动允许命令") : Text("执行命令前询问确认"))
                         .accessibilityLabel(Text("安全确认"))
 
                         Button {
@@ -963,6 +963,7 @@ struct ToolCallCard: View {
         case "delegate": return String(localized: "交给子助手") + "  " + String((a["task"] as? String ?? "").prefix(80))
         case "plan": return String(localized: "计划")
         case "search_files": return String(localized: "搜索文件") + "  " + ([a["text"], a["name"]].compactMap { $0 as? String }.first { !$0.isEmpty } ?? "")
+        case let name where OfficeTools.names.contains(name): return OfficeTools.title(name) + "  " + (a["query"] as? String ?? a["subject"] as? String ?? a["title"] as? String ?? "")
         default:
             if let t = MCPManager.shared.tool(call.name) { return "🧩 " + t.server + " · " + t.title }
             return call.name
@@ -1074,9 +1075,9 @@ struct ApprovalCard: View {
                 .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.black.opacity(0.06)).clipShape(RoundedRectangle(cornerRadius: 6))
             HStack {
-                Button("允许") { chat.answerApproval(approval.id, true) }.keyboardShortcut(chat.approvals.count == 1 ? KeyboardShortcut(.return, modifiers: []) : nil)
+                Button("允许") { chat.answerApproval(approval.id, true) }.keyboardShortcut(chat.approvals.count == 1 && !OfficeTools.asking.contains(approval.call.name) ? KeyboardShortcut(.return, modifiers: []) : nil)
                     .buttonStyle(.pelorusPrimary)
-                if !approval.call.name.hasPrefix("ego_") {
+                if !approval.call.name.hasPrefix("ego_"), !OfficeTools.names.contains(approval.call.name), chat.conversations.first(where: { $0.id == approval.conversationId })?.office != true {
                     Button("本对话都允许") { chat.answerApproval(approval.id, true, always: true) }
                 }
                 Button("拒绝", role: .cancel) { chat.answerApproval(approval.id, false) }.keyboardShortcut(chat.approvals.count == 1 ? KeyboardShortcut(.escape, modifiers: []) : nil)

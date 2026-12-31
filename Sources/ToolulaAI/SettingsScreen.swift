@@ -3,7 +3,7 @@ import SwiftUI
 /// Every settings page, shown inside the main window (⌘,).
 enum SettingsPage: String, CaseIterable, Identifiable {
     case general, appearance, shortcuts, privacy
-    case agents, cloud, acceleration, mcp, orchestration, computer
+    case agents, cloud, acceleration, mcp, orchestration, computer, office
     case usage, codex, claude, gemini, relay
     case diagnostics
 
@@ -27,7 +27,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var group: Group {
         switch self {
         case .general, .appearance, .shortcuts, .privacy: return .preferences
-        case .agents, .cloud, .acceleration, .mcp, .orchestration, .computer: return .ai
+        case .agents, .cloud, .acceleration, .mcp, .orchestration, .computer, .office: return .ai
         case .usage, .codex, .claude, .gemini, .relay: return .accounts
         case .diagnostics: return .support
         }
@@ -45,6 +45,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: return String(localized: "智能体")
         case .orchestration: return String(localized: "编排")
         case .computer: return String(localized: "操作电脑")
+        case .office: return String(localized: "邮件和日历")
         case .usage: return String(localized: "用量")
         case .codex: return "Codex"
         case .claude: return "Claude"
@@ -66,6 +67,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: return String(localized: "编程会话的打开方式、默认智能体和安装状态。")
         case .orchestration: return String(localized: "让对话里的智能体把工作派给其他智能体，并收回结果。")
         case .computer: return String(localized: "让助手点击、输入和截图所需的系统权限。")
+        case .office: return String(localized: "让助手和 Bot 处理你的 Gmail 和 Google 日历。")
         case .usage: return String(localized: "最近每天用了多少，用在哪个模型和项目上。")
         case .codex: return String(localized: "Codex 的独立登录、Bot 执行账号和额度用完时的处理。")
         case .claude: return String(localized: "Claude Code 和 Anthropic API 使用的账号与密钥。")
@@ -87,6 +89,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: return "person.crop.square"
         case .orchestration: return "point.3.connected.trianglepath.dotted"
         case .computer: return "cursorarrow.click"
+        case .office: return "envelope"
         case .usage: return "chart.bar"
         case .codex: return "hexagon"
         case .claude: return "staroflife"
@@ -109,6 +112,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: return "agent 默认 default 终端 terminal 聊天 chat 打开方式 安装 install 助手 通知 notification 睡眠 sleep awake"
         case .orchestration: return "orchestration 派工 工作者 worker 移交 handoff 协调者 coordinator 嵌套 子智能体 subagent 并行"
         case .computer: return "计算机控制 computer use 截图 重置 辅助功能 accessibility 屏幕录制 screen 权限 permission"
+        case .office: return "gmail mail 邮件 邮箱 calendar 日历 日程 google workspace"
         case .usage: return "usage token 统计 stats 历史 history 额度 quota 限额 limit 花费 cost"
         case .codex: return "codex openai chatgpt 账号 account 换号 switch 额度 quota"
         case .claude: return "claude anthropic api key 账号 account 余额 balance 密钥"
@@ -144,6 +148,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: AgentSettingsPage()
         case .orchestration: OrchestrationSettingsPage()
         case .computer: ComputerControlSettings()
+        case .office: OfficeSettings()
         case .usage: UsageHistoryPage()
         case .codex, .claude, .gemini: AccountCenter(expanded: self)
         case .relay: RelaySettings()

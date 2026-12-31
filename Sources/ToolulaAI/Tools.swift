@@ -111,6 +111,8 @@ enum Tools {
                 fn("chrome_click", "点 Chrome 页面编号元素；给了 text 就改为输入", ["id": int, "text": str, "submit": bool], ["id"]),
             ]
         }
+        // Unattended automations never see mail. A Bot does, when its owner allowed it.
+        if !automation { defs += OfficeTools.definitions() }
         // 接上的 MCP 外部工具 (放最后: 连接情况会变, 不影响前面部分的提示词缓存)
         defs += MCPManager.shared.definitions()
         return defs
@@ -221,6 +223,7 @@ enum Tools {
         }
         let call = normalize(original)
         let a = call.args
+        if OfficeTools.names.contains(call.name) { return await OfficeTools.run(call, ctx: ctx) }
         switch call.name {
         case "run_shell":
             guard let cmd = a["command"] as? String, !cmd.isEmpty else { return String(localized: "错误：缺少 command") }

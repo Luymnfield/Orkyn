@@ -60,6 +60,8 @@ struct AgentToolLabel: Equatable {
         case "generate_music" where ours: self.init(icon: "music.note", title: String(localized: "生成音乐"), target: "")
         case "photo_edit" where ours: self.init(icon: "photo", title: String(localized: "AI 修图"), target: "")
         case "memory_save" where ours: self.init(icon: "bookmark", title: String(localized: "记住"), target: "")
+        case let tool where ours && OfficeTools.names.contains(tool):
+            self.init(icon: tool.hasPrefix("mail") ? "envelope" : "calendar", title: OfficeTools.title(tool), target: "")
         case "use_skill" where ours: self.init(icon: "sparkles", title: String(localized: "使用技能"), target: "")
         default:
             let parts = text.components(separatedBy: "__")

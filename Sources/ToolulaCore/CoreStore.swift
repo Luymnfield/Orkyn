@@ -769,6 +769,14 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(39)
             }
         }
+        if version < 40 {
+            try db.transaction {
+                if try !db.query("PRAGMA table_info(bots)").contains(where: { $0.string("name") == "office" }) {
+                    try db.exec("ALTER TABLE bots ADD COLUMN office INTEGER NOT NULL DEFAULT 0")
+                }
+                try db.setUserVersion(40)
+            }
+        }
     }
 
     // MARK: - Projects
@@ -1540,7 +1548,7 @@ public final class ToolulaDatabase: @unchecked Sendable {
             .double(bot.createdAt.timeIntervalSince1970),
             .double(bot.updatedAt.timeIntervalSince1970)
         ])
-        try db.run("UPDATE bots SET species=? WHERE id=?", [bot.species.map { .text($0.rawValue) } ?? .null, .text(bot.id)])
+        try db.run("UPDATE bots SET species=?, office=? WHERE id=?", [bot.species.map { .text($0.rawValue) } ?? .null, .int(bot.office == true ? 1 : 0), .text(bot.id)])
     }
 
     public func listBots(projectId: String? = nil) throws -> [BotRecord] {
@@ -1679,7 +1687,7 @@ public final class ToolulaDatabase: @unchecked Sendable {
         } else {
             connectors = []
         }
-        return BotRecord(
+        var bot = BotRecord(
             id: id,
             name: name,
             role: role,
@@ -1704,6 +1712,8 @@ public final class ToolulaDatabase: @unchecked Sendable {
             createdAt: row.date("created_at") ?? Date(),
             updatedAt: row.date("updated_at") ?? Date()
         )
+        if row.bool("office") { bot.office = true }
+        return bot
     }
 
     // MARK: - Connector Events (Schema v5)

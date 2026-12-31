@@ -303,7 +303,7 @@ final class AutomationStore: ObservableObject {
     /// 这个任务的操作要不要批准
     func approver(for t: AutomationTask) -> @MainActor (ToolCall, String) async -> Bool {
         { [weak self] call, summary in
-            guard t.trial != true, t.allowActions else { return false }
+            guard t.trial != true, t.allowActions, !OfficeTools.names.contains(call.name) else { return false }
             let folders = (t.allowedFolders ?? []).filter { !$0.isEmpty }
             if folders.isEmpty || AutomationScope.allowed(call, folders: folders) { return true }
             // 超出允许的文件夹: 发通知请用户确认, 最多等 30 分钟
@@ -432,7 +432,7 @@ enum AutomationRunner {
         var subCtx = ctx
         subCtx.saveNotes = nil
         ctx.delegate = { sub in
-            let r = await AgentRunner.run(prompt: sub, model: task.model, system: subSystem, tools: Tools.definitions(photo: photoStore != nil), ctx: subCtx, maxSteps: 25)
+            let r = await AgentRunner.run(prompt: sub, model: task.model, system: subSystem, tools: Tools.definitions(photo: photoStore != nil, automation: true), ctx: subCtx, maxSteps: 25)
             return (r.ok ? "" : "（子助手没能完成）") + String(r.text.prefix(6000))
         }
         return await AgentRunner.run(prompt: task.prompt + extra, model: task.model, system: system, tools: tools, ctx: ctx,

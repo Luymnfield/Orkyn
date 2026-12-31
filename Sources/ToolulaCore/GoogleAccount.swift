@@ -24,14 +24,16 @@ public struct GoogleKeys: Codable, Sendable, Equatable {
 public struct GoogleAccount: Sendable {
     public var keys: GoogleKeys
     var session: URLSession = .shared
-    public init(keys: GoogleKeys) { self.keys = keys }
+    /// What signing in asks for.
+    var scopes = GoogleKeys.scopes
+    public init(keys: GoogleKeys, scopes: [String] = GoogleKeys.scopes) { self.keys = keys; self.scopes = scopes }
 
     public static func challenge(_ verifier: String) -> String {
         Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 
     public func signInPage(redirect: String, state: String, verifier: String) -> URL {
-        let fields = ["client_id": keys.client, "redirect_uri": redirect, "response_type": "code", "scope": GoogleKeys.scopes.joined(separator: " "), "state": state,
+        let fields = ["client_id": keys.client, "redirect_uri": redirect, "response_type": "code", "scope": scopes.joined(separator: " "), "state": state,
                       "code_challenge": Self.challenge(verifier), "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent"]
         return URL(string: "https://accounts.google.com/o/oauth2/v2/auth?" + Self.form(fields))!
     }
@@ -59,6 +61,14 @@ public struct GoogleAccount: Sendable {
         let json = try token(["grant_type": "authorization_code", "code": code, "redirect_uri": redirect, "code_verifier": verifier])
         guard let refresh = json["refresh_token"] as? String, let access = json["access_token"] as? String else { throw BotRuntime.Failure("Google did not return a lasting permission. Try again.") }
         let granted = Set((json["scope"] as? String ?? "").split(separator: " ").map(String.init))
+        if scopes == GoogleOffice.scopes {
+            // Google lets people untick single permissions.
+            guard granted.isSuperset(of: scopes) else { throw BotRuntime.Failure("Google did not get every permission. Sign in again and tick all three boxes.") }
+            var next = keys
+            next.refresh = refresh
+            next.channel = try GoogleOfficeClient(account: self).address(access: access)
+            return next
+        }
         guard granted.contains(GoogleKeys.scopes[0]) || granted.contains(GoogleKeys.scopes[2]) else { throw BotRuntime.Failure("Neither YouTube nor Analytics was allowed.") }
         var next = keys
         next.refresh = refresh

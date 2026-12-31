@@ -547,6 +547,8 @@ final class BotOrchestrator: ObservableObject {
                     conv.workDir = runWorktree?.path ?? ""
                     conv.agent = true
                     conv.autoApprove = bot.autoApprove
+                    // Only runs that the owner or the clock started. A request from a chat or GitHub has to ask.
+                    if bot.office == true, ["manual", "interval", "cron", "heartbeat"].contains(reason) { conv.office = true }
                     chat.conversations.insert(conv, at: 0)
                     chat.save()
                     run.conversationId = conv.id
