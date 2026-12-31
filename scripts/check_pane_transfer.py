@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import plistlib
 import subprocess
 import tempfile
 import uuid
@@ -11,6 +12,10 @@ with tempfile.TemporaryDirectory(prefix="orkyn-panes-") as temp:
     root = Path(temp).resolve()
     app = root / "Orkyn.app"
     subprocess.run(["ditto", os.getenv("ORKYN_SELFTEST_APP", "build/selftest/Orkyn.app"), app], check=True)
+    # macOS never starts a drag whose type the bundle does not declare, and says nothing about it.
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    types = {item["UTTypeIdentifier"] for item in info.get("UTExportedTypeDeclarations", [])}
+    assert "com.toolula.workspace-tab" in types, types
     subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string", "com.toolula.panes." + uuid.uuid4().hex,
                     app / "Contents/Info.plist"], check=True)
     subprocess.run(["codesign", "--force", "-s", "-", app], check=True)

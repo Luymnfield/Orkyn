@@ -204,11 +204,8 @@ struct TaskHubView: View {
                 }
                 if let pid = activeProjectId {
                     ProjectMemoryButton(projectId: pid)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(PelorusTheme.surfaceMuted, in: Capsule())
-                        .overlay(Capsule().stroke(PelorusTheme.border))
-                        .font(.caption.weight(.medium))
+                        .buttonStyle(.studioSoft)
+                        .controlSize(.small)
                 }
                 if snapshot.pendingCount > 0 {
                     Button {
@@ -255,11 +252,17 @@ struct TaskHubView: View {
     }
 
     private func summaryStrip(_ snap: TaskHubSnapshot) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 10)], spacing: 10) {
-            summaryCard(.needsYou, count: snap.counts[.needsYou, default: 0], hint: "审批 · 故障 · 冲突", dot: PelorusTheme.amber, pulse: false)
-            summaryCard(.waiting, count: snap.counts[.waiting, default: 0], hint: "余额 · 排队 · 前置", dot: .secondary, pulse: false)
-            summaryCard(.running, count: snap.counts[.running, default: 0], hint: "正在执行的任务", dot: PelorusTheme.live, pulse: true)
-            summaryCard(.done, count: snap.counts[.done, default: 0], hint: "待验收 · 已合并", dot: PelorusTheme.accentText, pulse: false)
+        let needsYou = summaryCard(.needsYou, count: snap.counts[.needsYou, default: 0], hint: "审批 · 故障 · 冲突", dot: PelorusTheme.amber, pulse: false)
+        let waiting = summaryCard(.waiting, count: snap.counts[.waiting, default: 0], hint: "余额 · 排队 · 前置", dot: .secondary, pulse: false)
+        let running = summaryCard(.running, count: snap.counts[.running, default: 0], hint: "正在执行的任务", dot: PelorusTheme.live, pulse: true)
+        let done = summaryCard(.done, count: snap.counts[.done, default: 0], hint: "待验收 · 已合并", dot: PelorusTheme.accentText, pulse: false)
+        // Always a full row of four, or two rows of two.
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { needsYou; waiting; running; done }
+            VStack(spacing: 10) {
+                HStack(spacing: 10) { needsYou; waiting }
+                HStack(spacing: 10) { running; done }
+            }
         }
     }
 
@@ -287,7 +290,7 @@ struct TaskHubView: View {
                     .lineLimit(1)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minWidth: 150, maxWidth: .infinity, alignment: .leading)
             .background(selected ? PelorusTheme.accent.opacity(0.08) : PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? PelorusTheme.accent : PelorusTheme.border, lineWidth: selected ? 1.5 : 1))
             .contentShape(Rectangle())
@@ -523,9 +526,6 @@ struct TaskHubView: View {
 
                         VStack(spacing: 0) {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
-                                if index > 0 {
-                                    PaneLine().padding(.leading, 40)
-                                }
                                 HStack(spacing: 0) {
                                     if picking {
                                         Toggle(item.title, isOn: Binding(get: { picked.contains(item.id) }, set: { on in
@@ -538,9 +538,11 @@ struct TaskHubView: View {
                                         } else { selection = item.source }
                                     }
                                 }
-                                .background(selection == item.source || picked.contains(item.id) ? PelorusTheme.accent.opacity(0.09) : .clear)
+                                .background { Rectangle().fill(selection == item.source || picked.contains(item.id) ? PelorusTheme.accent.opacity(0.09) : .clear) }
+                                .overlay(alignment: .top) { if index > 0 { PaneLine().padding(.leading, 40) } }
                             }
                         }
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                         .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(PelorusTheme.border))
                     }
@@ -797,7 +799,7 @@ private struct TaskHubRow: View {
                             .foregroundStyle(.tertiary)
                     }
                 }
-                if !item.detail.isEmpty {
+                if !item.detail.isEmpty && item.detail != item.title {
                     Text(verbatim: item.detail)
                         .font(.caption)
                         .foregroundStyle(item.tone == .attention ? PelorusTheme.ink.opacity(0.85) : .secondary)

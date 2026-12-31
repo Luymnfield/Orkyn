@@ -59,7 +59,7 @@ struct FleetPlannerView: View {
                     Label(parent.name + " · " + (parent.branch ?? "HEAD"), systemImage: "arrow.triangle.branch")
                         .lineLimit(1).help(parent.path)
                     Spacer()
-                    ProjectMemoryButton(projectId: parent.projectId)
+                    ProjectMemoryButton(projectId: parent.projectId).buttonStyle(.plain)
                     Picker("主管模型", selection: $chosenModel) {
                         Text(verbatim: models.model(models.chatModel)?.displayName ?? models.chatModel).tag("")
                         ForEach(models.chatModels.filter { $0.id != models.chatModel }) { model in

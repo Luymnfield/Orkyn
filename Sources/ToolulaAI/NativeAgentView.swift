@@ -274,7 +274,7 @@ private struct AgentConversation: View {
             }.buttonStyle(.plain)
             .disabled(!model.installed || model.session.ownRemoteID == nil || (model.session.busy && model.terminal == nil) || model.stopping)
             .help(Text("收到会话 ID 后，可在两轮对话之间切换到终端"))
-            if model.session.duty == nil { ProjectMemoryButton(projectId: worktree.projectId, compact: true) }
+            if model.session.duty == nil { ProjectMemoryButton(projectId: worktree.projectId, compact: true).buttonStyle(.plain) }
             Menu {
                 Button("自动进度") { showingProgress = true }
                 Divider()

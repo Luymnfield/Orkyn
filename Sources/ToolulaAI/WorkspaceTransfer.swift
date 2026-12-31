@@ -172,10 +172,56 @@ struct PaneDropSurface: ViewModifier {
                         }.allowsHitTesting(false)
                     }
                 }
-                .dropDestination(for: WorkspaceDrag.self) { items, point in
-                    guard let drag = items.first else { return false }
-                    return state.moveTab(drag, to: leaf, edge: .at(point, in: geo.size))
-                } isTargeted: { hovering = $0 }
+                .overlay {
+                    TabDropCatcher(hovering: $hovering) { drag, point in
+                        state.moveTab(drag, to: leaf, edge: .at(point, in: geo.size))
+                    }
+                }
+        }
+    }
+}
+
+/// Editors, terminals and web pages are AppKit views that keep drops for themselves, so a SwiftUI
+/// drop area behind them never hears about a tab. This sits on top, takes only tabs, and lets
+/// clicks and every other kind of drop through.
+private struct TabDropCatcher: NSViewRepresentable {
+    @Binding var hovering: Bool
+    let drop: (WorkspaceDrag, CGPoint) -> Bool
+
+    func makeNSView(context: Context) -> Catcher { Catcher() }
+    func updateNSView(_ view: Catcher, context: Context) {
+        view.hover = { hovering = $0 }
+        view.drop = drop
+    }
+
+    final class Catcher: NSView {
+        static let type = NSPasteboard.PasteboardType(UTType.workspaceTab.identifier)
+        var hover: (Bool) -> Void = { _ in }
+        var drop: (WorkspaceDrag, CGPoint) -> Bool = { _, _ in false }
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            registerForDraggedTypes([Self.type])
+        }
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+            hover(true)
+            return draggingUpdated(sender)
+        }
+        override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+            let allowed = sender.draggingSourceOperationMask
+            return allowed.contains(.move) ? .move : allowed.contains(.copy) ? .copy : .generic
+        }
+        override func draggingExited(_ sender: NSDraggingInfo?) { hover(false) }
+        override func draggingEnded(_ sender: NSDraggingInfo) { hover(false) }
+        override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+            guard let data = sender.draggingPasteboard.data(forType: Self.type),
+                  let drag = try? JSONDecoder().decode(WorkspaceDrag.self, from: data) else { return false }
+            return drop(drag, convert(sender.draggingLocation, from: nil))
         }
     }
 }
