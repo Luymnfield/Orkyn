@@ -40,6 +40,18 @@ final class IssueMentionTests: XCTestCase {
         catch GitHubIssue.auth {}
     }
 
+    func testTitlesLeaveOutTheAddress() {
+        var session = AgentSession(worktreeId: "w", provider: .claude)
+        let text = "Fix #12 (https://github.com/demo/photos/issues/12) and #5 (https://github.com/demo/photos/pull/5) today"
+        session.entries = [AgentEntry(.user, text)]
+        XCTAssertEqual(session.title, "Fix #12 and #5 today")
+        XCTAssertEqual(session.entries[0].text, text)
+        // Anything else stays as it was written.
+        for other in ["See #12 (https://github.com/demo/photos/issues/13)", "See (https://github.com/demo/photos/issues/12)", "#12 (draft)"] {
+            XCTAssertEqual(IssueMention.short(other), other)
+        }
+    }
+
     func testWhereAnIssueReferenceStarts() {
         func query(_ text: String) -> String? { AgentMention.token(in: text, caret: (text as NSString).length, mark: "#")?.query }
         XCTAssertEqual(query("#"), "")
