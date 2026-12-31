@@ -29,6 +29,7 @@ enum StartSelfTest {
         var draft: String { task.model?.draft ?? "" }
         let base = "https://github.com/PhotoShelf/desktop/"
         check("the field has the focus", window.firstResponder is NSTextView)
+        check("the window has the project's name", window.title == "PhotoShelf", window.title)
         await type("Fix #")
         OrchestrationSelfTest.shoot(out, "list")
         await type("thumb")
@@ -50,6 +51,7 @@ enum StartSelfTest {
         workbench.selectedWorktreeId = plain.id
         workbench.start()
         try? await Task.sleep(for: .seconds(1.5))
+        check("the window's name follows the project", window.title == "Plain", window.title)
         await type("#")
         check("the field takes text in a project without GitHub", draft == "#", draft)
         OrchestrationSelfTest.shoot(out, "none")

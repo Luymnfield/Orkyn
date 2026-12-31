@@ -230,7 +230,7 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     }
 
     public var title: String {
-        (branched == true ? "↳ " : "") + String((duty?.title ?? entries.first { $0.kind == .user }.map { AgentAttachments.readable(AgentHandoff.originalGoal($0.text) ?? $0.text) } ?? provider.name).prefix(48))
+        (branched == true ? "↳ " : "") + String((duty?.title ?? entries.first { $0.kind == .user }.map { IssueMention.short(AgentAttachments.readable(AgentHandoff.originalGoal($0.text) ?? $0.text)) } ?? provider.name).prefix(48))
             .replacingOccurrences(of: "\n", with: " ")
     }
 

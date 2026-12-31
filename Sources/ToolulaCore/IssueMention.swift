@@ -12,6 +12,11 @@ public struct IssueMention: Identifiable, Equatable, Sendable {
     /// Number and address. The title is somebody else's text and stays out of the message.
     public var reference: String { "#\(number) (\(url.absoluteString))" }
 
+    /// For titles: `#12` without the address behind it.
+    static func short(_ text: String) -> String {
+        text.replacingOccurrences(of: #"#(\d+) \(https://github\.com/[\w.-]+/[\w.-]+/(?:issues|pull)/\1\)"#, with: "#$1", options: .regularExpression)
+    }
+
     init?(_ item: GitHubItem, in repository: GitHubRepository) {
         guard let number = item.number, number > 0 else { return nil }
         self.repository = repository
