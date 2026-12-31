@@ -823,10 +823,6 @@
   "Orkyn runs AI models on this Mac with LM Studio. Once it’s installed, come back to download models recommended for this computer. You can also connect a cloud API first.",
   "Orkyn führt KI-Modelle mit LM Studio auf diesem Mac aus. Nach der Installation kannst du hier die für diesen Computer empfohlenen Modelle laden. Du kannst auch zuerst eine Cloud-API verbinden."
  ],
- "Orkyn，接下来做什么？": [
-  "Orkyn, what's next?",
-  "Orkyn, was steht als Nächstes an?"
- ],
  "PDF 打不开（可能有密码）": [
   "The PDF can't be opened (it may be password-protected)",
   "Das PDF lässt sich nicht öffnen (evtl. passwortgeschützt)"
@@ -11491,10 +11487,6 @@
   "Settings…",
   "Einstellungen…"
  ],
- "语言、启动方式和助手的自动核查。": [
-  "Language, startup and automatic checks of assistant results.",
-  "Sprache, Start und automatische Prüfung der Ergebnisse."
- ],
  "跨助手接力": [
   "Cross-assistant relay",
   "Assistentenübergreifende Übergabe"
@@ -16259,10 +16251,6 @@
   "Ineligible tasks skipped",
   "Nicht passende Aufgaben übersprungen"
  ],
- "今天要做什么？": [
-  "What do you want to do today?",
-  "Was möchtest du heute tun?"
- ],
  "去安装": [
   "Install",
   "Installieren"
@@ -16326,5 +16314,57 @@
  "这个项目没有关联 GitHub 仓库，所以没有议题可以引用。": [
   "This project has no GitHub repository, so there are no issues to mention.",
   "Dieses Projekt hat kein GitHub-Repository, daher gibt es keine Issues zum Erwähnen."
+ ],
+ "语言、称呼、启动方式和助手的自动核查。": [
+  "Language, your name, startup and the assistant's automatic checks.",
+  "Sprache, dein Name, Start und die automatische Prüfung durch den Assistenten."
+ ],
+ "%@，接下来做什么？": [
+  "%@, what's next?",
+  "%@, was steht als Nächstes an?"
+ ],
+ "%@，今天想做点什么？": [
+  "%@, what shall we do today?",
+  "%@, was machen wir heute?"
+ ],
+ "嗨，%@，从哪里开始？": [
+  "Hi %@, where shall we start?",
+  "Hallo %@, wo fangen wir an?"
+ ],
+ "%@，有什么新想法？": [
+  "Any new ideas, %@?",
+  "Neue Ideen, %@?"
+ ],
+ "%@，我能帮你做什么？": [
+  "How can I help, %@?",
+  "Wie kann ich helfen, %@?"
+ ],
+ "%@，把任务交给我吧": [
+  "Hand me a task, %@",
+  "Gib mir eine Aufgabe, %@"
+ ],
+ "很高兴见到你，%@": [
+  "Good to see you, %@",
+  "Schön, dich zu sehen, %@"
+ ],
+ "准备好了，%@，开始吧": [
+  "Ready when you are, %@",
+  "Bereit, wenn du es bist, %@"
+ ],
+ "可以在“设置 › 通用”里更改称呼": [
+  "You can change the name in Settings › General",
+  "Der Name lässt sich unter Einstellungen › Allgemein ändern"
+ ],
+ "称呼": [
+  "Your name",
+  "Dein Name"
+ ],
+ "怎么称呼你": [
+  "What to call you",
+  "Wie du genannt wirst"
+ ],
+ "显示在新对话的问候语里，不会发给 AI。留空时使用这台 Mac 的用户名。": [
+  "Shown in the greeting of a new chat and never sent to the AI. Leave it empty to use this Mac's user name.",
+  "Steht in der Begrüßung eines neuen Chats und wird nie an die KI gesendet. Leer lassen, um den Benutzernamen dieses Macs zu verwenden."
  ]
 }

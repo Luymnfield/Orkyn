@@ -13,6 +13,7 @@ struct GeneralSettings: View {
             PreferenceGroup("语言", "globe") {
                 LanguagePicker()
             }
+            GreetingSettings()
             UpdatePreferences()
             PreferenceGroup("助手", "checkmark.shield") {
                 PreferenceSwitch("做完会改动文件的任务后，自动核查结果",

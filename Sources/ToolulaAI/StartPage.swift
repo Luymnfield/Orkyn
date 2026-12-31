@@ -98,7 +98,7 @@ struct StartPage: View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 22) {
-                    Text("今天要做什么？").font(TypeScale.greeting).foregroundStyle(PelorusTheme.ink).padding(.bottom, 4)
+                    GreetingLine().padding(.bottom, 4)
                     VStack(spacing: 14) {
                         StartProjects(worktree: worktree, workbench: workbench)
                         if let model = task.model, model.session.worktreeId == worktree.id {
