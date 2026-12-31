@@ -284,6 +284,7 @@ final class AgentRPC {
             let limit = fields["modelContextWindow"] as? Int
             return [.usage(usage, threadTotal: true)] + (last == nil ? [] : [.context(used: last, limits: limit.map { ["": $0] } ?? [:])])
         }
+        if method == "turn/plan/updated" { return AgentStep.list(params["plan"]).map { [.steps($0)] } ?? [] }
         if method == "item/agentMessage/delta", let text = params["delta"] as? String { return [.delta(text)] }
         guard method == "item/started" || method == "item/completed", let item = params["item"] as? AgentJSON,
               let id = item["id"] as? String, let type = item["type"] as? String else { return [] }
@@ -364,6 +365,7 @@ private extension AgentRPC {
             let output = blocks.compactMap { ($0["content"] as? AgentJSON)?["text"] as? String }
             let name = state["title"] as? String ?? state["kind"] as? String ?? "Tool"
             return [.tool(id: ref, label: PromptText.clean(name), detail: output.joined(separator: "\n"), succeeded: result)]
+        case "plan": return AgentStep.list(update["entries"]).map { [.steps($0)] } ?? []
         case "usage_update":
             guard let used = update["used"] as? Int, let size = update["size"] as? Int, size > 0 else { return [] }
             return [.context(used: used, limits: ["": size])]

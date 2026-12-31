@@ -344,7 +344,7 @@ public struct Orchestration: Sendable {
         guard effort.map(AgentSession.validEffort) ?? true else { throw Failure("Invalid effort level.") }
         guard let source = try session(parent.uuidString), let tree = try store.worktree(id: source.worktreeId) else { throw AgentRunError.wrongSession }
         let words = AgentHandoff.clip(instructions, 8_000)
-        var brief = AgentHandoff.brief(source, directory: tree.path, to: provider)
+        var brief = AgentHandoff.brief(source, directory: tree.path, to: provider, record: AgentHandoff.saveRecord(source, in: store.layout.root))
         if !words.isEmpty { brief += "\n\n## 交接人的补充说明\n" + words }
         if where_ != .current { brief += "\n\n原来的工作区在 \(tree.path)。那里未提交的改动没有带过来，需要时只读查看，不要修改。" }
         let title = Self.line(source.title, 60), id = "h" + UUID().uuidString.prefix(6).lowercased()

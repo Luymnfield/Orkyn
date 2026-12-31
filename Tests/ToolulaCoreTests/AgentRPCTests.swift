@@ -52,6 +52,19 @@ final class AgentRPCTests: XCTestCase {
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(line)) as? AgentJSON)
     }
 
+    func testPlansArriveOverBothProtocols() throws {
+        try start(.codex)
+        let codex: AgentJSON = ["threadId": remote, "turnId": "turn", "plan": [["step": "A", "status": "completed"], ["step": "B", "status": "inProgress"]]]
+        XCTAssertEqual(try receive(["method": "turn/plan/updated", "params": codex]), [.steps([AgentStep("A", .done), AgentStep("B", .active)])])
+    }
+
+    func testAcpPlan() throws {
+        try start(.gemini)
+        try receive(["id": 2, "result": AgentJSON()])
+        let update: AgentJSON = ["sessionUpdate": "plan", "entries": [["content": "A", "priority": "high", "status": "in_progress"]]]
+        XCTAssertEqual(try receive(["method": "session/update", "params": ["sessionId": remote, "update": update] as AgentJSON]), [.steps([AgentStep("A", .active)])])
+    }
+
     func testCodexTakesAMessageIntoTheRunningTurnOnly() throws {
         try start(.codex)
         let session = try XCTUnwrap(db.db.query("SELECT session_id FROM agent_turns").first?.string("session_id").flatMap(UUID.init(uuidString:)))

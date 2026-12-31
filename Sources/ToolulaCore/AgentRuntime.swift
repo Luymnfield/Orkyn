@@ -385,7 +385,7 @@ public struct AgentRuntime: Sendable {
             try CodexRollouts.transfer(rollout, from: source, to: target)
             return resume ? AgentHandoff.continuation : nil
         }
-        let brief = AgentHandoff.brief(session, directory: directory, to: .codex)
+        let brief = AgentHandoff.brief(session, directory: directory, to: .codex, record: AgentHandoff.saveRecord(session, in: store.layout.root))
         session.remoteID = nil
         session.codexThreadTokens = nil
         return resume ? brief : brief + "\n\n## 新的指示\n" + prompt
@@ -524,7 +524,7 @@ public struct AgentRuntime: Sendable {
                 let current = session.geminiProfile ?? "default"
                 let chosen = geminis.choose()
                 if chosen != current, session.remoteID != nil {
-                    prompt = AgentHandoff.brief(session, directory: job.directory, to: .gemini) + "\n\n## 新的指示\n" + prompt
+                    prompt = AgentHandoff.brief(session, directory: job.directory, to: .gemini, record: AgentHandoff.saveRecord(session, in: store.layout.root)) + "\n\n## 新的指示\n" + prompt
                     session.remoteID = nil
                 }
                 session.geminiProfile = chosen
@@ -656,7 +656,7 @@ public struct AgentRuntime: Sendable {
                         try geminis.markExhausted(current)
                         geminiTried.insert(current)
                         guard let next = geminis.next(excluding: geminiTried) else { throw error }
-                        prompt = AgentHandoff.brief(session, directory: job.directory, to: .gemini)
+                        prompt = AgentHandoff.brief(session, directory: job.directory, to: .gemini, record: AgentHandoff.saveRecord(session, in: store.layout.root))
                         session.remoteID = nil
                         session.geminiProfile = next
                         geminiHome = try geminis.home(for: next)?.path
@@ -676,7 +676,7 @@ public struct AgentRuntime: Sendable {
                         // The next identity could not resume the moved thread. Start over from a brief, once.
                         guard resumedMove else { throw error }
                         resumedMove = false
-                        prompt = AgentHandoff.brief(session, directory: job.directory, to: .codex)
+                        prompt = AgentHandoff.brief(session, directory: job.directory, to: .codex, record: AgentHandoff.saveRecord(session, in: store.layout.root))
                         session.remoteID = nil
                         session.codexThreadTokens = nil
                         turn = AgentTurn()
@@ -720,7 +720,7 @@ public struct AgentRuntime: Sendable {
                let target = AgentRelay.load(store.layout).next(after: session.provider, installed: { executable != nil || $0.executable != nil }) {
                 var relay = AgentSession(worktreeId: session.worktreeId, provider: target)
                 relay.requireApproval = session.requireApproval
-                let brief = AgentHandoff.brief(session, directory: job.directory, to: target)
+                let brief = AgentHandoff.brief(session, directory: job.directory, to: target, record: AgentHandoff.saveRecord(session, in: store.layout.root))
                 try sql.transaction {
                     try store.saveAgentSession(relay)
                     _ = try enqueue(relay, prompt: brief, requireApproval: session.requireApproval, launch: {})

@@ -207,6 +207,8 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     public internal(set) var branched: Bool?
     var claudeThreadUSD: Double?
     var codexThreadTokens: Int?
+    /// The agent's own to-do list, as it last reported it.
+    public internal(set) var steps: [AgentStep]?
     public var entries: [AgentEntry] = []
     public var busy = false
     public var requireApproval: Bool?

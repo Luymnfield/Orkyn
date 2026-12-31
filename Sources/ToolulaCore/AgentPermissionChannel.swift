@@ -35,6 +35,8 @@ final class AgentPermissionChannel {
     var hasBackgroundTasks = false
     /// Nobody is there to answer, so everything that is not allowed in advance is refused.
     var unattended = false
+    /// Records of earlier conversations that this one was given. Reading them needs no approval.
+    var records: Set<String> = []
     private var lastDecisionCheck = ProcessInfo.processInfo.systemUptime
 
     init(sql: SQLiteDB, turn: String, directory: String, writer: FileHandle) {
