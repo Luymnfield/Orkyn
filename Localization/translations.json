@@ -16594,5 +16594,13 @@
  "这个对话能读取邮件，所以每次操作都会先问你": [
   "This conversation can read mail, so every action asks first",
   "Diese Unterhaltung kann Mails lesen, deshalb wird jede Aktion vorher abgefragt"
+ ],
+ "等你允许": [
+  "Waiting for you",
+  "Wartet auf dich"
+ ],
+ "没有成功": [
+  "Didn’t work",
+  "Hat nicht geklappt"
  ]
 }

@@ -24,6 +24,8 @@ struct ChatMessage: Codable, Identifiable, Hashable {
     var stuck: Bool?
     /// 步数用完停下的那条 (界面上给「继续」按钮)
     var paused: Bool?
+    /// The person said no to this tool call.
+    var refused: Bool?
 }
 
 struct Conversation: Codable, Identifiable, Hashable {
@@ -251,6 +253,8 @@ final class ChatStore: ObservableObject {
     func approval(for conversation: UUID) -> PendingApproval? {
         approvals.first { $0.conversationId == conversation }
     }
+    /// The calls that wait for a yes.
+    func asking(_ conversation: UUID) -> Set<String> { Set(approvals.filter { $0.conversationId == conversation }.map(\.call.id)) }
     @Published var compressing: Set<UUID> = []
     let live = LiveStream()
     @Published var contextLimits: [String: Int] = [:]     // 模型 id -> 上下文长度 (token)
@@ -532,9 +536,11 @@ final class ChatStore: ObservableObject {
                     notifyIfLong(id, started: started)
                     return
                 }
+                var refused = false
                 var ctx = ToolContext(workDir: URL(fileURLWithPath: conv.workDir), approve: { [weak self] call, summary in
-                    guard let self else { return false }
-                    return await self.askApproval(id, call, summary)
+                    let allowed = await self?.askApproval(id, call, summary) ?? false
+                    if !allowed { refused = true }
+                    return allowed
                 }, photoStore: photoStore)
                 ctx.browserSession = id
                 ctx.delegate = { [weak self] task in await self?.runSubAgent(id, task) ?? "" }
@@ -547,6 +553,7 @@ final class ChatStore: ObservableObject {
                 for call in result.toolCalls {
                     if Task.isCancelled { return }
                     var output: String
+                    refused = false
                     if let blocked = guardrail.before(call) { output = blocked } else { output = await Tools.run(call, ctx: ctx) }
                     // 截图等工具会在结果里附上图片: [[image:路径]]
                     var imgs: [String] = []
@@ -555,7 +562,7 @@ final class ChatStore: ObservableObject {
                         output.removeSubrange(r.lowerBound..<e.upperBound)
                     }
                     let text = guardrail.after(call, output.trimmingCharacters(in: .whitespacesAndNewlines))
-                    update(id) { $0.messages.append(ChatMessage(role: "tool", text: text, images: imgs, toolCallId: call.id, toolName: call.name)) }
+                    update(id) { $0.messages.append(ChatMessage(role: "tool", text: text, images: imgs, toolCallId: call.id, toolName: call.name, refused: refused ? true : nil)) }
                 }
                 save()
             } catch is CancellationError {
@@ -657,7 +664,7 @@ final class ChatStore: ObservableObject {
             guard let i = c.messages.lastIndex(where: { $0.role == "assistant" && !$0.toolCalls.isEmpty }) else { return }
             let done = Set(c.messages[(i + 1)...].compactMap(\.toolCallId))
             for call in c.messages[i].toolCalls where !done.contains(call.id) {
-                c.messages.append(ChatMessage(role: "tool", text: "（Orkyn 中途退出了，这一步没有执行）", toolCallId: call.id, toolName: call.name))
+                c.messages.append(ChatMessage(role: "tool", text: ToolResult.leftOff + "，这一步没有执行）", toolCallId: call.id, toolName: call.name))
             }
         }
         selected = id
