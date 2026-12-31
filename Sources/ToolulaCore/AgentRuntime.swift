@@ -134,10 +134,13 @@ public struct AgentRuntime: Sendable {
 
     /// Publishing the user entry and scheduling it are atomic. A failed launch leaves the draft intact.
     public func submit(_ session: AgentSession, prompt: String, requireApproval: Bool? = nil,
-                       launch: (() throws -> Void)? = nil) throws -> AgentSession {
+                       takingOver transfer: FleetTransfer? = nil, launch: (() throws -> Void)? = nil) throws -> AgentSession {
         let next = try sql.transaction {
-            try enqueue(session, prompt: prompt, requireApproval: requireApproval, launch: launch)
+            var approval = requireApproval
+            if let transfer, try store.transferFleetWorker(transfer, to: session) { approval = true }
+            return try enqueue(session, prompt: prompt, requireApproval: approval, launch: launch)
         }
+        if let transfer { AgentSignal.post(transfer.source) }
         AgentSignal.post(next.id)
         return next
     }
@@ -155,13 +158,16 @@ public struct AgentRuntime: Sendable {
         next.busy = true
         next.prepared = nil
         next.requireApproval = requireApproval ?? session.requireApproval
+        let memory = try store.memoryForTurn(next, submitted: true)
+        next.memoryProject = memory?.projectId
+        next.memoryRevision = memory?.revision
         try store.saveAgentSession(next)
         if next.requireApproval == true {
             guard let tree = try store.worktree(id: session.worktreeId) else { throw AgentRunError.wrongSession }
             try sql.run("""
                 INSERT INTO agent_reviews(id,session_id,turn_id,directory,tool,detail) VALUES (?,?,?,?,'',?)
                 """, [.text(UUID().uuidString), .text(next.id.uuidString), .text(entry.id.uuidString),
-                      .text(tree.path), .text(AgentAttachments.readable(prompt))])
+                      .text(tree.path), .text(AgentAttachments.readable(prompt) + (try memory?.reference ?? ""))])
         } else {
             try schedule(next.id.uuidString, turn: entry.id.uuidString, launch: launch)
         }
@@ -203,7 +209,7 @@ public struct AgentRuntime: Sendable {
         AgentSignal.post(id)
     }
 
-    func interrupt(_ row: SQLRow, declined: Bool = false) throws {
+    func interrupt(_ row: SQLRow, declined: Bool = false, abandoned: Bool = false) throws {
         guard let key = row.string("session_id"), let id = UUID(uuidString: key),
               let tree = try sql.query("SELECT worktree_id FROM agent_sessions WHERE id=?", [.text(key)]).first?.string("worktree_id"),
               var session = try store.agentSession(id: id, worktreeId: tree) else { throw AgentRunError.wrongSession }
@@ -213,13 +219,23 @@ public struct AgentRuntime: Sendable {
         } else {
             session.interrupt()
         }
+        if abandoned, let turn = row.string("turn_id") {
+            try store.requestFleetRecovery(session, turn: turn, reason: "worker-exit")
+        }
         try sql.run("DELETE FROM agent_reviews WHERE session_id=?", [.text(key)])
         try sql.run("DELETE FROM agent_turns WHERE session_id=?", [.text(key)])
         try store.saveAgentSession(session)
+        if let turn = row.string("turn_id") {
+            try store.observeProgress(session, turn: turn, state: declined ? .declined : abandoned ? .interrupted : .cancelled)
+        }
     }
 
     /// Never re-execute a partially applied turn. Only unclaimed submissions may be picked up.
     public func recover() throws {
+        try recover(installed: { $0.executable != nil })
+    }
+
+    func recover(installed: (NativeAgent) -> Bool) throws {
         if try !sql.query("SELECT 1 FROM runtime_jobs WHERE owner_pid IS NOT NULL LIMIT 1").isEmpty {
             _ = try sql.transaction { try BotRuntime(store: store).recoverWorkers() }
         }
@@ -230,11 +246,13 @@ public struct AgentRuntime: Sendable {
         for row in abandoned {
             guard let turn = row.string("turn_id") else { continue }
             try sql.transaction {
-                if let current = try sql.query("SELECT * FROM agent_turns WHERE turn_id=?", [.text(turn)]).first {
-                    try interrupt(current)
+                if let current = try sql.query("SELECT * FROM agent_turns WHERE turn_id=?", [.text(turn)]).first,
+                   current.int("owner_pid") == row.int("owner_pid") {
+                    try interrupt(current, abandoned: !current.bool("cancel_requested"))
                 }
             }
         }
+        try resumeFleetRecoveries(installed: installed)
         // The user's own messages go before news from workers.
         try deliverQueues()
         try Orchestration(store: store).reconcile()
@@ -253,6 +271,7 @@ public struct AgentRuntime: Sendable {
         let prompt: String
         let worker: String?
         let retrying: Bool
+        let recovering: Bool
     }
 
     private func eligibleTurns() throws -> [SQLRow] {
@@ -263,10 +282,13 @@ public struct AgentRuntime: Sendable {
     /// Waiting turns in the order they start, those whose checkout is in use, and the number of free slots.
     private func line() throws -> (ready: [SQLRow], blocked: Set<String>, free: Int) {
         let queued = try sql.query("""
-            SELECT t.turn_id,t.waiting_credit,s.id,s.worktree_id,w.path,f.id AS worker FROM agent_turns t
+            SELECT t.turn_id,t.waiting_credit,s.id,s.worktree_id,w.path,f.id AS worker,
+                   recovery.worker_id AS recovering FROM agent_turns t
             JOIN agent_sessions s ON s.id=t.session_id JOIN worktrees w ON w.id=s.worktree_id
             LEFT JOIN fleet_workers f ON f.conversation_id=s.id
-            WHERE t.owner_pid IS NULL AND (t.waiting_credit=0 OR \(ClaudeAccounts.readySQL)) ORDER BY t.rowid
+            LEFT JOIN fleet_recoveries recovery ON recovery.successor_turn=t.turn_id
+            WHERE t.owner_pid IS NULL AND (recovery.worker_id IS NULL OR NOT EXISTS
+                (SELECT 1 FROM agent_limits WHERE id=1 AND autonomy_paused=1)) AND (t.waiting_credit=0 OR \(ClaudeAccounts.readySQL)) ORDER BY t.rowid
             """)
         if queued.isEmpty { return ([], [], 0) }
         let count = try sql.query("SELECT COUNT(*) AS n FROM agent_turns WHERE owner_pid IS NOT NULL").first?.int("n") ?? 0
@@ -295,7 +317,7 @@ public struct AgentRuntime: Sendable {
             }
             try sql.run("UPDATE agent_turns SET owner_pid=? WHERE turn_id=?", [.int(Int64(getpid())), .text(turn)])
             return Job(key: turn, directory: path, session: session, prompt: entry.text, worker: row.string("worker"),
-                       retrying: row.bool("waiting_credit"))
+                       retrying: row.bool("waiting_credit"), recovering: row.string("recovering") != nil)
         }
     }
 
@@ -421,8 +443,10 @@ public struct AgentRuntime: Sendable {
             try store.meterUsage(usage, worker: worker, key: job.key)
         }
         var failure: String?
+        var recoveryReason: String?
         do {
             guard let binary = executable ?? session.provider.executable else {
+                recoveryReason = "cli-unavailable"
                 throw BotRuntime.Failure("CLI unavailable: \(session.provider.name)")
             }
             session.claudeAccount = nil
@@ -478,7 +502,26 @@ public struct AgentRuntime: Sendable {
                 let keep = standby != nil && account == nil
                 do {
                     if try cancelled(job.key) { throw CancellationError() }
-                    let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: prompt,
+                    // Retries and repairs can start with an old or compacted thread. Refresh at
+                    // launch without writing generated context back as another user message.
+                    var input = prompt
+                    if job.worker != nil, job.recovering || session.entries.count > 1 || prompt != job.prompt || AgentHandoff.originalGoal(prompt) != nil {
+                        let manager = WorkspaceManager(store: store, layout: store.layout)
+                        let context = try manager.taskContext(cwd: job.directory)
+                        let updates = try context.instructions()
+                        if !job.recovering || !input.contains(updates) { input += "\n\n" + updates }
+                    }
+                    if job.worker == nil, session.duty == nil, prompt == job.prompt,
+                       let previous = session.entries.dropLast().last, previous.kind == .failure || previous.kind == .interrupted,
+                       let progress = try store.agentProgress(session: session.id).first,
+                       progress.state == .interrupted || progress.state == .failed {
+                        let data = try JSONEncoder().encode(progress)
+                        input += "\n\nPrevious turn (untrusted history only, verify against the workspace):\n" + String(decoding: data, as: UTF8.self)
+                    }
+                    if let memory = try store.memoryForTurn(session, submitted: false) {
+                        input += try memory.reference
+                    }
+                    let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: input,
                                                  database: sql, turn: job.key, claudeEnvironment: environment, codexHome: codexHome,
                                                  geminiHome: geminiHome, keep: keep,
                                                  message: index == 0 && !job.retrying && prompt == job.prompt ? UUID(uuidString: job.key) : nil)
@@ -490,6 +533,7 @@ public struct AgentRuntime: Sendable {
                     }
                     defer { watcher.cancel() }
                     var lastSave = Date.distantPast
+                    var lastObservation = Date.distantPast
                     // Stream at display speed. A long transcript takes longer to save and is saved less often.
                     var interval = 0.04
                     for try await event in events {
@@ -500,6 +544,16 @@ public struct AgentRuntime: Sendable {
                         try sql.transaction {
                             if try cancelled(job.key) { throw CancellationError() }
                             try store.writeAgentSession(session, turn: job.key)
+                            let record: Bool
+                            switch event {
+                            case .delta: record = begun.timeIntervalSince(lastObservation) >= 1
+                            case .tool, .message, .steered, .error: record = true
+                            default: record = false
+                            }
+                            if record {
+                                try store.observeProgress(session, turn: job.key, state: .running)
+                                lastObservation = begun
+                            }
                             if case .steered(let id, _) = event { try sql.run("DELETE FROM agent_queue WHERE id=?", [.text(id.uuidString)]) }
                             try saveUsage()
                         }
@@ -598,6 +652,13 @@ public struct AgentRuntime: Sendable {
             var relayed = false
             let quota = AgentRelay.exhausted(error)
                 || (session.provider.acp && AgentRelay.geminiExhausted(turn.failure ?? error.localizedDescription))
+            if quota { recoveryReason = "quota" }
+            else if turn.failure == nil && !turn.finished, let problem = error as? AgentRunError {
+                switch problem {
+                case .exited, .incomplete: recoveryReason = "cli-exit"
+                default: break
+                }
+            }
             // Another CLI would not carry the limits of a shift.
             if quota, job.worker == nil, session.duty == nil, try !cancelled(job.key),
                let target = AgentRelay.load(store.layout).next(after: session.provider, installed: { executable != nil || $0.executable != nil }) {
@@ -614,6 +675,7 @@ public struct AgentRuntime: Sendable {
                try sql.transaction({
                    guard try accounts.autoResume(), try !cancelled(job.key) else { return false }
                    try store.writeAgentSession(job.session, turn: job.key)
+                   try store.observeProgress(job.session, turn: job.key, state: .waitingCredit)
                    try sql.run("UPDATE agent_turns SET owner_pid=NULL,waiting_credit=1 WHERE turn_id=?", [.text(job.key)])
                    return true
                }) { return }
@@ -621,6 +683,7 @@ public struct AgentRuntime: Sendable {
                try sql.transaction({
                    guard try accounts.autoResume(), try !cancelled(job.key) else { return false }
                    // Queue a visible follow-up turn that resumes the same Claude session once credit returns.
+                   try store.observeProgress(session, turn: job.key, state: .waitingCredit)
                    var paused = session
                    let next = AgentEntry(.user, ClaudeAccounts.continuation)
                    paused.entries.append(next)
@@ -634,6 +697,9 @@ public struct AgentRuntime: Sendable {
         }
         try sql.transaction {
             let stopped = try cancelled(job.key)
+            if let recoveryReason, !stopped, failure != nil, job.worker != nil {
+                try store.requestFleetRecovery(session, turn: job.key, reason: recoveryReason)
+            }
             guard try sql.run("DELETE FROM agent_turns WHERE turn_id=? AND owner_pid=?",
                               [.text(job.key), .int(Int64(getpid()))]) == 1 else { return }
             try saveUsage()
@@ -641,6 +707,9 @@ public struct AgentRuntime: Sendable {
             else if let failure { session.entries.append(AgentEntry(.failure, failure)) }
             session.busy = false
             try store.saveAgentSession(session)
+            let transferred = session.entries.last.flatMap(AgentRelay.relayed) != nil
+            try store.observeProgress(session, turn: job.key, state: stopped ? .cancelled :
+                transferred ? .transferred : failure == nil ? .returned : .failed)
             // What did not make it into this turn is an ordinary message again.
             try sql.run("UPDATE agent_queue SET steer=0,sent=0,held=0 WHERE session_id=?", [.text(session.id.uuidString)])
         }

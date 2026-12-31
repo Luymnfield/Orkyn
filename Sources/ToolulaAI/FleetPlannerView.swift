@@ -59,6 +59,7 @@ struct FleetPlannerView: View {
                     Label(parent.name + " · " + (parent.branch ?? "HEAD"), systemImage: "arrow.triangle.branch")
                         .lineLimit(1).help(parent.path)
                     Spacer()
+                    ProjectMemoryButton(projectId: parent.projectId)
                     Picker("主管模型", selection: $chosenModel) {
                         Text(verbatim: models.model(models.chatModel)?.displayName ?? models.chatModel).tag("")
                         ForEach(models.chatModels.filter { $0.id != models.chatModel }) { model in
@@ -104,6 +105,11 @@ struct FleetPlannerView: View {
                         save(updated)
                     }
                     FleetCheckSettings(plan: draft, path: parent.path, save: save)
+                    FleetBackupPicker(plan: draft) { backup in
+                        var updated = draft
+                        updated.backup = backup
+                        save(updated)
+                    }
                     if draft.proposal.tasks.contains(where: { !$0.dependsOn.isEmpty }) {
                         Toggle("采纳前置改动后，自动启动就绪任务", isOn: Binding(get: { draft.automatic }, set: { enabled in
                             var updated = draft
@@ -115,6 +121,7 @@ struct FleetPlannerView: View {
                         Picker("执行器", selection: Binding(get: { draft.provider }, set: { provider in
                             var updated = draft
                             updated.provider = provider
+                            if updated.backup == provider { updated.backup = nil }
                             save(updated)
                         })) {
                             ForEach(AgentPreferences.offered, id: \.self) { agent in
@@ -233,6 +240,24 @@ private struct PlanRows: View {
     }
 }
 
+private struct FleetBackupPicker: View {
+    let plan: FleetPlan
+    let save: (NativeAgent?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Picker("故障接管", selection: Binding(get: { plan.backup }, set: save)) {
+                Text("关闭").tag(nil as NativeAgent?)
+                ForEach(AgentPreferences.offered.filter { $0 != plan.provider }, id: \.self) { agent in
+                    Text(verbatim: agent.name).tag(Optional(agent)).disabled(agent.executable == nil)
+                }
+            }.fixedSize().controlSize(.small)
+            Text("额度耗尽或执行器意外退出时，备用助手可在原工作区接手一次，并获得任务上下文和项目记忆。")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 struct ActiveFleetPlan: View {
     let plan: FleetPlan
     let workers: [FleetWorkerRecord]
@@ -250,8 +275,21 @@ struct ActiveFleetPlan: View {
                 Text("主管计划 · 已合并 \(String(done))/\(String(total))").font(.callout.weight(.medium))
             }
             ProgressView(value: Double(done), total: Double(total)).tint(PelorusTheme.accent)
+            ForEach(workers) { worker in
+                if worker.status != .merged, worker.status != .discarded {
+                    if let checkpoint = fleet.checkpoints[worker.id] {
+                        FleetCheckpointRow(entry: checkpoint, role: worker.role)
+                    }
+                    if let progress = fleet.progress[worker.id] {
+                        AutomaticProgressRow(item: progress, role: worker.role)
+                    }
+                }
+            }
             let meter = fleet.meters[plan.id] ?? FleetMeter(plan: plan)
             FleetBudgetView(plan: plan, meter: meter) { fleet.setBudget($0, for: plan) }
+            if done < total {
+                FleetBackupPicker(plan: plan) { fleet.setBackup($0, for: plan) }.disabled(fleet.dispatching)
+            }
             if workers.count < total {
                 Toggle("采纳前置改动后，自动启动就绪任务", isOn: Binding(get: { plan.automatic }, set: {
                     fleet.setAutomatic($0, for: plan)
@@ -285,7 +323,7 @@ struct ActiveFleetPlan: View {
             }
             FleetReportButton(runId: plan.id)
             FleetHandoffLog(items: fleet.mailbox(for: plan.id).filter {
-                ($0.kind == .handoff && $0.id.hasPrefix("note_")) || ($0.kind == .result && $0.toName == "fleet")
+                ($0.kind == .handoff && ($0.id.hasPrefix("note_") || $0.id.hasPrefix("recovery_"))) || ($0.kind == .result && $0.toName == "fleet")
             })
         }.padding(16).pelorusCard(elevated: true, cornerRadius: 10)
     }

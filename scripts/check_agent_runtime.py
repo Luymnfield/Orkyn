@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Exercise the actual helper and, optionally, restart a private copy of the self-test app."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -110,6 +112,8 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
 
     until(lambda: len(status()["entries"]) >= 2)
     assert status()["busy"]
+    progress = call("runtime", "agent-progress", "--session", sid)
+    assert len(progress) == 1 and progress[0]["state"] == "running" and "图片索引" in progress[0]["lastResponse"], progress
     # No submitting process is alive during this checkpoint.
     (folder / "advance").touch()
     until(lambda: len(status()["entries"]) == 3)
@@ -119,6 +123,9 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     (folder / "finish").touch()
     until(lambda: not status()["busy"])
     completed = status()
+    final_progress = call("runtime", "agent-progress", "--session", sid)
+    assert len(final_progress) == 1 and final_progress[0]["id"] == progress[0]["id"]
+    assert final_progress[0]["state"] == "returned" and final_progress[0]["lastResponse"] == "回归测试完成。"
     assert completed["remoteID"].lower() == remote
     assert [entry["kind"] for entry in completed["entries"]] == ["user", "assistant", "assistant", "assistant"]
     assert (folder / "launches").read_text().splitlines() == ["started"]
@@ -141,28 +148,42 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert len((folder / "launches").read_text().splitlines()) == 2
     print("PASS  serialized checkout, queued cancellation, running cancellation")
 
-    # Hold the first two turns open so the third checkout has to wait for capacity.
-    checkouts = [home / f"Checkout{i}" for i in range(3)]
+    memory = ("project", "memory", "--worktree", "path:" + str(folder))
+    assert call(*memory)["revision"] == 0
+    assert call(*memory, "--save", "--revision", "0", prompt="project-specific-answer")["revision"] == 1
+    assert call(*memory)["text"] == "project-specific-answer"
+    stale = subprocess.run([cli, *memory, "--save", "--revision", "0", "--json"], env=env, input="stale",
+                           capture_output=True, text=True, timeout=15)
+    assert stale.returncode != 0 and not json.loads(stale.stdout)["ok"]
+    # Saturate the actual scheduler in this disposable home before submitting one more turn.
+    database, = home.glob("*/Data/toolula-core.sqlite")
+    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        capacity, = db.execute("SELECT capacity FROM agent_limits WHERE id=1").fetchone()
+    db.close()
+    assert 2 <= capacity <= 12, capacity
+    checkouts = [home / f"Checkout{i}" for i in range(capacity + 1)]
     sessions = []
     for path in checkouts:
         path.mkdir()
         call("project", "add", "--path", str(path), "--kind", "folder")
         sessions.append(submit(path))
-        if len(sessions) <= 2:
+        if len(sessions) <= capacity:
             until(lambda: (path / "launches").exists())
-    assert [job["state"] for job in call("runtime", "agent-status")] == ["running", "running", "queued"]
-    assert not (checkouts[2] / "launches").exists()
+    states = {job["id"]: job["state"] for job in call("runtime", "agent-status")}
+    assert [states[key] for key in sessions] == ["running"] * capacity + ["queued"], states
+    assert not (checkouts[-1] / "launches").exists()
     (checkouts[0] / "advance").touch()
     (checkouts[0] / "finish").touch()
-    until(lambda: (checkouts[2] / "launches").exists())
+    until(lambda: (checkouts[-1] / "launches").exists())
     for path in checkouts[1:]:
         (path / "advance").touch()
         (path / "finish").touch()
     until(lambda: not call("runtime", "agent-status"))
     for path, key in zip(checkouts, sessions):
         assert (path / "launches").read_text().splitlines() == ["started"]
+        assert "project-specific-answer" not in (path / "prompts").read_text()
         assert call("runtime", "agent-status", "--session", key)["entries"][-1]["kind"] == "assistant"
-    print("PASS  two worktrees in parallel, automatic pickup of the third")
+    print(f"PASS  {capacity} worktrees in parallel, automatic pickup of the waiting turn")
     # Verify both directions with the GUI and scheduling daemon absent.
     call("bots", "create", "--name", "Reviewer", "--runner", "codex", "--project", "RuntimeDemo",
          "--workspace-mode", "main", "--prompt", "test")
@@ -185,6 +206,25 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert call("runtime", "status", "--run", bot)["status"] == "completed"
     assert status()["entries"][-1]["kind"] == "assistant"
     assert (folder / "bot-launches").read_text().splitlines() == ["started"]
+    assert "project-specific-answer" in (folder / "prompts").read_text().splitlines()[-1]
+    # Several agents publish against the same base. Exactly one revision may win.
+    def publish(text):
+        result = subprocess.run([cli, *memory, "--save", "--revision", "1", "--json"], env=env,
+                                input=text, capture_output=True, text=True, timeout=15)
+        assert json.loads(result.stdout)["ok"] == (result.returncode == 0)
+        return text if result.returncode == 0 else None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        winner, = [value for value in pool.map(publish, [f"writer-{i}" for i in range(6)]) if value]
+    published = call(*memory)
+    assert published["revision"] == 2 and published["text"] == winner
+    assert call(*memory, "--clear", "--revision", "2")["text"] == ""
+    assert publish("stale-after-clear") is None
+    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        rows = db.execute("SELECT revision,body FROM project_memory WHERE project_id=?", (published["projectId"],)).fetchall()
+        assert rows == [(3, "")], rows
+    print("PASS  six project memory writers, one winner, clear removes old versions")
+    print("PASS  automatic progress across processes, project memory, stale write and isolation")
     print("PASS  native turn -> Bot -> native turn in one checkout with no GUI")
     if args.app:
         snapshot("4-requests", "--needs-you-test")
@@ -193,7 +233,7 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     # request remains pending and holds no checkout or worker slot.
     (folder / "end-bot").unlink()
     call("bots", "create", "--name", "Scheduled", "--runner", "codex", "--project", "RuntimeDemo",
-         "--workspace-mode", "main", "--prompt", "test", "--schedule", "cron", "--cron", "* * * * *")
+         "--workspace-mode", "main", "--prompt", "test", "--schedule", "cron", "--cron", "* * * * *", "--auto-approve")
     sid = call("runtime", "agent-submit", "--provider", "codex", "--worktree", "path:" + str(folder),
                "--require-approval", prompt="wait for approval")["sessionId"]
     watcher = subprocess.Popen([cli, "runtime", "watch"], env=env, stdin=subprocess.DEVNULL)
@@ -212,4 +252,4 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
 
 
 with tempfile.TemporaryDirectory(prefix="pelorus-runtime-") as tmp:
-    run(Path(tmp))
+    run(Path(tmp).resolve())

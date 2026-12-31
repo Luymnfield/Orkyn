@@ -11287,9 +11287,9 @@
   "Each account uses its own GEMINI_CLI_HOME, so sign-ins and session history stay separate. Requires Gemini CLI 0.68 or later. Choose Google sign-in in the Terminal window that opens, then close it.",
   "Jedes Konto nutzt ein eigenes GEMINI_CLI_HOME, Anmeldungen und Verläufe bleiben getrennt. Erfordert Gemini CLI 0.68 oder neuer. Im geöffneten Terminal die Google-Anmeldung wählen und das Terminal danach schließen."
  ],
- "某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务不参与接力。": [
-  "When every account of an assistant is out of quota, Orkyn builds a handoff brief locally (no model call) and continues in a new session with the next installed assistant in the order below. The original session links to it. Fleet tasks do not hand off.",
-  "Haben alle Konten eines Assistenten ihr Kontingent erschöpft, erstellt Orkyn lokal eine Übergabenotiz (ohne Modellaufruf) und setzt in einer neuen Sitzung mit dem nächsten installierten Assistenten in der Reihenfolge unten fort. Die ursprüngliche Sitzung verlinkt darauf. Fleet-Aufgaben werden nicht übergeben."
+ "某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务在分配台单独设置备用助手。": [
+  "When every account of an assistant is out of quota, Orkyn builds a handoff brief locally (no model call) and continues in a new session with the next installed assistant in the order below. The original session links to it. Choose a separate backup for Fleet tasks in the planner.",
+  "Haben alle Konten eines Assistenten ihr Kontingent erschöpft, erstellt Orkyn lokal eine Übergabenotiz (ohne Modellaufruf) und setzt in einer neuen Sitzung mit dem nächsten installierten Assistenten in der Reihenfolge unten fort. Die ursprüngliche Sitzung verlinkt darauf. Wähle für Fleet-Aufgaben einen eigenen Ersatzassistenten in der Planung."
  ],
  "接力的助手使用它自己的登录。交接说明只包含需求、改过的文件、工作区状态和最近进展，不包含原会话的完整记录。": [
   "The receiving assistant uses its own sign-in. The brief contains only the request, edited files, workspace state and recent progress, not the full original transcript.",
@@ -15570,6 +15570,98 @@
  "手机可在授权范围内编辑文件或提交暂存改动（不直接推送到远端）。只给自己的手机打开。": [
   "The phone can edit allowed files or commit staged changes (never pushes directly). Enable only for your own phone.",
   "Das Telefon darf erlaubte Dateien bearbeiten oder gestagte Änderungen committen (kein direkter Push). Nur für das eigene Telefon aktivieren."
+ ],
+ "交接记录 #%@": [
+  "Handoff #%@",
+  "Übergabe Nr. %@"
+ ],
+ "下一步": [
+  "Next step",
+  "Nächster Schritt"
+ ],
+ "阻塞原因": [
+  "Blocker",
+  "Hindernis"
+ ],
+ "验证记录": [
+  "Verification notes",
+  "Prüfnotizen"
+ ],
+ "交接说明": [
+  "Handoff brief",
+  "Übergabebericht"
+ ],
+ "发送后，此助手将接手原 Fleet 任务，沿用工作区、预算与验收标准。": [
+  "Sending transfers this Fleet task to the new agent with the same workspace, budget and acceptance criteria.",
+  "Beim Senden übernimmt der neue Agent die Fleet-Aufgabe mit demselben Arbeitsbereich, Budget und denselben Abnahmekriterien."
+ ],
+ "项目记忆": [
+  "Project memory",
+  "Projektwissen"
+ ],
+ "历史版本": [
+  "Version history",
+  "Versionsverlauf"
+ ],
+ "自动进度": [
+  "Automatic progress",
+  "Automatischer Fortschritt"
+ ],
+ "已回复，待核实": [
+  "Reply received, unverified",
+  "Antwort erhalten, ungeprüft"
+ ],
+ "执行器中断，请核对改动": [
+  "Worker interrupted. Check changes.",
+  "Ausführung unterbrochen. Änderungen prüfen."
+ ],
+ "已拒绝": [
+  "Declined",
+  "Abgelehnt"
+ ],
+ "工具调用成功 %@ · 失败 %@ · 结果未知 %@": [
+  "Tool calls · %@ succeeded · %@ failed · %@ unknown",
+  "Werkzeugaufrufe · %@ erfolgreich · %@ fehlgeschlagen · %@ unklar"
+ ],
+ "清空项目记忆及历史版本？": [
+  "Clear project memory and all versions?",
+  "Projektwissen und alle Versionen löschen?"
+ ],
+ "等待助手输出…": [
+  "Waiting for the agent…",
+  "Warten auf den Assistenten…"
+ ],
+ "记录架构约定、关键决策和验收命令…": [
+  "Record conventions, decisions and verification commands…",
+  "Konventionen, Entscheidungen und Prüfbefehle festhalten…"
+ ],
+ "保留草稿，基于最新版本编辑": [
+  "Keep draft and edit against latest version",
+  "Entwurf behalten und mit der neuesten Version weiterarbeiten"
+ ],
+ "保存后，本项目所有工作区的新编程请求都会附带这些内容，所选助手可见。请勿填写密钥。": [
+  "New coding requests across this project will share this text with the selected agent. Keep secrets out.",
+  "Neue Programmieranfragen in diesem Projekt teilen diesen Text mit dem gewählten Assistenten. Keine Geheimnisse eintragen."
+ ],
+ "项目记忆最多 4096 个字符，不能包含空字符。": [
+  "Use up to 4096 characters without null bytes.",
+  "Maximal 4096 Zeichen ohne Nullbytes."
+ ],
+ "项目记忆已更新。请重新加载后合并修改。": [
+  "Project memory changed. Review the latest version before saving.",
+  "Das Projektwissen wurde geändert. Prüfe vor dem Speichern die aktuelle Version."
+ ],
+ "故障接管": [
+  "Failover",
+  "Ersatzassistent"
+ ],
+ "额度耗尽或执行器意外退出时，备用助手可在原工作区接手一次，并获得任务上下文和项目记忆。": [
+  "If quota runs out or the worker unexpectedly exits, the backup can take over once per task in the same workspace with task context and project memory.",
+  "Bei erschöpftem Kontingent oder unerwartetem Abbruch kann der Ersatzassistent jede Aufgabe einmal im selben Arbeitsbereich mit Aufgabenkontext und Projektwissen übernehmen."
+ ],
+ "自动接管失败，请手动检查任务。": [
+  "Automatic handoff failed. Check the task manually.",
+  "Automatische Übergabe fehlgeschlagen. Prüfe die Aufgabe manuell."
  ],
  "允许手机使用 Git": [
   "Allow phone to use Git",

@@ -202,6 +202,9 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     public var entries: [AgentEntry] = []
     public var busy = false
     public var requireApproval: Bool?
+    // Pin the reviewed project and revision, never the contents, to this turn.
+    var memoryProject: String?
+    var memoryRevision: Int?
     public private(set) var terminalOwner: Int32?
 
     static func validEffort(_ value: String) -> Bool {
@@ -219,7 +222,7 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     }
 
     public var title: String {
-        (branched == true ? "↳ " : "") + String((duty?.title ?? entries.first { $0.kind == .user }.map { AgentAttachments.readable($0.text) } ?? provider.name).prefix(48))
+        (branched == true ? "↳ " : "") + String((duty?.title ?? entries.first { $0.kind == .user }.map { AgentAttachments.readable(AgentHandoff.originalGoal($0.text) ?? $0.text) } ?? provider.name).prefix(48))
             .replacingOccurrences(of: "\n", with: " ")
     }
 
