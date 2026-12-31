@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the real planner client, SQLite, isolated Git branches and runtime in a disposable home."""
+import argparse
 import json
 import os
 import subprocess
@@ -46,7 +47,7 @@ class Model(BaseHTTPRequestHandler):
         self.wfile.write(b'data: [DONE]\n\n')
 
 
-def test(home, port):
+def test(home, port, failover):
     app = home / "Orkyn.app"
     subprocess.run(["ditto", "build/selftest/Orkyn.app", app], check=True)
     subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string",
@@ -83,6 +84,12 @@ read -r start
 echo '{"id":2,"result":{"thread":{"id":"REMOTE_ID"}}}'
 read -r prompt
 echo "$prompt" | grep -q 'project-wide-photo-rule'
+quota_exit() {
+    mkdir -p "$TOOLULA_TEST_HOME/.codex/sessions"
+    echo '{"payload":{"type":"error","codex_error_info":"usage_limit_exceeded"}}' > "$TOOLULA_TEST_HOME/.codex/sessions/rollout-REMOTE_ID.jsonl"
+    echo 'private-cli-diagnostic' >&2
+    exit 23
+}
 case "$prompt" in
   *"approved integration test failed"*)
     echo "$start" | grep -q resume
@@ -104,6 +111,11 @@ case "$prompt" in
   *"task #4 "*) own=4; other=3 ;;
   *) exit 5 ;;
 esac
+if test "$own" = 4 && test -f "$TOOLULA_TEST_HOME/no-credit"; then
+    # No output, tool call, checkpoint or usage report from this worker.
+    touch "$TOOLULA_TEST_HOME/started-4"
+    quota_exit
+fi
 cli="$TOOLULA_TEST_HOME/Orkyn.app/Contents/MacOS/toolula"
 if test "$own" = 1; then
     "$cli" fleet checkpoint --revision 0 --done grid-v1 --verification pending --blocker wrong-index --next repair >/dev/null
@@ -154,6 +166,17 @@ esac
     ;;
 esac
 echo '{"id":3,"result":{"turn":{"id":"turn-1"}}}'
+if test -f "$TOOLULA_TEST_HOME/force-exit" && test "${own:-}" = 4; then
+    echo unfinished > review.txt
+    "$cli" fleet checkpoint --revision 0 --done review-started --verification pending --next finish-review >/dev/null
+    echo '{"method":"thread/tokenUsage/updated","params":{"threadId":"REMOTE_ID","turnId":"turn-1","tokenUsage":{"total":{"totalTokens":50}}}}'
+    echo '{"method":"item/completed","params":{"threadId":"REMOTE_ID","turnId":"turn-1","item":{"id":"part","type":"agentMessage","text":"review-in-progress"}}}'
+    if test -f "$TOOLULA_TEST_HOME/force-quota"; then
+        quota_exit
+    fi
+    echo 'private-cli-diagnostic' >&2
+    exit 23
+fi
 total=200
 case "$prompt" in *"approved integration test failed"*) total=350 ;; esac
 echo '{"method":"thread/tokenUsage/updated","params":{"threadId":"REMOTE_ID","turnId":"turn-1","tokenUsage":{"total":{"totalTokens":'"$total"'}}}}'
@@ -161,6 +184,35 @@ echo '{"method":"item/completed","params":{"threadId":"REMOTE_ID","turnId":"turn
 echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"turn-1","status":"completed"}}}'
 '''.replace("REMOTE_ID", str(uuid.uuid4())))
     mock.chmod(0o700)
+    if failover:
+        backup = binary / "claude"
+        backup.write_text('''#!/bin/sh
+set -eu
+IFS= read -r line
+for key in 'project-wide-photo-rule' 'grid-v2' 'task #4' 'SQLite' 'Acceptance criteria' 'mergedCommit'; do
+    echo "$line" | grep -q "$key"
+done
+if echo "$line" | grep -q 'private-cli-diagnostic'; then exit 6; fi
+if test -f "$TOOLULA_TEST_HOME/no-credit"; then
+    test ! -f review.txt
+    test -f ui.txt && test -f db.txt
+    echo "$line" | grep -q '逐项记录风险和复现步骤'
+else
+    echo "$line" | grep -q 'finish-review'
+    echo "$line" | grep -q 'review-in-progress'
+    test "$(cat review.txt)" = unfinished
+fi
+echo recovered > review.txt
+echo takeover >> "$TOOLULA_TEST_HOME/backups"
+echo '{"type":"system","subtype":"init","session_id":"REMOTE_ID"}'
+echo '{"type":"result","is_error":false,"result":"Recovered review","usage":{"input_tokens":100,"output_tokens":50}}'
+'''.replace("REMOTE_ID", str(uuid.uuid4())))
+        backup.chmod(0o700)
+        (home / "force-exit").touch()
+        if failover == "quota":
+            (home / "force-quota").touch()
+        elif failover == "empty":
+            (home / "no-credit").touch()
     env = dict(os.environ, TOOLULA_TEST_HOME=str(home), PATH=str(binary) + ":/usr/bin:/bin:/usr/sbin:/sbin")
     tools = app / 'Contents/MacOS'
 
@@ -201,10 +253,22 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
             raise AssertionError(workers)
         assert len(set(w['worktreeId'] for w in workers)) == count
         assert fleet('plan', '--run', plan['id']) == plan
+        if count == 2:
+            args = ('backup', '--run', plan['id'])
+            assert fleet(*args)['provider'] == 'off'
+            assert fleet(*args, '--provider', 'claude')['provider'] == 'claude'
+            assert fleet('plan', '--run', plan['id'])['backup'] == 'claude'
+            assert fleet(*args, '--provider', 'off')['provider'] == 'off'
+            assert fleet('plan', '--run', plan['id']) == plan
+            print('PASS  opt-in backup and revocation persist across CLI invocations')
         if count == 4:
             # No GUI and no second launch request until both downstream jobs are complete.
             notes = fleet('mailbox', '--run', plan['id'])
-            assert len([m for m in notes if m['kind'] == 'handoff']) == 3
+            assert len([m for m in notes if m['kind'] == 'handoff']) == 3 + int(bool(failover))
+            if failover:
+                assert (home / 'backups').read_text().splitlines() == ['takeover']
+                event, = [m for m in notes if m['id'].startswith('recovery_')]
+                assert event['body'].endswith('quota' if failover in ('quota', 'empty') else 'cli-exit'), event
             summaries = [m['body'] for m in notes if m['kind'] == 'result']
             assert len(summaries) == 2 and any('ImageGrid' in m for m in summaries) and any('SQLite' in m for m in summaries)
             assert not fleet('mailbox', '--run', plan['id'], '--unresolved')
@@ -239,6 +303,9 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
                     print('PASS  direct follow-up remains queued while capped and can be cancelled')
                     assert fleet('budget', '--run', plan['id'])['paused']
                     assert len(fleet('workers')) == 2
+                    if failover:
+                        assert fleet('backup', '--run', plan['id'], '--provider', 'claude')['provider'] == 'claude'
+                        plan['backup'] = 'claude'
                     assert not fleet('budget', '--run', plan['id'], '--usd', '1')['paused']
                     print('PASS  cost limit holds dependent tasks across processes, raising it resumes dispatch')
                 if count == 2 and index == 0:
@@ -251,7 +318,20 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert report['completed'] and all(t['mergedCommit'] for t in report['tasks'])
     for item in report['tasks']:
         assert any(p['state'] == 'returned' and p['lastResponse'] for p in item['progress'])
-    assert len(report['tasks'][0]['progress']) == 2
+    # The intentionally cancelled follow-up belongs to whichever worker was adopted second.
+    for index, item in enumerate(report['tasks'][:2]):
+        expected = ['returned'] * (2 if index == 0 else 1)
+        if item['worker']['conversationId'] == sid:
+            expected.insert(0, 'cancelled')
+        assert [p['state'] for p in item['progress']] == expected, item['progress']
+    assert sum(p['state'] == 'cancelled' for t in report['tasks'] for p in t['progress']) == 1
+    if failover:
+        progress = report['tasks'][3]['progress']
+        assert [(p['provider'], p['state']) for p in progress] == [('claude', 'returned'), ('codex', 'failed')]
+        assert (repo / 'review.txt').read_text().strip() == 'recovered'
+        if failover == 'empty':
+            assert not progress[-1]['lastResponse'] and not report['tasks'][3]['checkpoints']
+        print(f'PASS  {failover}, one takeover in the same checkout, both turns recorded and reviewed')
     print('PASS  project memory reaches all worktrees and repair, automatic progress for all tasks')
     history = report['tasks'][0]['checkpoints']
     assert [c['done'] for c in history] == ['grid-v2', 'grid-v1']
@@ -261,17 +341,25 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert len(reviews) >= 4
     meter = report['meter']
     assert len(meter['workers']) == 4 and len(meter['reviews']) == 4
-    assert meter['total']['tokens'] == 1050 + len(reviews)*100, meter
-    assert meter['total']['usd'] == meter['total']['tokens']*5/1000000
-    assert meter['total']['estimatedTokens'] == 0
+    estimated = meter['total']['estimatedTokens']
+    if failover == 'empty':
+        assert estimated > 0
+    else:
+        assert estimated == 0
+    assert meter['total']['tokens'] == (1000 + estimated if failover == 'empty' else 1050) + len(reviews)*100, meter
+    assert abs(meter['total']['usd'] - meter['total']['tokens']*5/1000000) < 1e-12
     (Path('build/fleet-check') / 'report.json').write_text(json.dumps(report, indent=2, ensure_ascii=False))
     print('PASS  one original-session repair, actual unittest runs, independent review and acceptance report')
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--failover', nargs='?', const='exit', choices=['exit', 'quota', 'empty'],
+                        help='Simulate exit, mid-turn quota exhaustion or no initial credit, then recover with a scripted Claude CLI.')
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='pelorus-plan-') as temp, ThreadingHTTPServer(('127.0.0.1', 0), Model) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            test(Path(temp).resolve(), server.server_port)
+            test(Path(temp).resolve(), server.server_port, args.failover)
         finally:
             server.shutdown()

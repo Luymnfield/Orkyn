@@ -477,7 +477,7 @@ extension FleetPlanTests {
             try db.db.exec("DROP TABLE fleet_checkpoints")
             try db.db.setUserVersion(34)
             let other = WorkspaceManager(store: try ToolulaDatabase(layout: manager.layout), layout: manager.layout)
-            XCTAssertEqual(try other.store.db.userVersion, 36)
+            XCTAssertEqual(try other.store.db.userVersion, 37)
             try manager.dispatchPlan(plan, expected: [1,2]) {}
             let workers = try db.listFleetWorkers().sorted { $0.id < $1.id }
             let root = try XCTUnwrap(db.worktree(id: plan.parentId))
@@ -620,6 +620,175 @@ extension FleetPlanTests {
             XCTAssertEqual(try owner().id, worker.id)
             _ = try manager.adoptFleetWorker(owner())
             XCTAssertEqual(try db.receipt(for: worker.id)?.summary, "Confirmed index")
+        }
+    }
+
+    private func crash(_ db: ToolulaDatabase, _ id: UUID) throws {
+        XCTAssertEqual(try db.db.run("UPDATE agent_turns SET owner_pid=2147483647 WHERE session_id=?",
+                                     [.text(id.uuidString)]), 1)
+    }
+
+    func testRecoveryKeepsWorkspaceProgressApprovalAndLateNotes() throws {
+        try fixture { manager, original in
+            let plan = try started(manager, original, automatic: false)
+            let db = manager.store
+            let runtime = AgentRuntime(store: db)
+            XCTAssertNil(try db.fleetPlan(runId: plan.id)?.backup)
+            XCTAssertThrowsError(try db.setFleetBackup(.codex, for: plan))
+            try db.setFleetBackup(.claude, for: plan)
+            XCTAssertThrowsError(try db.setFleetBackup(.gemini, for: plan))
+            func owner() throws -> FleetWorkerRecord {
+                try XCTUnwrap(db.listFleetWorkers().first { $0.id == plan.workerId(1) })
+            }
+            let worker = try owner()
+            let tree = try XCTUnwrap(db.worktree(id: worker.worktreeId))
+            let sid = try XCTUnwrap(worker.nativeSessionID)
+            let old = try XCTUnwrap(db.agentSession(id: sid, worktreeId: tree.id))
+            _ = try db.saveProjectMemory("team-convention", projectId: tree.projectId, revision: 0)
+            _ = try manager.checkpointTask(revision: 0, done: "indexed", verification: "pending", next: "check id", cwd: tree.path)
+            var running = try runtime.submit(old, prompt: "keep names stable", requireApproval: true, launch: {})
+            try runtime.decide(XCTUnwrap(runtime.reviews().first?.id), allow: true, launch: {})
+            let turn = try XCTUnwrap(running.entries.last?.id.uuidString)
+            running.entries += [.init(.assistant, "index landed"), .init(.tool, "Edit", detail: "Index.swift\nprivate-patch", succeeded: true)]
+            try db.writeAgentSession(running, turn: turn)
+            try crash(db, sid)
+            try runtime.recover(installed: { $0 == .claude })
+            let reopened = try ToolulaDatabase(layout: manager.layout)
+            try AgentRuntime(store: reopened).recover(installed: { _ in true })
+            let next = try XCTUnwrap(owner().nativeSessionID)
+            XCTAssertNotEqual(next, sid)
+            XCTAssertEqual(try owner().worktreeId, tree.id)
+            XCTAssertEqual(try owner().runner, .claudeCode)
+            let marker = try XCTUnwrap(db.agentSession(id: sid, worktreeId: tree.id)?.entries.last)
+            XCTAssertEqual(AgentRelay.relayed(marker)?.1, next)
+            XCTAssertEqual(try runtime.active().map(\.state), [.awaitingApproval])
+            let request = try XCTUnwrap(runtime.reviews().first)
+            XCTAssertEqual(request.sessionId, next)
+            XCTAssertTrue(request.detail.contains("index landed"))
+            XCTAssertFalse(request.detail.contains("private-patch"))
+            XCTAssertEqual(try db.listMailboxMessages(runId: plan.id).filter { $0.id.hasPrefix("recovery_") }.count, 1)
+            let peer = try XCTUnwrap(db.listFleetWorkers().first { $0.id == plan.workerId(2) })
+            let peerTree = try XCTUnwrap(db.worktree(id: peer.worktreeId))
+            _ = try manager.messageTask(1, body: "late-note", cwd: peerTree.path)
+            try runtime.decide(request.id, allow: true, launch: {})
+            let cli = manager.layout.root.appendingPathComponent("scripted-backup")
+            try """
+            #!/bin/sh
+            set -eu
+            test -f Index
+            IFS= read -r line
+            for key in 'late-note' 'index landed' 'keep names stable' 'check id' 'team-convention' 'Index persists' 'Index.swift'; do
+              echo "$line" | grep -q "$key"
+            done
+            if echo "$line" | grep -q 'private-patch'; then exit 1; fi
+            echo '{"type":"system","subtype":"init","session_id":"\(UUID().uuidString)"}'
+            echo '{"type":"result","is_error":false,"result":"Confirmed recovery"}'
+            """.write(to: cli, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: cli.path)
+            let drained = expectation(description: "backup finished")
+            Task {
+                defer { drained.fulfill() }
+                do { try await runtime.drain(executable: cli.path) }
+                catch { XCTFail(error.localizedDescription) }
+            }
+            wait(for: [drained], timeout: 15)
+            try db.syncFleetSessions()
+            XCTAssertEqual(try owner().status, .inReview)
+            XCTAssertEqual(try db.workerProgress(worker.id).map(\.state), [.returned, .interrupted])
+            _ = try manager.adoptFleetWorker(owner())
+            XCTAssertEqual(try db.receipt(for: worker.id)?.summary, "Confirmed recovery")
+        }
+    }
+
+    func testRecoveryOneAutomaticTransferPerWorkerEvenIfBackupChanges() throws {
+        try fixture { manager, original in
+            let db = manager.store
+            var plan = original
+            plan.backup = .claude
+            try db.saveDraft(plan, replacing: original)
+            try manager.dispatchPlan(plan, expected: [1,2]) {}
+            let runtime = AgentRuntime(store: db)
+            func first() throws -> UUID {
+                try XCTUnwrap(db.listFleetWorkers().first { $0.id == plan.workerId(1) }?.nativeSessionID)
+            }
+            let source = try first()
+            try crash(db, source)
+            // A second helper sees the same durable ticket before the first can claim it.
+            let competitor = AgentRuntime(store: try ToolulaDatabase(layout: manager.layout))
+            var raced = false
+            try runtime.recover(installed: { _ in
+                raced = true
+                do { try competitor.recover(installed: { _ in true }) }
+                catch { XCTFail(error.localizedDescription) }
+                return true
+            })
+            XCTAssertTrue(raced)
+            XCTAssertEqual(try runtime.active().count, 2)
+            XCTAssertEqual(try db.listMailboxMessages(runId: plan.id).filter { $0.id.hasPrefix("recovery_") }.count, 1)
+            let replacement = try first()
+            XCTAssertNotEqual(replacement, source)
+            try db.setFleetBackup(.gemini, for: plan)
+            try crash(db, replacement)
+            try runtime.recover(installed: { _ in true })
+            XCTAssertEqual(try first(), replacement)
+            XCTAssertEqual(try db.agentProgress(session: replacement).first?.state, .interrupted)
+            XCTAssertEqual(try db.db.query("SELECT * FROM fleet_recoveries").count, 1)
+        }
+    }
+
+    func testRecoveryGuardsAndUnavailableBackupPreserveOwnership() throws {
+        try fixture { manager, original in
+            let db = manager.store
+            var plan = try started(manager, original, automatic: false)
+            let runtime = AgentRuntime(store: db)
+            let worker = try XCTUnwrap(db.listFleetWorkers().first)
+            let sid = try XCTUnwrap(worker.nativeSessionID)
+            for reason in ["disabled", "paused", "cancel", "review", "unknown", "declined", "queued", "budget", "missing"] {
+                if reason == "paused" {
+                    try db.setFleetBackup(.claude, for: plan)
+                    plan.backup = .claude
+                    try db.setAutonomyPaused(true)
+                }
+                let session = try XCTUnwrap(db.agentSession(id: sid, worktreeId: worker.worktreeId))
+                var running = try runtime.submit(session, prompt: reason, requireApproval: reason == "declined", launch: {})
+                let turn = try XCTUnwrap(running.entries.last?.id.uuidString)
+                let queued = reason == "queued" ? try runtime.addToQueue(sid, text: "hold this") : nil
+                if reason == "declined" {
+                    try runtime.decide(XCTUnwrap(runtime.reviews().first?.id), allow: false)
+                } else {
+                    if reason == "review" {
+                        try db.db.run("""
+                            INSERT INTO agent_reviews(id,session_id,turn_id,provider_key,directory,tool,detail)
+                            VALUES ('test',?,?,'gate','','Edit','')
+                            """, [.text(sid.uuidString), .text(turn)])
+                        try db.db.run("DELETE FROM agent_reviews WHERE id='test'")
+                    }
+                    if reason == "unknown" {
+                        running.entries.append(.init(.tool, "Edit", detail: "Pending.swift"))
+                        try db.writeAgentSession(running, turn: turn)
+                    }
+                    if reason == "budget" {
+                        var budget = FleetBudget()
+                        budget.tokens = 1
+                        try db.setBudget(budget, for: plan)
+                        plan.budget = budget
+                        try db.meterUsage(FleetUsage(tokens: 2, bytes: 0), worker: worker.id, key: "usage")
+                    }
+                    try crash(db, sid)
+                    if reason == "cancel" { try runtime.cancel(sid) }
+                }
+                try runtime.recover(installed: { _ in reason != "missing" })
+                XCTAssertEqual(try db.listFleetWorkers().first { $0.id == worker.id }?.nativeSessionID, sid, reason)
+                XCTAssertEqual(try db.db.query("SELECT * FROM fleet_recoveries").count, reason == "missing" ? 1 : 0, reason)
+                if let queued {
+                    XCTAssertEqual(try runtime.queue(sid).map(\.held), [true])
+                    XCTAssertEqual(try runtime.takeFromQueue(queued), "hold this")
+                }
+                if reason == "paused" { try db.setAutonomyPaused(false) }
+                if reason == "budget" { try db.setBudget(FleetBudget(), for: plan) }
+            }
+            XCTAssertNotNil(try db.db.query("SELECT error FROM fleet_recoveries").first?.string("error"))
+            XCTAssertEqual(try db.listMailboxMessages(runId: plan.id).filter { $0.id.hasPrefix("recovery_") }.count, 1)
         }
     }
 }

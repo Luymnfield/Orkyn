@@ -95,7 +95,7 @@ final class GitHubRepairTests: XCTestCase {
         let existing = BotRecord(name: "Keep", role: "Test", preamble: "ok")
         try store.upsertBot(existing)
         let upgraded = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try upgraded.db.userVersion, 36)
+        XCTAssertEqual(try upgraded.db.userVersion, 37)
         XCTAssertEqual(try upgraded.getBot(selector: existing.id)?.preamble, "ok")
         XCTAssertTrue(try upgraded.githubWatches().isEmpty)
         XCTAssertTrue(try upgraded.githubRepairs().isEmpty)

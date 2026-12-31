@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the actual helper and, optionally, restart a private copy of the self-test app."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -206,7 +207,23 @@ echo '{"method":"turn/completed","params":{"threadId":"REMOTE_ID","turn":{"id":"
     assert status()["entries"][-1]["kind"] == "assistant"
     assert (folder / "bot-launches").read_text().splitlines() == ["started"]
     assert "project-specific-answer" in (folder / "prompts").read_text().splitlines()[-1]
-    assert call(*memory, "--clear", "--revision", "1")["text"] == ""
+    # Several agents publish against the same base. Exactly one revision may win.
+    def publish(text):
+        result = subprocess.run([cli, *memory, "--save", "--revision", "1", "--json"], env=env,
+                                input=text, capture_output=True, text=True, timeout=15)
+        assert json.loads(result.stdout)["ok"] == (result.returncode == 0)
+        return text if result.returncode == 0 else None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        winner, = [value for value in pool.map(publish, [f"writer-{i}" for i in range(6)]) if value]
+    published = call(*memory)
+    assert published["revision"] == 2 and published["text"] == winner
+    assert call(*memory, "--clear", "--revision", "2")["text"] == ""
+    assert publish("stale-after-clear") is None
+    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        rows = db.execute("SELECT revision,body FROM project_memory WHERE project_id=?", (published["projectId"],)).fetchall()
+        assert rows == [(3, "")], rows
+    print("PASS  six project memory writers, one winner, clear removes old versions")
     print("PASS  automatic progress across processes, project memory, stale write and isolation")
     print("PASS  native turn -> Bot -> native turn in one checkout with no GUI")
     if args.app:

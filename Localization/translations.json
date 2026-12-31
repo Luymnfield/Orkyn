@@ -11287,9 +11287,9 @@
   "Each account uses its own GEMINI_CLI_HOME, so sign-ins and session history stay separate. Requires Gemini CLI 0.68 or later. Choose Google sign-in in the Terminal window that opens, then close it.",
   "Jedes Konto nutzt ein eigenes GEMINI_CLI_HOME, Anmeldungen und Verläufe bleiben getrennt. Erfordert Gemini CLI 0.68 oder neuer. Im geöffneten Terminal die Google-Anmeldung wählen und das Terminal danach schließen."
  ],
- "某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务不参与接力。": [
-  "When every account of an assistant is out of quota, Orkyn builds a handoff brief locally (no model call) and continues in a new session with the next installed assistant in the order below. The original session links to it. Fleet tasks do not hand off.",
-  "Haben alle Konten eines Assistenten ihr Kontingent erschöpft, erstellt Orkyn lokal eine Übergabenotiz (ohne Modellaufruf) und setzt in einer neuen Sitzung mit dem nächsten installierten Assistenten in der Reihenfolge unten fort. Die ursprüngliche Sitzung verlinkt darauf. Fleet-Aufgaben werden nicht übergeben."
+ "某个助手的所有账号都没有额度时，Orkyn 在本地整理交接说明（不调用模型），按下面的顺序交给下一个已安装的助手，开一个新会话继续。原会话会留下记录，可以点开接力会话。Fleet 任务在分配台单独设置备用助手。": [
+  "When every account of an assistant is out of quota, Orkyn builds a handoff brief locally (no model call) and continues in a new session with the next installed assistant in the order below. The original session links to it. Choose a separate backup for Fleet tasks in the planner.",
+  "Haben alle Konten eines Assistenten ihr Kontingent erschöpft, erstellt Orkyn lokal eine Übergabenotiz (ohne Modellaufruf) und setzt in einer neuen Sitzung mit dem nächsten installierten Assistenten in der Reihenfolge unten fort. Die ursprüngliche Sitzung verlinkt darauf. Wähle für Fleet-Aufgaben einen eigenen Ersatzassistenten in der Planung."
  ],
  "接力的助手使用它自己的登录。交接说明只包含需求、改过的文件、工作区状态和最近进展，不包含原会话的完整记录。": [
   "The receiving assistant uses its own sign-in. The brief contains only the request, edited files, workspace state and recent progress, not the full original transcript.",
@@ -15650,6 +15650,18 @@
  "项目记忆已更新。请重新加载后合并修改。": [
   "Project memory changed. Review the latest version before saving.",
   "Das Projektwissen wurde geändert. Prüfe vor dem Speichern die aktuelle Version."
+ ],
+ "故障接管": [
+  "Failover",
+  "Ersatzassistent"
+ ],
+ "额度耗尽或执行器意外退出时，备用助手可在原工作区接手一次，并获得任务上下文和项目记忆。": [
+  "If quota runs out or the worker unexpectedly exits, the backup can take over once per task in the same workspace with task context and project memory.",
+  "Bei erschöpftem Kontingent oder unerwartetem Abbruch kann der Ersatzassistent jede Aufgabe einmal im selben Arbeitsbereich mit Aufgabenkontext und Projektwissen übernehmen."
+ ],
+ "自动接管失败，请手动检查任务。": [
+  "Automatic handoff failed. Check the task manually.",
+  "Automatische Übergabe fehlgeschlagen. Prüfe die Aufgabe manuell."
  ],
  "允许手机使用 Git": [
   "Allow phone to use Git",

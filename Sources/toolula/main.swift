@@ -667,6 +667,21 @@ private enum ToolulaCLI {
         }
         try db.syncFleetSessions()
         switch sub {
+        case "backup":
+            let id = try args.requireOption("run")
+            guard var plan = try db.fleetPlan(runId: id) else { throw CLIError("Missing supervisor plan.") }
+            if args.flags.contains("provider") { throw CLIError("Missing value for --provider") }
+            if let value = args.options["provider"] {
+                let provider = NativeAgent(rawValue: value)
+                guard value == "off" || (provider != nil && provider != plan.provider) else {
+                    throw CLIError("Choose a different native assistant or off.")
+                }
+                try db.setFleetBackup(provider, for: plan)
+                plan.backup = provider
+            }
+            let value = plan.backup?.rawValue ?? "off"
+            if args.isJSON { printJSON(CLIEnvelope(ok: true, result: ["provider": value])) }
+            else { print(value) }
         case "budget":
             let id = try args.requireOption("run")
             guard var plan = try db.fleetPlan(runId: id) else { throw CLIError("Missing supervisor plan.") }
@@ -1797,6 +1812,7 @@ private struct AgentContextSchema: Encodable {
             .init(name: "fleet checkpoint", summary: "Save progress from the worker checkout with --revision N --done TEXT --verification TEXT --next TEXT [--blocker TEXT]"),
             .init(name: "fleet inbox", summary: "Read messages for the current worker checkout"),
             .init(name: "fleet check", summary: "Recheck the integration snapshot for --worker <id>"),
+            .init(name: "fleet backup", summary: "Show or set one automatic failover per task --run <id> [--provider <agent>|off]"),
             .init(name: "fleet budget", summary: "Show or update --run <id> [--tokens N|off] [--usd N|off] [--rate USD-per-million|off]"),
             .init(name: "fleet report", summary: "Acceptance criteria, verification history and merges for --run <id>"),
             .init(name: "fleet plan", summary: "Show a supervisor draft (--worktree) or a dispatched plan (--run)"),
