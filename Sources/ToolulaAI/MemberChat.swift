@@ -30,6 +30,11 @@ enum TeamMember: Identifiable {
         jobs.map(Self.job) + bots.filter { $0.enabled && PodMember.member($0.species)?.local != true }.map(Self.bot)
     }
 
+    func matchesMention(_ draft: String) -> Bool {
+        guard draft.hasPrefix("@") else { return false }
+        return draft == "@" || body(in: draft) != nil || name.localizedCaseInsensitiveContains(String(draft.dropFirst()))
+    }
+
     /// Keep @file intact. A match is only a shortcut to a review sheet.
     func body(in draft: String) -> String? {
         let prefix = "@" + name
@@ -207,7 +212,7 @@ struct TeamMention: View {
     @State private var selected: TeamMember?
     var body: some View {
         let matches = TeamMember.roster(center.positions, bots.bots).filter {
-            $0.body(in: draft) != nil || $0.name.localizedCaseInsensitiveContains(String(draft.dropFirst()))
+            $0.matchesMention(draft)
         }
         if !matches.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
