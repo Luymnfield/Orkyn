@@ -673,6 +673,12 @@ struct ConversationView: View {
         return keys.take(event) { if action == .newline { editor.insertNewline(nil) } else if !isRunning { sendNow() } }
     }
 
+    /// The first message replaces the input box, and a hand-off leaves the page, before the box could note that it is empty.
+    private func clearInput() {
+        input = ""
+        UnsentText.save("", UnsentText.chat)
+    }
+
     func sendNow() {
         let t = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (!t.isEmpty || !images.isEmpty || !docs.isEmpty), reading.isEmpty else { return }
@@ -685,14 +691,14 @@ struct ConversationView: View {
                 docError = error
                 return
             }
-            input = ""
+            clearInput()
             docError = nil
             AppDelegate.current?.app?.section = .workspace
             return
         }
         chat.selected = conversationId
         chat.send(t, images: images, docs: docs)
-        input = ""
+        clearInput()
         images = []
         docs = []
         docError = nil
