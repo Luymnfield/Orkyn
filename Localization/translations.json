@@ -16990,5 +16990,41 @@
  "退出后暂停推进，重开自动恢复。停止不会取消已提交的任务。": [
   "Progression resumes on relaunch. Stopping leaves submitted tasks intact.",
   "Fortsetzung beim Neustart. Übergebene Aufgaben laufen weiter."
+ ],
+ "ntfy HTTPS 主题地址（可选）": [
+  "ntfy HTTPS topic URL (optional)",
+  "ntfy-HTTPS-Themenadresse (optional)"
+ ],
+ "允许手机审批此工作流": [
+  "Allow phone approval for this workflow",
+  "Freigaben für diesen Ablauf per Handy"
+ ],
+ "先在手机订阅同一私密主题。配对后只推送审批和结束提醒，服务商能看到提醒和连接信息。停止共享后失效。": [
+  "Subscribe to the same private topic on your phone. After pairing, only approval and end alerts are sent. The service sees alerts and connection details. Alerts stop when sharing ends.",
+  "Dasselbe private Thema am Handy abonnieren. Nach der Kopplung erhält der Dienst nur Hinweise zu Freigaben und Ende sowie Verbindungsdaten. Mit der Freigabe enden die Hinweise."
+ ],
+ "只共享工作流": [
+  "Share workflow only",
+  "Nur Ablauf teilen"
+ ],
+ "只显示此工作流的当前成员、要求和状态。不会共享会话、文件或终端。": [
+  "Share only the current member, task and status. Chats, files and terminals stay private.",
+  "Nur aktuelles Mitglied, Aufgabe und Status sind sichtbar. Chats, Dateien und Terminals bleiben privat."
+ ],
+ "工作流已结束，请查看结果。": [
+  "Workflow ended. Check the result.",
+  "Ablauf beendet. Ergebnis prüfen."
+ ],
+ "推送未送达，请在配对页查看。": [
+  "Push failed. Check the paired page.",
+  "Zustellung fehlgeschlagen. Gekoppelte Seite prüfen."
+ ],
+ "有工作流等待审批。": [
+  "A workflow needs approval.",
+  "Ein Ablauf wartet auf Freigabe."
+ ],
+ "请输入有效的 HTTPS 主题地址。": [
+  "Enter a valid HTTPS topic URL.",
+  "Gültige HTTPS-Themenadresse eingeben."
  ]
 }

@@ -301,3 +301,42 @@ extension RemoteWorkspaceTests {
         XCTAssertEqual(cleanEntries.compactMap { $0["path"] as? String }.sorted(), [".env", "link.txt"])
     }
 }
+
+extension RemoteWorkspaceTests {
+    func testWorkflowScopeRejectsWrongStepDowngradeAndReplay() throws {
+        func step(_ name: String) -> TeamWorkflow.Step {
+            .init(member: name, name: name, task: "check", configuration: "private-config", approval: true, condition: "")
+        }
+        let store = try WorkflowStore(db)
+        var a = try TeamWorkflow(goal: "sensitive goal", steps: [step("one"), step("two")])
+        var b = try TeamWorkflow(goal: "other", steps: [step("hidden")])
+        try store.save(&a)
+        try store.save(&b)
+        XCTAssertThrowsError(try RemoteWorkspace(db: db, worktree: tree.id, session: agent.id, terminal: nil,
+                                                 writable: true, workflow: a.id))
+        let share = try RemoteWorkspace(db: db, worktree: tree.id, session: nil, terminal: nil,
+                                        writable: true, workflow: a.id)
+        let pair = try JSONSerialization.data(withJSONObject: ["action":"pair","name":"mobile","code":share.invite(readOnly: true)])
+        let credentials = try JSONDecoder().decode([String:String].self, from: share.request(pair, authorization: nil))
+        let auth = "Bearer " + (try XCTUnwrap(credentials["token"]))
+        func decide(_ id: UUID, _ seq: Int) throws {
+            let body = try JSONSerialization.data(withJSONObject: ["action":"workflow","sequence":seq,"review":id.uuidString,"allow":true])
+            _ = try share.request(body, authorization: auth)
+        }
+        let sync = Data(#"{"action":"sync"}"#.utf8)
+        let snapshot = String(decoding: try share.request(sync, authorization: auth), as: UTF8.self)
+        XCTAssertTrue(snapshot.contains(a.current.id.uuidString))
+        for hidden in ["sensitive goal","two","hidden","private-config"] { XCTAssertFalse(snapshot.contains(hidden)) }
+        XCTAssertThrowsError(try decide(a.current.id, 1))
+        let device = try XCTUnwrap(share.devices.first)
+        share.setWritable(true, for: device.id)
+        XCTAssertThrowsError(try decide(b.current.id, 1))
+        try decide(a.current.id, 1)
+        try decide(a.current.id, 1)
+        XCTAssertThrowsError(try decide(a.current.id, 2))
+        XCTAssertEqual(try store.list().first { $0.id == a.id }?.state, .ready)
+        XCTAssertEqual(try store.list().first { $0.id == b.id }?.state, .waiting)
+        share.revoke(device.id)
+        XCTAssertThrowsError(try share.request(sync, authorization: auth))
+    }
+}

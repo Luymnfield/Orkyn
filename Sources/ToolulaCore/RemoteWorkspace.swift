@@ -20,6 +20,7 @@ public final class RemoteWorkspace: @unchecked Sendable {
     private let session: UUID?
     private let terminal: TerminalSession?
     private let writable: Bool
+    private let workflow: UUID?
     private let allowFiles: Bool
     private let allowGit: Bool
     private let allowWorkspace: Bool
@@ -27,8 +28,16 @@ public final class RemoteWorkspace: @unchecked Sendable {
     private var invitation: (code: String, expires: Date, attempts: Int, writable: Bool)?
 
     public init(db: ToolulaDatabase, worktree: String, session: UUID?, terminal: TerminalSession?,
-                writable: Bool, allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false) throws {
-        guard session != nil || terminal != nil || allowFiles || allowGit,
+                writable: Bool, allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false,
+                workflow: UUID? = nil) throws {
+        if let workflow {
+            guard session == nil, terminal == nil, !allowFiles, !allowGit, !allowWorkspace,
+                  try WorkflowStore(db).list(activeOnly: true).contains(where: { $0.id == workflow }) else {
+                throw AgentRunError.wrongSession
+            }
+        }
+        self.workflow = workflow
+        guard workflow != nil || session != nil || terminal != nil || allowFiles || allowGit,
               terminal == nil || terminal?.worktreeId == worktree,
               try session.map({ try db.agentSession(id: $0, worktreeId: worktree) != nil }) ?? true,
               try (!allowFiles && !allowGit) || db.worktree(id: worktree) != nil
@@ -93,7 +102,16 @@ public final class RemoteWorkspace: @unchecked Sendable {
         let allow, staged: Bool?
     }
 
+    struct WorkflowReview: Encodable {
+        let id: UUID
+        let member: String
+        let task: String
+        let waiting: Bool
+        let state: String
+    }
+
     struct Snapshot: Encodable {
+        let workflow: WorkflowReview?
         let sequence: Int
         let writable: Bool
         let onlineCount: Int
@@ -181,6 +199,14 @@ public final class RemoteWorkspace: @unchecked Sendable {
                 if seq <= device.sequence { return try encoder.encode(["sequence": device.sequence]) }
                 guard seq == device.sequence + 1 else { throw AgentRunError.wrongSession }
                 switch input.action {
+                case "workflow":
+                    guard let workflow, let step = input.review, let allow = input.allow else { throw AgentRunError.wrongSession }
+                    let store = try WorkflowStore(db)
+                    guard var run = try store.list(activeOnly: true).first(where: { $0.id == workflow }) else {
+                        throw AgentRunError.wrongSession
+                    }
+                    try run.decide(step, allow: allow)
+                    try store.save(&run)
                 case "newWorkspace":
                     guard allowWorkspace, device.createdSession == nil,
                           let source = try conversation(), source.duty == nil,
@@ -290,7 +316,12 @@ public final class RemoteWorkspace: @unchecked Sendable {
                     createdState = awaiting ? "review" : task.busy ? "running" : "ended"
                 }
             }
-            return try encoder.encode(Snapshot(sequence: device.sequence, writable: writable,
+            var review: WorkflowReview?
+            if let workflow, let run = try WorkflowStore(db).list().first(where: { $0.id == workflow }) {
+                review = WorkflowReview(id: run.current.id, member: run.current.name, task: run.current.task,
+                                        waiting: run.state == .waiting, state: run.state.rawValue)
+            }
+            return try encoder.encode(Snapshot(workflow: review, sequence: device.sequence, writable: writable,
                                                onlineCount: grants.values.filter(\.online).count,
                                                filesAllowed: allowFiles, gitAllowed: allowGit,
                                                canCreateWorkspace: allowWorkspace && writable && device.createdSession == nil,

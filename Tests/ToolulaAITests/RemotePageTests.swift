@@ -216,3 +216,39 @@ final class RemotePageTests: XCTestCase {
         XCTAssertTrue(share.devices.isEmpty)
     }
 }
+
+extension RemotePageTests {
+    @MainActor func testPairedPhoneApprovesOnlyWorkflowStep() async throws {
+        _ = NSApplication.shared
+        let layout = CorePathLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: layout.root) }
+        let db = try ToolulaDatabase(layout: layout)
+        let project = try WorkspaceManager(store: db, layout: layout).addProject(path: layout.root.path, kind: .folder)
+        let tree = try XCTUnwrap(db.listWorktrees(projectId: project.id).first)
+        var run = try TeamWorkflow(goal: "private", steps: [
+            .init(member: "a", name: "Team", task: "Review <tag>", configuration: "secret", approval: true, condition: "")
+        ])
+        let store = try WorkflowStore(db)
+        try store.save(&run)
+        let share = try RemoteWorkspace(db: db, worktree: tree.id, session: nil, terminal: nil, writable: true, workflow: run.id)
+        let server = PelorusDaemonServer(db: db, layout: layout, port: 0, remote: share)
+        let address = try server.start().baseURLString
+        defer { server.stop() }
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 375, height: 730), configuration: config)
+        web.load(URLRequest(url: URL(string: address + "#" + share.invite())!))
+        for _ in 0..<120 {
+            if (try? await web.evaluateJavaScript("!busy && $('reviews').querySelectorAll('button').length===2") as? Bool) == true { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let shown = try await web.evaluateJavaScript("$('reviews').textContent.includes('Review <tag>') && $('chat').hidden && $('shell').hidden")
+        XCTAssertEqual(shown as? Bool, true)
+        _ = try await web.evaluateJavaScript("window.confirm=()=>true;$('reviews').querySelectorAll('button')[1].click()")
+        for _ in 0..<100 {
+            if try store.list().first?.state == .ready { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTFail("No approval")
+    }
+}
