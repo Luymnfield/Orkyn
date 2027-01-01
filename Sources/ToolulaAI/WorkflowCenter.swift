@@ -16,7 +16,12 @@ extension TeamMember {
             bot.nextRunAt = nil
             bot.updatedAt = bot.createdAt
             bytes = try encoder.encode(bot)
-        case .job(let job): bytes = try encoder.encode(job)
+        case .job(var job):
+            // Set iteration order changes when the same SQLite value is decoded again.
+            // Encode weekdays separately so real schedule edits still invalidate the plan.
+            let weekdays = job.weekdays.sorted()
+            job.weekdays = []
+            bytes = try encoder.encode(job) + encoder.encode(weekdays)
         }
         return Data(SHA256.hash(data: bytes)).base64EncodedString()
     }
