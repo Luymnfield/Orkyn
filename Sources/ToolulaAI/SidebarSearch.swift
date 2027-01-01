@@ -10,14 +10,15 @@ struct SidebarSearch: View {
     @FocusState private var focused: Bool
     @State private var query = ""
     @State private var scope = Scope.all
-    @State private var agents: [Result] = []
+    @State private var agents: [RecentSession] = []
+
+    init(workbench: WorkbenchState, open: Binding<Bool>, codingOnly: Bool = false) {
+        self.workbench = workbench
+        _open = open
+        _scope = State(initialValue: codingOnly ? .coding : .all)
+    }
 
     private enum Scope { case all, project, coding }
-    private struct Result: Identifiable {
-        let session: AgentHistoryItem
-        let tree: WorktreeRecord
-        var id: UUID { session.id }
-    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -49,13 +50,8 @@ struct SidebarSearch: View {
         .onAppear { focused = true }
         .onExitCommand { open = false }
         .task(id: workbench.worktrees.map(\.id)) {
-            let trees = workbench.worktrees
-            guard let db = CoreBridge.shared.database else { return }
-            agents = await Task.detached(priority: .userInitiated) {
-                trees.flatMap { tree in
-                    ((try? db.agentHistory(worktreeId: tree.id)) ?? []).map { Result(session: $0, tree: tree) }
-                }
-            }.value
+            let items = await RecentSession.history(in: workbench)
+            if !Task.isCancelled { agents = items }
         }
     }
 
@@ -66,20 +62,12 @@ struct SidebarSearch: View {
                   let match = ChatSearch.match(c, query) else { return nil }
             return (c, match)
         }
-        let coding = agents.filter { item in
-            (scope != .project || paths.contains(item.tree.path)) &&
-                (query.isEmpty || (item.session.provider.name + " " + item.session.title).localizedCaseInsensitiveContains(query))
+        let coding = RecentSession.merged(local: RecentSession.local(in: workbench), saved: agents).filter { item in
+            (scope != .project || item.tree?.projectId == workbench.selectedWorktree?.projectId) && item.matches(query)
         }
-        let indexed = Set(agents.map(\.id))
-        let local = (workbench.worktrees.filter { scope != .project || paths.contains($0.path) }
-            .flatMap { workbench.localSessions(for: $0) } + (scope == .project ? [] : workbench.unclaimedLocal))
-            .filter { item in
-                !indexed.contains(item.id) && (query.isEmpty ||
-                    (item.title + " " + item.directory + " " + item.provider.name).localizedCaseInsensitiveContains(query))
-            }.sorted { $0.updatedAt > $1.updatedAt }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
-                if conversations.isEmpty && coding.isEmpty && local.isEmpty {
+                if conversations.isEmpty && coding.isEmpty {
                     Text("没有找到匹配的结果").font(.callout).foregroundStyle(PelorusTheme.subtle)
                 }
                 ForEach(conversations, id: \.0.id) { c, match in
@@ -94,24 +82,13 @@ struct SidebarSearch: View {
                     Button {
                         open = false
                         app.section = .workspace
-                        workbench.selectedWorktreeId = item.tree.id
-                        workbench.openAgent(item.session.provider, id: item.id)
+                        item.open(in: workbench)
                     } label: {
-                        row(item.session.title, item.session.provider.name + " · " + item.tree.name)
+                        row(item.title, item.provider.name + " · " + item.folder)
                     }
-                }
-                if !local.isEmpty {
-                    Text("本机会话").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
-                    ForEach(local) { item in
-                        Button {
-                            open = false
-                            app.section = .workspace
-                            let owner = workbench.worktrees.first { tree in
-                                workbench.localSessions(for: tree).contains { $0.id == item.id }
-                            }
-                            Task { await workbench.openLocalSession(item, from: owner) }
-                        } label: {
-                            row(item.title, item.provider.name + " · " + (item.directory as NSString).lastPathComponent)
+                    .contextMenu {
+                        if let directory = item.external?.directory, item.tree == nil {
+                            Button("添加为项目") { open = false; workbench.addProject(path: directory) }
                         }
                     }
                 }

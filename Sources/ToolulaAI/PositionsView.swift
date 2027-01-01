@@ -357,12 +357,22 @@ struct PositionsView: View {
             } else {
                 CanvasEmpty(icon: "person.text.rectangle", title: "还没有岗位",
                             subtitle: "给 AI 一个岗位：目标、预算和上班时间。它按时上班、记录数字、准备内容，要对外发布的都先等你同意。") {
-                    HStack(spacing: 10) {
-                        Button("新建岗位") { editing = Position(name: "", mission: "") }.buttonStyle(.pelorusPrimary)
-                        Button("用市场部经理模板") { editing = .marketing(workbench) }
-                        Button("用工程师模板") { editing = .engineer(workbench) }
-                        Button("用客服模板") { editing = .support(workbench) }
+                    VStack(spacing: 8) {
+                        Button { editing = Position(name: "", mission: "") } label: {
+                            Label("新建岗位", systemImage: "plus").frame(maxWidth: .infinity)
+                        }.buttonStyle(.pelorusPrimary)
+                        Button { editing = .marketing(workbench) } label: {
+                            Label("用市场部经理模板", systemImage: "megaphone").frame(maxWidth: .infinity)
+                        }
+                        Button { editing = .engineer(workbench) } label: {
+                            Label("用工程师模板", systemImage: "chevron.left.forwardslash.chevron.right").frame(maxWidth: .infinity)
+                        }
+                        Button { editing = .support(workbench) } label: {
+                            Label("用客服模板", systemImage: "headphones").frame(maxWidth: .infinity)
+                        }
                     }
+                    .buttonStyle(.studioSoft)
+                    .frame(maxWidth: 320)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 60)
             }
