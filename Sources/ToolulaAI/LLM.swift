@@ -285,22 +285,41 @@ final class ModelManager: ObservableObject {
         localChatModels.filter { !$0.isBuiltin && $0.id != id }
     }
 
-    /// 这个模型实际能用的上下文长度 (token)。LM Studio 看当前加载时设的长度; 没加载就按 LM Studio 默认的 4096 估。
-    func contextLimit(_ id: String) async -> Int {
+    /// 这个模型实际能用的上下文长度 (token), 不知道时是 0。LM Studio 里的模型闲置后会卸载, 卸载后查不到长度:
+    /// `loading` (马上就要用它) 时先加载再看真实的长度, 否则用上次加载时的长度。绝不能猜: 猜小了会白白压缩对话。
+    func contextLimit(_ id: String, loading: Bool = false) async -> Int {
         if id.hasPrefix("builtin:") { return BuiltinEngine.contextSize }
         if id.hasPrefix("mlx:") { return 262_144 }
         if id.hasPrefix("cloud:") { return 128_000 }
         if let (n, t) = contextCache[id], Date().timeIntervalSince(t) < 30 { return n }
-        var n = 0
-        let enc = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
-        if let url = URL(string: "\(LLMClient.base.absoluteString)/api/v0/models/\(enc)"),
-           let (d, _) = try? await URLSession.shared.data(from: url),
-           let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
-            n = obj["loaded_context_length"] as? Int ?? 0
+        var status = await modelStatus(id)
+        if loading, let found = status, !Self.isLoaded(found) {
+            await loadForUse(id)
+            status = await modelStatus(id)
         }
-        if n == 0 { n = 4096 }
+        guard let status, Self.isLoaded(status), let n = status["loaded_context_length"] as? Int, n > 0 else { return seenLengths[id] ?? 0 }
         contextCache[id] = (n, Date())
+        if seenLengths[id] != n { seenLengths[id] = n }
         return n
+    }
+
+    private static func isLoaded(_ status: [String: Any]) -> Bool { status["state"] as? String == "loaded" }
+
+    /// LM Studio 对这个模型的说明; 没开 LM Studio 时是 nil
+    var modelStatus: (String) async -> [String: Any]? = { id in
+        let enc = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
+        guard let url = URL(string: "\(LLMClient.base.absoluteString)/api/v0/models/\(enc)"), let (d, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+    }
+
+    /// 和真正的请求走同一条路加载 (先腾内存, 再按 LM Studio 里的设置加载)
+    var loadForUse: (String) async -> Void = { id in
+        _ = try? await LLMClient.stream(model: id, messages: [["role": "user", "content": "."]], tools: nil, reasoning: "none", useDraft: false, maxTokens: 1) { _, _ in }
+    }
+
+    /// 每个模型上次加载时的上下文长度
+    private var seenLengths: [String: Int] = UserDefaults.standard.dictionary(forKey: "contextLengths") as? [String: Int] ?? [:] {
+        didSet { UserDefaults.standard.set(seenLengths, forKey: "contextLengths") }
     }
 
     init() {

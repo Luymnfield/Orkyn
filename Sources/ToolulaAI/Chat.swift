@@ -464,10 +464,10 @@ final class ChatStore: ObservableObject {
             var msgs = Agent.apiMessages(system: system, messages: conv.messages, vision: info?.vision ?? false,
                                          summary: conv.summary, summaryUntil: conv.summaryUntil)
             // 快满了: 先把较早的对话压缩成摘要; 还是太长就把这一轮较早的工具结果也缩短
-            let limit = await ModelManager.shared.contextLimit(model)
+            let limit = await ModelManager.shared.contextLimit(model, loading: true)
             contextLimits[model] = limit
             let toolTokens = tools.map { Agent.estimateTokens([["content": (try? String(data: JSONSerialization.data(withJSONObject: $0), encoding: .utf8)) ?? ""]]) } ?? 0
-            if ModelManager.shared.autoCompress, Agent.estimateTokens(msgs) + toolTokens > ModelManager.compressThreshold(limit) {
+            if ModelManager.shared.autoCompress, limit > 0, Agent.estimateTokens(msgs) + toolTokens > ModelManager.compressThreshold(limit) {
                 if await compress(id, auto: true), let c2 = conversations.first(where: { $0.id == id }) {
                     msgs = Agent.apiMessages(system: system, messages: c2.messages, vision: info?.vision ?? false,
                                              summary: c2.summary, summaryUntil: c2.summaryUntil)
@@ -705,12 +705,13 @@ final class ChatStore: ObservableObject {
         // 引擎只保留最后一次请求的缓存, 而且中途取消会打断模型加载: 预热排队一个接一个做
         let prev = warming
         warmingConv = id
-        let t = Task.detached(priority: .utility) {
+        let t = Task.detached(priority: .utility) { [weak self] in
             await prev?.value
             // 预热只是「可能会用到」: 要请别的模型让位才放得下时就不预热
             guard await MemoryBroker.shared.canWarm(model) else { await MainActor.run { ChatStore.lastWarmError = "skipped: memory" }; return }
             do { _ = try await LLMClient.stream(model: model, messages: msgs, tools: tools, reasoning: "none", useDraft: false, maxTokens: 1) { _, _ in } }
             catch { await MainActor.run { ChatStore.lastWarmError = "\(error)" } }
+            await self?.refreshContextLimit(model)
         }
         warming = t
         return t
@@ -757,7 +758,7 @@ final class ChatStore: ObservableObject {
         }
         var transcript = lines.joined(separator: "\n\n")
         // 记录本身也不能超过上下文: 太长就只留开头和结尾
-        let limit = await ModelManager.shared.contextLimit(c.model)
+        let known = await ModelManager.shared.contextLimit(c.model, loading: true), limit = known > 0 ? known : 4096
         let maxChars = Int(Double(limit) * 0.55 * 1.4)
         if transcript.count > maxChars {
             transcript = String(transcript.prefix(maxChars / 3)) + "\n\n…（中间较长，已省略）…\n\n" + String(transcript.suffix(maxChars * 2 / 3))
