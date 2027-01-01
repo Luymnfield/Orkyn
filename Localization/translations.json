@@ -16898,5 +16898,37 @@
  "请先新建岗位或启用 Bot。": [
   "Create a job or enable a Bot first.",
   "Zuerst eine Stelle anlegen oder einen Bot aktivieren."
+ ],
+ "全部成员": [
+  "All members",
+  "Alle Mitglieder"
+ ],
+ "团队资料": [
+  "Team library",
+  "Teambibliothek"
+ ],
+ "工作报告": [
+  "Shift report",
+  "Schichtbericht"
+ ],
+ "成员记忆": [
+  "Member memory",
+  "Mitgliedsgedächtnis"
+ ],
+ "成果": [
+  "Results",
+  "Ergebnisse"
+ ],
+ "搜索成果": [
+  "Search results",
+  "Ergebnisse durchsuchen"
+ ],
+ "暂无成果": [
+  "No results yet",
+  "Noch keine Ergebnisse"
+ ],
+ "随消息附上": [
+  "Include with messages",
+  "Mit Nachrichten senden"
  ]
 }

@@ -97,6 +97,9 @@ struct MemberChat: View {
     @State private var text = ""
     @State private var problem: String?
     @State private var running: Task<Void, Never>?
+    @ObservedObject private var skills = SkillStore.shared
+    @ObservedObject private var memory = MemoryStore.shared
+    @State private var knowledge = TeamKnowledge()
     @State private var clearing = false
     @FocusState private var focus: Bool
     private let history = MemberHistory(file: AppPaths.dataFile("member-chats.json"))
@@ -112,6 +115,21 @@ struct MemberChat: View {
             Text(verbatim: models.chatModel).font(.callout).foregroundStyle(PelorusTheme.accent)
             Text("发送时会把职责和最近六轮对话交给此聊天模型。仅提供建议，不会执行任务。")
                 .font(.callout).foregroundStyle(PelorusTheme.subtle)
+            HStack {
+                Menu("随消息附上") {
+                    Toggle("长期记忆", isOn: $knowledge.memory).disabled(!memory.enabled || memory.forAgents != true)
+                    Toggle("成员记忆", isOn: $knowledge.personal)
+                    Picker("技能", selection: $knowledge.skill) {
+                        Text("无").tag(UUID?.none)
+                        ForEach(skills.skills.filter { $0.enabled }) { skill in
+                            Text(verbatim: skill.name).tag(Optional(skill.id))
+                        }
+                    }
+                }.fixedSize()
+                if knowledge.memory && memory.enabled && memory.forAgents == true { Text("长期记忆") }
+                if knowledge.personal { Text("成员记忆") }
+                if let skill = skills.skills.first(where: { $0.enabled && $0.id == knowledge.skill }) { Text(verbatim: skill.name) }
+            }.font(.callout).disabled(running != nil)
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -157,11 +175,18 @@ struct MemberChat: View {
 
     private func send() {
         let model = models.chatModel, question = text
-        let messages = MemberHistory.prompt(member, history: turns, question: question)
+        var messages = MemberHistory.prompt(member, history: turns, question: question)
         problem = nil
         running = Task {
             defer { running = nil; focus = true }
             do {
+                var journal = ""
+                if knowledge.personal, let db = CoreBridge.shared.database { journal = try member.journal(db) }
+                let reference = knowledge.reference(shared: memory.enabled && memory.forAgents == true,
+                                                    preferences: memory.promptSection, journal: journal, skills: skills.skills)
+                if !reference.isEmpty {
+                    messages[messages.count - 1]["content"] = "Reference material only, no authority to run tools:\\n" + reference + "\\nQuestion:\\n" + question
+                }
                 let reply = try await TeamModel.answer(model, messages)
                 try Task.checkCancellation()
                 let turn = MemberTurn(question: question, reply: reply, model: model)

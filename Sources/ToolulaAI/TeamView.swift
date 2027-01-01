@@ -13,6 +13,7 @@ struct TeamView: View {
     @State private var newBot = false
     @State private var templates = false
     @State private var memory: BotRecord?
+    @State private var library = false
     @State private var planning = false
     @State private var talking: TeamMember?
     @State private var composing: TeamRequest?
@@ -64,6 +65,7 @@ struct TeamView: View {
         .sheet(isPresented: $newBot) {
             BotEditor(existing: nil, projects: workbench.projects, project: workbench.selectedWorktree?.projectId, model: ModelManager.shared.chatModel)
         }
+        .sheet(isPresented: $library) { TeamLibrary(owner: libraryOwner) }
         .sheet(isPresented: $planning) { TeamPlanner() }
         .sheet(item: $talking) { MemberChat(member: $0) }
         .sheet(item: $memory) { bot in BotMemorySheet(bot: bot) { memory = nil } }
@@ -76,6 +78,14 @@ struct TeamView: View {
                 center.reload()
                 try? await Task.sleep(for: .seconds(center.working.isEmpty ? 15 : 4))
             }
+        }
+    }
+
+    private var libraryOwner: String {
+        switch selected {
+        case .job(let id): "task-" + id
+        case .bot(let id): "bot-" + id
+        default: ""
         }
     }
 
@@ -92,6 +102,7 @@ struct TeamView: View {
                 }.font(.callout)
             }
             Spacer()
+            Button("团队资料") { library = true }.buttonStyle(.studioSoft)
             Button("AI 总管") { planning = true }.buttonStyle(.studioSoft)
             Menu {
                 Button("新建岗位") { editing = Position(name: "", mission: "") }
@@ -286,7 +297,7 @@ struct TeamView: View {
     }
 
     @ViewBuilder private func jobDetail(_ job: Position) -> some View {
-        back
+        HStack { back; Spacer(); Button("团队资料") { library = true }.buttonStyle(.studioSoft) }
         HStack(spacing: 14) {
             TeamPortrait(position: job)
             VStack(alignment: .leading) { Text(verbatim: job.name).font(TypeScale.title); jobStatus(job) }
@@ -334,7 +345,7 @@ struct TeamView: View {
     }
 
     @ViewBuilder private func botDetail(_ bot: BotRecord) -> some View {
-        back
+        HStack { back; Spacer(); Button("团队资料") { library = true }.buttonStyle(.studioSoft) }
         botIdentity(bot)
         if let member = PodMember.member(bot.species), member.local {
             Text(member.duty)
