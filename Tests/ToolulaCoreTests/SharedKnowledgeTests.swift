@@ -97,6 +97,39 @@ final class SharedKnowledgeTests: XCTestCase {
         let fifth = try await turn("five"); XCTAssertFalse(fifth.contains("likes coffee"))
     }
 
+    func testAPickedSkillGoesAlongWithItsStepsAndNoLeadingSlash() async throws {
+        try saveSkills()
+        let cli = try echo(UUID())
+        var session = try runtime.submit(AgentSession(worktreeId: tree.id, provider: .claude), prompt: "/Code review main.swift", launch: {})
+        // What the user sent counts, also when the skill changes before the CLI starts.
+        try write([["name": "Code review", "description": "", "instructions": "CHANGED", "enabled": true]], "skills.json")
+        try await runtime.drain(executable: cli)
+        let log = layout.root.appendingPathComponent("log")
+        let sent = try String(contentsOf: log, encoding: .utf8)
+        XCTAssertTrue(sent.contains("STEPS-REVIEW") && sent.contains("My request\\nmain.swift"), sent)
+        XCTAssertFalse(sent.contains("CHANGED") || sent.contains("\"/Code review"))
+        session = try XCTUnwrap(db.agentSession(id: session.id, worktreeId: tree.id))
+        XCTAssertEqual(session.entries.first?.text, "/Code review main.swift")
+        _ = try runtime.submit(session, prompt: "/code review", launch: {})
+        try await runtime.drain(executable: cli)
+        XCTAssertFalse(try XCTUnwrap(String(contentsOf: log, encoding: .utf8).split(separator: "\n").last).contains("CHANGED"))
+    }
+
+    func testAReviewShowsTheStepsOfAPickedSkill() throws {
+        try saveSkills()
+        _ = try runtime.submit(AgentSession(worktreeId: tree.id, provider: .codex), prompt: "/Code review", requireApproval: true, launch: {})
+        XCTAssertTrue(try XCTUnwrap(runtime.reviews().first).detail.contains("STEPS-REVIEW"))
+    }
+
+    func testSkillMentions() {
+        let names = ["Code", "Code review", "网页调研"]
+        func found(_ text: String) -> [String] { SkillMention.find(in: text, names: names, exact: true).map(\.name) }
+        XCTAssertEqual(found("/Code review then /Code, 再用/网页调研整理"), ["Code review", "Code", "网页调研"])
+        XCTAssertEqual(found("/code /Code/main.swift src/Code /Code.swift /Codec"), [])
+        XCTAssertEqual(SkillMention.leading(in: "  /Code x", names: names)?.name, "Code")
+        XCTAssertNil(SkillMention.leading(in: "see /Code", names: names))
+    }
+
     func testAReviewShowsWhatIsSentAndALaterChangeIsNotSent() throws {
         try remember("likes tea")
         try SharedKnowledge.shareMemory(true, layout: layout)

@@ -205,7 +205,7 @@ private struct StartComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             AgentComposerField(model: model, worktree: worktree, focused: $focused, keys: keys,
-                               hint: provider == .claude ? "描述任务，/ 使用命令和技能，@ 引用文件，# 引用议题" : "描述任务，@ 引用文件，# 引用议题")
+                               hint: provider == .claude ? "描述任务，/ 使用命令和技能，@ 引用文件，# 引用议题" : "描述任务，/ 使用技能，@ 引用文件，# 引用议题")
             if let warning = model.warning { Text(verbatim: warning).font(.caption).foregroundStyle(PelorusTheme.amber).textSelection(.enabled) }
             if !model.installed {
                 HStack {

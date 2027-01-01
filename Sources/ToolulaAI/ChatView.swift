@@ -119,6 +119,7 @@ struct ConversationView: View {
     var branchName: String? = nil
     @State private var input = UnsentText.load(UnsentText.chat)
     @StateObject private var keys = ComposerKeys()
+    @StateObject private var skillPicker = SkillPicker()
     @FocusState private var typing: Bool
     @State private var images: [String] = []
     @State private var docs: [DocAttachment] = []
@@ -475,20 +476,21 @@ struct ConversationView: View {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .topLeading) {
                     if input.isEmpty {
-                        Text("描述任务或提出问题")
+                        Text("描述任务或提出问题，/ 使用技能")
                             .font(.body)
                             .foregroundStyle(PelorusTheme.subtle)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 6)
                     }
                     TextEditor(text: $input)
-                        .onChange(of: input) { _, text in UnsentText.save(text, UnsentText.chat) }
+                        .onChange(of: input) { _, text in UnsentText.save(text, UnsentText.chat); skillPicker.follow(text, focused: typing) }
+                        .onChange(of: typing) { _, now in skillPicker.follow(input, focused: now) }
                         .onChange(of: input.isEmpty) { _, empty in if !empty { prepareCLI() } }
                         .font(.system(size: 14))
                         .scrollContentBackground(.hidden)
                         .focused($typing)
                         .background { ComposerKeyView(keys: keys) }
-                        .onAppear { keys.press = press }
+                        .onAppear { keys.press = press; skillPicker.keys = keys }
                         .frame(minHeight: 50, maxHeight: 140)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -563,6 +565,7 @@ struct ConversationView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .orkComposer()
+            .overlay(alignment: .top) { SkillChoices(picker: skillPicker, floating: true).alignmentGuide(.top) { $0[.bottom] + 8 } }
         }
     }
 
@@ -668,6 +671,7 @@ struct ConversationView: View {
 
     /// True when the key was used here. Input methods come first.
     private func press(_ event: NSEvent) -> Bool {
+        if typing, let used = skillPicker.press(event) { return used }
         guard typing, SendKey.isReturn(event), let editor = keys.editor, !keys.composing(event) else { return false }
         guard let action = SendKey.current.action(event.modifierFlags) else { return false }
         return keys.take(event) { if action == .newline { editor.insertNewline(nil) } else if !isRunning { sendNow() } }

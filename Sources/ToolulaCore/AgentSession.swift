@@ -218,6 +218,8 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     /// Digests of the shared memory and skills: pinned to this turn, and last told to the CLI's thread.
     var knowledge: String?
     var knowledgeSent: String?
+    /// Steps of the skill this turn's message begins with, as they were when the user sent it.
+    var skill: String?
     public private(set) var terminalOwner: Int32?
 
     static func validEffort(_ value: String) -> Bool {

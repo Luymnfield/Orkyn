@@ -132,7 +132,9 @@ final class AgentPermissionChannel {
             // Marked first, so that nothing sends it twice.
             guard try sql.run("UPDATE agent_queue SET sent=1 WHERE id=? AND sent=0", [.text(key)]) == 1 else { continue }
             unread[id] = text
-            if try !steer(id, text) { try unsteer(id) }
+            // The conversation shows what the user wrote.
+            let steps = unattended ? nil : SharedKnowledge().picked(in: text)
+            if try !steer(id, steps.map { SharedKnowledge.request(text, steps: $0) } ?? text) { try unsteer(id) }
         }
     }
 

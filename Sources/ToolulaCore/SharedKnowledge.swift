@@ -75,32 +75,67 @@ public struct SharedKnowledge: Sendable {
 
     /// For a Bot, whose CLI has no Orkyn tools: the full steps of each skill its instructions name, as in "/Tidy a folder".
     func briefing(for instructions: String, memory: Bool) -> String {
-        var room = Self.stepsLimit
-        let named = Self.named(in: instructions, skills).map { skill in
-            let steps = String(skill.instructions.prefix(room))
-            room -= steps.count
-            return "## Skill: \(skill.name)\n\(steps)" + (skill.folder.map { "\nRelative paths in this skill start at: \($0)" } ?? "")
+        var room = Self.stepsLimit, found: [Skill] = []
+        for mention in SkillMention.find(in: instructions, names: skills.map(\.name)) where !found.contains(where: { $0.name == mention.name }) {
+            if let skill = skills.first(where: { $0.name == mention.name }) { found.append(skill) }
+        }
+        let named = found.map { skill in
+            let text = Self.steps(skill, room: room)
+            room = max(0, room - skill.instructions.count)
+            return text
         }
         return ([memory ? about.trimmingCharacters(in: .newlines) : ""] + named).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
+    private static func steps(_ skill: Skill, room: Int = stepsLimit) -> String {
+        "## Skill: \(skill.name)\n\(skill.instructions.prefix(room))" + (skill.folder.map { "\nRelative paths in this skill start at: \($0)" } ?? "")
+    }
+
+    /// The steps of the skill a message begins with, as in "/Tidy a folder ~/Downloads". Only the exact name counts:
+    /// "/debug" can be a command of the CLI while "/Debug" is the user's skill.
+    func picked(in message: String) -> String? {
+        SkillMention.leading(in: message, names: skills.map(\.name), exact: true)
+            .flatMap { found in skills.first { $0.name == found.name } }.map { Self.steps($0) }
+    }
+
+    /// Never begins with a slash, which a CLI would take for a command of its own.
+    static func request(_ message: String, steps: String) -> String {
+        let name = steps.prefix { $0 != "\n" }.dropFirst("## Skill: ".count)
+        let rest = SkillMention.leading(in: message, names: [String(name)], exact: true).map { String(message[$0.range.upperBound...]) } ?? message
+        let words = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "I picked this skill, which I saved in Orkyn. Follow its steps.\n\n\(steps)\n\n## My request\n" + (words.isEmpty ? "No further details." : words)
+    }
+}
+
+/// "/Name of a skill" in a text.
+public enum SkillMention {
+    public typealias Found = (name: String, range: Range<String.Index>)
+
     /// Longer names win, so "/Code review" is not read as "/Code". A path such as src/Debug names nothing.
-    private static func named(in text: String, _ skills: [Skill]) -> [Skill] {
+    public static func find(in text: String, names: [String], exact: Bool = false) -> [Found] {
         func joins(_ c: Character) -> Bool { c.isASCII && (c.isLetter || c.isNumber) || "/_-.".contains(c) }
-        let ordered = skills.sorted { $0.name.count > $1.name.count }
-        var found: [Skill] = [], rest = text[...]
-        while let slash = rest.firstIndex(of: "/") {
-            let after = rest.index(after: slash)
-            rest = text[after...]
+        let ordered = names.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+        var found: [Found] = [], start = text.startIndex
+        while let slash = text[start...].firstIndex(of: "/") {
+            start = text.index(after: slash)
             if slash > text.startIndex, joins(text[text.index(before: slash)]) { continue }
-            guard let skill = ordered.first(where: { skill in
-                guard let hit = rest.range(of: skill.name, options: [.caseInsensitive, .anchored]) else { return false }
+            for name in ordered {
+                guard let hit = text[start...].range(of: name, options: exact ? .anchored : [.anchored, .caseInsensitive]) else { continue }
                 // A full stop after the name ends a sentence.
-                return hit.upperBound == rest.endIndex || rest[hit.upperBound] == "." || !joins(rest[hit.upperBound])
-            }) else { continue }
-            if !found.contains(where: { $0.name == skill.name }) { found.append(skill) }
+                let end = hit.upperBound, next = end == text.endIndex ? nil : text[end]
+                let dot = next == "." && (text.index(after: end) == text.endIndex || !joins(text[text.index(after: end)]))
+                guard next.map({ !joins($0) }) ?? true || dot else { continue }
+                found.append((name, slash..<end))
+                start = end
+                break
+            }
         }
         return found
+    }
+
+    public static func leading(in text: String, names: [String], exact: Bool = false) -> Found? {
+        guard let first = text.firstIndex(where: { !$0.isWhitespace }), text[first] == "/" else { return nil }
+        return find(in: text, names: names, exact: exact).first { $0.range.lowerBound == first }
     }
 }
 

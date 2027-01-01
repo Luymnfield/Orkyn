@@ -37,9 +37,14 @@ struct DutyField: View {
     let name: LocalizedStringKey
     @Binding var text: String
     var example: LocalizedStringKey?
+    var skills = false
     @FocusState private var writing: Bool
 
     var body: some View {
+        editor.offersSkills(skills, text: $text, focused: writing)
+    }
+
+    private var editor: some View {
         TextEditor(text: $text).font(.body).lineSpacing(3).scrollContentBackground(.hidden).focused($writing)
             .padding(.horizontal, 8).padding(.vertical, 10).frame(height: 150)
             .overlay(alignment: .topLeading) {

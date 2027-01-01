@@ -136,7 +136,8 @@ struct TaskEditor: View {
                 }
             }
             PreferenceGroup("让 AI 做什么", "text.quote") {
-                PromptEditor(text: bind(\.prompt), height: 120)
+                PromptEditor(text: bind(\.prompt), height: 120, skills: true)
+                SkillMenu(text: bind(\.prompt))
                 if task.missingPrompt {
                     Label("写下要做的事之后，这个任务才会运行。", systemImage: "exclamationmark.circle")
                         .font(.callout).foregroundStyle(PelorusTheme.amber)

@@ -4959,10 +4959,6 @@
   "The push destination is unavailable or has changed. Refresh and try again.",
   "Das Push-Ziel ist nicht verfügbar oder wurde geändert. Bitte aktualisieren."
  ],
- "描述任务或提出问题": [
-  "Describe a task or ask a question",
-  "Aufgabe beschreiben oder Frage stellen"
- ],
  "描述你想完成的任务…": [
   "Describe your task…",
   "Beschreibe deine Aufgabe…"
@@ -16291,10 +16287,6 @@
   "Describe the task, / for commands and skills, @ for files, # for issues",
   "Aufgabe beschreiben, / für Befehle und Skills, @ für Dateien, # für Issues"
  ],
- "描述任务，@ 引用文件，# 引用议题": [
-  "Describe the task, @ for files, # for issues",
-  "Aufgabe beschreiben, @ für Dateien, # für Issues"
- ],
  "引用议题": [
   "Mention an issue",
   "Issue erwähnen"
@@ -16674,5 +16666,25 @@
  "Claude、Codex 等会知道你的偏好，不用重复说明。": [
   "Claude, Codex and others know your preferences, so you need not repeat them.",
   "Claude, Codex und andere kennen deine Vorlieben, du musst sie nicht wiederholen."
+ ],
+ "存成技能": [
+  "Save as skill",
+  "Als Skill speichern"
+ ],
+ "描述任务或提出问题，/ 使用技能": [
+  "Describe a task or ask a question, / for skills",
+  "Aufgabe beschreiben oder etwas fragen, / für Skills"
+ ],
+ "描述任务，/ 使用技能，@ 引用文件，# 引用议题": [
+  "Describe a task, / for skills, @ for files, # for issues",
+  "Aufgabe beschreiben, / für Skills, @ für Dateien, # für Issues"
+ ],
+ "使用技能。也可以在开头输入 /。": [
+  "Use a skill. You can also type / at the start.",
+  "Einen Skill verwenden. Du kannst auch am Anfang / eingeben."
+ ],
+ "把刚才完成这个任务的做法总结成一个以后可以反复使用的技能，用 Orkyn 的 use_skill 工具保存，同时给 name、description 和 instructions。步骤写得通用一些，具体的文件名和数字换成「用户指定的…」这类说法。不要改动任何文件。": [
+  "Turn the way you just completed this task into a reusable skill. Save it with Orkyn’s use_skill tool and give name, description and instructions. Keep the steps general, and replace specific file names and numbers with wording such as “the file the user names”. Do not change any files.",
+  "Mach aus der Vorgehensweise, mit der du diese Aufgabe gerade erledigt hast, einen wiederverwendbaren Skill. Speichere ihn mit dem Orkyn-Werkzeug use_skill und gib name, description und instructions an. Formuliere die Schritte allgemein und ersetze konkrete Dateinamen und Zahlen durch Angaben wie „die vom Benutzer genannte Datei“. Ändere keine Dateien."
  ]
 }

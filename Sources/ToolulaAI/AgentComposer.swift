@@ -31,11 +31,12 @@ struct AgentComposerField: View {
         var command: Bool { kind == .command }
     }
     private enum Choice: Identifiable {
-        case file(ProjectFileSearch.Hit), command(ClaudeControl.Command), issue(IssueMention)
+        case file(ProjectFileSearch.Hit), command(ClaudeControl.Command), issue(IssueMention), skill(Skill)
         var id: String {
             switch self {
             case .file(let hit): hit.id
             case .command(let command): "/" + command.name
+            case .skill(let skill): "skill-" + skill.id.uuidString
             case .issue(let issue): issue.id
             }
         }
@@ -80,6 +81,7 @@ struct AgentComposerField: View {
                             Text(verbatim: "/" + command.name).fontWeight(.semibold).foregroundStyle(i == index ? PelorusTheme.accentText : PelorusTheme.ink)
                                 .layoutPriority(1)
                             Text(verbatim: command.detail).foregroundStyle(PelorusTheme.subtle).help(Text(verbatim: command.detail))
+                        case .skill(let skill): SkillRow(skill: skill, selected: i == index)
                         case .issue(let issue):
                             Text(verbatim: "#\(issue.number)").fontWeight(.semibold).monospacedDigit()
                                 .foregroundStyle(i == index ? PelorusTheme.accentText : PelorusTheme.ink).layoutPriority(1)
@@ -113,7 +115,7 @@ struct AgentComposerField: View {
         guard focused.wrappedValue, let editor = keys.editor, !editor.hasMarkedText(), editor.string == model.draft,
               editor.selectedRange().length == 0 else { return nil }
         let caret = editor.selectedRange().location
-        if model.session.provider == .claude, let name = AgentCommands.query(in: model.draft, caret: caret) {
+        if model.session.duty == nil || model.session.provider == .claude, let name = AgentCommands.query(in: model.draft, caret: caret) {
             return (NSRange(location: 0, length: caret), Query(text: name, kind: .command))
         }
         if let issue = AgentMention.token(in: model.draft, caret: caret, mark: "#") { return (issue.range, Query(text: issue.query, kind: .issue)) }
@@ -132,7 +134,8 @@ struct AgentComposerField: View {
     private func search() async {
         guard let query else { return }
         if query.command {
-            show(ClaudeCommands.known, for: query)
+            show(model.session.provider == .claude ? ClaudeCommands.known : [], for: query)
+            guard model.session.provider == .claude else { return }
             let all = await ClaudeCommands.shared.list(in: worktree.path)
             if !Task.isCancelled { show(all, for: query) }
             return
@@ -175,7 +178,13 @@ struct AgentComposerField: View {
     }
 
     private func show(_ commands: [ClaudeControl.Command], for query: Query) {
-        choices = AgentCommands.search(query.text, in: commands).prefix(7).map(Choice.command)
+        // The user's own skills come first. A command of the same name could not be reached, so it is not offered.
+        let skills = model.session.duty == nil ? SkillStore.shared.find(query.text) : []
+        let names = Set(SkillStore.shared.skills.filter(\.enabled).map(\.name))
+        let found = AgentCommands.search(query.text, in: commands.filter { model.session.duty != nil || !names.contains($0.name) })
+        // Both stay in sight before anything is typed.
+        let own = skills.prefix(found.isEmpty ? 7 : 4)
+        choices = own.map(Choice.skill) + found.prefix(8 - own.count).map(Choice.command)
         index = 0
     }
 
@@ -188,6 +197,7 @@ struct AgentComposerField: View {
         switch choice {
         case .file(let hit): text = AgentMention.reference(hit.path) + (hit.line.map { ":\($0)" } ?? "")
         case .command(let command): text = "/" + command.name
+        case .skill(let skill): text = "/" + skill.name
         case .issue(let issue): text = issue.reference
         }
         // Through the field itself, so that the caret stays behind it and undo works.
@@ -205,7 +215,14 @@ struct AgentComposerField: View {
             return true
         }
         // A command that is typed out is sent, not chosen again.
-        let typed = if let query, query.command, choices.indices.contains(index), case .command(let command) = choices[index] { command.name == query.text } else { false }
+        let chosen: String? = if query?.command == true, choices.indices.contains(index) {
+            switch choices[index] {
+            case .command(let command): command.name
+            case .skill(let skill): skill.name
+            default: nil
+            }
+        } else { nil }
+        let typed = chosen != nil && chosen == query?.text
         if SendKey.isReturn(event), !modifiers.isEmpty || query == nil || choices.isEmpty || typed {
             guard let action = SendKey.current.action(modifiers) else { return false }
             return keys.take(event) {
@@ -235,9 +252,11 @@ struct AgentComposerField: View {
 /// Sees keys before the field does. Input methods come first: nothing is taken while they compose.
 @MainActor
 final class ComposerKeys: ObservableObject {
-    fileprivate(set) weak var view: NSView?
+    private(set) weak var view: NSView?
     var press: (NSEvent) -> Bool = { _ in false }
     var editor: NSTextView? { view?.window?.firstResponder as? NSTextView }
+
+    func attach(_ view: NSView) { self.view = view }
 
     /// True while a word is being composed. Return then confirms it and does nothing else.
     func composing(_ event: NSEvent) -> Bool {
@@ -316,7 +335,7 @@ struct ComposerKeyView: NSViewRepresentable {
     func makeNSView(context: Context) -> View {
         let view = View()
         view.keys = keys
-        keys.view = view
+        keys.attach(view)
         return view
     }
 

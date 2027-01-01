@@ -148,6 +148,7 @@ private struct AgentConversation: View {
     @State private var returning: AgentEntry?
     @State private var dismissedFollowUp: UUID?
     @StateObject private var keys = ComposerKeys()
+    @ObservedObject private var tools = AgentToolHost.shared
     @AppStorage(SendKey.key) private var sendKey = SendKey.enter
     @ObservedObject private var agents = AgentModels.shared
     @FocusState private var focused: Bool
@@ -386,6 +387,11 @@ private struct AgentConversation: View {
         }
     }
 
+    private var followUp: AgentFollowUp? {
+        guard let state = workbench.gitSnapshot, state.root == worktree.path else { return nil }
+        return AgentFollowUp.next(model.session, conflicts: !state.conflicts.isEmpty, changed: !state.changes.isEmpty)
+    }
+
     private var composer: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !model.session.busy, model.draft.isEmpty, model.pictures.isEmpty,
@@ -402,16 +408,21 @@ private struct AgentConversation: View {
                     }.controlSize(.small)
                 }.font(.caption)
             }
+            let next = followUp, saves = tools.enabled && AgentFollowUp.savesSkill(model.session)
             if model.installed, model.draft.isEmpty, model.pictures.isEmpty, model.queue.isEmpty,
-               !model.awaitingApproval, dismissedFollowUp != model.session.entries.last?.id,
-               let state = workbench.gitSnapshot, state.root == worktree.path,
-               let next = AgentFollowUp.next(model.session, conflicts: !state.conflicts.isEmpty, changed: !state.changes.isEmpty) {
-                HStack {
-                    Button {
-                        model.load(next.prompt)
-                        focused = true
-                    } label: { Label { Text(verbatim: next.title) } icon: { Image(systemName: "text.bubble") } }
-                        .buttonStyle(.plain).help(Text(verbatim: next.prompt))
+               !model.awaitingApproval, dismissedFollowUp != model.session.entries.last?.id, next != nil || saves {
+                HStack(spacing: 14) {
+                    if let next {
+                        Button {
+                            model.load(next.prompt)
+                            focused = true
+                        } label: { Label { Text(verbatim: next.title) } icon: { Image(systemName: "text.bubble") } }
+                            .buttonStyle(.plain).help(Text(verbatim: next.prompt))
+                    }
+                    if saves {
+                        Button { model.send(AgentFollowUp.skillPrompt) } label: { Label("存成技能", systemImage: "sparkles") }
+                            .buttonStyle(.plain).help(Text("把这次的做法存成技能，下次一句话就能用"))
+                    }
                     Spacer()
                     Button { dismissedFollowUp = model.session.entries.last?.id } label: { Image(systemName: "xmark") }
                         .buttonStyle(.plain).accessibilityLabel(Text("关闭"))
@@ -474,6 +485,13 @@ private struct AgentConversation: View {
                             .help(Text("Claude 先读代码并给出计划，你同意后才动手。快捷键 ⇧⇥")).accessibilityLabel(Text("先做计划"))
                             .accessibilityAddTraits(model.session.planning == true ? .isSelected : [])
                     }
+                }
+                if provider != .claude, model.session.duty == nil {
+                    Button {
+                        focused = true
+                        DispatchQueue.main.async { keys.beginCommand() }
+                    } label: { ComposerLabel(title: "技能", icon: "sparkles", words: words) }
+                        .buttonStyle(.plain).disabled(!model.installed).help(Text("使用技能。也可以在开头输入 /。")).accessibilityLabel(Text("使用技能"))
                 }
                 modelMenu.padding(.leading, 4)
                 Spacer(minLength: 0)
