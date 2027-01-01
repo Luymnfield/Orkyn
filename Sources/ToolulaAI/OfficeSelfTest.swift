@@ -27,6 +27,11 @@ enum OfficeSelfTest {
             }
         }
         await shoot(KeychainNotice().padding(20).background(PelorusTheme.canvas), 200, "keychain")
+        let notes = MemoryStore.shared.items
+        MemoryStore.shared.items = [MemoryItem(text: "Answer in short sentences."), MemoryItem(text: "Uses Lightroom for photos.")]
+        await shoot(MemorySharingNotice().padding(20).background(PelorusTheme.canvas), 230, "share")
+        await shoot(MemoryView(), 560, "memory")
+        MemoryStore.shared.items = notes
         let states: [ToolResult.State] = [.waiting, .running, .done, .failed, .refused, .stopped]
         await shoot(VStack(spacing: 8) {
             ForEach(states, id: \.self) { ToolCallCard(call: ToolCall(id: "1", name: "mail_search", arguments: #"{"query":"is:unread newer_than:1d"}"#), result: ToolResult(state: $0)) }

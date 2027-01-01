@@ -72,8 +72,11 @@ public final class BotRuntime: Sendable {
         let delegated = try store.checkDelegation(run, bot: bot, approving: prompt)
         let instructions = delegated ? "" : try store.delegationInstructions(for: bot)
         let memory = try BotMemory(bot: bot, layout: layout).context()
+        // Answers to GitHub, chats and other Bots may reach strangers, and their text must not pick skills.
+        let own = run.triggerReason == "manual" || BotScheduleKind(rawValue: run.triggerReason) != nil
+        let shared = SharedKnowledge(layout: layout).briefing(for: own ? bot.preamble + "\n" + prompt : bot.preamble, memory: own)
         let input = [
-            "Bot: \(bot.name) (\(bot.role))", bot.preamble, memory,
+            "Bot: \(bot.name) (\(bot.role))", bot.preamble, shared, memory,
             bot.memoryJournal.isEmpty ? "" : "Recent activity:\n\(bot.memoryJournal)",
             instructions, prompt
         ].filter { !$0.isEmpty }.joined(separator: "\n\n")

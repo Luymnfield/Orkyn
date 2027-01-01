@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ToolulaCore
 
 /// 一条长期记忆
 struct MemoryItem: Codable, Identifiable, Hashable {
@@ -16,14 +17,36 @@ final class MemoryStore: ObservableObject {
 
     @Published var items: [MemoryItem] = [] { didSet { save() } }
     @Published var enabled = UserDefaults.standard.object(forKey: "memoryEnabled") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(enabled, forKey: "memoryEnabled") }
+        didSet { UserDefaults.standard.set(enabled, forKey: "memoryEnabled"); publishSharing() }
     }
     @Published var autoSave = UserDefaults.standard.object(forKey: "memoryAutoSave") as? Bool ?? true {
         didSet { UserDefaults.standard.set(autoSave, forKey: "memoryAutoSave") }
     }
+    /// 代码页的助手和 Bot 能不能看到这些记忆 (会发给它们的服务商); nil = 还没问过用户, 当作不能
+    @Published private(set) var forAgents = UserDefaults.standard.object(forKey: "memoryForAgents") as? Bool
+    @Published private(set) var askingToShare = false
     private let file = AppPaths.dataFile("memory.json")
 
+    func decideSharing(_ on: Bool) {
+        forAgents = on
+        askingToShare = false
+        UserDefaults.standard.set(on, forKey: "memoryForAgents")
+        publishSharing()
+    }
+
+    /// 第一次用代码页的助手或 Bot, 而且已经记住了一些事时问一次
+    func offerSharing() {
+        if forAgents == nil, enabled, !items.isEmpty { askingToShare = true }
+    }
+
+    /// 助手由后台程序启动, 读不到这里的设置, 所以写成文件
+    private func publishSharing() {
+        do { try SharedKnowledge.shareMemory(enabled && forAgents == true) }
+        catch { SafeJSON.note("memory-sharing: \(error.localizedDescription)") }
+    }
+
     init() {
+        defer { publishSharing() }
         if let list = SafeJSON.load([MemoryItem].self, from: file) { items = list }
     }
 
@@ -79,6 +102,9 @@ struct MemoryView: View {
                 PreferenceSwitch("使用长期记忆", detail: "新对话会带上下面记住的内容。", isOn: $memory.enabled)
                 FineRule()
                 PreferenceSwitch("允许 AI 在聊天中自动记住新信息", isOn: $memory.autoSave).disabled(!memory.enabled)
+                FineRule()
+                PreferenceSwitch("代码页的助手和 Bot 也能使用", detail: "Claude、Codex 等会知道你的偏好，不用重复说明。",
+                                 isOn: Binding(get: { memory.forAgents == true }, set: { memory.decideSharing($0) })).disabled(!memory.enabled)
                 FineRule()
                 Label("记忆只保存在这台电脑上。使用云端模型时，记忆会随对话一起发给服务商。", systemImage: "lock.shield")
                     .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)

@@ -16646,5 +16646,33 @@
  "macOS 没有允许 Orkyn 读取保存的登录信息。": [
   "macOS did not let Orkyn read the saved sign-in.",
   "macOS hat Orkyn die gespeicherte Anmeldung nicht lesen lassen."
+ ],
+ "保存技能": [
+  "Save a skill",
+  "Skill speichern"
+ ],
+ "不用": [
+  "No thanks",
+  "Nein danke"
+ ],
+ "让 Claude、Codex 等也知道你的偏好？": [
+  "Let Claude, Codex and others know your preferences too?",
+  "Sollen Claude, Codex und andere deine Vorlieben auch kennen?"
+ ],
+ "Orkyn 记住了 %@ 条关于你的事。允许后，它们会随消息发给这些助手的服务商。以后可以在“记忆”页更改。": [
+  "Things Orkyn remembers about you: %@. If you allow it, they are sent with your messages to the companies behind these assistants. You can change this later on the Memory page.",
+  "Orkyn hat sich über dich gemerkt: %@. Wenn du es erlaubst, gehen diese Notizen mit deinen Nachrichten an die Anbieter dieser Assistenten. Du kannst das später auf der Seite „Gedächtnis“ ändern."
+ ],
+ "代码页的助手也会自己调用它。要让 Bot 使用，在 Bot 的「它负责什么」下面点“使用技能”。": [
+  "Assistants on the Code page also use it on their own. To give it to a Bot, choose “Use skill” below the Bot’s duties.",
+  "Assistenten auf der Code-Seite nutzen sie auch von selbst. Für einen Bot wählst du sie unter seinen Aufgaben mit „Skill verwenden“ aus."
+ ],
+ "代码页的助手和 Bot 也能使用": [
+  "Also for Code assistants and Bots",
+  "Auch für Code-Assistenten und Bots"
+ ],
+ "Claude、Codex 等会知道你的偏好，不用重复说明。": [
+  "Claude, Codex and others know your preferences, so you need not repeat them.",
+  "Claude, Codex und andere kennen deine Vorlieben, du musst sie nicht wiederholen."
  ]
 }

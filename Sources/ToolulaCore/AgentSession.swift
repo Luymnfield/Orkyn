@@ -215,6 +215,9 @@ public struct AgentSession: Identifiable, Codable, Sendable {
     // Pin the reviewed project and revision, never the contents, to this turn.
     var memoryProject: String?
     var memoryRevision: Int?
+    /// Digests of the shared memory and skills: pinned to this turn, and last told to the CLI's thread.
+    var knowledge: String?
+    var knowledgeSent: String?
     public private(set) var terminalOwner: Int32?
 
     static func validEffort(_ value: String) -> Bool {

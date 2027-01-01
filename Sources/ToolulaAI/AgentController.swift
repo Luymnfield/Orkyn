@@ -209,6 +209,7 @@ final class AgentController: ObservableObject {
                 })
             }
             pendingTransfer = nil
+            if session.duty == nil { MemoryStore.shared.offerSharing() }
             if text == nil { draft = ""; pictures = []; UnsentText.save("", written) }
             queued = !requireApproval
             queueTitle = "排队中"

@@ -165,13 +165,16 @@ public struct AgentRuntime: Sendable {
         let memory = try store.memoryForTurn(next, submitted: true)
         next.memoryProject = memory?.projectId
         next.memoryRevision = memory?.revision
+        let shared = store.sharedKnowledge(for: next)
+        next.knowledge = SharedKnowledge.digest(shared)
         try store.saveAgentSession(next)
         if next.requireApproval == true {
             guard let tree = try store.worktree(id: session.worktreeId) else { throw AgentRunError.wrongSession }
             try sql.run("""
                 INSERT INTO agent_reviews(id,session_id,turn_id,directory,tool,detail) VALUES (?,?,?,?,'',?)
                 """, [.text(UUID().uuidString), .text(next.id.uuidString), .text(entry.id.uuidString),
-                      .text(tree.path), .text(AgentAttachments.readable(prompt) + (try memory?.reference ?? ""))])
+                      .text(tree.path), .text(AgentAttachments.readable(prompt) + (try memory?.reference ?? "")
+                            + (next.needsKnowledge(next.knowledge) ? shared : ""))])
         } else {
             try schedule(next.id.uuidString, turn: entry.id.uuidString, launch: launch)
         }
@@ -568,6 +571,12 @@ public struct AgentRuntime: Sendable {
                     if let memory = try store.memoryForTurn(session, submitted: false) {
                         input += try memory.reference
                     }
+                    // Like project memory, only what was current when the user sent the message.
+                    let shared = store.sharedKnowledge(for: session)
+                    if let digest = SharedKnowledge.digest(shared), digest == session.knowledge, session.needsKnowledge(digest) {
+                        input += shared
+                        session.knowledgeSent = digest
+                    }
                     let events = try process.run(executable: binary, session: session, directory: job.directory, prompt: input,
                                                  database: sql, turn: job.key, claudeEnvironment: environment, codexHome: codexHome,
                                                  geminiHome: geminiHome, keep: keep,
@@ -622,6 +631,7 @@ public struct AgentRuntime: Sendable {
                     if keep, process.isReusable() { standby?.keep(process, launch: launch, session: session) }
                     break
                 } catch ClaudeAccounts.Failure.balance {
+                    session.knowledgeSent = nil
                     await process.cancelAndWait()
                     guard let account else { throw ClaudeAccounts.Failure.balance }
                     try accounts.setDepleted(account.id, true)
@@ -704,6 +714,8 @@ public struct AgentRuntime: Sendable {
                 }
             }
         } catch {
+            // The CLI may not have kept this turn.
+            session.knowledgeSent = nil
             // Every account of this CLI is out. Continue in the next CLI from a local brief, if the user opted in.
             var relayed = false
             let quota = AgentRelay.exhausted(error)

@@ -237,6 +237,10 @@ final class AgentToolHost: ObservableObject {
         if name == "browser_click", arguments["text"] != nil {
             try await grant(session, "browser", String(localized: "使用 Orkyn 浏览器"), String(localized: "允许这个对话在 Orkyn 浏览器的网页里输入文字。"))
         }
+        // A saved skill is followed by every assistant from then on.
+        if name == "use_skill", let steps = arguments["instructions"] as? String, arguments["description"] is String {
+            try await ask(session, String(localized: "保存技能"), "\(arguments["name"] as? String ?? "")\n\n\(steps)")
+        }
         return Self.text(try await run(name, arguments, session: session))
     }
 
