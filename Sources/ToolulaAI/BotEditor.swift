@@ -120,6 +120,7 @@ struct BotEditor: FormPage {
         SettingsPanel {
             title("它负责什么", "text.alignleft")
             DutyField(name: "它负责什么", text: $bot.preamble, example: "例如：检查昨天的改动，找出可能的错误，写一份简短的报告。")
+            SkillMenu(text: $bot.preamble)
             row("所在项目") {
                 Picker("所在项目", selection: $bot.projectId) {
                     if local { Text("当前打开的项目").tag(String?.none) }

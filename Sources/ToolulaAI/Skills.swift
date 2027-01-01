@@ -257,8 +257,11 @@ struct SkillEditor: View {
             }
             PreferenceGroup("具体步骤", "list.number") {
                 PromptEditor(text: bind(\.instructions), height: 260)
-                Text("在对话里输入「/\(skill.name) 具体要求」可以直接使用这个技能；AI 也会在合适的时候自己调用。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                Group {
+                    Text("在对话里输入「/\(skill.name) 具体要求」可以直接使用这个技能；AI 也会在合适的时候自己调用。")
+                    Text("代码页的助手也会自己调用它。要让 Bot 使用，在 Bot 的「它负责什么」下面点“使用技能”。")
+                }
+                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
             if let repo = skill.source {
                 PreferenceGroup("来自 GitHub", "shippingbox") {

@@ -221,6 +221,7 @@ final class BotOrchestrator: ObservableObject {
     }
 
     func runInBackground(_ bot: BotRecord) {
+        MemoryStore.shared.offerSharing()
         dispatchBackground { _ = try $0.enqueue(bot: bot.id) }
     }
 

@@ -145,6 +145,22 @@ final class AgentToolHostTests: XCTestCase {
         XCTAssertTrue(try runtime.reviews().isEmpty)
     }
 
+    func testAnAssistantAsksBeforeSavingASkill() async throws {
+        try beginTurn()
+        let runtime = AgentRuntime(store: store), name = "Test " + UUID().uuidString
+        async let replies = exchange([call(1, "use_skill", ["name": name, "description": "d", "instructions": "first do this"])], replies: 1)
+        var request: AgentRuntime.Review?
+        for _ in 0..<200 where request == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            request = try runtime.reviews().first
+        }
+        XCTAssertTrue(try XCTUnwrap(request).detail.contains("first do this"))
+        try runtime.decide(XCTUnwrap(request).id, allow: false)
+        let reply = try await replies.first
+        XCTAssertTrue(text(reply).contains("did not allow"))
+        XCTAssertFalse(SkillStore.shared.skills.contains { $0.name == name })
+    }
+
     func testCancelledCallWithdrawsItsRequest() async throws {
         try beginTurn()
         let before = ComputerControl.shared.enabled

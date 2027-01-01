@@ -314,6 +314,7 @@ public struct AgentTurn {
         case let .step(id, title, state, removed): session.updateStep(id, title: title, state: state, removed: removed)
         case let .compacted(before, after):
             streaming = false
+            session.knowledgeSent = nil
             session.entries.append(AgentEntry(.tool, AgentEntry.compacted, detail: "\(before) \(after)", succeeded: true))
             session.context = after > 0 ? AgentContext(used: after, limit: session.context?.limit) : nil
         case .done:
