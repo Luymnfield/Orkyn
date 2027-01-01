@@ -16,7 +16,12 @@ extension TeamMember {
             bot.nextRunAt = nil
             bot.updatedAt = bot.createdAt
             bytes = try encoder.encode(bot)
-        case .job(let job): bytes = try encoder.encode(job)
+        case .job(var job):
+            // Set iteration order changes when the same SQLite value is decoded again.
+            // Encode weekdays separately so real schedule edits still invalidate the plan.
+            let weekdays = job.weekdays.sorted()
+            job.weekdays = []
+            bytes = try encoder.encode(job) + encoder.encode(weekdays)
         }
         return Data(SHA256.hash(data: bytes)).base64EncodedString()
     }
@@ -134,7 +139,7 @@ struct WorkflowList: View {
         case .ready: "准备中"
         case .waiting: "待确认"
         case .sending: "提交状态待核对，不会自动重发"
-        case .running: "执行中"
+        case .running: "等待结果"
         case .failed: "失败"
         case .unmatched: "上一步结果不符合条件"
         case .completed: "已完成"
@@ -158,7 +163,7 @@ struct WorkflowList: View {
                                 Image(systemName: step.result != nil ? "checkmark.circle.fill" : step.id == run.current.id ? "arrow.right.circle.fill" : "circle")
                                 VStack(alignment: .leading) {
                                     Text(verbatim: step.name + " · " + step.task)
-                                    if let receipt = step.receipt { Text(verbatim: receipt).font(.caption).foregroundStyle(.secondary) }
+                                    if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }
                                     if let result = step.result, !result.isEmpty { DisclosureGroup("成果") { Text(verbatim: result).textSelection(.enabled) } }
                                 }
                             }

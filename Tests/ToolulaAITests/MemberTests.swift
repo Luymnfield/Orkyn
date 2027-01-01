@@ -6,6 +6,10 @@ final class MemberTests: XCTestCase {
     let member = TeamMember.job(Position(name: "Market Lead", mission: "Plan releases"))
 
     func testNamesWithSpacesAndFilePrefixes() {
+        XCTAssertTrue(member.matchesMention("@"))
+        XCTAssertTrue(member.matchesMention("@lead"))
+        XCTAssertFalse(member.matchesMention("mail@"))
+        XCTAssertFalse(member.matchesMention("@Market Lead.swift"))
         XCTAssertEqual(member.body(in: "@Market Lead   Plan"), "Plan")
         XCTAssertNil(member.body(in: "@Market Lead.swift"))
         XCTAssertNil(member.body(in: "mail@Market Lead"))
