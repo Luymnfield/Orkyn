@@ -799,6 +799,14 @@
   "Orkyn built-in AI engine installed",
   "Integrierte KI-Engine von Orkyn installiert"
  ],
+ "子对话与子任务（%@）": [
+  "Child chats and tasks (%@)",
+  "Unterhaltungen und Teilaufgaben (%@)"
+ ],
+ "暂无消息": [
+  "No messages yet",
+  "Noch keine Nachrichten"
+ ],
  "Orkyn 内置 AI 引擎（llama.cpp）已安装，用到时自动启动，空闲 15 分钟自动释放内存": [
   "Orkyn built-in AI engine (llama.cpp) installed — starts when needed and frees memory after 15 idle minutes",
   "Integrierte KI-Engine (llama.cpp) installiert – startet bei Bedarf und gibt nach 15 Minuten Leerlauf den Speicher frei"
@@ -16850,13 +16858,5 @@
  "Bot 设置已改变，请重新创建任务。": [
   "Bot settings changed. Create a new request.",
   "Die Bot-Einstellungen wurden geändert. Bitte erstelle eine neue Aufgabe."
- ],
- "子对话与子任务（%@）": [
-  "Child chats and tasks (%@)",
-  "Unterhaltungen und Teilaufgaben (%@)"
- ],
- "暂无消息": [
-  "No messages yet",
-  "Noch keine Nachrichten"
  ]
 }
