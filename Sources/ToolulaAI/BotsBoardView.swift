@@ -195,7 +195,7 @@ struct BotsBoardView: FormPage {
             }
             Spacer(minLength: 12)
             if workbench.selectedWorktree != nil {
-                Button("返回工作区") { workbench.showBotsBoard = false }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Button("返回工作区") { workbench.board = nil }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.subtle)
             }
             if !bots.bots.isEmpty {
                 let add = Button { podStart = nil; showPod = true } label: { Label("新建 Bot", systemImage: "plus") }
@@ -291,7 +291,7 @@ struct BotsBoardView: FormPage {
     private func open(_ run: BotRunRecord) {
         guard let id = run.worktreeId else { return }
         workbench.selectedWorktreeId = id
-        workbench.showBotsBoard = false
+        workbench.board = nil
     }
 
     // MARK: The Bots

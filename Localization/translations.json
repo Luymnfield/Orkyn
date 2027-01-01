@@ -16698,5 +16698,157 @@
  "其他项目": [
   "Other projects",
   "Weitere Projekte"
+ ],
+ "%@ 位成员正在工作": [
+  "Working now · %@",
+  "Aktiv · %@"
+ ],
+ "%@ 项待确认": [
+  "Pending review · %@",
+  "Zu prüfen · %@"
+ ],
+ "AI 团队": [
+  "AI Team",
+  "KI-Team"
+ ],
+ "Bot 记忆": [
+  "Bot memory",
+  "Bot-Gedächtnis"
+ ],
+ "任务，%lld 个任务进行中": [
+  "Tasks, %lld in progress",
+  "Aufgaben, %lld aktiv"
+ ],
+ "使用模板": [
+  "Use template",
+  "Vorlage verwenden"
+ ],
+ "保存失败": [
+  "Couldn’t save",
+  "Speichern fehlgeschlagen"
+ ],
+ "写下你的要求": [
+  "What would you like done?",
+  "Was soll erledigt werden?"
+ ],
+ "分配任务": [
+  "Assign task",
+  "Zuweisen"
+ ],
+ "分配给 AI 团队": [
+  "Assign to AI Team",
+  "Dem KI-Team zuweisen"
+ ],
+ "加入岗位待办，下一班处理。不会立即上班。": [
+  "Queue this for the next shift. This won’t start a shift now.",
+  "Für die nächste Schicht vormerken. Es wird keine Schicht gestartet."
+ ],
+ "单个助手": [
+  "One assistant",
+  "Ein Assistent"
+ ],
+ "后台活动": [
+  "Background activity",
+  "Hintergrundaktivität"
+ ],
+ "多助手分工": [
+  "Split work across assistants",
+  "Aufgaben aufteilen"
+ ],
+ "定时或按事件触发": [
+  "On a schedule or triggered by events",
+  "Nach Zeitplan oder bei Ereignissen"
+ ],
+ "展开 AI 团队": [
+  "Expand AI Team",
+  "KI-Team aufklappen"
+ ],
+ "岗位记忆": [
+  "Job memory",
+  "Wissen zur Stelle"
+ ],
+ "收起 AI 团队": [
+  "Collapse AI Team",
+  "KI-Team zuklappen"
+ ],
+ "新建任务": [
+  "New task",
+  "Neue Aufgabe"
+ ],
+ "新建成员": [
+  "Add member",
+  "Mitglied hinzufügen"
+ ],
+ "暂无任务": [
+  "No tasks yet",
+  "Noch keine Aufgaben"
+ ],
+ "暂无记忆": [
+  "No memories yet",
+  "Noch keine Erinnerungen"
+ ],
+ "最近工作": [
+  "Recent work",
+  "Letzte Aktivitäten"
+ ],
+ "查看任务": [
+  "View task",
+  "Aufgabe ansehen"
+ ],
+ "查看岗位": [
+  "View job",
+  "Stelle ansehen"
+ ],
+ "查看所有任务": [
+  "View all tasks",
+  "Alle Aufgaben ansehen"
+ ],
+ "浏览 Bot 模板": [
+  "Browse Bot templates",
+  "Bot-Vorlagen ansehen"
+ ],
+ "留言会保存在岗位记忆里，下一班会先读。": [
+  "This message stays in job memory and will be read at the start of the next shift.",
+  "Die Nachricht wird für diese Stelle gespeichert und zu Beginn der nächsten Schicht gelesen."
+ ],
+ "确认后立即按这个 Bot 的工作区和权限运行。": [
+  "Confirm to run now with this Bot’s workspace and permissions.",
+  "Nach Bestätigung startet der Bot mit seinem Arbeitsbereich und seinen Berechtigungen."
+ ],
+ "管理 Bot": [
+  "Manage Bots",
+  "Bots verwalten"
+ ],
+ "补充说明（可选）": [
+  "Details (optional)",
+  "Details (optional)"
+ ],
+ "返回 AI 团队": [
+  "Back to AI Team",
+  "Zurück zum KI-Team"
+ ],
+ "从模板创建第一个岗位": [
+  "Create your first job from a template",
+  "Erste Stelle aus einer Vorlage erstellen"
+ ],
+ "按职责和排班工作": [
+  "Responsibilities and shifts",
+  "Aufgaben und Schichten"
+ ],
+ "工作中": [
+  "Working",
+  "Aktiv"
+ ],
+ "暂无项目或团队任务": [
+  "No project or team tasks yet",
+  "Noch keine Projekt- oder Teamaufgaben"
+ ],
+ "新建任务，选择一个助手、多个助手或 AI 团队成员。": [
+  "Start a new task with one or more assistants or an AI Team member.",
+  "Starte eine Aufgabe mit einem oder mehreren Assistenten oder einem KI-Teammitglied."
+ ],
+ "Bot 设置已改变，请重新创建任务。": [
+  "Bot settings changed. Create a new request.",
+  "Die Bot-Einstellungen wurden geändert. Bitte erstelle eine neue Aufgabe."
  ]
 }

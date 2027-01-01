@@ -72,8 +72,7 @@ struct StatusBar: View {
                 Button {
                     app.closeSettings()
                     app.section = .workspace
-                    workbench.showPositions = true
-                    workbench.showBotsBoard = true
+                    workbench.board = .team(.positions)
                 } label: {
                     Label("自治已暂停", systemImage: "pause.circle.fill").foregroundStyle(PelorusTheme.amber)
                 }
@@ -83,12 +82,12 @@ struct StatusBar: View {
                 Button {
                     app.closeSettings()
                     app.section = .workspace
-                    workbench.showTaskBoard = true
+                    workbench.board = .tasks
                 } label: {
                     Label { Text("\(String(running)) 个运行中") } icon: { StatusDot(color: PelorusTheme.live, size: 6, pulsing: true) }
                         .foregroundStyle(PelorusTheme.subtle)
                 }
-                .buttonStyle(.plain).focusEffectDisabled().help(Text("打开任务看板"))
+                .buttonStyle(.plain).focusEffectDisabled().help(Text("查看所有任务"))
             }
             if pending > 0 {
                 Button { app.showRequests = true } label: {

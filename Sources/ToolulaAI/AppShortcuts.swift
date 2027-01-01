@@ -64,7 +64,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
         case .sidebar: return String(localized: "显示或隐藏左侧边栏")
         case .inspector: return String(localized: "显示或隐藏右侧检查器")
         case .fleet: return String(localized: "多 Agent 分配台")
-        case .bots: return String(localized: "岗位与 Bots")
+        case .bots: return String(localized: "AI 团队")
         case .changes: return String(localized: "更改")
         case .files: return String(localized: "文件")
         case .terminal: return String(localized: "终端")

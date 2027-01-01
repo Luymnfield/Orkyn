@@ -111,7 +111,7 @@ enum StartSelfTest {
         guard let model = task.model else { return check("message", false) }
         check("the Chat page leaves it alone", (try? db.agentSession(id: model.session.id, worktreeId: other.id)) != nil)
 
-        workbench.showTaskBoard = true
+        workbench.board = .tasks
         check("the task board closes the page", !workbench.showStart)
         workbench.start()
         check("the page closes the task board", workbench.showStart && !workbench.showTaskBoard)

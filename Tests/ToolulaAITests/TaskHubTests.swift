@@ -135,6 +135,76 @@ final class TaskHubTests: XCTestCase {
 }
 
 extension TaskHubTests {
+    func testPositionAssignmentsAndApprovalsLeadBackToTheRightMember() throws {
+        let db = try ToolulaDatabase(layout: layout)
+        let core = Positions(store: db)
+        let tree = WorktreeRecord(projectId: "photos", name: "Review", path: "/tmp/photos-review")
+        var role = Position(name: "Support", mission: "Read issues")
+        role.projectPath = tree.path
+        let owner = try core.save(role)
+        let editor = try core.save(Position(name: "Editor", mission: "Edit"))
+        try core.assign(owner.id, title: "Check issue", detail: "Read only")
+        try db.db.run("""
+            INSERT INTO position_proposals(position_id,channel,title,body,reason,status,created_at)
+            VALUES (?,'test','Review draft','body','reason','pending',1)
+            """, [.text(editor.id)])
+        let items = try PositionWork.load(db, positions: core.all())
+        let snap = TaskHubBuilder.build(
+            projects: [], worktrees: [tree], activeAgents: [], agentReviews: [], sessions: [],
+            runs: [], workers: [], plans: [:], meters: [:], checks: [:], checkpoints: [:], progress: [:],
+            advanceErrors: [:], bots: [], botRuns: [], pendingBotIDs: [], waitingBotIDs: [], backgroundBotIDs: [],
+            unpublishedBotRunIDs: [], pendingRepairs: [], chatApprovalCount: 0, hasAutomationApproval: false, positionWork: items
+        )
+        XCTAssertEqual(snap.items.map(\.title), ["Review draft", "Check issue"])
+        XCTAssertEqual(snap.items.map(\.bucket), [.needsYou, .waiting])
+        XCTAssertEqual(snap.items.map(\.primaryAction.kind), [.openPositions(editor.id), .openPositions(owner.id)])
+        XCTAssertEqual(snap.attentionCount, 1)
+        XCTAssertEqual(snap.pendingCount, 0, "Position approvals are on the board, not in the agent inbox")
+        XCTAssertEqual(snap.filtered(filter: .waiting, kind: .position, projectId: tree.projectId, query: "read only").count, 1)
+    }
+
+    func testTeamArtworkUsesCapabilitiesAndBotRole() {
+        var job = Position(name: "A", mission: "B")
+        XCTAssertEqual(TeamCreature.job(job), .puffer)
+        job.answers = true
+        XCTAssertEqual(TeamCreature.job(job), .seal)
+        job.codes = true
+        XCTAssertEqual(TeamCreature.job(job), .octopus)
+        var bot = BotRecord(name: "邮件摘要", role: "", preamble: "")
+        XCTAssertEqual(TeamCreature.bot(bot), .courier)
+        bot.name = "Review"
+        XCTAssertEqual(TeamCreature.bot(bot), .crab)
+        bot.name = "Assistant"
+        XCTAssertEqual(TeamCreature.bot(bot), .jelly)
+    }
+
+    @MainActor
+    func testTeamNavigationReplacesExistingBoards() {
+        let wb = WorkbenchState.shared
+        let previous = wb.board
+        let start = wb.showStart
+        defer { wb.board = previous; wb.showStart = start }
+        wb.showStart = true
+        wb.board = .team(.overview)
+        XCTAssertFalse(wb.showStart)
+        XCTAssertTrue(wb.showBotsBoard)
+        wb.board = .member(.job("job"))
+        XCTAssertEqual(wb.teamPage, .positions)
+        wb.board = .member(.bot("bot"))
+        XCTAssertEqual(wb.teamPage, .bots)
+        wb.board = .team(.overview)
+        XCTAssertEqual(wb.teamPage, .overview)
+        wb.board = .team(.bots)
+        wb.board = .tasks
+        XCTAssertNil(wb.teamPage)
+        XCTAssertTrue(wb.showTaskBoard)
+        wb.board = .team(.positions)
+        XCTAssertFalse(wb.showTaskBoard)
+        wb.board = .fleet
+        XCTAssertNil(wb.teamPage)
+        XCTAssertTrue(wb.showFleetBoard)
+    }
+
     func testCountsStayConsistentWithInboxAndOldLiveBots() throws {
         let recent = (0..<30).map { BotRunRecord(id: String($0), botId: "test", status: .completed) }
         let older = [BotRunRecord(id: "run", botId: "test", status: .running),

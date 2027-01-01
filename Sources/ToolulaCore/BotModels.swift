@@ -94,6 +94,14 @@ public struct BotRecord: Codable, Sendable, Identifiable, Hashable {
     public var createdAt: Date
     public var updatedAt: Date
 
+    /// Ignore activity timestamps and journal updates while a manual request is being composed.
+    public func acceptsAssignment(for expected: BotRecord) -> Bool {
+        enabled && id == expected.id && projectId == expected.projectId && worktreeId == expected.worktreeId
+            && workspaceMode == expected.workspaceMode && runner == expected.runner && modelId == expected.modelId
+            && autoApprove == expected.autoApprove && office == expected.office && species == expected.species
+            && preamble == expected.preamble && role == expected.role
+    }
+
     public init(
         id: String = "bot_" + UUID().uuidString.prefix(8).lowercased(),
         name: String,

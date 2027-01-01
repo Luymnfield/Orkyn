@@ -119,21 +119,18 @@ extension WorkbenchState {
             guard worktrees.contains(where: { $0.id == tree }) else { return }
             app.section = .workspace
             selectedWorktreeId = tree
-            showTaskBoard = false
-            showFleetBoard = false
-            showBotsBoard = false
+            board = nil
         case .fleet(let id):
             guard FleetOrchestrator.shared.runs.contains(where: { $0.id == id }) else { return }
             app.section = .workspace
             FleetOrchestrator.shared.selectedRunId = id
-            showFleetBoard = true
+            board = .fleet
         case .bot(let id):
             guard let run = BotOrchestrator.shared.runs.first(where: { $0.id == id }) else { return }
             app.section = .workspace
             BotOrchestrator.shared.selectedBotId = run.botId
             BotOrchestrator.shared.focusedRunID = id
-            showPositions = false
-            showBotsBoard = true
+            board = .team(.bots)
         }
     }
 }

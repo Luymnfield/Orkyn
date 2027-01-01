@@ -21,9 +21,11 @@ struct WorkbenchCanvas: View {
                     FleetBoardView(workbench: workbench)
                 } else if workbench.showBotsBoard {
                     centerTopHeader
-                    SoftTabs(items: [(true, "岗位"), (false, "Bots")], selection: $workbench.showPositions, fill: false)
-                        .padding(.vertical, 8).frame(maxWidth: .infinity).background(PelorusTheme.canvas)
-                    if workbench.showPositions { PositionsView(workbench: workbench) } else { BotsBoardView(workbench: workbench) }
+                    switch workbench.board {
+                    case .team(.positions): PositionsView(workbench: workbench)
+                    case .team(.bots): BotsBoardView(workbench: workbench)
+                    default: TeamView(workbench: workbench)
+                    }
                 } else {
                     centerTopHeader
                     Group {
@@ -83,7 +85,7 @@ struct WorkbenchCanvas: View {
                 .help(Text("显示左侧边栏"))
             }
 
-            if app.section != .home && app.section != .chat {
+            if app.section != .home && app.section != .chat && app.section != .automation {
                 Button {
                     app.section = .home
                 } label: {
@@ -115,9 +117,7 @@ struct WorkbenchCanvas: View {
             if !workbench.showSidebar {
                 Button {
                     app.section = .workspace
-                    workbench.showTaskBoard = false
-                    workbench.showFleetBoard = false
-                    workbench.showBotsBoard = false
+                    workbench.board = nil
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left.forwardslash.chevron.right")
@@ -139,11 +139,13 @@ struct WorkbenchCanvas: View {
                 ComputerControlButton().labelStyle(.titleAndIcon).buttonStyle(.plain).font(TypeScale.caption.weight(.medium))
             }
             HStack(spacing: 12) {
-                TaskCenterButton()
-                    .buttonStyle(.plain)
-                    .labelStyle(.titleAndIcon)
-                    .font(TypeScale.caption.weight(.medium))
-                    .foregroundStyle(PelorusTheme.subtle)
+                if !workbench.showSidebar {
+                    TaskCenterButton()
+                        .buttonStyle(.plain)
+                        .labelStyle(.titleAndIcon)
+                        .font(TypeScale.caption.weight(.medium))
+                        .foregroundStyle(PelorusTheme.subtle)
+                }
                 AppearanceButton()
                     .buttonStyle(.plain)
                     .labelStyle(.iconOnly)
@@ -176,12 +178,22 @@ struct WorkbenchCanvas: View {
                 .help(Text("显示左侧边栏"))
             }
 
-            if workbench.showTaskBoard || workbench.showFleetBoard || workbench.showBotsBoard {
-                Label(
-                    workbench.showTaskBoard ? "任务看板" : (workbench.showFleetBoard ? "分配台" : "岗位与 Bots"),
-                    systemImage: workbench.showTaskBoard ? "checklist" : (workbench.showFleetBoard ? "square.stack.3d.up" : "person.text.rectangle")
-                )
-                    .font(.callout.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+            if workbench.board != nil {
+                if let page = workbench.teamPage {
+                    Button { app.openTeam() } label: { Label("AI 团队", systemImage: "person.2") }
+                        .buttonStyle(.plain)
+                    if page != .overview {
+                        Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+                        Button(page.rawValue.locKey) { app.openTeam(page) }.buttonStyle(.plain)
+                    }
+                } else {
+                    Button { app.openTasks() } label: { Label("任务", systemImage: "checklist") }
+                        .buttonStyle(.plain)
+                    if workbench.showFleetBoard {
+                        Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+                        Text("多助手分工")
+                    }
+                }
             } else if showTabStrip {
                 TabStrip(leafId: leaf.id, tabs: leaf.tabs, active: workbench.showStart ? nil : activeTab?.id, workbench: workbench)
             } else {
@@ -193,7 +205,7 @@ struct WorkbenchCanvas: View {
 
             Spacer(minLength: 8)
 
-            if workbench.isSinglePane && workbench.selectedWorktree != nil && !workbench.showTaskBoard && !workbench.showFleetBoard && !workbench.showBotsBoard {
+            if workbench.isSinglePane && workbench.selectedWorktree != nil && workbench.board == nil {
                 HStack(spacing: 6) {
                     AddTabMenu(leafId: leaf.id, workbench: workbench)
 

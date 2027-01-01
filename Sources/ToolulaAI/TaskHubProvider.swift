@@ -8,6 +8,7 @@ extension EnvironmentValues {
 /// All three surfaces receive the same classification, including absorbed Fleet sessions.
 struct TaskHubProvider: ViewModifier {
     @ObservedObject var workbench: WorkbenchState
+    @ObservedObject private var positions = PositionCenter.shared
     @ObservedObject private var fleet = FleetOrchestrator.shared
     @ObservedObject private var bots = BotOrchestrator.shared
     @ObservedObject private var github = GitHubMonitor.shared
@@ -46,7 +47,7 @@ struct TaskHubProvider: ViewModifier {
             fleetRequestCount: fleet.pendingRequests.count,
             replyCount: bots.unpublishedReplies,
             standaloneProgress: progress,
-            archives: TaskArchive.keys(archives)
+            archives: TaskArchive.keys(archives), positionWork: positions.workItems
         )
     }
 

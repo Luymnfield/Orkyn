@@ -197,7 +197,7 @@ struct TaskInspector: View {
                     if let url = repair.url { Link(repair.reference, destination: url) }
                 }
             }
-        case .session, .chatApprovals, .automationApproval:
+        case .session, .chatApprovals, .automationApproval, .position:
             EmptyView()
         }
     }

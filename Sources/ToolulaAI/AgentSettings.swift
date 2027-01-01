@@ -47,9 +47,7 @@ extension WorkbenchState {
         do {
             let session = try TerminalManager.shared.createSession(worktreeId: tree.id, workDir: tree.path, title: provider.name,
                                                                    shell: executable, arguments: arguments, extraEnv: AgentProcess.environment)
-            showTaskBoard = false
-            showFleetBoard = false
-            showBotsBoard = false
+            board = nil
             terminals = TerminalManager.shared.list(worktreeId: tree.id)
             openTab(WorkspaceTab(title: provider.name, kind: .terminal(handle: session.handle)), inLeaf: leaf)
         } catch { lastError = error.localizedDescription }
@@ -73,9 +71,7 @@ extension WorkbenchState {
             let session = try TerminalManager.shared.createSession(worktreeId: tree.id, workDir: tree.path, title: provider.name,
                                                                    shell: executable, arguments: AgentPreferences.arguments(provider), extraEnv: environment,
                                                                    keeps: true, agent: provider.rawValue)
-            showTaskBoard = false
-            showFleetBoard = false
-            showBotsBoard = false
+            board = nil
             terminals = TerminalManager.shared.list(worktreeId: tree.id)
             openTab(WorkspaceTab(title: provider.name, kind: .terminal(handle: session.handle)), inLeaf: leaf)
         } catch { lastError = error.localizedDescription }

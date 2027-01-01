@@ -39,16 +39,24 @@ final class WorkbenchState: ObservableObject {
     /// The page for a new conversation. Whatever else is opened closes it; see `start()`.
     @Published var showStart = false
     private func leaveStart() { if showStart { showStart = false } }
-    @Published var showTaskBoard: Bool = false {
-        didSet { leaveStart(); if showTaskBoard { showFleetBoard = false; showBotsBoard = false } }
+    enum TeamPage: String, CaseIterable, Identifiable {
+        case overview = "AI 团队", positions = "岗位", bots = "Bots"
+        var id: Self { self }
     }
-    @Published var showFleetBoard: Bool = false {
-        didSet { leaveStart(); if showFleetBoard { showBotsBoard = false; showTaskBoard = false } }
+    enum MemberID: Hashable { case job(String), bot(String) }
+    enum Board: Equatable { case tasks, fleet, team(TeamPage), member(MemberID) }
+    @Published var board: Board? { didSet { leaveStart() } }
+    var teamPage: TeamPage? {
+        switch board {
+        case .team(let page): return page
+        case .member(.job): return .positions
+        case .member(.bot): return .bots
+        default: return nil
+        }
     }
-    @Published var showPositions = true
-    @Published var showBotsBoard: Bool = false {
-        didSet { leaveStart(); if showBotsBoard { showFleetBoard = false; showTaskBoard = false } }
-    }
+    var showTaskBoard: Bool { board == .tasks }
+    var showFleetBoard: Bool { board == .fleet }
+    var showBotsBoard: Bool { teamPage != nil }
     @Published var projects: [ProjectRecord] = []
     @Published var worktrees: [WorktreeRecord] = []
     @Published var selectedWorktreeId: String? {
@@ -175,13 +183,13 @@ final class WorkbenchState: ObservableObject {
 
     var inspectorVisible: Bool {
         if revealInspector { return true }
-        return showInspector && selectedWorktree != nil && !showTaskBoard && !showFleetBoard && !showBotsBoard && !showStart
+        return showInspector && selectedWorktree != nil && board == nil && !showStart
             && !studioTabActive && isSinglePane
     }
 
     func toggleInspector() {
         let next = !inspectorVisible
-        if !isSinglePane || studioTabActive || showTaskBoard || showFleetBoard || showBotsBoard || showStart || selectedWorktree == nil {
+        if !isSinglePane || studioTabActive || board != nil || showStart || selectedWorktree == nil {
             revealInspector = next
         } else {
             revealInspector = false
@@ -596,9 +604,7 @@ final class WorkbenchState: ObservableObject {
                 try db.saveAgentSession(session)
                 sessionID = session.id
             }
-            showTaskBoard = false
-            showFleetBoard = false
-            showBotsBoard = false
+            board = nil
             if let draft, let controller = try AgentWorkspace.shared.controller(id: sessionID, worktree: wt) {
                 if let transfer { controller.pendingTransfer = transfer }
                 controller.load(draft)
@@ -666,9 +672,7 @@ final class WorkbenchState: ObservableObject {
             return
         }
         selectedWorktreeId = target.id
-        showTaskBoard = false
-        showFleetBoard = false
-        showBotsBoard = false
+        board = nil
         importingLocal = item.id
         defer { importingLocal = nil }
         let tree = target
@@ -711,9 +715,7 @@ final class WorkbenchState: ObservableObject {
             title: title, shell: "/usr/bin/ssh", arguments: profile.arguments(forwards: forwards),
             keeps: true, again: (["ssh"] + profile.arguments(forwards: forwards)).map(\.shellQuoted).joined(separator: " "))
         terminals = TerminalManager.shared.list(worktreeId: wt.id)
-        showTaskBoard = false
-        showFleetBoard = false
-        showBotsBoard = false
+        board = nil
         openTab(WorkspaceTab(title: title, kind: .terminal(handle: session.handle)))
     }
 
@@ -759,9 +761,7 @@ final class WorkbenchState: ObservableObject {
 
     func openAllChanges(_ scope: GitScope? = nil) {
         guard let tree = selectedWorktree else { return }
-        showTaskBoard = false
-        showFleetBoard = false
-        showBotsBoard = false
+        board = nil
         openTab(WorkspaceTab(title: String(localized: "全部改动"), kind: .changes))
         if let scope, let tab = focusedLeaf.activeTabId { changesModel(tab, root: tree.path).scope = scope }
     }
@@ -774,9 +774,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     func openTasks(inLeaf preferredLeaf: UUID? = nil) {
-        showTaskBoard = false
-        showFleetBoard = false
-        showBotsBoard = false
+        board = nil
         openTab(WorkspaceTab(title: String(localized: "任务"), kind: .linear), inLeaf: preferredLeaf)
     }
 
@@ -789,9 +787,7 @@ final class WorkbenchState: ObservableObject {
     }
 
     func openGitHub(inLeaf preferredLeaf: UUID? = nil) {
-        showTaskBoard = false
-        showFleetBoard = false
-        showBotsBoard = false
+        board = nil
         openTab(WorkspaceTab(title: "GitHub", kind: .github), inLeaf: preferredLeaf)
     }
 
@@ -804,9 +800,7 @@ final class WorkbenchState: ObservableObject {
 
     func openFileTab(path: String, line: Int? = nil, inLeaf preferredLeaf: UUID? = nil) {
         guard selectedWorktree != nil else { return }
-        showTaskBoard = false
-        showFleetBoard = false
-        showBotsBoard = false
+        board = nil
         let leaf = targetLeafId(preferred: preferredLeaf)
         focusedLeafId = leaf
         updateActiveLayout { $0.openingFile(path, line: line, in: leaf) }
@@ -860,9 +854,7 @@ final class WorkbenchState: ObservableObject {
                 guard (try? CoreBridge.shared.database?.agentSession(id: id, worktreeId: tree)) != nil else { continue }
             default: continue
             }
-            showTaskBoard = false
-            showFleetBoard = false
-            showBotsBoard = false
+            board = nil
             if let existing = activeLayout.location(of: entry.tab.kind) {
                 selectTab(existing.tab, inLeaf: existing.leaf)
             } else {

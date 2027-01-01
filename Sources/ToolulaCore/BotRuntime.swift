@@ -105,6 +105,16 @@ public final class BotRuntime: Sendable {
         }
     }
 
+    /// Recheck the target in the same transaction that queues the user's instructions.
+    public func enqueue(assignmentFor expected: BotRecord, prompt: String) throws -> BotRunRecord {
+        try sql.transaction {
+            guard let bot = try store.getBot(selector: expected.id), bot.acceptsAssignment(for: expected) else {
+                throw Failure("Bot settings changed. Create a new request.")
+            }
+            return try insert(bot, reason: "manual", prompt: prompt, now: Date())
+        }
+    }
+
     private func insert(_ bot: BotRecord, reason: String, prompt: String, now: Date, scheduled: Bool = false) throws -> BotRunRecord {
         var run = BotRunRecord(botId: bot.id, triggerReason: reason, worktreeId: bot.worktreeId,
                                summary: prompt.isEmpty ? bot.preamble : prompt, startedAt: now)

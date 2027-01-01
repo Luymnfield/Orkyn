@@ -18,6 +18,30 @@ final class PositionsTests: XCTestCase {
         return try core.save(position)
     }
 
+    func testOwnerCanQueueWorkWithoutStartingOrEnablingTheJob() throws {
+        let owner = try make()
+        let other = try make()
+        try core.assign(owner.id, title: "  Summarize feedback  ", detail: "Only the latest release")
+        let task = try XCTUnwrap(core.tasks(owner.id).first)
+        XCTAssertEqual(task.title, "Summarize feedback")
+        XCTAssertEqual(task.status, .todo)
+        XCTAssertTrue(try core.brief(owner).contains("Only the latest release"))
+        XCTAssertTrue(try core.tasks(other.id).isEmpty)
+        XCTAssertNil(try core.running(owner.id))
+        XCTAssertFalse(try XCTUnwrap(core.position(owner.id)).active)
+    }
+
+    func testOwnerAssignmentValidatesLimitsBeforeWriting() throws {
+        let job = try make()
+        XCTAssertThrowsError(try core.assign(job.id, title: "  "))
+        XCTAssertThrowsError(try core.assign("missing", title: "Job"))
+        XCTAssertThrowsError(try core.assign(job.id, title: String(repeating: "A", count: 201)))
+        XCTAssertThrowsError(try core.assign(job.id, title: "Job", detail: String(repeating: "A", count: 301)))
+        for i in 1...30 { try core.assign(job.id, title: "Task \(i)") }
+        XCTAssertThrowsError(try core.assign(job.id, title: "Too many"))
+        XCTAssertEqual(try core.tasks(job.id).count, 30)
+    }
+
     /// Ends the turn as the runtime does.
     private func finish(_ shift: PositionShift, _ position: Position, _ kind: AgentEntry.Kind = .assistant, usd: Double = 0.5) throws {
         var session = try XCTUnwrap(store.agentSession(id: shift.session, worktreeId: position.worktreeId))

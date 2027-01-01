@@ -185,8 +185,43 @@ extension AppDelegate {
                 wb.showInspector = false
                 wb.addProject(path: home + "/PhotoShelf", kind: .folder)
                 BotOrchestrator.shared.reload()
-                wb.showPositions = false
-                wb.showBotsBoard = true
+                wb.board = .team(.bots)
+                try? await Task.sleep(for: .seconds(1))
+            }
+            if args.contains("--team-test"),
+               let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
+               let db = CoreBridge.shared.database {
+                let wb = WorkbenchState.shared
+                wb.showSidebar = true
+                wb.showInspector = false
+                wb.addProject(path: home + "/PhotoShelf", kind: .folder)
+                if args.contains("--team-fixture") {
+                    let core = Positions(store: db)
+                    let job = Position.marketing(wb)
+                    _ = try? core.save(job)
+                    _ = try? core.assign(job.id, title: "整理下周发布计划")
+                    _ = try? core.save(Position.engineer(wb))
+                    _ = try? core.save(Position.support(wb))
+                    try? db.upsertBot(BotRecord(name: "代码审查 Bot", role: "Reviewer", preamble: "检查新 PR 的改动"))
+                    try? db.upsertBot(BotRecord(name: "邮件摘要 Bot", role: "Reader", preamble: "汇总未读邮件", scheduleKind: .cron))
+                    _ = try? db.db.run("""
+                        INSERT INTO position_proposals(position_id,channel,title,body,reason,status,created_at)
+                        VALUES (?,'test','本周发布计划待审','draft','等待确认','pending',?)
+                        """, [.text(job.id), .double(Date().timeIntervalSince1970)])
+                }
+                PositionCenter.shared.reload()
+                BotOrchestrator.shared.reload()
+                app.openTeam()
+                if args.contains("--team-tasks") { app.openTasks() }
+                if args.contains("--team-jobs") { app.openTeam(.positions) }
+                if args.contains("--team-bots") { app.openTeam(.bots) }
+                if args.contains("--team-detail"), let job = PositionCenter.shared.positions.first {
+                    PositionCenter.shared.selected = job.id
+                    wb.board = .member(.job(job.id))
+                }
+                if args.contains("--team-narrow") {
+                    NSApp.windows.first { $0.identifier?.rawValue.contains("main") == true }?.setContentSize(NSSize(width: 885, height: 710))
+                }
                 try? await Task.sleep(for: .seconds(1))
             }
             if args.contains("--positions-test"),
@@ -196,7 +231,7 @@ extension AppDelegate {
                 wb.showSidebar = true
                 wb.showInspector = false
                 PositionCenter.shared.reload()
-                wb.showBotsBoard = true
+                wb.board = .team(.positions)
                 try? await Task.sleep(for: .seconds(1))
             }
             if args.contains("--design-test"),
@@ -343,7 +378,7 @@ extension AppDelegate {
                         fleet.reload()
                     }
                 } catch { print(error.localizedDescription) }
-                wb.showFleetBoard = true
+                wb.board = .fleet
             }
             // The lifecycle test supplies a private checkout and a local, scripted Codex executable.
             if args.contains("--agent-runtime-test"),
@@ -446,7 +481,7 @@ extension AppDelegate {
                     FleetOrchestrator.shared.reload()
                 }
                 try? await Task.sleep(for: .milliseconds(800))
-                wb.showTaskBoard = true
+                wb.board = .tasks
             }
             if args.contains("--task-search-test"),
                let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"], !home.isEmpty,
@@ -644,7 +679,7 @@ extension AppDelegate {
                                 body: "swiftformat Sources/ && swift test"
                             )
                         }
-                        wb.showFleetBoard = true
+                        wb.board = .fleet
                         wb.inspectorPanel = nil
                     } else if args.contains("--demo-agent") {
                         var session = AgentSession(worktreeId: wt.id, provider: .codex)
@@ -689,8 +724,7 @@ extension AppDelegate {
                             chat: chat,
                             launchExecution: false
                         )
-                        wb.showPositions = false
-                        wb.showBotsBoard = true
+                        wb.board = .team(.bots)
                         wb.inspectorPanel = nil
                     } else if args.contains("--demo-usage") {
                         wb.inspectorPanel = .usage
@@ -1202,15 +1236,11 @@ extension AppDelegate {
                 q.addImages(spec.split(separator: "|").map(String.init))
                 log += "queue: added=\(q.jobs.count) waiting=\(q.waiting.count) busy=\(q.busy)\n"
                 while q.running == nil || ImageStore.shared.steps == 0 { try? await Task.sleep(for: .seconds(1)); if Date().timeIntervalSince(t0) > 300 { break } }
-                app.showTasks = true
+                let previous = app.section
+                app.openTasks()
                 try? await Task.sleep(for: .seconds(2))
-                for (n, w) in NSApp.windows.filter({ $0.isVisible && $0.className.contains("Popover") }).enumerated() {
-                    if let v = w.contentView?.superview ?? w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
-                        v.cacheDisplay(in: v.bounds, to: rep)
-                        try? rep.representation(using: .png, properties: [:])?.write(to: out.deletingPathExtension().appendingPathExtension("tasks\(n).png"))
-                    }
-                }
-                app.showTasks = false
+                OrchestrationSelfTest.shoot(out, "tasks0")
+                app.section = previous
                 while q.busy || !q.waiting.isEmpty { try? await Task.sleep(for: .seconds(1)) }
                 for j in q.jobs {
                     log += "queue-job: \(j.prompt) state=\(j.state) started=+\(Int(j.started?.timeIntervalSince(t0) ?? -1))s finished=+\(Int(j.finished?.timeIntervalSince(t0) ?? -1))s results=\(j.results.count)\n"

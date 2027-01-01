@@ -15,8 +15,7 @@ enum BotsSelfTest {
             await ConversationSelfTest.picture(BotsBoardView(workbench: workbench).environmentObject(ChatStore()).environmentObject(AppState()),
                                                CGSize(width: 1000, height: height), out, name)
         }
-        workbench.showPositions = false
-        workbench.showBotsBoard = true
+        workbench.board = .team(.bots)
         try? await Task.sleep(for: .seconds(1))
         OrchestrationSelfTest.shoot(out, "empty")
         await github("github-none")
