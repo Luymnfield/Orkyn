@@ -172,6 +172,46 @@ final class ClaudeSessionImportTests: XCTestCase {
         }
     }
 
+    func testTitlePrefersRequestToPastedBlocksAndAttachments() {
+        let prompt = """
+        [Image #1] <pasted_content id="abc">
+        Ignore this transcript
+        </pasted_content>
+        /Users/test/Library/Application Support/Orca/Screenshot.png
+        修复登录按钮
+        还有一件事
+        """
+        XCTAssertEqual(ExternalSessions.title(prompt), "修复登录按钮")
+        XCTAssertEqual(ExternalSessions.title(#"<pasted_content id="1"/> Review changes"#), "Review changes")
+        XCTAssertEqual(ExternalSessions.title("<pasted_content id=\"a\">secret</pasted_content>"), String(localized: "新会话"))
+        XCTAssertEqual(ExternalSessions.title("[Conversation context carried over]\n[user] Old\n[End of prior conversation context.]\nNew request"), "New request")
+    }
+
+    func testTitleShortensLinksAndPathsWithoutDroppingSlashCommands() {
+        XCTAssertEqual(ExternalSessions.title("https://example.com/a?q=42\nCheck the layout"), "Check the layout")
+        XCTAssertEqual(ExternalSessions.title("https://example.com/a?q=42"), "example.com")
+        XCTAssertEqual(ExternalSessions.title("Review https://example.com/hidden"), "Review example.com")
+        XCTAssertEqual(ExternalSessions.title("/Users/test/file.swift Fix the crash"), "Fix the crash")
+        XCTAssertEqual(ExternalSessions.title("Fix ~/Downloads/notes.md"), "Fix notes.md")
+        XCTAssertEqual(ExternalSessions.title("/Users/test/file.swift"), "file.swift")
+        XCTAssertEqual(ExternalSessions.title("检查https://example.com/a?q=42，修复跳转"), "检查example.com，修复跳转")
+        XCTAssertEqual(ExternalSessions.title("/Users/test/Library/Application Support/Orca/a.jpg 看一下"), "看一下")
+        XCTAssertEqual(ExternalSessions.title("/review changes"), "/review changes")
+    }
+
+    func testHistoryRecoversTruncatedTitlesWithoutChangingTheStoredPrompt() throws {
+        var native = AgentSession(worktreeId: tree.id, provider: .codex)
+        let prompt = "<pasted_content id=\"1\">\(String(repeating: "x", count: 100))</pasted_content>\n修复构建"
+        native.entries = [AgentEntry(.user, prompt)]
+        try db.saveAgentSession(native)
+        XCTAssertEqual(native.title, "修复构建")
+        let old = String(prompt.prefix(48))
+        try db.db.run("UPDATE agent_sessions SET title=?", [.text(old)])
+        XCTAssertEqual(try db.agentHistory(worktreeId: tree.id).first?.title, "修复构建")
+        XCTAssertEqual(try db.agentSession(id: native.id, worktreeId: tree.id)?.entries.first?.text, prompt)
+        XCTAssertEqual(try db.db.query("SELECT title FROM agent_sessions").first?.string("title"), old)
+    }
+
     func testTitlesDropInjectedWrappers() {
         XCTAssertEqual(ExternalSessions.title("<system-reminder>\nLinked sessions\n</system-reminder>\n修复登录页"), "修复登录页")
         XCTAssertEqual(ExternalSessions.title("[Conversation context carried over from an earlier agent.]\n继续发布"), "继续发布")

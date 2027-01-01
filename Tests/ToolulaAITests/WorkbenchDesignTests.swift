@@ -1,10 +1,28 @@
 import AppKit
 import SwiftUI
 import XCTest
-import ToolulaCore
+@testable import ToolulaCore
 @testable import ToolulaAI
 
 final class WorkbenchDesignTests: XCTestCase {
+    func testRecentSessionsCombineProjectsAndLocalHistoryBeforeLimiting() {
+        let tree = WorktreeRecord(projectId: "a", name: "Orkyn", path: "/tmp/Orkyn")
+        let saved = (1...8).map { index in
+            RecentSession(AgentHistoryItem(id: UUID(), provider: .codex, title: "Task \(index)",
+                                           updatedAt: Date(timeIntervalSince1970: Double(index))), tree: tree)
+        }
+        let external = ExternalAgentSession(id: saved[5].id, title: "Imported", updatedAt: Date(timeIntervalSince1970: 9),
+                                            file: URL(fileURLWithPath: "/tmp/sample"), imported: true, directory: "/tmp/Photos")
+        let local = [RecentSession(external, tree: nil)]
+        let recent = RecentSession.latest(local: local, saved: saved, active: [saved[7].id])
+        XCTAssertEqual(recent.map(\.title), ["Imported", "Task 7", "Task 5", "Task 4", "Task 3"])
+        XCTAssertTrue(recent[0].matches("photos"))
+        XCTAssertTrue(recent[1].matches("orkyn"))
+        let all = RecentSession.merged(local: local, saved: saved)
+        XCTAssertEqual(all.count, 8)
+        XCTAssertEqual(all.last?.title, "Task 1")
+    }
+
     /// Opt-in, with a scratch home and an example conversation. No model is invoked.
     @MainActor func testDesignPreviews() async throws {
         let env = ProcessInfo.processInfo.environment

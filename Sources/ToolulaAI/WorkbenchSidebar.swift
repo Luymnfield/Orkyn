@@ -16,6 +16,8 @@ struct WorkbenchSidebar: View {
     @State private var tidying: ProjectRecord?
     @State private var choosingAgent = false
     @State private var searchOpen = false
+    @State private var codingSearch = false
+    @State private var showOtherProjects = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,7 +31,7 @@ struct WorkbenchSidebar: View {
             primaryNavSection
             PelorusTheme.border.frame(height: 1).padding(.horizontal, 16).padding(.vertical, 8)
             if searchOpen {
-                SidebarSearch(workbench: workbench, open: $searchOpen)
+                SidebarSearch(workbench: workbench, open: $searchOpen, codingOnly: codingSearch)
             } else {
                 switch app.section {
                 case .chat: ChatHistoryList()
@@ -236,7 +238,7 @@ struct WorkbenchSidebar: View {
                     }.buttonStyle(.plain)
                 }
             }
-            SidebarNavRow(icon: "magnifyingglass", title: "搜索", active: searchOpen) { searchOpen.toggle() }
+            SidebarNavRow(icon: "magnifyingglass", title: "搜索", active: searchOpen) { codingSearch = false; searchOpen.toggle() }
             let pending = taskHub.pendingCount
             if pending > 0 {
                 SidebarNavRow(icon: "tray.full", title: "待处理", badge: String(pending)) { app.showRequests = true }
@@ -328,7 +330,13 @@ struct WorkbenchSidebar: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
                 } else {
-                    ForEach(workbench.projects) { project in
+                    // Keep work in progress visible even when its project isn't selected.
+                    let running = Set(workbench.activeAgents.map(\.worktreeId))
+                    let visible = Set(workbench.worktrees.filter {
+                        $0.projectId == workbench.selectedWorktree?.projectId || running.contains($0.id)
+                    }.map(\.projectId))
+                    let others = workbench.projects.filter { !visible.contains($0.id) }
+                    ForEach(workbench.projects.filter { visible.contains($0.id) }) { project in
                         ProjectTreeSection(
                             project: project,
                             workbench: workbench,
@@ -336,9 +344,20 @@ struct WorkbenchSidebar: View {
                             onTidy: { tidying = $0 }
                         )
                     }
+                    if !others.isEmpty {
+                        DisclosureGroup(isExpanded: $showOtherProjects) {
+                            ForEach(others) { project in
+                                ProjectTreeSection(project: project, workbench: workbench,
+                                                   onNewChild: { newChildParent = $0 }, onTidy: { tidying = $0 })
+                            }
+                        } label: {
+                            Text("其他项目").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                        }
+                    }
                 }
-                if !workbench.unclaimedLocal.isEmpty {
-                    UnclaimedSessionsSection(workbench: workbench)
+                RecentSessionsSection(workbench: workbench) {
+                    codingSearch = true
+                    searchOpen = true
                 }
             }
             .padding(.horizontal, 12)
@@ -483,15 +502,6 @@ private struct WorktreeTreeRow: View {
     @State private var hover = false
 
     @State private var expanded = true
-    @State private var history: [AgentHistoryItem] = []
-
-    private var recent: [RecentSession] {
-        let local = workbench.localSessions(for: worktree)
-        let excluded = Set(local.map(\.id) + workbench.activeAgents.map(\.id))
-        let saved = history.filter { !excluded.contains($0.id) && $0.title != $0.provider.name }
-        return (local.map(RecentSession.init) + saved.map(RecentSession.init)).sorted { $0.date > $1.date }
-    }
-
     private var selected: Bool {
         app.section == .workspace && workbench.selectedWorktreeId == worktree.id
     }
@@ -604,6 +614,13 @@ private struct WorktreeTreeRow: View {
                             Button("刷新 Git 状态") { Task { await git.refresh(workbench, now: true) } }
                         }
                         Button("新建工作区…") { onNewChild(worktree) }
+                        Button("编程会话历史") {
+                            workbench.showTaskBoard = false
+                            workbench.showFleetBoard = false
+                            workbench.showBotsBoard = false
+                            workbench.selectedWorktreeId = worktree.id
+                            workbench.agentHistoryLeaf = workbench.focusedLeaf.id
+                        }
                         if worktree.isMain, project.kind == .git { Button("清理工作区…") { onTidy(project) } }
                         Menu("状态") {
                             ForEach(WorkspaceStatus.allCases, id: \.self) { st in
@@ -663,145 +680,69 @@ private struct WorktreeTreeRow: View {
                     .accessibilityHint(Text(verbatim: job.title))
                 }
 
-                let sessions = recent
-                ForEach(sessions.prefix(3)) { item in
-                    LocalSessionRow(
-                        item: item, depth: depth, importing: workbench.importingLocal == item.id,
-                        active: selected
-                            && workbench.focusedLeaf.tabs.contains {
-                                $0.id == workbench.focusedLeaf.activeTabId && $0.kind == .agent(sessionId: item.id)
-                            }
-                    ) {
-                        app.section = .workspace
-                        if let external = item.external {
-                            Task { await workbench.openLocalSession(external, from: worktree) }
-                        } else {
-                            workbench.selectedWorktreeId = worktree.id
-                            workbench.openAgent(item.provider, id: item.id)
-                        }
-                    }
-                }
-                if sessions.count > 3 {
-                    Button {
-                        app.section = .workspace
-                        workbench.showTaskBoard = false
-                        workbench.showFleetBoard = false
-                        workbench.showBotsBoard = false
-                        workbench.selectedWorktreeId = worktree.id
-                        workbench.agentHistoryLeaf = workbench.focusedLeafId ?? workbench.activeLayout.firstLeafId
-                    } label: {
-                        Text("全部 \(sessions.count) 个会话")
-                            .font(.caption2).foregroundStyle(PelorusTheme.subtle)
-                            .padding(.leading, CGFloat(42 + depth * 12)).padding(.vertical, 2)
-                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-
                 ForEach(workbench.children(of: worktree.id, in: project.id)) { child in
                     WorktreeTreeRow(worktree: child, project: project, depth: depth + 1, workbench: workbench, onNewChild: onNewChild, onTidy: onTidy)
                 }
             }
         }
-        .task(id: workbench.activeAgents.filter { $0.worktreeId == worktree.id }.map(\.id)) {
-            let id = worktree.id
-            guard let db = CoreBridge.shared.database else { return }
-            let items = await Task.detached(priority: .utility) { (try? db.agentHistory(worktreeId: id)) ?? [] }.value
-            if !Task.isCancelled { history = items }
-        }
     }
 }
 
-/// Local sessions in folders that are not projects yet. Clicking one adds its folder and continues there.
-private struct UnclaimedSessionsSection: View {
+private struct RecentSessionsSection: View {
     @ObservedObject var workbench: WorkbenchState
-    @EnvironmentObject var app: AppState
-    @State private var expanded = true
-    @State private var showAll = false
-
-    private struct Folder: Identifiable {
-        let path: String
-        var sessions: [ExternalAgentSession]
-        var id: String { path }
-        /// Claude Code worktrees read as `repo › worktree`.
-        var title: String {
-            let parts = path.components(separatedBy: "/.claude/worktrees/")
-            if parts.count == 2 { return (parts[0] as NSString).lastPathComponent + " › " + parts[1] }
-            return path == NSHomeDirectory() ? "~" : (path as NSString).lastPathComponent
-        }
-    }
-
-    private var folders: [Folder] {
-        var order: [String] = []
-        var map: [String: [ExternalAgentSession]] = [:]
-        for item in workbench.unclaimedLocal {
-            if map[item.directory] == nil { order.append(item.directory) }
-            map[item.directory, default: []].append(item)
-        }
-        return order.map { Folder(path: $0, sessions: map[$0] ?? []) }
-    }
+    let showAll: () -> Void
+    @State private var saved: [RecentSession] = []
 
     var body: some View {
-        let all = folders
+        let active = workbench.activeAgents.map(\.id)
+        let items = RecentSession.latest(local: RecentSession.local(in: workbench), saved: saved, active: Set(active))
         VStack(alignment: .leading, spacing: 2) {
-            Button {
-                withAnimation(.easeOut(duration: 0.12)) { expanded.toggle() }
-            } label: {
-                HStack(spacing: 4) {
-                    Text("本机会话").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
-                    Text(verbatim: "\(workbench.unclaimedLocal.count)").font(.caption2).foregroundStyle(PelorusTheme.tertiary)
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+            if !items.isEmpty {
+                HStack {
+                    Text("最近会话").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
-                }
-                .padding(.horizontal, 12).padding(.vertical, 4)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(Text("这台 Mac 上 Claude Code 和 Codex 的会话。点一下会把它的文件夹加为项目，导入会话并在代码页继续。"))
-            if expanded {
-                ForEach(showAll ? all : Array(all.prefix(6))) { folder in
-                    HStack(spacing: 8) {
-                        Image(systemName: "folder").accessibilityHidden(true).font(.system(size: 11)).foregroundStyle(PelorusTheme.subtle).frame(width: 16)
-                        Text(verbatim: folder.title).font(.callout).foregroundStyle(PelorusTheme.ink).lineLimit(1).truncationMode(.middle)
-                        Spacer(minLength: 4)
-                        Button {
-                            app.section = .workspace
-                            workbench.addProject(path: folder.path)
-                        } label: {
-                            Image(systemName: "plus").font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                    Button(action: showAll) {
+                        HStack(spacing: 3) {
+                            Text("全部会话")
+                            Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
                         }
-                        .buttonStyle(.plain)
-                        .help(Text("添加为项目"))
-                        .accessibilityLabel(Text("添加为项目"))
+                        .frame(minHeight: 24).contentShape(Rectangle())
                     }
-                    .padding(.leading, 10).padding(.trailing, 12).padding(.vertical, 5)
-                    .help(Text(verbatim: folder.path))
-                    ForEach(folder.sessions.prefix(3)) { item in
-                        LocalSessionRow(item: RecentSession(item), depth: 0, importing: workbench.importingLocal == item.id) {
-                            app.section = .workspace
-                            Task { await workbench.openLocalSession(item) }
-                        }
+                    .buttonStyle(.plain).font(.caption).foregroundStyle(PelorusTheme.accentText)
+                }
+                .padding(.horizontal, 6)
+            }
+            ForEach(items) { item in
+                LocalSessionRow(item: item, importing: workbench.importingLocal == item.id,
+                                active: workbench.focusedLeaf.tabs.contains {
+                                    $0.id == workbench.focusedLeaf.activeTabId && $0.kind == .agent(sessionId: item.id)
+                                }) {
+                    item.open(in: workbench)
+                }
+                .contextMenu {
+                    if let directory = item.external?.directory, item.tree == nil {
+                        Button("添加为项目") { workbench.addProject(path: directory) }
                     }
                 }
-                if all.count > 6 {
-                    Button(showAll ? "收起" : "显示全部 \(all.count) 个文件夹") { showAll.toggle() }
-                        .buttonStyle(.plain).font(.caption2).foregroundStyle(PelorusTheme.subtle)
-                        .padding(.leading, 34).padding(.vertical, 2)
-                }
             }
+        }
+        .task(id: workbench.worktrees.map(\.id) + active.map(\.uuidString)) {
+            let items = await RecentSession.history(in: workbench)
+            if !Task.isCancelled { saved = items }
         }
     }
 }
 
-private struct RecentSession: Identifiable {
+struct RecentSession: Identifiable, Sendable {
     let id: UUID
     let provider: NativeAgent
     let title: String
     let date: Date
     let external: ExternalAgentSession?
+    let tree: WorktreeRecord?
 
-    init(_ item: ExternalAgentSession) {
+    init(_ item: ExternalAgentSession, tree: WorktreeRecord?) {
+        self.tree = tree
         id = item.id
         provider = item.provider
         title = item.title
@@ -809,18 +750,67 @@ private struct RecentSession: Identifiable {
         external = item
     }
 
-    init(_ item: AgentHistoryItem) {
+    init(_ item: AgentHistoryItem, tree: WorktreeRecord) {
+        self.tree = tree
         id = item.id
         provider = item.provider
         title = item.title
         date = item.updatedAt
         external = nil
     }
+
+    var folder: String {
+        if let tree { return tree.displayName ?? tree.name }
+        let path = external?.directory ?? ""
+        let parts = path.components(separatedBy: "/.claude/worktrees/")
+        if parts.count == 2 { return (parts[0] as NSString).lastPathComponent + " › " + parts[1] }
+        return path == NSHomeDirectory() ? "~" : (path as NSString).lastPathComponent
+    }
+
+    @MainActor func open(in workbench: WorkbenchState) {
+        if let external {
+            Task { await workbench.openLocalSession(external, from: tree) }
+        } else if let tree {
+            workbench.selectedWorktreeId = tree.id
+            workbench.openAgent(provider, id: id)
+        }
+    }
+
+    @MainActor static func history(in workbench: WorkbenchState) async -> [Self] {
+        let trees = workbench.worktrees
+        guard let db = CoreBridge.shared.database else { return [] }
+        return await Task.detached(priority: .utility) {
+            trees.flatMap { tree in
+                ((try? db.agentHistory(worktreeId: tree.id)) ?? []).map { RecentSession($0, tree: tree) }
+            }
+        }.value
+    }
+
+    @MainActor static func local(in workbench: WorkbenchState) -> [Self] {
+        return workbench.worktrees.flatMap { tree in
+            workbench.localSessions(for: tree).map { RecentSession($0, tree: tree) }
+        } + workbench.unclaimedLocal.map { RecentSession($0, tree: nil) }
+    }
+
+    static func merged(local: [Self], saved: [Self]) -> [Self] {
+        // Prefer the CLI record so opening an imported session refreshes its transcript.
+        var seen = Set<UUID>()
+        return (local + saved).filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }
+    }
+
+    static func latest(local: [Self], saved: [Self], active: Set<UUID>) -> [Self] {
+        let sessions = merged(local: local, saved: saved.filter { $0.title != $0.provider.name })
+        return Array(sessions.lazy.filter { !active.contains($0.id) }.prefix(5))
+    }
+
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || [provider.name, title, folder, tree?.path ?? "", external?.directory ?? ""]
+            .joined(separator: " ").localizedCaseInsensitiveContains(query)
+    }
 }
 
 private struct LocalSessionRow: View {
     let item: RecentSession
-    let depth: Int
     let importing: Bool
     var active = false
     let open: () -> Void
@@ -838,10 +828,13 @@ private struct LocalSessionRow: View {
         Button(action: open) {
             HStack(spacing: 6) {
                 ProviderMark(name: item.provider.name, size: 13)
-                Text(verbatim: item.title)
-                    .lineLimit(1).truncationMode(.tail)
-                    .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.ink.opacity(0.85))
-                    .fontWeight(active ? .semibold : .regular)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: item.title)
+                        .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.ink.opacity(0.85))
+                        .fontWeight(active ? .semibold : .regular)
+                    Text(verbatim: item.folder)
+                        .font(.caption2).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle)
+                }.lineLimit(1)
                 Spacer(minLength: 4)
                 if importing {
                     ProgressView().controlSize(.mini)
@@ -851,7 +844,7 @@ private struct LocalSessionRow: View {
                 }
             }
             .font(.callout)
-            .padding(.leading, CGFloat(22 + depth * 12)).padding(.trailing, 6)
+            .padding(.horizontal, 6)
             .padding(.vertical, 5)
             .background(RoundedRectangle(cornerRadius: 8).fill(active ? PelorusTheme.navSelected : hover ? PelorusTheme.ink.opacity(0.05) : .clear))
             .contentShape(Rectangle())

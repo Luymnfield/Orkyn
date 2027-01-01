@@ -7739,9 +7739,9 @@
   "Let the chat model expand your idea into a detailed English video prompt",
   "Das Chat-Modell macht aus deiner Idee einen ausführlichen englischen Video-Prompt"
  ],
- "让本地 AI 按时间或在文件夹有新文件时自动干活。\nOrkyn 需要保持打开（可以设成登录时自动打开）。": [
-  "Let the local AI work on a schedule or when a folder gets new files.\nOrkyn needs to stay open (you can set it to open at login).",
-  "Lass die lokale KI nach Zeitplan oder bei neuen Dateien in einem Ordner arbeiten.\nOrkyn muss geöffnet bleiben (kann bei der Anmeldung automatisch starten)."
+ "让 AI 按时间或在文件夹有新文件时自动干活。\nOrkyn 需要保持打开（可以设成登录时自动打开）。": [
+  "Let AI work on a schedule or when a folder gets new files.\nOrkyn needs to stay open (you can set it to open at login).",
+  "Lass die KI nach Zeitplan oder bei neuen Dateien in einem Ordner arbeiten.\nOrkyn muss geöffnet bleiben (kann bei der Anmeldung automatisch starten)."
  ],
  "让本地 AI 按时间或在文件夹有新文件时自动干活。\nToolula AI 需要保持打开（可以设成登录时自动打开）。": [
   "Run local AI on a schedule or when new files appear in a folder.\nKeep Orkyn open. You can set it to open at login.",
@@ -16686,5 +16686,17 @@
  "把刚才完成这个任务的做法总结成一个以后可以反复使用的技能，用 Orkyn 的 use_skill 工具保存，同时给 name、description 和 instructions。步骤写得通用一些，具体的文件名和数字换成「用户指定的…」这类说法。不要改动任何文件。": [
   "Turn the way you just completed this task into a reusable skill. Save it with Orkyn’s use_skill tool and give name, description and instructions. Keep the steps general, and replace specific file names and numbers with wording such as “the file the user names”. Do not change any files.",
   "Mach aus der Vorgehensweise, mit der du diese Aufgabe gerade erledigt hast, einen wiederverwendbaren Skill. Speichere ihn mit dem Orkyn-Werkzeug use_skill und gib name, description und instructions an. Formuliere die Schritte allgemein und ersetze konkrete Dateinamen und Zahlen durch Angaben wie „die vom Benutzer genannte Datei“. Ändere keine Dateien."
+ ],
+ "最近会话": [
+  "Recent sessions",
+  "Letzte Sitzungen"
+ ],
+ "全部会话": [
+  "All sessions",
+  "Alle Sitzungen"
+ ],
+ "其他项目": [
+  "Other projects",
+  "Weitere Projekte"
  ]
 }

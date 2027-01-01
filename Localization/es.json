@@ -1251,7 +1251,7 @@
  "让嘴唇颜色更饱满": "Da a los labios un color más intenso",
  "让对话模型把你的想法扩写成详细的图片提示词": "Deja que el modelo de chat amplíe tu idea en un prompt de imagen detallado",
  "让对话模型把你的想法扩写成详细的英文视频提示词": "Deja que el modelo de chat amplíe tu idea en un prompt de vídeo detallado en inglés",
- "让本地 AI 按时间或在文件夹有新文件时自动干活。\nOrkyn 需要保持打开（可以设成登录时自动打开）。": "Deja que la IA local trabaje según una programación o cuando una carpeta reciba archivos nuevos.\nOrkyn debe permanecer abierta (puedes configurarla para que se abra al iniciar sesión).",
+ "让 AI 按时间或在文件夹有新文件时自动干活。\nOrkyn 需要保持打开（可以设成登录时自动打开）。": "Deja que la IA trabaje según una programación o cuando una carpeta reciba archivos nuevos.\nOrkyn debe permanecer abierta (puedes configurarla para que se abra al iniciar sesión).",
  "记住": "Recordar",
  "记住的内容（%lld 条）": "Elementos recordados (%lld)",
  "记忆": "Memoria",
@@ -1873,5 +1873,8 @@
  "刷新运行状态": "Actualizar estado",
  "移除记录": "Eliminar registro",
  "后台运行": "Ejecutar en segundo plano",
- "后台运行中": "En segundo plano"
+ "后台运行中": "En segundo plano",
+ "最近会话": "Sesiones recientes",
+ "全部会话": "Todas las sesiones",
+ "其他项目": "Otros proyectos"
 }

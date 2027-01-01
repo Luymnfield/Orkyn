@@ -156,7 +156,15 @@ public struct CodexSessionImport: Sendable {
 public enum ExternalSessions {
     /// A one-line title without tool-injected wrappers such as `<system-reminder>…</system-reminder>` or `[Context …]`.
     static func title(_ raw: String) -> String {
-        var text = raw
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let end = text.range(of: "[End of prior conversation context.", options: .backwards),
+           let bracket = text[end.upperBound...].firstIndex(of: "]") {
+            text = String(text[text.index(after: bracket)...])
+        }
+        // A pasted block can follow an attachment marker or appear in the middle of a request.
+        if text.contains("<pasted_content") {
+            text = text.replacingOccurrences(of: #"(?s)<pasted_content\b[^>]*?/>|<pasted_content\b.*?(?:</pasted_content>|$)"#, with: " ", options: .regularExpression)
+        }
         while let open = text.range(of: #"^\s*<([A-Za-z_-]+)[^>]*>"#, options: .regularExpression) {
             let tag = String(text[open].drop { $0 != "<" }.dropFirst().prefix { $0.isLetter || $0 == "_" || $0 == "-" })
             guard let close = text.range(of: "</\(tag)>", range: open.upperBound..<text.endIndex) else { break }
@@ -174,8 +182,39 @@ public enum ExternalSessions {
                 text = String(request).replacingOccurrences(of: #"^(?:\[user\]|User:)\s*"#, with: "", options: .regularExpression)
             }
         }
-        let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? raw
-        return String(line.prefix(80))
+        var fallback: String?
+        for line in text.split(whereSeparator: \.isNewline) {
+            // Keep macOS attachment paths together while looking for text after them.
+            var value = String(line)
+            if value.contains("/Library/Application Support/") {
+                value = value.replacingOccurrences(of: "/Library/Application Support/", with: "/Library/Application%20Support/")
+            }
+            // Links in prose often have no space before them, especially in Chinese.
+            if value.contains("://") {
+                value = value.replacingOccurrences(of: #"(?<=\S)https?://(?:[^/\s@]+@)?([^/\s?#，。]+)[^\s，。]*"#,
+                                                   with: "$1", options: .regularExpression)
+            }
+            var words: [String] = []
+            for part in value.split(whereSeparator: \.isWhitespace) {
+                let token = String(part)
+                let short: String
+                if token.hasPrefix("https://") || token.hasPrefix("http://"),
+                   let host = URL(string: token)?.host {
+                    short = host
+                } else if token.hasPrefix("~/") || token.hasPrefix("./") || token.hasPrefix("file:///")
+                            || (token.hasPrefix("/") && token.dropFirst().contains("/")) {
+                    short = (token as NSString).lastPathComponent
+                } else {
+                    words.append(token)
+                    if words.count >= 80 { break }
+                    continue
+                }
+                if words.isEmpty { fallback = fallback ?? short }
+                else { words.append(short) }
+            }
+            if !words.isEmpty { return String(words.joined(separator: " ").prefix(80)) }
+        }
+        return String((fallback ?? String(localized: "新会话")).prefix(80))
     }
 
     /// `folder` is `path` or one of its parents. The home folder and `/` only hold sessions launched directly in them.

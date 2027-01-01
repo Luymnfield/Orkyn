@@ -210,6 +210,14 @@ def scan():
                 # Text("a") + Text("b") / Button("…") 之后的其他字面量由各自的调用处理
             if name in ("Text",) and s.startswith("(", m.end() - 1):
                 pass
+        # CanvasEmpty 的成员初始化器不会出现在 func 声明里，标题和副标题都是 LocalizedStringKey。
+        for m in re.finditer(r"\bCanvasEmpty\s*\(", s):
+            for a, b in split_args(s, m.end() - 1):
+                label = re.match(r'\s*(?:title|subtitle):\s*"', s[a:b])
+                if label:
+                    start = a + label.end() - 1
+                    lit, _ = read_literal(s, start)
+                    add(lit, f, start)
         # String(localized: "…")
         for m in re.finditer(r"String\(\s*localized:\s*\"", s):
             lit, _ = read_literal(s, m.end() - 1)
