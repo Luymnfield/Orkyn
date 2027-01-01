@@ -316,7 +316,7 @@ struct ToolulaAIApp: App {
         if !SelfTest.isActive || CommandLine.arguments.contains("--mcp-config") { MCPManager.shared.startAll() }
         automations.photoStore = store
         AgentToolHost.shared.photoStore = store
-        if !SelfTest.isActive { AgentToolHost.shared.start(); PositionCenter.shared.start(); GitHubMonitor.shared.resume() }
+        if !SelfTest.isActive { AgentToolHost.shared.start(); PositionCenter.shared.start(); WorkflowCenter.shared.start(); GitHubMonitor.shared.resume() }
         SystemInfo.shared.start()
         Task.detached(priority: .background) { StorageUsage.routineCleanup() }
         Task.detached { LightroomSetup.syncPlugin() }

@@ -5,6 +5,8 @@ struct TeamStep: Codable, Identifiable, Equatable {
     var id = UUID()
     var member: String
     var task: String
+    var approval = false
+    var condition = ""
     var receipt: String?
     var error: String?
 }
@@ -72,6 +74,8 @@ struct TeamPlanner: View {
     @EnvironmentObject private var chat: ChatStore
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var models = ModelManager.shared
+    @State private var tracking = false
+    @State private var ordered = false
     @State private var goal = ""
     @State private var roster: [TeamMember] = []
     @State private var steps: [TeamStep] = []
@@ -84,8 +88,17 @@ struct TeamPlanner: View {
             HStack {
                 Label("AI 总管", systemImage: "point.3.connected.trianglepath.dotted").font(TypeScale.title)
                 Spacer()
+                Button(tracking ? "新建任务" : "工作流记录") { tracking.toggle() }.buttonStyle(.studioSoft)
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
+            if tracking { WorkflowList() }
+            else { editor }
+        }.padding(22).frame(width: 640, height: 590).onAppear {
+            roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
+        }.onDisappear { generation?.cancel() }
+    }
+
+    @ViewBuilder private var editor: some View {
             TextField("团队目标", text: $goal, axis: .vertical).lineLimit(2...4).studioField()
                 .disabled(generation != nil || submitted)
             Text("生成分工会把目标、成员名称和职责发送给 \(models.chatModel)。也可手动添加。")
@@ -103,6 +116,7 @@ struct TeamPlanner: View {
                     }.disabled(roster.isEmpty || steps.count >= 12 || submitted)
                 }
             }.buttonStyle(.studioSoft)
+            Toggle("按顺序执行，上一项成功后再继续", isOn: $ordered).disabled(submitted)
             if let problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
             if roster.isEmpty { Text("请先新建岗位或启用 Bot。") }
             ScrollView {
@@ -127,15 +141,36 @@ struct TeamPlanner: View {
                                     Text(verbatim: "\(step.task.count)/\(m.request.limit)")
                                 }.font(.caption).foregroundStyle(.secondary)
                             }
+                            if ordered {
+                                HStack {
+                                    Toggle("执行前审批", isOn: $step.approval)
+                                    if steps.first?.id != step.id {
+                                        TextField("上一步结果须包含（可选）", text: $step.condition)
+                                    }
+                                    if let i = steps.firstIndex(where: { $0.id == step.id }), i > 0 {
+                                        Button("上移") { steps.swapAt(i, i - 1) }
+                                    }
+                                }
+                            }
                             if let error = step.error { Text(verbatim: error).foregroundStyle(PelorusTheme.amber) }
                         }.padding(12).pelorusCard().disabled(step.receipt != nil || generation != nil)
                     }
                 }.padding(2)
             }
             HStack {
-                Text("岗位排队，Bot 立即运行。重试只提交未成功的步骤。").font(.callout).foregroundStyle(.secondary)
+                Text(ordered ? "退出后暂停推进，重开自动恢复。停止不会取消已提交的任务。" : "岗位排队，Bot 立即运行。重试只提交未成功的步骤。").font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                Button("确认分配") {
+                Button(ordered ? "启动工作流" : "确认分配") {
+                    if ordered {
+                        do {
+                            try WorkflowCenter.shared.launch(goal, steps: steps, roster: roster)
+                            steps = []
+                            goal = ""
+                            tracking = true
+                            problem = nil
+                        } catch { problem = error.localizedDescription }
+                        return
+                    }
                     TeamProposal.dispatch(&steps) { step in
                         guard let m = roster.first(where: { $0.id == step.member }) else { throw FleetPlanError.malformed }
                         return try m.dispatch(step.task, chat: chat)
@@ -143,9 +178,6 @@ struct TeamPlanner: View {
                 }.buttonStyle(.pelorusPrimary)
                 .disabled(generation != nil || steps.allSatisfy { $0.receipt != nil } || !TeamProposal.valid(steps, roster: roster))
             }
-        }.padding(22).frame(width: 640, height: 590).onAppear {
-            roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
-        }.onDisappear { generation?.cancel() }
     }
 
     private func propose() {
