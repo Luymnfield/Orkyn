@@ -13,6 +13,7 @@ struct TeamView: View {
     @State private var newBot = false
     @State private var templates = false
     @State private var memory: BotRecord?
+    @State private var talking: TeamMember?
     @State private var composing: TeamRequest?
     private var selected: WorkbenchState.MemberID? {
         if case .member(let member) = workbench.board { return member }
@@ -62,6 +63,7 @@ struct TeamView: View {
         .sheet(isPresented: $newBot) {
             BotEditor(existing: nil, projects: workbench.projects, project: workbench.selectedWorktree?.projectId, model: ModelManager.shared.chatModel)
         }
+        .sheet(item: $talking) { MemberChat(member: $0) }
         .sheet(item: $memory) { bot in BotMemorySheet(bot: bot) { memory = nil } }
         .sheet(item: $composing) { request in
             TeamComposer(request: request) { text, detail in submit(request, text: text, detail: detail) }
@@ -174,7 +176,7 @@ struct TeamView: View {
 
     private func jobActions(_ job: Position) -> some View {
         HStack {
-            action("留言", "bubble.left", accent: true) { composing = .message(job) }
+            action("对话", "bubble.left", accent: true) { talking = .job(job) }
             action("分配任务", "plus") { composing = .task(job) }
         }
     }
@@ -248,11 +250,7 @@ struct TeamView: View {
             Button("管理 Bot") { app.openTeam(.bots) }.buttonStyle(.studioSoft)
         } else {
             HStack {
-                if let conv = conversation(bot) {
-                    action("对话", "bubble.left", accent: true) { app.openChat(conv, chat: chat) }
-                } else {
-                    action("查看详情", "info.circle", accent: true) { workbench.board = .member(.bot(bot.id)) }
-                }
+                action("对话", "bubble.left", accent: true) { talking = .bot(bot) }
                 action("分配任务", "plus") { composing = .bot(bot) }.disabled(!bot.enabled)
             }.frame(width: 224)
         }
@@ -299,6 +297,10 @@ struct TeamView: View {
                 else { Text("没有排班") }
                 Text(verbatim: "·  Claude " + (job.model ?? ""))
                 Spacer()
+                Button("留言") { composing = .message(job) }.buttonStyle(.studioSoft)
+                Button("文件") {
+                    if let db = CoreBridge.shared.database { NSWorkspace.shared.open(Positions(store: db).folder(job)) }
+                }.buttonStyle(.studioSoft)
                 Button("查看岗位") { manage(job) }.buttonStyle(.studioSoft)
             }.foregroundStyle(PelorusTheme.subtle)
         }.padding(18).pelorusCard()
@@ -339,7 +341,8 @@ struct TeamView: View {
         }
         HStack {
             if PodMember.member(bot.species)?.local != true {
-                if let conv = conversation(bot) { Button("对话") { app.openChat(conv, chat: chat) } }
+                Button("对话") { talking = .bot(bot) }
+                if let conv = conversation(bot) { Button("运行记录") { app.openChat(conv, chat: chat) } }
                 Button("分配任务") { composing = .bot(bot) }.disabled(!bot.enabled)
                 Button("Bot 记忆") { memory = bot }
             }
@@ -359,16 +362,10 @@ struct TeamView: View {
     }
 
     private func submit(_ request: TeamRequest, text: String, detail: String) -> String? {
+        if let error = request.submit(text, detail: detail, chat: chat) { return error }
         switch request {
-        case .message(let job), .task(let job):
-            guard center.act({ core in
-                if case .message = request { try core.tell(job.id, text) }
-                else { try core.assign(job.id, title: text, detail: detail) }
-            }) else { return center.error ?? String(localized: "保存失败") }
-            select(job)
-        case .bot(let bot):
-            if let error = bots.assign(text, to: bot, chat: chat) { return error }
-            workbench.board = .member(.bot(bot.id))
+        case .message(let job), .task(let job): select(job)
+        case .bot(let bot): workbench.board = .member(.bot(bot.id))
         }
         return nil
     }
