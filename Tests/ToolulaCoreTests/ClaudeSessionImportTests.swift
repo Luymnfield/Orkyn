@@ -220,3 +220,35 @@ final class ClaudeSessionImportTests: XCTestCase {
         XCTAssertEqual(ExternalSessions.title("<b>未闭合"), "<b>未闭合")
     }
 }
+
+extension ClaudeSessionImportTests {
+    func testLocalChildren() throws {
+        let parent = UUID(), child = UUID()
+        let file = try write(parent)
+        _ = try write(child)
+        let dir = home.appendingPathComponent("Library/Application Support/Claude/claude-code-sessions/a/b")
+        let workers = file.deletingPathExtension().appendingPathComponent("subagents")
+        for path in [dir, workers] { try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true) }
+        try Data(line(["sessionId":"a","cliSessionId":parent.uuidString]).utf8).write(to: dir.appendingPathComponent("local-a.json"))
+        try Data(line(["sessionId":"b","cliSessionId":child.uuidString,"spawnedFrom":["sessionId":"a"],"title":"branch"]).utf8)
+            .write(to: dir.appendingPathComponent("local-b.json"))
+        let worker = workers.appendingPathComponent("agent-x.jsonl")
+        try Data(line(["type":"user","isSidechain":true,"message":["content":"delegated"]]).utf8).write(to: worker)
+        try FileManager.default.createSymbolicLink(at: workers.appendingPathComponent("agent-y.jsonl"), withDestinationURL: worker)
+        let all = ClaudeSessionImport(home: home).allSessions()
+        let items = try XCTUnwrap(all.first { $0.id == parent }).children
+        XCTAssertEqual(items.count, 2)
+        XCTAssertTrue(items.contains { $0.title == "branch" })
+        XCTAssertEqual(try items.first { $0.file.lastPathComponent == worker.lastPathComponent }?.read().first?.text, "delegated")
+        XCTAssertTrue(try ClaudeSessionImport.entries(from: worker).isEmpty)
+    }
+
+    func testLocalChildLookupOnRequest() throws {
+        guard let title = ProcessInfo.processInfo.environment["ORKYN_CHECK_CHILD"] else { throw XCTSkip("Set ORKYN_CHECK_CHILD") }
+        let all = ClaudeSessionImport().allSessions()
+        let items = all.flatMap(\.children)
+        print("Linked \(items.count) children under \(all.filter { !$0.children.isEmpty }.count) sessions")
+        let item = try XCTUnwrap(items.first { $0.title.hasPrefix(title) })
+        XCTAssertFalse(try item.read().isEmpty)
+    }
+}

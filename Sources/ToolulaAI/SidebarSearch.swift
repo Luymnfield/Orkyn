@@ -91,6 +91,7 @@ struct SidebarSearch: View {
                             Button("添加为项目") { open = false; workbench.addProject(path: directory) }
                         }
                     }
+                    if let session = item.external { LocalChildList(session: session) }
                 }
             }
             .buttonStyle(.plain)

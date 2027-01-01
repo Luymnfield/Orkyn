@@ -16850,5 +16850,13 @@
  "Bot 设置已改变，请重新创建任务。": [
   "Bot settings changed. Create a new request.",
   "Die Bot-Einstellungen wurden geändert. Bitte erstelle eine neue Aufgabe."
+ ],
+ "子对话与子任务（%@）": [
+  "Child chats and tasks (%@)",
+  "Unterhaltungen und Teilaufgaben (%@)"
+ ],
+ "暂无消息": [
+  "No messages yet",
+  "Noch keine Nachrichten"
  ]
 }

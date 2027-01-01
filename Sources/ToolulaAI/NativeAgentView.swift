@@ -84,6 +84,7 @@ struct AgentHistoryView: View {
                         }
                         .buttonStyle(.plain).disabled(workbench.importingLocal != nil)
                         .help(Text("导入后在窗口中继续同一个会话。原记录文件不会被修改。"))
+                        LocalChildList(session: item)
                     }
                 } header: {
                     Text("本机 CLI 会话")

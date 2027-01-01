@@ -13,6 +13,7 @@ public struct ExternalAgentSession: Identifiable, Equatable, Sendable {
     public let imported: Bool
     /// The folder the CLI was launched in.
     public var directory = ""
+    public var children: [LocalChild] = []
 }
 
 /// Reads Claude Code's local transcripts. Orkyn never writes to them; `claude --resume` keeps ownership.
@@ -53,13 +54,16 @@ public struct ClaudeSessionImport: Sendable {
         let imported = (try? store.map { try Self.importedIDs($0) }) ?? []
         let started = (try? store.map { try Self.startedIDs($0) }) ?? []
         var found: [ExternalAgentSession] = []
+        var transcripts: [UUID: URL] = [:]
         for folder in folders {
             let dir = projects.appendingPathComponent(folder, isDirectory: true)
             let files = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .isSymbolicLinkKey])) ?? []
             for file in files where file.pathExtension == "jsonl" {
                 guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
                       let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .isSymbolicLinkKey]),
-                      values.isSymbolicLink != true, !started.contains(id),
+                      values.isSymbolicLink != true, !started.contains(id), LocalChild.regular(file) else { continue }
+                transcripts[id] = file
+                guard
                       let head = Self.peek(file, from: .head), let cwd = head.cwd, let prompt = head.prompt
                 else { continue }
                 let title = Self.peek(file, from: .tail)?.title ?? head.title ?? prompt
@@ -68,6 +72,8 @@ public struct ClaudeSessionImport: Sendable {
                                                    file: file, imported: imported.contains(id), directory: cwd))
             }
         }
+        LocalChild.link(&found, transcripts: transcripts, desktop: projects.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Library/Application Support/Claude/claude-code-sessions"))
         return found.sorted { $0.updatedAt > $1.updatedAt }
     }
 
@@ -178,14 +184,16 @@ public struct ClaudeSessionImport: Sendable {
         return value
     }
 
-    static func entries(from file: URL) throws -> [AgentEntry] {
+    static func entries(from file: URL, worker: Bool = false) throws -> [AgentEntry] {
         let reader = try FileHandle(forReadingFrom: file)
         defer { try? reader.close() }
         var entries: [AgentEntry] = []
         var tools: [String: UUID] = [:]
         var lastMessage: String?
         func handle(_ line: Data) {
-            guard let json = try? JSONSerialization.jsonObject(with: line) as? AgentJSON, visible(json),
+            guard var json = try? JSONSerialization.jsonObject(with: line) as? AgentJSON else { return }
+            if worker { json.removeValue(forKey: "isSidechain") }
+            guard visible(json),
                   let message = json["message"] as? AgentJSON else { return }
             switch json["type"] as? String {
             case "user":

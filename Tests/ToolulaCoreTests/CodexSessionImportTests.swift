@@ -26,9 +26,10 @@ final class CodexSessionImportTests: XCTestCase {
 
     @discardableResult
     private func rollout(_ home: URL, id: UUID = UUID(), cwd: String? = nil, day: String = "21", legacy: Bool = false,
-                         subagent: Bool = false) throws -> UUID {
+                         subagent: Bool = false, parent: UUID? = nil) throws -> UUID {
         var meta: [String: Any] = ["id": id.uuidString.lowercased(), "cwd": cwd ?? project.path]
         if subagent { meta["thread_source"] = "subagent" }
+        if let parent { meta["source"] = ["subagent": ["thread_spawn": ["parent_thread_id": parent.uuidString]]] }
         var lines = [line("session_meta", meta),
                      line("response_item", ["type": "message", "role": "user", "content": [["type": "input_text", "text": "<environment_context>x"]]])]
         if legacy {
@@ -100,5 +101,17 @@ final class CodexSessionImportTests: XCTestCase {
             XCTAssertEqual(entries.first?.kind, .user)
             print("REAL", item.title, item.codexProfile ?? "-", entries.count, entries.filter { $0.kind == .tool }.count)
         }
+    }
+}
+
+extension CodexSessionImportTests {
+    func testLocalChildStaysInProfile() throws {
+        let parent = try rollout(system)
+        try rollout(system, parent: parent)
+        try rollout(system, parent: UUID())
+        let items = CodexSessionImport(profiles: profiles).allSessions()
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items.first?.children.count, 1)
+        XCTAssertEqual(try items.first?.children.first?.read().first?.text, "修复构建")
     }
 }
