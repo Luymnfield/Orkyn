@@ -167,13 +167,14 @@ public struct AgentRuntime: Sendable {
         next.memoryRevision = memory?.revision
         let shared = store.sharedKnowledge(for: next)
         next.knowledge = SharedKnowledge.digest(shared)
+        next.skill = next.duty == nil ? SharedKnowledge(layout: store.layout).picked(in: prompt) : nil
         try store.saveAgentSession(next)
         if next.requireApproval == true {
             guard let tree = try store.worktree(id: session.worktreeId) else { throw AgentRunError.wrongSession }
             try sql.run("""
                 INSERT INTO agent_reviews(id,session_id,turn_id,directory,tool,detail) VALUES (?,?,?,?,'',?)
                 """, [.text(UUID().uuidString), .text(next.id.uuidString), .text(entry.id.uuidString),
-                      .text(tree.path), .text(AgentAttachments.readable(prompt) + (try memory?.reference ?? "")
+                      .text(tree.path), .text(AgentAttachments.readable(prompt) + (next.skill.map { "\n\n" + $0 } ?? "") + (try memory?.reference ?? "")
                             + (next.needsKnowledge(next.knowledge) ? shared : ""))])
         } else {
             try schedule(next.id.uuidString, turn: entry.id.uuidString, launch: launch)
@@ -555,6 +556,11 @@ public struct AgentRuntime: Sendable {
                     // Retries and repairs can start with an old or compacted thread. Refresh at
                     // launch without writing generated context back as another user message.
                     var input = prompt
+                    if let steps = session.skill {
+                        if prompt == job.prompt { input = SharedKnowledge.request(prompt, steps: steps) }
+                        // A brief for another identity repeats the message, but not what it refers to.
+                        else if prompt.contains(job.prompt) { input += "\n\n" + steps }
+                    }
                     if job.worker != nil, job.recovering || session.entries.count > 1 || prompt != job.prompt || AgentHandoff.originalGoal(prompt) != nil {
                         let manager = WorkspaceManager(store: store, layout: store.layout)
                         let context = try manager.taskContext(cwd: job.directory)

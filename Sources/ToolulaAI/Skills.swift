@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ToolulaCore
 
 /// 一个技能: 一套可以反复使用的做事方法
 struct Skill: Codable, Identifiable, Hashable {
@@ -170,14 +171,18 @@ final class SkillStore: ObservableObject {
         return s
     }
 
-    /// 用户用 "/技能名 内容" 直接调用技能
+    /// 用户写了 "/技能名": 把步骤一起发给 AI。在开头时不分大小写, 在中间时名字要完全一样 (免得把路径当成技能)
     func expandSlash(_ text: String) -> String {
-        guard text.hasPrefix("/") else { return text }
-        let body = text.dropFirst()
-        let name = body.split(separator: " ", maxSplits: 1).first.map(String.init) ?? ""
-        guard let sk = skill(named: name) else { return text }
-        let rest = body.dropFirst(name.count).trimmingCharacters(in: .whitespaces)
-        return "【使用技能：\(sk.name)】\n\(sk.instructions)\n\n" + (rest.isEmpty ? "" : "用户的具体要求：\(rest)")
+        let names = skills.filter(\.enabled).map(\.name)
+        let leading = SkillMention.leading(in: text, names: names)
+        var found = (leading.map { [$0.name] } ?? [])
+        for mention in SkillMention.find(in: text, names: names, exact: true) where !found.contains(mention.name) { found.append(mention.name) }
+        guard !found.isEmpty else { return text }
+        let steps = found.compactMap { name in skills.first { $0.enabled && $0.name == name } }.map { skill in
+            "【使用技能：\(skill.name)】\n\(skill.instructions)" + (skill.folder.map { "\n这个技能的文件夹：\($0)" } ?? "")
+        }
+        let rest = (leading.map { String(text[$0.range.upperBound...]) } ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
+        return steps.joined(separator: "\n\n") + "\n\n" + (rest.isEmpty ? "" : "用户的具体要求：\(rest)")
     }
 }
 

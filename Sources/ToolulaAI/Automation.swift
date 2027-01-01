@@ -435,7 +435,7 @@ enum AutomationRunner {
             let r = await AgentRunner.run(prompt: sub, model: task.model, system: subSystem, tools: Tools.definitions(photo: photoStore != nil, automation: true), ctx: subCtx, maxSteps: 25)
             return (r.ok ? "" : "（子助手没能完成）") + String(r.text.prefix(6000))
         }
-        return await AgentRunner.run(prompt: task.prompt + extra, model: task.model, system: system, tools: tools, ctx: ctx,
+        return await AgentRunner.run(prompt: SkillStore.shared.expandSlash(task.prompt) + extra, model: task.model, system: system, tools: tools, ctx: ctx,
                                      verify: task.allowActions && !trial)
     }
 }

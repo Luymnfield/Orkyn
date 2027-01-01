@@ -19,6 +19,19 @@ enum AgentFollowUp: Equatable {
         return words == suggestion.prompt ? nil : suggestion
     }
 
+    /// After a turn with several steps that went well. A turn that used or saved a skill already has one.
+    static func savesSkill(_ session: AgentSession) -> Bool {
+        guard !session.busy, session.duty == nil, session.planning != true, let last = session.entries.last, last.kind == .assistant, !last.text.isEmpty,
+              let start = session.entries.lastIndex(where: { $0.kind == .user && !$0.isSteered }),
+              !session.entries[start].text.hasPrefix(Orchestration.mark) else { return false }
+        let steps = session.entries[start...].filter { $0.kind == .tool && $0.text != AgentEntry.compacted && $0.text != AgentEntry.restored }
+        return steps.count >= 5 && !steps.contains { $0.text.contains("use_skill") }
+    }
+
+    static var skillPrompt: String {
+        String(localized: "把刚才完成这个任务的做法总结成一个以后可以反复使用的技能，用 Orkyn 的 use_skill 工具保存，同时给 name、description 和 instructions。步骤写得通用一些，具体的文件名和数字换成「用户指定的…」这类说法。不要改动任何文件。")
+    }
+
     var title: String {
         switch self {
         case .conflicts: return String(localized: "分析冲突")

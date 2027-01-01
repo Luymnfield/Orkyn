@@ -294,8 +294,14 @@ struct SettingsColumn<Cards: View, Footer: View>: View {
 struct PromptEditor: View {
     @Binding var text: String
     var height: CGFloat = 110
+    var skills = false
     @FocusState private var focused: Bool
+
     var body: some View {
+        editor.offersSkills(skills, text: $text, focused: focused)
+    }
+
+    private var editor: some View {
         TextEditor(text: $text)
             .font(.body).lineSpacing(2).frame(height: height)
             .scrollContentBackground(.hidden).padding(.horizontal, 5).padding(.vertical, 8)
