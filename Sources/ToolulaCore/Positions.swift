@@ -357,17 +357,20 @@ public struct Positions: Sendable {
     }
 
     /// Queue the owner's request for a future shift. Never start a shift or change its permissions here.
-    public func assign(_ id: String, title: String, detail: String = "", now: Date = Date()) throws {
+    @discardableResult
+    public func assign(_ id: String, title: String, detail: String = "", now: Date = Date()) throws -> Int64 {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, title.count <= 200, detail.count <= 300 else {
             throw Failure("Use a title of 1–200 characters and up to 300 characters of detail.")
         }
-        try sql.transaction {
+        return try sql.transaction {
             guard try position(id) != nil else { throw Failure("This position no longer exists.") }
             let count = try sql.query("SELECT COUNT(*) AS n FROM position_tasks WHERE position_id=? AND status IN ('todo','doing')", [.text(id)])
             guard (count.first?.int("n") ?? 0) < 30 else { throw Failure("30 tasks are open. Finish or drop some first.") }
             try sql.run("INSERT INTO position_tasks(position_id,title,detail,status,updated_at) VALUES (?,?,?,'todo',?)",
                         [.text(id), .text(title), .text(detail), .double(now.timeIntervalSince1970)])
+            guard let key = try sql.query("SELECT last_insert_rowid() AS n").first?.int("n") else { throw Failure("Missing task ID") }
+            return key
         }
     }
 

@@ -16866,5 +16866,37 @@
  "请先在聊天页选择非命令行模型。": [
   "Choose a non-CLI model in Chat first.",
   "Zuerst in Chat ein Modell ohne CLI auswählen."
+ ],
+ "AI 总管": [
+  "AI coordinator",
+  "KI-Koordination"
+ ],
+ "团队目标": [
+  "Team goal",
+  "Teamziel"
+ ],
+ "岗位排队，Bot 立即运行。重试只提交未成功的步骤。": [
+  "Jobs queue for a shift. Bots run now. Retry skips accepted steps.",
+  "Stellen warten auf die Schicht. Bots starten sofort. Nur offene Schritte werden erneut gesendet."
+ ],
+ "添加步骤": [
+  "Add step",
+  "Schritt hinzufügen"
+ ],
+ "生成分工": [
+  "Suggest assignments",
+  "Aufteilung vorschlagen"
+ ],
+ "生成分工会把目标、成员名称和职责发送给 %@。也可手动添加。": [
+  "Suggestions send the goal, names and duties to %@. You can also add steps manually.",
+  "Für Vorschläge gehen Ziel, Namen und Aufgaben an %@. Schritte lassen sich auch manuell anlegen."
+ ],
+ "确认分配": [
+  "Assign tasks",
+  "Zuweisen"
+ ],
+ "请先新建岗位或启用 Bot。": [
+  "Create a job or enable a Bot first.",
+  "Zuerst eine Stelle anlegen oder einen Bot aktivieren."
  ]
 }

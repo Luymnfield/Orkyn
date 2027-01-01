@@ -12,17 +12,17 @@ enum TeamRequest: Identifiable {
     }
 
     @MainActor
-    func submit(_ text: String, detail: String = "", chat: ChatStore) -> String? {
+    func submit(_ text: String, detail: String = "", chat: ChatStore, accepted: (String) -> Void = { _ in }) -> String? {
         switch self {
         case .message(let job), .task(let job):
             let center = PositionCenter.shared
             guard center.act({ core in
                 if case .message = self { try core.tell(job.id, text) }
-                else { try core.assign(job.id, title: text, detail: detail) }
+                else { accepted(String(try core.assign(job.id, title: text, detail: detail))) }
             }) else { return center.error ?? String(localized: "保存失败") }
             return nil
         case .bot(let bot):
-            return BotOrchestrator.shared.assign(text, to: bot, chat: chat)
+            return BotOrchestrator.shared.assign(text, to: bot, chat: chat, accepted: accepted)
         }
     }
 
