@@ -24,15 +24,21 @@ public struct CodexSessionImport: Sendable {
         let started = (try? store.map { try ClaudeSessionImport.startedIDs($0, provider: .codex) }) ?? []
         var found: [UUID: ExternalAgentSession] = [:]
         for (name, home) in homes {
+            var children: [UUID: [LocalChild]] = [:]
             for (file, modified) in CodexRollouts.files(in: home).sorted(by: { $0.1 > $1.1 }).prefix(Self.scanLimit) {
                 guard let head = Self.head(file), let cwd = head.cwd, let id = head.id ?? CodexRollouts.thread(file),
                       !started.contains(id), let title = head.prompt else { continue }
+                if let parent = head.parent {
+                    if parent != id { children[parent, default: []].append(LocalChild(file: file, source: .codex, title: ExternalSessions.title(title))) }
+                    continue
+                }
                 // The same thread can exist in two homes after a switch. Keep the newest copy.
                 if let existing = found[id], existing.updatedAt >= modified { continue }
                 found[id] = ExternalAgentSession(id: id, provider: .codex, codexProfile: name,
                                                  title: ExternalSessions.title(title),
                                                  updatedAt: modified, file: file, imported: imported.contains(id), directory: cwd)
             }
+            for (id, items) in children where found[id]?.codexProfile == name { found[id]?.children = items }
         }
         return found.values.sorted { $0.updatedAt > $1.updatedAt }
     }
@@ -50,7 +56,7 @@ public struct CodexSessionImport: Sendable {
 
     // MARK: - Parsing
 
-    private struct Head { var id: UUID?; var cwd: String?; var prompt: String? }
+    private struct Head { var parent: UUID?; var id: UUID?; var cwd: String?; var prompt: String? }
 
     private static func head(_ file: URL, bytes: Int = 512 * 1024) -> Head? {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
@@ -64,7 +70,13 @@ public struct CodexSessionImport: Sendable {
                 head.id = (payload["id"] as? String).flatMap(UUID.init(uuidString:))
                 head.cwd = (payload["cwd"] as? String).map { URL(fileURLWithPath: $0).standardizedFileURL.path }
                 // Subagent threads are part of their parent conversation.
-                if payload["thread_source"] as? String == "subagent" || payload["parent_thread_id"] is String { return nil }
+                let sub = (payload["source"] as? AgentJSON)?["subagent"] as? AgentJSON
+                let spawn = sub?["thread_spawn"] as? AgentJSON
+                let raw = payload["parent_thread_id"] as? String ?? spawn?["parent_thread_id"] as? String
+                if payload["thread_source"] as? String == "subagent" || raw != nil || sub != nil {
+                    guard let raw, let parent = UUID(uuidString: raw) else { return nil }
+                    head.parent = parent
+                }
             }
             if head.prompt == nil, let prompt = userPrompt(json) { head.prompt = prompt }
             if head.cwd != nil && head.prompt != nil { break }

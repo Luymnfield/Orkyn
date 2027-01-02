@@ -738,6 +738,7 @@ private struct RecentSessionsSection: View {
                         Button("添加为项目") { workbench.addProject(path: directory) }
                     }
                 }
+                if let session = item.external { LocalChildList(session: session) }
             }
         }
         .task(id: workbench.worktrees.map(\.id) + active.map(\.uuidString)) {
