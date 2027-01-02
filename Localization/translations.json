@@ -17374,5 +17374,57 @@
  "需要 Meta 的付费套餐或按量付费。Muse 应用的免费额度不能用在这里。": [
   "Needs a paid Meta plan or pay as you go. The free allowance of the Muse app does not apply here.",
   "Braucht ein bezahltes Meta-Abo oder Zahlung nach Verbrauch. Das kostenlose Kontingent der Muse-App gilt hier nicht."
+ ],
+ "常用工作流": [
+  "Saved workflows",
+  "Gespeicherte Abläufe"
+ ],
+ "上一次还没做完，所以这次没有启动。": [
+  "The last run is still going, so this one was not started.",
+  "Der letzte Durchlauf läuft noch, deshalb wurde dieser nicht gestartet."
+ ],
+ "没能启动。请检查成员和步骤。": [
+  "Could not start. Check the members and steps.",
+  "Start nicht möglich. Prüfe Mitglieder und Schritte."
+ ],
+ "删除这个常用工作流？": [
+  "Delete this saved workflow?",
+  "Diesen gespeicherten Ablauf löschen?"
+ ],
+ "已经启动的工作流不受影响。": [
+  "Workflows that have started are not affected.",
+  "Bereits gestartete Abläufe sind nicht betroffen."
+ ],
+ "%lld 个步骤": [
+  "%lld steps",
+  "%lld Schritte"
+ ],
+ "修改步骤": [
+  "Edit steps",
+  "Schritte ändern"
+ ],
+ "名称和时间…": [
+  "Name and time…",
+  "Name und Zeit…"
+ ],
+ "到时间自动启动": [
+  "Start by itself at a set time",
+  "Zur festen Zeit selbst starten"
+ ],
+ "到时间时 Orkyn 要开着；当天晚些打开会补上。需要你批准或验收的步骤仍会停下来等你。": [
+  "Orkyn has to be open at that time. If you open it later the same day, it catches up. Steps that need your approval or review still wait for you.",
+  "Orkyn muss dann geöffnet sein. Öffnest du es später am selben Tag, wird es nachgeholt. Schritte, die deine Freigabe oder Prüfung brauchen, warten weiterhin auf dich."
+ ],
+ "工作流已按时启动。": [
+  "The workflow started on time.",
+  "Der Ablauf wurde planmäßig gestartet."
+ ],
+ "再来一次": [
+  "Run again",
+  "Noch einmal"
+ ],
+ "存为常用…": [
+  "Save…",
+  "Speichern…"
  ]
 }
