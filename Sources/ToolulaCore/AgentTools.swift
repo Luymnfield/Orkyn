@@ -72,38 +72,16 @@ public enum AgentTools {
         }
     }
 
-    /// Copies until either side closes.
+    /// Runs until the CLI closes its side.
     public static func relay(session: UUID, socket: String) {
         signal(SIGPIPE, SIG_IGN)
-        guard let fd = connect(socket), writeAll(fd, Data("{\"session\":\"\(session.uuidString)\"}\n".utf8)) else { return offline() }
-        func copy(_ from: Int32, _ to: Int32) {
-            var buffer = [UInt8](repeating: 0, count: 65536)
-            while true {
-                let count = read(from, &buffer, buffer.count)
-                if count < 0 && errno == EINTR { continue }
-                guard count > 0, writeAll(to, Data(buffer[..<count])) else { return }
-            }
+        let relay = AgentToolRelay(session: session, socket: socket) { data in
+            // The CLI is gone.
+            guard writeAll(STDOUT_FILENO, data) else { exit(0) }
+            return true
         }
-        DispatchQueue.global().async { copy(STDIN_FILENO, fd); exit(0) }
-        copy(fd, STDOUT_FILENO)
-    }
-
-    /// The app has just quit. An empty tool list keeps the CLI from reporting a broken server.
-    private static func offline() {
-        while let line = readLine() {
-            guard let frame = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? AgentJSON, let id = frame["id"],
-                  let method = frame["method"] as? String else { continue }
-            var reply: AgentJSON = ["jsonrpc": "2.0", "id": id]
-            switch method {
-            case "initialize":
-                let version = (frame["params"] as? AgentJSON)?["protocolVersion"] as? String ?? "2025-06-18"
-                reply["result"] = ["protocolVersion": version, "capabilities": ["tools": AgentJSON()], "serverInfo": ["name": server, "version": "1"]] as AgentJSON
-            case "tools/list": reply["result"] = ["tools": [AgentJSON]()]
-            case "ping": reply["result"] = AgentJSON()
-            default: reply["error"] = ["code": -32601, "message": "Orkyn is not running."] as AgentJSON
-            }
-            guard let data = try? JSONSerialization.data(withJSONObject: reply), writeAll(STDOUT_FILENO, data + Data([10])) else { return }
-        }
+        while let line = readLine() { relay.receive(Data(line.utf8)) }
+        exit(0)
     }
 }
 

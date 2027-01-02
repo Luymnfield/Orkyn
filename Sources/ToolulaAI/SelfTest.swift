@@ -203,6 +203,19 @@ extension AppDelegate {
                     _ = try? core.assign(job.id, title: "整理下周发布计划")
                     _ = try? core.save(Position.engineer(wb))
                     _ = try? core.save(Position.support(wb))
+                    if args.contains("--workflow-plain") {
+                        AgentToolHost.shared.start()
+                        // On duty without media tools. Only the first one is due today; this copy has no clock for shifts.
+                        for var job in (try? core.all()) ?? [] {
+                            let first = job.id == (try? core.all())?.first?.id
+                            job.makesMedia = false
+                            job.active = true
+                            job.weekdays = Set(1...7)
+                            job.minute = first ? 0 : 1439
+                            _ = try? core.save(job)
+                            if first { _ = try? db.db.run("UPDATE positions SET data=json_set(data,'$.activatedAt',0) WHERE id=?", [.text(job.id)]) }
+                        }
+                    }
                     try? db.upsertBot(BotRecord(name: "代码审查 Bot", role: "Reviewer", preamble: "检查新 PR 的改动"))
                     try? db.upsertBot(BotRecord(name: "邮件摘要 Bot", role: "Reader", preamble: "汇总未读邮件", scheduleKind: .cron))
                     _ = try? db.db.run("""
@@ -212,6 +225,7 @@ extension AppDelegate {
                 }
                 PositionCenter.shared.reload()
                 BotOrchestrator.shared.reload()
+                if args.contains("--workflow-resume") { AgentToolHost.shared.start(); WorkflowCenter.shared.start() }
                 if args.contains("--workflow-fixture") {
                     let roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
                     let steps: [TeamStep] = roster.prefix(2).map { m in TeamStep(member: m.id, task: "CHECKED", criteria: "price", checker: roster[2].id) }

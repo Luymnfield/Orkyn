@@ -36,10 +36,17 @@ final class AgentToolHost: ObservableObject {
     // MARK: Socket
 
     func start() {
-        if self === Self.shared { OrchestrationCenter.shared.start() }
+        if self === Self.shared, !WorkflowKeeper.active { OrchestrationCenter.shared.start() }
         guard enabled, listener == nil else { return }
         // Another running copy of Orkyn already serves this data folder.
-        if let fd = AgentTools.connect(socket.path) { close(fd); return }
+        if let fd = AgentTools.connect(socket.path) {
+            close(fd)
+            // The background process steps aside within a second or two.
+            if self === Self.shared, !WorkflowKeeper.active, Presence.held(.keeper) {
+                Task { try? await Task.sleep(for: .milliseconds(500)); start() }
+            }
+            return
+        }
         unlink(socket.path)
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
@@ -77,6 +84,17 @@ final class AgentToolHost: ObservableObject {
         for connection in connections.values { connection.close() }
         connections = [:]
     }
+
+    /// Stops listening, so that another process can, but finishes the calls that run.
+    func retire() {
+        guard let listener else { return }
+        unlink(socket.path)
+        listener.cancel()
+        self.listener = nil
+        for connection in connections.values { connection.retire() }
+    }
+
+    func drained() async { while !connections.isEmpty { try? await Task.sleep(for: .milliseconds(200)) } }
 
     private func open(_ fd: Int32) {
         let connection = AgentToolConnection(fd) { [weak self] in await self?.answer($0, session: $1, progress: $2) }
@@ -140,11 +158,12 @@ final class AgentToolHost: ObservableObject {
     private static let shiftTools: Set<String> = ["generate_image", "generate_music", "generate_video"]
 
     func tools(for session: UUID) -> [[String: Any]] {
-        guard isShift(session) else { return tools() }
+        // Without windows nobody can approve anything, and only shifts belong to workflows.
+        guard isShift(session) else { return WorkflowKeeper.active ? [] : tools() }
         if let database, (try? Positions(store: database).kind(session)) == .check { return Positions.tools(.check) }
         // Without a running position only the plain tools remain.
         let position = database.flatMap { try? Positions(store: $0).working(session) }
-        let media = position?.makesMedia ?? false
+        let media = position?.makesMedia == true && !WorkflowKeeper.active
         return Positions.tools(publishes: position?.publishes ?? false, media: media, codes: position?.codes ?? false, answers: position?.answers ?? false,
                                team: (position.flatMap { own in database.flatMap { try? Positions(store: $0).colleagues(own.id) } } ?? []).isEmpty == false)
             + (media ? PositionStudio.tools() + tools().filter { Self.shiftTools.contains($0["name"] as? String ?? "") } : [])
@@ -164,11 +183,11 @@ final class AgentToolHost: ObservableObject {
         switch method {
         case "initialize":
             return reply(["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": [String: Any]()],
-                          "serverInfo": ["name": AgentTools.server, "title": "Orkyn", "version": "1"], "instructions": isShift(session) ? "" : Self.instructions + "\n" + AgentBrowser.selected.guidance])
+                          "serverInfo": ["name": AgentTools.server, "title": "Orkyn", "version": "1"], "instructions": isShift(session) || WorkflowKeeper.active ? "" : Self.instructions + "\n" + AgentBrowser.selected.guidance])
         case "ping": return reply([:])
         case "tools/list":
             // A shift gets only its own tools; it cannot start other agents.
-            return reply(["tools": tools(for: session) + (isShift(session) ? [] : OrchestrationCenter.shared.tools(session, database: database))])
+            return reply(["tools": tools(for: session) + (isShift(session) || WorkflowKeeper.active ? [] : OrchestrationCenter.shared.tools(session, database: database))])
         case "tools/call":
             let beat = Task { while !Task.isCancelled { try await Task.sleep(for: .seconds(10)); progress() } }
             defer { beat.cancel() }
@@ -209,6 +228,7 @@ final class AgentToolHost: ObservableObject {
             }
             return try await perform(name, arguments, session: session)
         }
+        guard !WorkflowKeeper.active else { throw Failure("Orkyn is closed. This tool works again when the user opens it.") }
         if Orchestration.toolNames.contains(name), let database {
             return Self.text(try await OrchestrationCenter.shared.call(name, arguments, session: session, database: database))
         }
@@ -447,6 +467,12 @@ final class AgentToolConnection {
         self.source = source
     }
 
+    private var retiring = false
+    func retire() {
+        retiring = true
+        if tasks.isEmpty { close() }
+    }
+
     func cancelAll() { for task in tasks.values { task.cancel() } }
 
     func close() {
@@ -495,6 +521,8 @@ final class AgentToolConnection {
             guard let self else { return }
             tasks["\(id)"] = nil
             if let reply { send(reply) }
+            // After the answer is on its way.
+            if retiring, tasks.isEmpty { output.async { DispatchQueue.main.async { MainActor.assumeIsolated { self.close() } } } }
         }
     }
 

@@ -17322,5 +17322,25 @@
  "定时任务连续失败，已暂停。看看原因再让它继续。": [
   "Scheduled work kept failing, so it is paused. Check why before you resume it.",
   "Geplante Aufgaben schlugen wiederholt fehl, daher pausiert. Prüfe die Ursache, bevor es weitergeht."
+ ],
+ "工作流在后台继续": [
+  "Workflows go on in the background",
+  "Abläufe laufen im Hintergrund weiter"
+ ],
+ "还有 %lld 个工作流在进行。打开 Orkyn 就能查看或停止。": [
+  "%lld still in progress. Open Orkyn to see or stop them.",
+  "%lld noch in Arbeit. Öffne Orkyn, um sie anzusehen oder zu stoppen."
+ ],
+ "退出后继续工作流": [
+  "Keep workflows going after quitting",
+  "Abläufe nach dem Beenden fortsetzen"
+ ],
+ "退出 Orkyn 后，已经开始的工作流会接着做，需要你决定时会通知你。做图片和视频的岗位会等你打开 Orkyn。": [
+  "After you quit Orkyn, workflows that have started go on, and you are notified when you need to decide. Jobs that make pictures and videos wait until you open Orkyn.",
+  "Nach dem Beenden laufen begonnene Abläufe weiter, und du wirst benachrichtigt, wenn du entscheiden musst. Stellen, die Bilder und Videos machen, warten, bis du Orkyn öffnest."
+ ],
+ "退出 Orkyn 后也会继续。停止不会取消已提交的任务。": [
+  "Goes on after you quit Orkyn. Stopping leaves submitted tasks intact.",
+  "Läuft nach dem Beenden weiter. Übergebene Aufgaben bleiben beim Stoppen bestehen."
  ]
 }
