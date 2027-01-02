@@ -19,7 +19,8 @@ struct TeamArtifact: Identifiable {
             func append(_ key: String, _ title: String, _ text: String, _ date: Date, file: URL? = nil) {
                 results.append(Self(id: m.id + "/" + key, member: m.id, name: m.name, title: title, text: text, date: date, file: file))
             }
-            for turn in chats[m.id] ?? [] { append(turn.id.uuidString, turn.question, turn.reply, turn.date) }
+            // Work that was handed over has its result in the workflow, not in the conversation.
+            for turn in chats[m.id] ?? [] where turn.workflow == nil { append(turn.id.uuidString, turn.question, turn.reply, turn.date) }
             switch m {
             case .job(let job):
                 for shift in try positions.shifts(job.id) where !shift.report.isEmpty {

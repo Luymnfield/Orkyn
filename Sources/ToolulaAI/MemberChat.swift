@@ -30,6 +30,9 @@ enum TeamMember: Identifiable {
         jobs.map(Self.job) + bots.filter { $0.enabled && PodMember.member($0.species)?.local != true }.map(Self.bot)
     }
 
+    /// Nothing handed to it would start.
+    var waitsForShift: Bool { if case .job(let p) = self { !p.active } else { false } }
+
     func matchesMention(_ draft: String) -> Bool {
         guard draft.hasPrefix("@") else { return false }
         return draft == "@" || body(in: draft) != nil || name.localizedCaseInsensitiveContains(String(draft.dropFirst()))
@@ -187,7 +190,7 @@ struct MemberChat: View {
                                 Text(verbatim: turn.question).font(.headline)
                                 Text(verbatim: turn.reply)
                                 HStack {
-                                    Text(verbatim: turn.model + " · " + turn.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                                    Text(verbatim: TeamModel.name(turn.model) + " · " + turn.date.formatted()).font(.caption).foregroundStyle(.secondary)
                                     Spacer()
                                     Button("按这个去做") { hand(turn.question, proposal: turn.reply) }.buttonStyle(.studioSoft).controlSize(.small).disabled(running != nil || busy(turn.question))
                                 }
@@ -200,6 +203,7 @@ struct MemberChat: View {
             if let problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
             TextField("写下你的要求", text: $text, axis: .vertical).lineLimit(2...5).studioField().focused($focus)
                 .disabled(running != nil)
+            if member.waitsForShift { Text("这个岗位还没有排班。交给它的任务会一直等到它上班。").font(.callout).foregroundStyle(PelorusTheme.amber) }
             HStack {
                 if models.chatModel.isEmpty || CLIChatModel.parse(models.chatModel) != nil {
                     Text("请先在聊天页选择非命令行模型。")
