@@ -52,6 +52,7 @@ struct BotMemorySheet: View {
     @State private var selected: File? = .memory
     @State private var discard = false
     @State private var reload = false
+    @State private var tidying = false
 
     init(bot: BotRecord, onClose: @escaping () -> Void) {
         self.bot = bot
@@ -99,6 +100,14 @@ struct BotMemorySheet: View {
         .onAppear {
             for file in File.allCases where !editor.loaded(file) { editor.reload(file) }
         }
+        .sheet(isPresented: $tidying) {
+            // Only the draft changes. Saving stays a step of its own.
+            MemoryTidySheet(entries: MemoryTidy.points(editor.text(.memory))) { groups in
+                guard let text = MemoryTidy.apply(groups, to: editor.text(.memory)) else { return String(localized: "记忆刚刚有改动，请重新整理。") }
+                editor.edit(.memory, text)
+                return nil
+            }
+        }
         .alert("丢弃所有未保存的记忆草稿？", isPresented: $discard) {
             Button("取消", role: .cancel) {}
             Button("丢弃", role: .destructive, action: onClose)
@@ -130,6 +139,7 @@ struct BotMemorySheet: View {
                 .foregroundStyle(bytes > BotMemory.limit ? PelorusTheme.removedLine : PelorusTheme.subtle)
             if editor.changed(file) { Text("未保存").foregroundStyle(PelorusTheme.amber) }
             Spacer()
+            if file == .memory { Button("整理记忆…") { tidying = true }.disabled(MemoryTidy.points(editor.text(file)).count < 2) }
             Button("重新载入") {
                 if editor.changed(file) { reload = true } else { editor.reload(file) }
             }

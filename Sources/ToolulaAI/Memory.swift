@@ -95,6 +95,8 @@ struct MemoryView: View {
     @State private var editing: UUID?
     @State private var editText = ""
     @State private var confirmClear = false
+    @State private var tidying = false
+    @State private var tidied: MemoryStore.Tidied?
 
     var body: some View {
         StudioPage {
@@ -114,6 +116,8 @@ struct MemoryView: View {
                     Image(systemName: "text.badge.checkmark").foregroundStyle(PelorusTheme.accentText).frame(width: 18)
                     Text("记住的内容（\(memory.items.count) 条）").font(TypeScale.section).accessibilityAddTraits(.isHeader)
                     Spacer()
+                    if let change = tidied { Button("撤销整理") { memory.undo(change); tidied = nil }.buttonStyle(.studioSoft).controlSize(.small) }
+                    if memory.items.count > 1 { Button("整理记忆…") { tidying = true }.buttonStyle(.studioSoft).controlSize(.small) }
                     if !memory.items.isEmpty { Button("全部清空…", role: .destructive) { confirmClear = true }.buttonStyle(.studioSoft).controlSize(.small) }
                 }
                 HStack(spacing: 8) {
@@ -151,8 +155,15 @@ struct MemoryView: View {
                 }
             }
         }
+        .sheet(isPresented: $tidying) {
+            MemoryTidySheet(entries: memory.items.map { .init(id: $0.id.uuidString, text: $0.text, date: $0.created) }) { groups in
+                guard let change = memory.tidy(groups) else { return String(localized: "记忆刚刚有改动，请重新整理。") }
+                tidied = change
+                return nil
+            }
+        }
         .confirmationDialog(Text("清空全部记忆？"), isPresented: $confirmClear) {
-            Button("全部清空", role: .destructive) { memory.items.removeAll() }
+            Button("全部清空", role: .destructive) { memory.items.removeAll(); tidied = nil }
             Button("取消", role: .cancel) {}
         } message: { Text("删除后无法恢复。") }
     }
