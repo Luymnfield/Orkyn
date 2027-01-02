@@ -16930,5 +16930,65 @@
  "随消息附上": [
   "Include with messages",
   "Mit Nachrichten senden"
+ ],
+ "上一步结果不符合条件": [
+  "Previous result did not match",
+  "Vorheriges Ergebnis passt nicht"
+ ],
+ "上一步结果须包含（可选）": [
+  "Previous result must contain (optional)",
+  "Vorheriges Ergebnis enthält (optional)"
+ ],
+ "任务已取消": [
+  "Task cancelled",
+  "Aufgabe abgebrochen"
+ ],
+ "停止后续步骤": [
+  "Stop future steps",
+  "Weitere Schritte stoppen"
+ ],
+ "启动工作流": [
+  "Start workflow",
+  "Ablauf starten"
+ ],
+ "工作流记录": [
+  "Workflows",
+  "Abläufe"
+ ],
+ "成员设置已变更，请重新规划。": [
+  "Member settings changed. Please replan.",
+  "Mitgliedseinstellungen geändert. Bitte neu planen."
+ ],
+ "执行中": [
+  "Running",
+  "Läuft"
+ ],
+ "执行前审批": [
+  "Approve first",
+  "Vorher bestätigen"
+ ],
+ "批准此步骤": [
+  "Approve this step",
+  "Schritt bestätigen"
+ ],
+ "找不到原任务，请核对执行记录。": [
+  "Task not found. Check the run history.",
+  "Aufgabe fehlt. Verlauf prüfen."
+ ],
+ "按顺序执行，上一项成功后再继续": [
+  "Run in order after each step succeeds",
+  "Nach jedem Erfolg den nächsten Schritt starten"
+ ],
+ "提交状态待核对，不会自动重发": [
+  "Check submission status. Automatic retry disabled.",
+  "Status prüfen. Keine automatische Wiederholung."
+ ],
+ "暂无工作流": [
+  "No workflows yet",
+  "Noch keine Abläufe"
+ ],
+ "退出后暂停推进，重开自动恢复。停止不会取消已提交的任务。": [
+  "Progression resumes on relaunch. Stopping leaves submitted tasks intact.",
+  "Fortsetzung beim Neustart. Übergebene Aufgaben laufen weiter."
  ]
 }
