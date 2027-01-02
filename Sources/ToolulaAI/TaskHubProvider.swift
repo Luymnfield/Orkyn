@@ -11,6 +11,7 @@ struct TaskHubProvider: ViewModifier {
     @ObservedObject private var positions = PositionCenter.shared
     @ObservedObject private var fleet = FleetOrchestrator.shared
     @ObservedObject private var bots = BotOrchestrator.shared
+    @ObservedObject private var workflows = WorkflowCenter.shared
     @ObservedObject private var github = GitHubMonitor.shared
     @EnvironmentObject var chat: ChatStore
     @EnvironmentObject var automations: AutomationStore
@@ -44,7 +45,7 @@ struct TaskHubProvider: ViewModifier {
             pendingRepairs: github.pendingRepairs,
             chatApprovalCount: chat.approvals.count,
             hasAutomationApproval: automations.approval != nil,
-            fleetRequestCount: fleet.pendingRequests.count,
+            fleetRequestCount: fleet.pendingRequests.count + workflows.waiting.count,
             replyCount: bots.unpublishedReplies,
             standaloneProgress: progress,
             archives: TaskArchive.keys(archives), positionWork: positions.workItems

@@ -19,6 +19,7 @@ extension TeamMember {
         case .job(var job):
             // Set iteration order changes when the same SQLite value is decoded again.
             // Encode weekdays separately so real schedule edits still invalidate the plan.
+            job = job.settings
             let weekdays = job.weekdays.sorted()
             job.weekdays = []
             bytes = try encoder.encode(job) + encoder.encode(weekdays)
@@ -32,7 +33,10 @@ final class WorkflowCenter: ObservableObject {
     static let shared = WorkflowCenter()
     @Published private(set) var runs: [TeamWorkflow] = []
     @Published var problem: String?
+    var waiting: [TeamWorkflow] { runs.filter(\.state.needsOwner) }
     private var clock: Task<Void, Never>?
+    /// At most one check for each step. They can start over after a restart, because they change nothing.
+    private var checks: [UUID: Task<Void, Never>] = [:]
 
     func start() {
         guard clock == nil else { return }
@@ -50,19 +54,19 @@ final class WorkflowCenter: ObservableObject {
         let items = try steps.enumerated().map { i, step in
             guard let m = roster.first(where: { $0.id == step.member }) else { throw AgentRunError.wrongSession }
             return TeamWorkflow.Step(member: m.id, name: m.name, task: step.task, configuration: try m.configuration(),
-                                     approval: step.approval, condition: i == 0 ? "" : step.condition)
+                                     approval: step.approval, condition: i == 0 ? "" : step.condition,
+                                     check: try step.check(roster, model: ModelManager.shared.chatModel), handoff: i > 0 && step.handoff)
         }
         var run = try TeamWorkflow(goal: goal.isEmpty ? items[0].task : goal, steps: items)
         try WorkflowStore(db).save(&run)
         tick()
     }
 
-    func change(_ run: TeamWorkflow, allow: Bool?) {
+    func change(_ run: TeamWorkflow, _ edit: (inout TeamWorkflow) throws -> Void) {
         guard let db = CoreBridge.shared.database else { return }
         do {
             var next = run
-            if let allow { try next.decide(run.current.id, allow: allow) }
-            else { next.stop() }
+            try edit(&next)
             try WorkflowStore(db).save(&next)
             tick()
         } catch { problem = error.localizedDescription }
@@ -81,13 +85,29 @@ final class WorkflowCenter: ObservableObject {
                 }
             }
             let updated = try store.list()
-            if runs != updated { runs = updated }
+            if runs != updated {
+                announce(updated)
+                runs = updated
+            }
         } catch { problem = error.localizedDescription }
+    }
+
+    /// Only changes seen while the app runs. What already waited is listed under requests.
+    private func announce(_ updated: [TeamWorkflow]) {
+        for flow in updated {
+            guard let old = runs.first(where: { $0.id == flow.id }), old.state != flow.state || old.current.id != flow.current.id else { continue }
+            switch flow.state {
+            case .waiting, .reviewing: Notifier.send(title: flow.goal, body: String(localized: "有工作流等待你决定。"))
+            case .completed, .failed, .unmatched: Notifier.send(title: flow.goal, body: String(localized: "工作流已结束，请查看结果。"))
+            default: break
+            }
+        }
     }
 
     private func advance(_ flow: inout TeamWorkflow, db: ToolulaDatabase, store: WorkflowStore, chat: ChatStore) throws {
         let step = flow.current
-        switch flow.state {
+        guard !flow.state.terminal else { return }
+        switch step.phase {
         case .ready:
             let roster = TeamMember.roster(try Positions(store: db).all(), try db.listBots())
             guard let member = roster.first(where: { $0.id == step.member }),
@@ -96,18 +116,40 @@ final class WorkflowCenter: ObservableObject {
                 try store.save(&flow)
                 return
             }
-            try flow.begin()
+            try flow.begin(step.id)
             try store.save(&flow)
-            do { try flow.accepted(member.dispatch(step.task, chat: chat)) }
+            do { try flow.accepted(member.dispatch(step.task, detail: step.detail, chat: chat), step.id) }
             catch { flow.fail(error.localizedDescription) }
         case .running:
-            if let result = try Self.result(step, db: db) {
-                if result.ok { try flow.finish(result.text) }
-                else { flow.fail(result.text) }
-            } else { return }
+            guard let result = try Self.result(step, db: db) else { return }
+            if result.ok { try flow.finish(result.text, step.id) }
+            else { flow.fail(result.text) }
+            try store.save(&flow)
+            if let next = flow.steps.first(where: { $0.id == step.id }), next.phase == .checking { check(next, of: flow.id, db: db) }
+            return
+        case .checking:
+            check(step, of: flow.id, db: db)
+            return
         default: return
         }
         try store.save(&flow)
+    }
+
+    private func check(_ step: TeamWorkflow.Step, of flow: UUID, db: ToolulaDatabase) {
+        guard checks[step.id] == nil else { return }
+        checks[step.id] = Task {
+            defer { checks[step.id] = nil }
+            do {
+                guard let outcome = try await WorkflowChecker.run(step, of: flow, db: db) else { return }
+                let store = try WorkflowStore(db)
+                // The owner may have stopped the workflow in the meantime.
+                guard var fresh = try store.list(activeOnly: true).first(where: { $0.id == flow }),
+                      fresh.steps.contains(where: { $0.id == step.id && $0.phase == .checking && $0.receipt == step.receipt }) else { return }
+                try fresh.judge(step.id, outcome)
+                try store.save(&fresh)
+                tick()
+            } catch { problem = error.localizedDescription }
+        }
     }
 
     static func result(_ step: TeamWorkflow.Step, db: ToolulaDatabase) throws -> (ok: Bool, text: String)? {
@@ -134,52 +176,117 @@ final class WorkflowCenter: ObservableObject {
 
 struct WorkflowList: View {
     @ObservedObject private var center = WorkflowCenter.shared
-    private func status(_ state: TeamWorkflow.State) -> LocalizedStringKey {
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                if let problem = center.problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
+                if center.runs.isEmpty { Text("暂无工作流") }
+                ForEach(center.runs) { WorkflowCard(run: $0) }
+            }.padding(2)
+        }.onAppear { center.tick() }
+    }
+}
+
+struct WorkflowCard: View {
+    let run: TeamWorkflow
+    @ObservedObject private var center = WorkflowCenter.shared
+
+    static func status(_ state: TeamWorkflow.State) -> LocalizedStringKey {
         switch state {
         case .ready: "准备中"
         case .waiting: "待确认"
         case .sending: "提交状态待核对，不会自动重发"
         case .running: "等待结果"
+        case .checking: "正在验收"
+        case .reviewing: "等你验收"
         case .failed: "失败"
         case .unmatched: "上一步结果不符合条件"
         case .completed: "已完成"
         case .stopped: "已停止"
         }
     }
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                if let problem = center.problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
-                if center.runs.isEmpty { Text("暂无工作流") }
-                ForEach(center.runs) { run in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(verbatim: run.goal).font(.headline)
-                            Spacer()
-                            Text(status(run.state)).foregroundStyle(PelorusTheme.accent)
-                        }
-                        ForEach(run.steps) { step in
-                            HStack(alignment: .top) {
-                                Image(systemName: step.result != nil ? "checkmark.circle.fill" : step.id == run.current.id ? "arrow.right.circle.fill" : "circle")
-                                VStack(alignment: .leading) {
-                                    Text(verbatim: step.name + " · " + step.task)
-                                    if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }
-                                    if let result = step.result, !result.isEmpty { DisclosureGroup("成果") { Text(verbatim: result).textSelection(.enabled) } }
-                                }
-                            }
-                        }
-                        if let issue = run.issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.amber) }
-                        if run.state == .waiting {
-                            HStack {
-                                Button("拒绝") { center.change(run, allow: false) }
-                                Button("批准此步骤") { center.change(run, allow: true) }.buttonStyle(.pelorusPrimary)
-                            }
-                        } else if !run.state.terminal {
-                            Button("停止后续步骤") { center.change(run, allow: nil) }.buttonStyle(.studioSoft)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(14).pelorusCard()
-                }
-            }.padding(2)
-        }.onAppear { center.tick() }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(verbatim: run.goal).font(.headline)
+                Spacer()
+                Text(Self.status(run.state)).foregroundStyle(run.state.needsOwner ? PelorusTheme.amber : PelorusTheme.accent)
+            }
+            ForEach(run.steps) { step in
+                WorkflowStepRow(run: run, step: step)
+            }
+            if let issue = run.issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.amber) }
+            if !run.state.terminal {
+                Button("停止后续步骤") { center.change(run) { $0.stop() } }.buttonStyle(.studioSoft)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(14).pelorusCard()
+    }
+}
+
+private struct WorkflowStepRow: View {
+    let run: TeamWorkflow
+    let step: TeamWorkflow.Step
+    @ObservedObject private var center = WorkflowCenter.shared
+    @State private var reason = ""
+
+    private var active: Bool { !run.state.terminal }
+    private var icon: String {
+        switch step.phase {
+        case .done: "checkmark.circle.fill"
+        case .blocked: "circle"
+        case .waiting, .reviewing: "hand.raised.circle.fill"
+        default: "arrow.right.circle.fill"
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top) {
+            Image(systemName: icon).foregroundStyle(active && [.waiting, .reviewing].contains(step.phase) ? PelorusTheme.amber : PelorusTheme.subtle)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: step.name + " · " + step.task)
+                if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }
+                if step.attempt > 1 { Text("第 \(step.attempt) 次尝试").font(.caption).foregroundStyle(.secondary) }
+                if step.phase == .done, let verdict = step.verdict { DisclosureGroup("验收记录") { text(verdict) } }
+                if let result = step.result, !result.isEmpty, step.phase != .reviewing { DisclosureGroup("成果") { text(result) } }
+                if active, step.phase == .waiting { approval }
+                if active, step.phase == .reviewing { review }
+            }
+        }
+    }
+
+    private func text(_ value: String) -> some View {
+        Text(verbatim: value).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func quote(_ title: LocalizedStringKey, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            text(value)
+        }.padding(10).background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    @ViewBuilder private var approval: some View {
+        if let feedback = step.feedback { quote("退回原因，会一起发给成员", feedback) }
+        if let input = step.input { quote("上一步的结果，会一起发给成员", input) }
+        HStack {
+            Button("拒绝") { center.change(run) { try $0.decide(step.id, allow: false) } }.buttonStyle(.studioSoft)
+            Button("批准此步骤") { center.change(run) { try $0.decide(step.id, allow: true) } }.buttonStyle(.pelorusPrimary)
+        }
+    }
+
+    @ViewBuilder private var review: some View {
+        if !step.check.criteria.isEmpty { quote("怎样才算完成", step.check.criteria) }
+        quote("成果", step.result?.isEmpty == false ? step.result! : String(localized: "成员没有写明结果。"))
+        if let verdict = step.verdict { quote("验收记录", verdict) }
+        TextField("要改什么？退回时会发给成员", text: $reason, axis: .vertical).lineLimit(1...4).studioField()
+        HStack {
+            if step.check.automatic { Button("重新检查") { center.change(run) { try $0.recheck(step.id) } } }
+            Button("退回重做") {
+                center.change(run) { try $0.sendBack(step.id, reason: reason) }
+                reason = ""
+            }.disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("通过") { center.change(run) { try $0.accept(step.id) } }.buttonStyle(.pelorusPrimary)
+        }.buttonStyle(.studioSoft)
     }
 }

@@ -107,6 +107,8 @@ public final class RemoteWorkspace: @unchecked Sendable {
         let member: String
         let task: String
         let waiting: Bool
+        /// The decision depends on text that only the Mac shows.
+        let onMac: Bool
         let state: String
     }
 
@@ -205,7 +207,7 @@ public final class RemoteWorkspace: @unchecked Sendable {
                     guard var run = try store.list(activeOnly: true).first(where: { $0.id == workflow }) else {
                         throw AgentRunError.wrongSession
                     }
-                    try run.decide(step, allow: allow)
+                    try run.decide(step, allow: allow, seen: false)
                     try store.save(&run)
                 case "newWorkspace":
                     guard allowWorkspace, device.createdSession == nil,
@@ -319,7 +321,8 @@ public final class RemoteWorkspace: @unchecked Sendable {
             var review: WorkflowReview?
             if let workflow, let run = try WorkflowStore(db).list().first(where: { $0.id == workflow }) {
                 review = WorkflowReview(id: run.current.id, member: run.current.name, task: run.current.task,
-                                        waiting: run.state == .waiting, state: run.state.rawValue)
+                                        waiting: run.state == .waiting && !run.current.carriesText,
+                                        onMac: run.state == .reviewing || run.state == .waiting && run.current.carriesText, state: run.state.rawValue)
             }
             return try encoder.encode(Snapshot(workflow: review, sequence: device.sequence, writable: writable,
                                                onlineCount: grants.values.filter(\.online).count,

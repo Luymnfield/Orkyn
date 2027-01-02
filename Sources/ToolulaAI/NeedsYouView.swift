@@ -11,6 +11,7 @@ struct NeedsYouView: View {
     @ObservedObject private var fleet = FleetOrchestrator.shared
     @ObservedObject private var bots = BotOrchestrator.shared
     @ObservedObject private var github = GitHubMonitor.shared
+    @ObservedObject private var workflows = WorkflowCenter.shared
 
 
     /// Nothing is preselected, so ⌘↩ acts only after the user picks a card with the arrow keys.
@@ -76,12 +77,13 @@ struct NeedsYouView: View {
                 Text(verbatim: error).foregroundStyle(PelorusTheme.danger).padding()
             }
             if !waiting && workbench.agentReviews.isEmpty && github.pendingRepairs.isEmpty && chat.approvals.isEmpty && automations.approval == nil &&
-                bots.pendingRequests.isEmpty && bots.unpublishedReplies == 0 && fleet.pendingRequests.isEmpty {
+                bots.pendingRequests.isEmpty && bots.unpublishedReplies == 0 && fleet.pendingRequests.isEmpty && workflows.waiting.isEmpty {
                 ContentUnavailableView("暂无待处理请求", systemImage: "checkmark.circle")
             } else {
                 AdaptiveScroll {
                     VStack(spacing: 12) {
                         if waiting { creditSection }
+                        ForEach(workflows.waiting) { WorkflowCard(run: $0) }
                         ForEach(workbench.agentReviews) { item in
                             if item.needsAnswer { AgentAnswerCard(item: item, workbench: workbench) } else { mark("n" + "\(item.id)", nativeCard(item)) }
                         }

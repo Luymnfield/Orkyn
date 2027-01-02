@@ -37,6 +37,10 @@ final class PositionsTests: XCTestCase {
         XCTAssertThrowsError(try core.assign("missing", title: "Job"))
         XCTAssertThrowsError(try core.assign(job.id, title: String(repeating: "A", count: 201)))
         XCTAssertThrowsError(try core.assign(job.id, title: "Job", detail: String(repeating: "A", count: 301)))
+        let long = String(repeating: "B", count: 3000) + "END"
+        let given = try core.assign(job.id, title: "From a workflow", detail: long, workflow: true)
+        XCTAssertTrue(try core.brief(XCTUnwrap(core.position(job.id))).contains(long), "The shift must see the whole text")
+        try store.db.run("DELETE FROM position_tasks WHERE id=?", [.int(given)])
         for i in 1...30 { try core.assign(job.id, title: "Task \(i)") }
         XCTAssertThrowsError(try core.assign(job.id, title: "Too many"))
         XCTAssertEqual(try core.tasks(job.id).count, 30)

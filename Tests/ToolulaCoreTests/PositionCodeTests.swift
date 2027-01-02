@@ -271,4 +271,27 @@ final class PositionCodeTests: XCTestCase {
         XCTAssertTrue(draft.codes); XCTAssertEqual(draft.projectPath, repo); XCTAssertEqual(draft.testCommand, "swift test --disable-sandbox")
         XCTAssertFalse(PositionDraft.read(["name": "E", "mission": "m", "code": true], path: root.path).position.codes)
     }
+
+    /// A workflow checks the finished work itself. It does not take the member's word for it.
+    func testWorkflowRunsTheTestsInTheWorkspace() throws {
+        let (position, tree, _) = try shift()
+        func verify(_ command: String) throws -> TeamWorkflow.Outcome { try core.verify(position, command: command) { false } }
+        XCTAssertThrowsError(try verify(position.testCommand), "The shift may still change files") { error in
+            guard case GitIssue.busy = error else { return XCTFail("\(error)") }
+        }
+        try store.db.run("UPDATE position_shifts SET status='done' WHERE position_id=?", [.text(position.id)])
+        guard case .failed = try verify(position.testCommand) else { return XCTFail("The bug is still there") }
+        try write(tree + "/sum.sh", "echo 4\n")
+        guard case .passed = try verify(position.testCommand) else { return XCTFail("Fixed") }
+        guard case .unclear = try verify("no-such-tool") else { return XCTFail("Not the member's mistake") }
+        _ = try verify("echo x > \(repo)/outside; echo y > made.txt")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: repo + "/outside"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: tree + "/made.txt"))
+    }
+
+    func testFirstShiftDoesNotCountAsChangedSettings() throws {
+        let (position, _, _) = try shift()
+        XCTAssertNotNil(position.codeTree)
+        XCTAssertNil(position.settings.codeTree)
+    }
 }

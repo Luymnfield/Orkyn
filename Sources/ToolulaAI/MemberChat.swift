@@ -82,6 +82,14 @@ struct MemberHistory {
 
 @MainActor
 enum TeamModel {
+    /// Command line models bring tools of their own.
+    static func name(_ id: String) -> String {
+        guard let model = ModelManager.shared.model(id) else { return id }
+        return model.isCloud ? model.remoteName : model.displayName
+    }
+
+    nonisolated static func usable(_ model: String) -> Bool { !model.isEmpty && CLIChatModel.parse(model) == nil }
+
     static func answer(_ model: String, _ messages: [[String: Any]]) async throws -> String {
         let response = try await LLMClient.stream(model: model, messages: messages, tools: nil,
                                                  reasoning: "none", useDraft: false, maxTokens: 3200) { _, _ in }
@@ -117,7 +125,7 @@ struct MemberChat: View {
                 Button("清空对话") { clearing = true }.disabled(running != nil || turns.isEmpty)
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Text(verbatim: models.chatModel).font(.callout).foregroundStyle(PelorusTheme.accent)
+            Text(verbatim: TeamModel.name(models.chatModel)).font(.callout).foregroundStyle(PelorusTheme.accent)
             Text("发送时会把职责和最近六轮对话交给此聊天模型。仅提供建议，不会执行任务。")
                 .font(.callout).foregroundStyle(PelorusTheme.subtle)
             HStack {
