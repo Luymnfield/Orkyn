@@ -32,14 +32,14 @@ struct GitHubReader: View {
                 }
                 if let state, let head = state.head { actions(state, head: head) }
                 if !detail.warnings.isEmpty {
-                    Text(verbatim: detail.warnings.joined(separator: "\n")).font(.caption).foregroundStyle(PelorusTheme.amber)
+                    Text(verbatim: detail.warnings.joined(separator: "\n")).font(.small).foregroundStyle(PelorusTheme.amber)
                 }
                 if detail.truncated {
-                    Text("每类最多显示 100 条，完整内容请在 GitHub 查看。").font(.caption).foregroundStyle(.secondary)
+                    Text("每类最多显示 100 条，完整内容请在 GitHub 查看。").font(.small).foregroundStyle(.secondary)
                 }
                 if let body = item.body, !body.isEmpty {
-                    Text(verbatim: String(body.prefix(6000))).textSelection(.enabled).font(.callout).lineSpacing(3)
-                    if body.count > 6000 { Text("内容已截断").font(.caption).foregroundStyle(.secondary) }
+                    Text(verbatim: String(body.prefix(6000))).textSelection(.enabled).font(.note).lineSpacing(3)
+                    if body.count > 6000 { Text("内容已截断").font(.small).foregroundStyle(.secondary) }
                 }
                 if item.section != .issues { checks }
                 if !detail.comments.isEmpty { discussion }
@@ -58,22 +58,22 @@ struct GitHubReader: View {
             VStack(alignment: .leading, spacing: 2) {
                 switch repair.status {
                 case .pending:
-                    Text("CI 未通过，已生成待审批修复任务（\(shortSHA)）").font(.callout.weight(.medium))
+                    Text("CI 未通过，已生成待审批修复任务（\(shortSHA)）").font(.note.weight(.medium))
                 case .preparing:
-                    Text("正在验证 PR 并创建隔离工作区（\(shortSHA)）").font(.callout.weight(.medium))
+                    Text("正在验证 PR 并创建隔离工作区（\(shortSHA)）").font(.note.weight(.medium))
                 case .approved:
-                    Text(verbatim: repairStatusTitle(progress, shortSHA: shortSHA)).font(.callout.weight(.medium))
+                    Text(verbatim: repairStatusTitle(progress, shortSHA: shortSHA)).font(.note.weight(.medium))
                     if let summary = repairStatusSummary(progress), !summary.isEmpty {
                         Text(verbatim: String(summary.prefix(180)))
-                            .font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
+                            .font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
                     }
                 case .failed:
-                    Text("修复任务启动失败（\(shortSHA)）").font(.callout.weight(.medium))
+                    Text("修复任务启动失败（\(shortSHA)）").font(.note.weight(.medium))
                 case .dismissed, .superseded:
                     EmptyView()
                 }
                 if let error = repair.error, !error.isEmpty {
-                    Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.amber).lineLimit(2)
+                    Text(verbatim: error).font(.small).foregroundStyle(PelorusTheme.amber).lineLimit(2)
                 }
             }
             Spacer()
@@ -116,21 +116,21 @@ struct GitHubReader: View {
     private var overview: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(verbatim: "\(item.section.rawValue) \(item.reference)").font(.caption.monospaced().bold())
+                Text(verbatim: "\(item.section.rawValue) \(item.reference)").font(.small.monospaced().bold())
                 GitHubStateBadge(state: item.result)
                 Spacer()
                 Link(destination: item.url(in: detail.repository)) {
                     Label("GitHub", systemImage: "arrow.up.right.square")
-                }.font(.caption).foregroundStyle(PelorusTheme.accentText)
+                }.font(.small).foregroundStyle(PelorusTheme.accentText)
             }
             Text(verbatim: item.heading).font(.title2.weight(.semibold)).textSelection(.enabled)
             if let head = item.head, let base = item.base {
                 Text(verbatim: "\(head.label ?? head.ref)  →  \(base.ref)   ·   \(head.sha.prefix(8))")
-                    .font(.caption.monospaced()).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled)
+                    .font(.small.monospaced()).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled)
             } else {
                 Text(verbatim: [item.name, item.headBranch, item.headSha.map { String($0.prefix(8)) }, item.user?.login,
                                 String(item.updatedAt.prefix(10))].compactMap { $0 }.joined(separator: "  ·  "))
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle)
             }
         }
     }
@@ -173,17 +173,17 @@ struct GitHubReader: View {
             }.controlSize(.small)
             if item.state == "open", item.autoMerge != nil {
                 HStack {
-                    Label("检查和审查都通过后，GitHub 会自动合并。", systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(PelorusTheme.live)
+                    Label("检查和审查都通过后，GitHub 会自动合并。", systemImage: "clock.arrow.circlepath").font(.small).foregroundStyle(PelorusTheme.live)
                     Button("取消自动合并") { change("merge") { try await $0.stopMergingLater(detail) } }.controlSize(.small).disabled(changing != nil)
                 }
             }
             if item.state == "open", item.mergeable == false {
                 Text("这个 PR 与目标分支有冲突。请先在“更改”中合并或变基，再推送。")
-                    .font(.caption).foregroundStyle(PelorusTheme.amber)
+                    .font(.small).foregroundStyle(PelorusTheme.amber)
             }
             if !matches {
                 Text("本地提交与 GitHub 不同。切换到对应提交后可隔离修复。")
-                    .font(.caption).foregroundStyle(PelorusTheme.amber)
+                    .font(.small).foregroundStyle(PelorusTheme.amber)
             }
         }
     }
@@ -202,21 +202,21 @@ struct GitHubReader: View {
     private var checks: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("持续集成", systemImage: "checkmark.circle").font(.headline)
+                Label("持续集成", systemImage: "checkmark.circle").font(.heading)
                 Spacer()
-                if detail.active { Text("每 45 秒更新").font(.caption).foregroundStyle(.secondary) }
+                if detail.active { Text("每 45 秒更新").font(.small).foregroundStyle(.secondary) }
             }
-            if detail.checks.isEmpty { Text("暂无可显示的检查").font(.callout).foregroundStyle(.secondary) }
+            if detail.checks.isEmpty { Text("暂无可显示的检查").font(.note).foregroundStyle(.secondary) }
             ForEach(detail.checks) { check in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(verbatim: check.name).font(.callout).lineLimit(3)
+                        Text(verbatim: check.name).font(.note).lineLimit(3)
                         Spacer()
                         GitHubStateBadge(state: check.result)
                     }
                     if !check.failedSteps.isEmpty {
                         Text(verbatim: check.failedSteps.joined(separator: "\n"))
-                            .font(.caption.monospaced()).foregroundStyle(PelorusTheme.removedLine).textSelection(.enabled)
+                            .font(.small.monospaced()).foregroundStyle(PelorusTheme.removedLine).textSelection(.enabled)
                     }
                 }.padding(12).background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
             }
@@ -237,7 +237,7 @@ struct GitHubReader: View {
         let known = Set(detail.comments.filter { $0.path != nil }.map(\.id))
         let first = detail.comments.filter { $0.inReplyToId.map { !known.contains($0) } ?? true }
         return Group {
-            Label("审查与讨论", systemImage: "bubble.left.and.bubble.right").font(.headline)
+            Label("审查与讨论", systemImage: "bubble.left.and.bubble.right").font(.heading)
             ForEach(Array(first.enumerated()), id: \.offset) { _, comment in
                 let thread = comment.path == nil ? nil : detail.threads[comment.id]
                 let answers = comment.path == nil ? [] : detail.comments.filter { $0.inReplyToId == comment.id }
@@ -246,8 +246,8 @@ struct GitHubReader: View {
                         DisclosureGroup {
                             entry(comment, answers, thread).padding(.top, 8)
                         } label: {
-                            Label { Text(verbatim: comment.location ?? "").font(.caption.monospaced()).lineLimit(1).truncationMode(.head) } icon: { Image(systemName: "checkmark.circle") }
-                            Text("已解决").font(.caption)
+                            Label { Text(verbatim: comment.location ?? "").font(.small.monospaced()).lineLimit(1).truncationMode(.head) } icon: { Image(systemName: "checkmark.circle") }
+                            Text("已解决").font(.small)
                         }.foregroundStyle(PelorusTheme.subtle)
                     } else { entry(comment, answers, thread) }
                 }.padding(12).background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
@@ -270,7 +270,7 @@ struct GitHubReader: View {
                         Button(thread.resolved ? "重新打开讨论" : "标为已解决") { change(thread.id) { try await $0.setResolved(thread, !thread.resolved) } }
                             .disabled(changing != nil)
                         if changing == thread.id { ProgressView().controlSize(.mini) }
-                        if thread.outdated { Text("这里的代码之后改过").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                        if thread.outdated { Text("这里的代码之后改过").font(.small).foregroundStyle(PelorusTheme.subtle) }
                     }
                 }.buttonStyle(.studioSoft).controlSize(.small)
             }
@@ -280,21 +280,21 @@ struct GitHubReader: View {
     private func words(_ comment: GitHubComment, place: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(verbatim: comment.user?.login ?? "GitHub").font(.callout.weight(.medium))
+                Text(verbatim: comment.user?.login ?? "GitHub").font(.note.weight(.medium))
                 if let status = comment.state { GitHubStateBadge(state: status) }
                 Spacer()
                 Text(verbatim: String((comment.createdAt ?? comment.submittedAt ?? "").prefix(10)))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.small).foregroundStyle(.secondary)
             }
             if place, let location = comment.location {
                 if let path = comment.path, let line = comment.line, line > 0, comment.side != "LEFT",
                    canOpen(path), comment.commitId == item.sha {
                     Button { workbench.openFileTab(path: path, line: line, inLeaf: leaf) }
-                        label: { Text(verbatim: location) }.buttonStyle(.link).font(.caption.monospaced())
-                } else { Text(verbatim: location).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                        label: { Text(verbatim: location) }.buttonStyle(.link).font(.small.monospaced())
+                } else { Text(verbatim: location).font(.small.monospaced()).foregroundStyle(.secondary) }
             }
             if let body = comment.body, !body.isEmpty {
-                Text(verbatim: body).textSelection(.enabled).font(.callout).lineSpacing(2)
+                Text(verbatim: body).textSelection(.enabled).font(.note).lineSpacing(2)
             }
         }.foregroundStyle(PelorusTheme.ink)
     }
@@ -307,7 +307,7 @@ struct GitHubReader: View {
 
     private var files: some View {
         Group {
-            Label("变更文件", systemImage: "doc.on.doc").font(.headline)
+            Label("变更文件", systemImage: "doc.on.doc").font(.heading)
             ForEach(detail.files) { file in
                 DisclosureGroup {
                     if canOpen(file.filename) {
@@ -315,16 +315,16 @@ struct GitHubReader: View {
                     }
                     if let patch = file.patch {
                         ScrollView(.horizontal) {
-                            Text(verbatim: patch).font(.caption.monospaced()).fixedSize().textSelection(.enabled)
+                            Text(verbatim: patch).font(.small.monospaced()).fixedSize().textSelection(.enabled)
                         }.padding(.vertical, 8)
-                    } else { Text("GitHub 未提供文本差异。").font(.caption) }
+                    } else { Text("GitHub 未提供文本差异。").font(.small) }
                 } label: {
                     HStack {
-                        Text(verbatim: file.filename).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                        Text(verbatim: file.filename).font(.note.monospaced()).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Text(verbatim: "+\(file.additions)").foregroundStyle(PelorusTheme.live)
                         Text(verbatim: "−\(file.deletions)").foregroundStyle(PelorusTheme.removedLine)
-                    }.font(.caption.monospacedDigit())
+                    }.font(.small.monospacedDigit())
                 }
             }
         }
@@ -373,10 +373,10 @@ struct GitHubComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(verbatim: context.repo.name).font(.headline)
+            Text(verbatim: context.repo.name).font(.heading)
             switch context.kind {
             case .draft:
-                Text(verbatim: "\(context.state.branch ?? "")  ·  \(context.state.head?.prefix(10) ?? "")").font(.callout.monospaced())
+                Text(verbatim: "\(context.state.branch ?? "")  ·  \(context.state.head?.prefix(10) ?? "")").font(.note.monospaced())
                 TextField("目标分支", text: $branch)
                 TextField("PR 标题", text: $title)
                 HStack {
@@ -386,11 +386,11 @@ struct GitHubComposer: View {
                     Button { write() } label: { Label("让 Claude 写", systemImage: "sparkles") }
                         .disabled(writing || branch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                Text("只发布已推送的提交，本地未提交的修改不会上传。").font(.caption)
+                Text("只发布已推送的提交，本地未提交的修改不会上传。").font(.small)
             case .reply(_, let comment):
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: [comment.user?.login, comment.location].compactMap { $0 }.joined(separator: " · ")).font(.caption.monospaced()).foregroundStyle(.secondary)
-                    Text(verbatim: comment.body ?? "").font(.callout).lineLimit(5)
+                    Text(verbatim: [comment.user?.login, comment.location].compactMap { $0 }.joined(separator: " · ")).font(.small.monospaced()).foregroundStyle(.secondary)
+                    Text(verbatim: comment.body ?? "").font(.note).lineLimit(5)
                 }
             case .comment(let detail), .repair(let detail), .merge(let detail), .ready(let detail):
                 Text(verbatim: "\(detail.item.reference)  \(detail.item.heading)").lineLimit(3)
@@ -403,12 +403,12 @@ struct GitHubComposer: View {
                 }
                 Text("基于本地提交创建独立工作区。任务进入待审批列表，批准后由后台执行。")
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: String(context.state.head?.prefix(12) ?? "")).font(.caption.monospaced())
+                Text(verbatim: String(context.state.head?.prefix(12) ?? "")).font(.small.monospaced())
                 if provider.executable == nil { Text("请先安装编程助手。").foregroundStyle(PelorusTheme.amber) }
             } else {
                 switch context.kind {
                 case .merge(let detail): mergeOptions(detail)
-                case .ready: Text("审查者会收到通知，之后可以合并。").font(.callout)
+                case .ready: Text("审查者会收到通知，之后可以合并。").font(.note)
                 default:
                     if case .comment(let detail) = context.kind, let account, detail.item.canReview(as: account) {
                         Picker("审查意见", selection: $verdict) {
@@ -417,13 +417,13 @@ struct GitHubComposer: View {
                             Text("要求修改").tag(GitHubClient.Review.changes)
                         }.pickerStyle(.segmented)
                     }
-                    TextEditor(text: $message).font(.body).frame(height: 145).padding(6)
+                    TextEditor(text: $message).font(.base).frame(height: 145).padding(6)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(PelorusTheme.borderStrong))
                 }
                 if let account {
                     Label { Text(verbatim: "@" + account + "  →  " + context.repo.name) }
                         icon: { Image(systemName: "person.crop.circle") }
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.small).foregroundStyle(.secondary)
                 } else if error == nil { ProgressView().controlSize(.small) }
             }
             if let error { Text(verbatim: error).foregroundStyle(PelorusTheme.amber).textSelection(.enabled) }
@@ -494,7 +494,7 @@ struct GitHubComposer: View {
     }
 
     @ViewBuilder private func mergeOptions(_ detail: GitHubDetail) -> some View {
-        Text(verbatim: "\(detail.item.head?.ref ?? "")  →  \(detail.item.base?.ref ?? "")").font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+        Text(verbatim: "\(detail.item.head?.ref ?? "")  →  \(detail.item.base?.ref ?? "")").font(.note.monospaced()).lineLimit(1).truncationMode(.middle)
         Picker("合并方式", selection: $method) {
             ForEach(methods, id: \.self) { Text(verbatim: name($0)).tag(Optional($0)) }
         }.pickerStyle(.radioGroup)
@@ -504,9 +504,9 @@ struct GitHubComposer: View {
         let failed = detail.checks.filter { !["success", "neutral", "skipped"].contains($0.result) }
         if !failed.isEmpty {
             Label { Text("还没有通过的检查：\(failed.prefix(5).map(\.name).joined(separator: ", "))") } icon: { Image(systemName: "exclamationmark.triangle") }
-                .font(.caption).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
+                .font(.small).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
         }
-        Text("合并后分支会保留。").font(.caption).foregroundStyle(.secondary)
+        Text("合并后分支会保留。").font(.small).foregroundStyle(.secondary)
     }
 
     private func write() {

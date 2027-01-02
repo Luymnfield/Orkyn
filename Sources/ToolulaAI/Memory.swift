@@ -109,7 +109,7 @@ struct MemoryView: View {
                                  isOn: Binding(get: { memory.forAgents == true }, set: { memory.decideSharing($0) })).disabled(!memory.enabled)
                 FineRule()
                 Label("记忆只保存在这台电脑上。使用云端模型时，记忆会随对话一起发给服务商。", systemImage: "lock.shield")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
             SettingsPanel {
                 HStack(spacing: 9) {
@@ -140,7 +140,7 @@ struct MemoryView: View {
                         } else {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(verbatim: m.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                Text(m.created, style: .date).font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                                Text(m.created, style: .date).font(.small).foregroundStyle(PelorusTheme.tertiary)
                             }
                             Spacer()
                             Group {

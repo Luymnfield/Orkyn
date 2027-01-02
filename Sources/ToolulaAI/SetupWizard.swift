@@ -299,17 +299,17 @@ struct SetupWizard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(st.notes, id: \.self) { n in
-                        Label(n, systemImage: "info.circle").font(.callout).foregroundStyle(PelorusTheme.amber)
+                        Label(n, systemImage: "info.circle").font(.note).foregroundStyle(PelorusTheme.amber)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if !st.items.isEmpty {
-                        Text(st.finished ? "安装结果" : "需要安装的内容").font(.headline)
+                        Text(st.finished ? "安装结果" : "需要安装的内容").font(.heading)
                         ForEach($st.items) { $item in row($item) }
                     }
                     if !st.ready.isEmpty {
-                        Text("已经就绪").font(.headline).padding(.top, 4)
+                        Text("已经就绪").font(.heading).padding(.top, 4)
                         ForEach(st.ready) { r in
-                            Label(r.text, systemImage: r.icon).foregroundStyle(PelorusTheme.live).font(.callout)
+                            Label(r.text, systemImage: r.icon).foregroundStyle(PelorusTheme.live).font(.note)
                         }
                     }
                     if st.items.isEmpty && !st.running {
@@ -332,7 +332,7 @@ struct SetupWizard: View {
                 Text("设置向导").font(PelorusTheme.editorialFont(size: 26, weight: .semibold))
                 Text("Orkyn 检测了这台 Mac，下面是需要安装的内容。全部由 Orkyn 自动下载安装，不需要你另外装软件。")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Text(info.summary.isEmpty ? "" : info.summary).font(.callout.bold())
+                Text(info.summary.isEmpty ? "" : info.summary).font(.note.bold())
             }
         }
     }
@@ -350,15 +350,15 @@ struct SetupWizard: View {
                 HStack {
                     Text(it.title).bold()
                     Spacer()
-                    Text(Self.size(it.sizeGB)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    Text(Self.size(it.sizeGB)).font(.note).foregroundStyle(.secondary).monospacedDigit()
                 }
-                Text(it.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(it.detail).font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if it.status == .running {
                     if let f = st.fraction { ProgressView(value: f) } else { ProgressView().progressViewStyle(.linear) }
-                    Text("\(st.stage)  \(Self.size(Double(st.bytes) / 1e9))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(st.stage)  \(Self.size(Double(st.bytes) / 1e9))").font(.small).foregroundStyle(.secondary).monospacedDigit()
                 }
                 if case .failed(let m) = it.status {
-                    Text(m).font(.caption).foregroundStyle(PelorusTheme.danger).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    Text(m).font(.small).foregroundStyle(PelorusTheme.danger).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
             }
         }
@@ -386,9 +386,9 @@ struct SetupWizard: View {
             if !st.running && !st.finished && !st.items.isEmpty {
                 let free = SetupWizardState.freeGB
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("共需下载 \(Self.size(st.totalGB)) · 硬盘剩余 \(Self.size(free))").font(.callout).monospacedDigit()
+                    Text("共需下载 \(Self.size(st.totalGB)) · 硬盘剩余 \(Self.size(free))").font(.note).monospacedDigit()
                     if st.totalGB > free * 0.95 {
-                        Text("硬盘空间不够，请取消勾选一些项目").font(.caption).foregroundStyle(PelorusTheme.danger)
+                        Text("硬盘空间不够，请取消勾选一些项目").font(.small).foregroundStyle(PelorusTheme.danger)
                     }
                 }
             }

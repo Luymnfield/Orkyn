@@ -184,7 +184,7 @@ struct TeamPlanner: View {
             TextField("团队目标", text: $goal, axis: .vertical).lineLimit(2...4).studioField()
                 .disabled(generation != nil || submitted)
             Text("生成分工会把目标、成员名称和职责发送给 \(TeamModel.name(models.chatModel))。也可手动添加。")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.note).foregroundStyle(.secondary)
             HStack {
                 if generation != nil {
                     ProgressView().controlSize(.small)
@@ -214,7 +214,7 @@ struct TeamPlanner: View {
                     ForEach($steps) { $step in
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                if let i = steps.firstIndex(where: { $0.id == step.id }) { Text(verbatim: "\(i + 1)").font(.headline).foregroundStyle(PelorusTheme.subtle) }
+                                if let i = steps.firstIndex(where: { $0.id == step.id }) { Text(verbatim: "\(i + 1)").font(.heading).foregroundStyle(PelorusTheme.subtle) }
                                 Picker("成员", selection: $step.member) {
                                     ForEach(roster) { m in Text(verbatim: m.label).tag(m.id) }
                                 }
@@ -226,7 +226,7 @@ struct TeamPlanner: View {
                             }
                             TextField("写下你的要求", text: $step.task, axis: .vertical).lineLimit(1...5).studioField()
                             if step.brief != nil {
-                                Text("完整要求").font(.caption).foregroundStyle(.secondary)
+                                Text("完整要求").font(.small).foregroundStyle(.secondary)
                                 TextField("完整要求", text: Binding { step.brief ?? "" } set: { step.brief = $0 }, axis: .vertical).lineLimit(2...8).studioField()
                             }
                             if let m = roster.first(where: { $0.id == step.member }) {
@@ -234,7 +234,7 @@ struct TeamPlanner: View {
                                     Text(m.request.hint)
                                     Spacer()
                                     Text(verbatim: "\(step.task.count)/\(m.request.limit)")
-                                }.font(.caption).foregroundStyle(.secondary)
+                                }.font(.small).foregroundStyle(.secondary)
                             }
                             if ordered {
                                 HStack {
@@ -257,7 +257,7 @@ struct TeamPlanner: View {
                 }.padding(2)
             }
             HStack {
-                Text(ordered ? WorkflowKeeper.enabled ? "退出 Orkyn 后也会继续。停止不会取消已提交的任务。" : "退出后暂停推进，重开自动恢复。停止不会取消已提交的任务。" : "岗位排队，Bot 立即运行。重试只提交未成功的步骤。").font(.callout).foregroundStyle(.secondary)
+                Text(ordered ? WorkflowKeeper.enabled ? "退出 Orkyn 后也会继续。停止不会取消已提交的任务。" : "退出后暂停推进，重开自动恢复。停止不会取消已提交的任务。" : "岗位排队，Bot 立即运行。重试只提交未成功的步骤。").font(.note).foregroundStyle(.secondary)
                 Spacer()
                 if ordered {
                     Button("存为常用…") {
@@ -306,7 +306,7 @@ struct TeamPlanner: View {
 
     @ViewBuilder private func acceptance(_ step: Binding<TeamStep>) -> some View {
         let value = step.wrappedValue
-        if !value.criteria.isEmpty { Text("怎样才算完成").font(.caption).foregroundStyle(.secondary) }
+        if !value.criteria.isEmpty { Text("怎样才算完成").font(.small).foregroundStyle(.secondary) }
         TextField("怎样才算完成？（可选）", text: step.criteria, axis: .vertical).lineLimit(1...4).studioField()
             .onChange(of: value.criteria) { old, new in if old.isEmpty, !new.isEmpty, value.checker.isEmpty { step.wrappedValue.checker = TeamStep.owner } }
             .onChange(of: value.member) { _, member in
@@ -329,9 +329,9 @@ struct TeamPlanner: View {
         }
         if roster.contains(where: { $0.id == value.checker }) {
             Text("验收时会把这一步的要求、标准、结果和文件里的文字发给 \(TeamModel.name(models.chatModel))。没通过会自动退回，试满 \(TeamWorkflow.attempts) 次后来问你。")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.small).foregroundStyle(.secondary)
         } else if value.test != nil {
-            Text("测试没通过会自动退回，试满 \(TeamWorkflow.attempts) 次后来问你。").font(.caption).foregroundStyle(.secondary)
+            Text("测试没通过会自动退回，试满 \(TeamWorkflow.attempts) 次后来问你。").font(.small).foregroundStyle(.secondary)
         }
     }
 

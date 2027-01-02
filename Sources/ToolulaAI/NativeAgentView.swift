@@ -40,7 +40,7 @@ struct AgentHistoryView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Text("编程会话历史").font(.headline)
+                Text("编程会话历史").font(.heading)
                 Spacer()
                 Button("完成") { workbench.agentHistoryLeaf = nil }.keyboardShortcut(.cancelAction)
             }
@@ -53,7 +53,7 @@ struct AgentHistoryView: View {
                     workbench.agentHistoryLeaf = nil
                 } label: {
                     HStack {
-                        Text(verbatim: item.provider.name).font(.caption).foregroundStyle(PelorusTheme.accentText)
+                        Text(verbatim: item.provider.name).font(.small).foregroundStyle(PelorusTheme.accentText)
                             .frame(width: 86, alignment: .leading)
                         Text(verbatim: item.title).lineLimit(1)
                         Spacer()
@@ -70,14 +70,14 @@ struct AgentHistoryView: View {
                         Button { open(item) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(verbatim: item.provider.name).font(.caption).foregroundStyle(PelorusTheme.accentText)
+                                    Text(verbatim: item.provider.name).font(.small).foregroundStyle(PelorusTheme.accentText)
                                     Text(verbatim: item.updatedAt.formatted(date: .numeric, time: .shortened))
-                                        .font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                                        .font(.tiny).foregroundStyle(PelorusTheme.subtle)
                                 }.frame(width: 86, alignment: .leading)
                                 Text(verbatim: item.title).lineLimit(1)
                                 Spacer()
                                 if workbench.importingLocal == item.id { ProgressView().controlSize(.mini) }
-                                else if item.imported { Text("已导入").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                                else if item.imported { Text("已导入").font(.small).foregroundStyle(PelorusTheme.subtle) }
                                 Image(systemName: "square.and.arrow.down").foregroundStyle(PelorusTheme.subtle)
                             }
                             .padding(.vertical, 6).contentShape(Rectangle())
@@ -160,7 +160,7 @@ private struct AgentConversation: View {
             header
             if model.pendingTransfer != nil {
                 Label("发送后，此助手将接手原 Fleet 任务，沿用工作区、预算与验收标准。", systemImage: "arrow.triangle.swap")
-                    .font(.caption).foregroundStyle(PelorusTheme.accentText).padding(10)
+                    .font(.small).foregroundStyle(PelorusTheme.accentText).padding(10)
             }
             if let warning = model.warning {
                 Text(verbatim: warning).foregroundStyle(PelorusTheme.amber).padding(12).textSelection(.enabled)
@@ -238,11 +238,11 @@ private struct AgentConversation: View {
             } label: {
                 HStack(spacing: 6) {
                     ProviderMark(name: provider.name)
-                    Text(verbatim: provider.name).font(.body.weight(.semibold))
+                    Text(verbatim: provider.name).font(.base.weight(.semibold))
                     if provider == .claude, let label = model.session.claudeAccount {
                         Text(verbatim: label).frame(maxWidth: 105).truncationMode(.tail)
                     }
-                    Image(systemName: "chevron.down").font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                    Image(systemName: "chevron.down").font(.tiny).foregroundStyle(PelorusTheme.subtle)
                 }
             }.buttonStyle(.plain).help(Text("管理账号"))
             if model.session.busy {
@@ -270,7 +270,7 @@ private struct AgentConversation: View {
                 if model.terminal == nil { model.openTerminal() } else { confirmExit = true }
             } label: {
                 Label(model.terminal == nil ? "终端" : "对话", systemImage: model.terminal == nil ? "terminal" : "bubble.left")
-                    .font(.callout.weight(.medium)).fixedSize()
+                    .font(.note.weight(.medium)).fixedSize()
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
             }.buttonStyle(.plain)
@@ -294,7 +294,7 @@ private struct AgentConversation: View {
             }
             .buttonStyle(.plain).accessibilityLabel(Text("编程会话历史")).help(Text("编程会话历史"))
         }
-        .font(.caption).lineLimit(1)
+        .font(.small).lineLimit(1)
         .padding(.horizontal, 20).padding(.vertical, 8)
         .overlay(alignment: .bottom) { PelorusTheme.border.frame(height: 1) }
     }
@@ -310,7 +310,7 @@ private struct AgentConversation: View {
                 Image(systemName: "slider.horizontal.3")
                 Text(verbatim: session.effort == nil ? name : name + " · " + CLIChatModel.effortName(session.effort))
                     .frame(maxWidth: 200).truncationMode(.tail)
-                Image(systemName: "chevron.down").font(.caption2)
+                Image(systemName: "chevron.down").font(.tiny)
             }.contentShape(Rectangle())
         }
         .buttonStyle(.plain).fixedSize()
@@ -364,7 +364,7 @@ private struct AgentConversation: View {
                         }
                         .frame(maxWidth: .infinity).padding(.top, 72)
                     }
-                    ForEach(model.session.entries) { entry in
+                    ForEach(model.session.entries.filter { $0.kind != .assistant || !$0.text.isEmpty }) { entry in
                         AgentEntryView(entry: entry, name: provider.name, busy: model.session.busy,
                                        latest: entry.id == latest, branches: !model.session.busy && model.terminal == nil && AgentRuntime.branches(model.session, at: entry),
                                        open: { workbench.openAgent($0, id: $1) },
@@ -376,7 +376,7 @@ private struct AgentConversation: View {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.mini)
                             Text(model.stopping ? "正在停止…" : model.queued ? model.queueTitle : "思考中…")
-                        }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        }.font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
@@ -407,7 +407,7 @@ private struct AgentConversation: View {
                         model.load(previous.text)
                         focused = true
                     }.controlSize(.small)
-                }.font(.caption)
+                }.font(.small)
             }
             let next = followUp, saves = tools.enabled && AgentFollowUp.savesSkill(model.session)
             if model.installed, model.draft.isEmpty, model.pictures.isEmpty, model.queue.isEmpty,
@@ -427,11 +427,11 @@ private struct AgentConversation: View {
                     Spacer()
                     Button { dismissedFollowUp = model.session.entries.last?.id } label: { Image(systemName: "xmark") }
                         .buttonStyle(.plain).accessibilityLabel(Text("关闭"))
-                }.font(.caption).foregroundStyle(PelorusTheme.subtle)
+                }.font(.small).foregroundStyle(PelorusTheme.subtle)
             }
             if model.session.entries.isEmpty && model.installed {
                 Text("退出 Orkyn 后仍会继续，点击停止可取消任务。")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle)
             }
             if !model.installed {
                 HStack {
@@ -446,7 +446,7 @@ private struct AgentConversation: View {
                 controls(words: true)
                 controls(words: false)
             }
-            .font(.caption).foregroundStyle(PelorusTheme.subtle)
+            .font(.small).foregroundStyle(PelorusTheme.subtle)
         }
         .padding(16).orkComposer()
         .overlay(alignment: .bottomLeading) {
@@ -459,7 +459,7 @@ private struct AgentConversation: View {
                 if let branch = worktree.branch, branch != (worktree.displayName ?? worktree.name) {
                     Label(branch, systemImage: "arrow.triangle.branch")
                 }
-            }.lineLimit(1).truncationMode(.middle).font(.callout).foregroundStyle(PelorusTheme.subtle)
+            }.lineLimit(1).truncationMode(.middle).font(.note).foregroundStyle(PelorusTheme.subtle)
                 .padding(.horizontal, 8).offset(y: 25)
         }
         .frame(maxWidth: 760).padding(.horizontal, 24).padding(.bottom, 42)
@@ -514,7 +514,7 @@ private struct AgentConversation: View {
                     if model.session.busy { model.stop() } else { model.send() }
                 } label: {
                     Image(systemName: model.session.busy ? "stop.fill" : "arrow.up")
-                        .font(.body.weight(.semibold)).foregroundStyle(PelorusTheme.onAccent)
+                        .font(.base.weight(.semibold)).foregroundStyle(PelorusTheme.onAccent)
                         .frame(width: 31, height: 31).background(PelorusTheme.accent, in: Circle())
                 }
                 .buttonStyle(.plain)
@@ -573,7 +573,12 @@ private struct AgentEntryView: View, Equatable {
     let branch: () -> Void
     @State private var hovering = false
 
+    /// One view for each entry. Otherwise the list has to build all of them to know how many rows there are.
     var body: some View {
+        VStack(alignment: .leading, spacing: 21) { content }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var content: some View {
         switch entry.kind {
         case .user where entry.text.hasPrefix(Orchestration.mark):
             WorkerNews(text: entry.text)
@@ -589,14 +594,14 @@ private struct AgentEntryView: View, Equatable {
                         DisclosureGroup {
                             Text(verbatim: words).textSelection(.enabled).padding(.top, 6)
                         } label: {
-                            Label("交接说明", systemImage: "arrow.triangle.swap").font(.callout.weight(.medium))
+                            Label("交接说明", systemImage: "arrow.triangle.swap").font(.note.weight(.medium))
                         }
                         Text(verbatim: goal).lineLimit(3).textSelection(.enabled)
-                    } else if !words.isEmpty { Text(verbatim: words).textSelection(.enabled) }
+                    } else if !words.isEmpty { Text(verbatim: words).font(.system(size: 15)).lineSpacing(4).textSelection(.enabled) }
                 }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 15))
-                if entry.isSteered { Text("中途插话").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                if entry.isSteered { Text("中途插话").font(.small).foregroundStyle(PelorusTheme.subtle) }
                 else {
                     CodingMessageActions(text: words, goBack: branches ? goBack : nil, branch: branches ? branch : nil)
                         .opacity(hovering || latest && branches ? 1 : 0)
@@ -608,26 +613,26 @@ private struct AgentEntryView: View, Equatable {
             let text = AgentTranscript.displayText(entry.text)
             if let block = AgentTranscript.toolBlock(entry.text) {
                 DisclosureGroup {
-                    Text(verbatim: block.detail).textSelection(.enabled).font(.callout.monospaced())
+                    Text(verbatim: block.detail).textSelection(.enabled).font(.note.monospaced())
                         .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                         .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))
                 } label: {
-                    Label(block.name, systemImage: "terminal").font(.callout)
+                    Label(block.name, systemImage: "terminal").font(.note)
                         .foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                 }
             } else if !text.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 7) {
                         ProviderMark(name: name, size: 16)
-                        Text(verbatim: name).font(.callout.weight(.semibold))
+                        Text(verbatim: name).font(.note.weight(.semibold))
                         Button {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(text, forType: .string)
-                        } label: { Image(systemName: "doc.on.doc").font(.caption) }
+                        } label: { Image(systemName: "doc.on.doc").font(.small) }
                             .buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle)
                             .accessibilityLabel(Text("复制")).help(Text("复制"))
                     }
-                    MarkdownText(text: text).font(.system(size: 14)).lineSpacing(4)
+                    MarkdownText(text: text).font(.system(size: 15)).lineSpacing(5)
                 }
             }
         case .tool where entry.compaction != nil:
@@ -637,15 +642,15 @@ private struct AgentEntryView: View, Equatable {
         case .tool:
             DisclosureGroup {
                 Text(verbatim: entry.detail.isEmpty ? entry.text : entry.detail)
-                    .textSelection(.enabled).font(.caption.monospaced()).padding(.top, 6)
+                    .textSelection(.enabled).font(.small.monospaced()).padding(.top, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: entry.succeeded.map { $0 ? "checkmark.circle" : "exclamationmark.circle" } ?? (busy ? "clock" : "minus.circle"))
                         .foregroundStyle(entry.succeeded == true ? PelorusTheme.live : PelorusTheme.amber)
                     let label = AgentToolLabel(entry)
-                    if let title = label.title { Label { Text(verbatim: title) } icon: { Image(systemName: label.icon) }.font(.callout).fixedSize() }
-                    Text(verbatim: label.target).font(.callout.monospaced()).foregroundStyle(label.title == nil ? PelorusTheme.ink : PelorusTheme.subtle)
+                    if let title = label.title { Label { Text(verbatim: title) } icon: { Image(systemName: label.icon) }.font(.note).fixedSize() }
+                    Text(verbatim: label.target).font(.note.monospaced()).foregroundStyle(label.title == nil ? PelorusTheme.ink : PelorusTheme.subtle)
                         .lineLimit(1).truncationMode(.middle)
                 }
             }
@@ -665,18 +670,18 @@ private struct AgentEntryView: View, Equatable {
             if let (agent, id) = AgentRelay.relayed(entry) {
                 HStack(spacing: 8) {
                     Label(String(format: String(localized: "额度已用完，已接力到 %@"), agent.name), systemImage: "arrow.triangle.branch")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                        .font(.small).foregroundStyle(PelorusTheme.subtle)
                     Button("打开接力会话") { open(agent, id) }.buttonStyle(.studioSoft).controlSize(.small)
                 }
             }
         case .interrupted:
             Label(entry.detail == "omitted" ? "已省略较早的记录" : entry.detail == "declined" ? "请求已拒绝，任务未启动。" : "本轮已中断，未自动重发。",
                   systemImage: entry.detail == "omitted" ? "ellipsis.circle" : "pause.circle")
-                .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                .font(.small).foregroundStyle(PelorusTheme.subtle)
         case .terminal:
             if entry.succeeded == true {
                 Label("已从终端返回，继续使用同一会话。", systemImage: "terminal")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle)
             } else {
                 Label { Text(verbatim: entry.text) } icon: { Image(systemName: "terminal") }.foregroundStyle(PelorusTheme.amber)
             }

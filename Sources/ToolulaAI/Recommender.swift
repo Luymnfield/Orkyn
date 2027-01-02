@@ -185,21 +185,21 @@ struct RecommendationPanel: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     if showMachine {
-                        Text(info.summary.isEmpty ? "这台电脑" : info.summary).font(.headline)
+                        Text(info.summary.isEmpty ? "这台电脑" : info.summary).font(.heading)
                         Text("能流畅运行约 \(Int(Recommender.budgetGB)) GB 以内的模型")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.note).foregroundStyle(.secondary)
                     }
                     if !Recommender.appleSilicon {
                         Text("这是 Intel 芯片的 Mac：本地模型只能用 CPU 运行，速度较慢，所以只推荐小模型。追求效果建议连接云端 API。")
-                            .font(.caption).foregroundStyle(PelorusTheme.amber)
+                            .font(.small).foregroundStyle(PelorusTheme.amber)
                     }
                     switch Recommender.advice {
                     case .cloudOnly:
                         Text("这台电脑内存较小，本地模型会很慢或跑不动。建议在「云端 API」里连接一个服务（例如 OpenAI、Claude、Gemini、DeepSeek），日常对话和修图都能用。")
-                            .font(.caption).foregroundStyle(PelorusTheme.amber)
+                            .font(.small).foregroundStyle(PelorusTheme.amber)
                     case .localSmall:
                         Text("可以跑小型本地模型，适合简单对话和看图；复杂任务可以同时连接一个云端 API。")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.small).foregroundStyle(.secondary)
                     case .local:
                         EmptyView()
                     }
@@ -209,7 +209,7 @@ struct RecommendationPanel: View {
             ForEach(Recommender.picks(), id: \.role) { p in
                 if let best = p.best {
                     VStack(alignment: .leading, spacing: 4) {
-                        Label(p.role.rawValue.locKey, systemImage: p.role.icon).font(.caption.bold()).foregroundStyle(.secondary)
+                        Label(p.role.rawValue.locKey, systemImage: p.role.icon).font(.small.bold()).foregroundStyle(.secondary)
                         RecommendedRow(entry: best, tag: "推荐")
                         if let alt = p.alt { RecommendedRow(entry: alt, tag: "更快") }
                     }
@@ -237,14 +237,14 @@ struct RecommendedRow: View {
                     pill(tag, Color.toolula)
                 }
                 HStack(spacing: 6) {
-                    Text(String(format: "%.1f GB", entry.sizeGB)).font(.caption).foregroundStyle(.secondary)
+                    Text(String(format: "%.1f GB", entry.sizeGB)).font(.small).foregroundStyle(.secondary)
                     pill(fit.0, fit.1)
-                    Text(entry.note.locKey).font(.caption).foregroundStyle(.secondary)
+                    Text(entry.note.locKey).font(.small).foregroundStyle(.secondary)
                 }
             }
             Spacer()
             if installed {
-                Label("已下载", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live).font(.callout)
+                Label("已下载", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live).font(.note)
             } else if let job = downloader.jobs.first(where: { $0.id == entry.id && !$0.done && !$0.failed }) {
                 DownloadMini(job: job)
             } else {
@@ -260,7 +260,7 @@ struct DownloadMini: View {
     var body: some View {
         HStack {
             ProgressView(value: job.fraction).frame(width: 90)
-            Text("\(Int(job.fraction * 100))%").font(.caption).monospacedDigit()
+            Text("\(Int(job.fraction * 100))%").font(.small).monospacedDigit()
         }
     }
 }
@@ -296,8 +296,8 @@ struct SetupBanner: View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: icon).font(.title).foregroundStyle(Color.toolula)
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.headline)
-                Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.heading)
+                Text(text).font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack { buttons() }.buttonStyle(QuietButton()).padding(.top, 2)
             }
             Spacer()

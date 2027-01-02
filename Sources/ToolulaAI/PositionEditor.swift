@@ -42,7 +42,7 @@ struct PositionEditor: FormPage {
                 VStack(alignment: .leading, spacing: 14) {
                     if !gaps.isEmpty {
                         Label { Text(verbatim: gaps).textSelection(.enabled) } icon: { Image(systemName: "hand.raised").foregroundStyle(PelorusTheme.amber) }
-                            .font(.callout).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                            .font(.note).padding(14).frame(maxWidth: .infinity, alignment: .leading)
                             .background(PelorusTheme.amber.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
                     }
                     mission
@@ -69,7 +69,7 @@ struct PositionEditor: FormPage {
     private var top: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("岗位名称", text: $position.name, prompt: Text("给它一个名字")).textFieldStyle(.plain).font(TypeScale.display)
-            Text(verbatim: summary).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: summary).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 18).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -117,7 +117,7 @@ struct PositionEditor: FormPage {
                 if center.save(next) { dismiss() }
             }.buttonStyle(.pelorusPrimary).keyboardShortcut(.return, modifiers: .command).disabled(missing != nil)
         }
-        .font(.callout).padding(.horizontal, 24).padding(.vertical, 14)
+        .font(.note).padding(.horizontal, 24).padding(.vertical, 14)
     }
 
     // MARK: Cards
@@ -238,11 +238,11 @@ struct PositionEditor: FormPage {
                                 get: { position.riskPolicy.maxAutoMergesPerDay },
                                 set: { v in var p = position.riskPolicy; p.maxAutoMergesPerDay = v; position.riskPolicy = p }
                             ), in: 1...10).fixedSize()
-                        }.font(.caption)
+                        }.font(.small)
                         Toggle("合并后 CI 失败时自动开 Revert PR", isOn: Binding(
                             get: { position.riskPolicy.autoRevertOnPostMergeFailure },
                             set: { on in var p = position.riskPolicy; p.autoRevertOnPostMergeFailure = on; position.riskPolicy = p }
-                        )).toggleStyle(.checkbox).font(.callout)
+                        )).toggleStyle(.checkbox).font(.note)
                         hint("路径留空时不会自动合并任何 PR。凡涉及 workflow、依赖/构建/签名脚本、密钥、删除测试、超过 48 KB、无通过检查或本地测试未通过都会自动拦截。")
                     }
                 }.padding(.leading, 40)
@@ -253,7 +253,7 @@ struct PositionEditor: FormPage {
                 Image(systemName: "lock.shield").foregroundStyle(PelorusTheme.live)
                 Text("任何岗位都不能付款、发邮件、改密码、删数据或签合同，也没有命令行、鼠标键盘和你的账号。")
             }
-            .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
         }
     }
@@ -271,7 +271,7 @@ struct PositionEditor: FormPage {
 
     private var goal: some View {
         SettingsPanel {
-            HStack(spacing: 8) { title("做到什么算成功", "flag"); Text("可以不填").font(.caption).foregroundStyle(PelorusTheme.tertiary) }
+            HStack(spacing: 8) { title("做到什么算成功", "flag"); Text("可以不填").font(.small).foregroundStyle(PelorusTheme.tertiary) }
             HStack(spacing: 14) {
                 field("看哪个数字") { TextField("看哪个数字", text: $position.metric, prompt: Text("例如：下载量")).studioField() }
                 field("要达到多少") { TextField("要达到多少", value: $position.target, format: .number, prompt: Text(verbatim: "1000")).studioField() }.frame(width: 170)
@@ -307,7 +307,7 @@ struct PositionEditor: FormPage {
                     field("允许的链接") { TextField("允许的链接", text: $position.links, prompt: Text(verbatim: "example.com, github.com/me")).studioField() }
                 }
                 if position.codes {
-                    field("测试命令") { TextField("测试命令", text: $position.testCommand, prompt: Text(verbatim: "npm test")).font(.body.monospaced()).studioField() }
+                    field("测试命令") { TextField("测试命令", text: $position.testCommand, prompt: Text(verbatim: "npm test")).font(.base.monospaced()).studioField() }
                     row("测试时可以上网") { Toggle("测试时可以上网", isOn: $position.testsOnline).labelsHidden() }
                     hint("测试通过才会提交和开 PR；启用 L2 后还需命中允许路径且 GitHub 检查全绿才会自动合并。测试在隔离环境里运行，读不到你的个人文件。")
                 }
@@ -334,8 +334,8 @@ struct PositionEditor: FormPage {
                 Image(systemName: icon).font(.system(size: 13, weight: .medium)).foregroundStyle(on.wrappedValue ? PelorusTheme.accentText : PelorusTheme.tertiary)
                     .frame(width: 28, height: 28).background(on.wrappedValue ? PelorusTheme.navSelected : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.body.weight(.medium))
-                    Text(locked ? "先在上面选一个使用 Git 的项目" : detail).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text(name).font(.base.weight(.medium))
+                    Text(locked ? "先在上面选一个使用 Git 的项目" : detail).font(.note).foregroundStyle(PelorusTheme.subtle)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.disabled(locked)

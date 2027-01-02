@@ -49,7 +49,7 @@ struct StatusBar: View {
         let running = taskHub.runningCount
         HStack(spacing: Space.m) {
             if !tools.isEmpty {
-                Button { app.openSettings(.codex) } label: { Image(systemName: "person.crop.circle").font(.body) }
+                Button { app.openSettings(.codex) } label: { Image(systemName: "person.crop.circle").font(.base) }
                     .buttonStyle(.plain).help(Text("AI 账号")).accessibilityLabel(Text("AI 账号"))
                 ForEach(tools) { UsageChip(tool: $0) { openUsage() } }
             }
@@ -182,7 +182,7 @@ private struct UsageChip: View {
                 Spacer()
                 Text(verbatim: ModelUsageBridge.formatCompact(tool.tokensToday)).monospacedDigit()
             }
-            .font(.callout)
+            .font(.note)
             if tool.session == nil && tool.weekly == nil {
                 Text("暂无额度数据。Codex 读取本机会话日志，Claude 需要配置状态栏。")
                     .font(TypeScale.caption).foregroundStyle(PelorusTheme.tertiary)
@@ -208,7 +208,7 @@ private struct UsageChip: View {
                         .font(TypeScale.caption).foregroundStyle(PelorusTheme.tertiary)
                 }
             }
-            .font(.callout)
+            .font(.note)
         }
     }
 }

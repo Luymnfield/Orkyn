@@ -156,12 +156,12 @@ struct AgentInstallations: View {
             HStack(spacing: 10) {
                 ProviderMark(name: agent.name)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: agent.name).font(.body.weight(.medium))
+                    Text(verbatim: agent.name).font(.base.weight(.medium))
                     HStack(spacing: 0) {
                         if let current = version?.current { Text("版本 \(current)") }
                         let count = models.list(agent).count
                         if count > 0 { Text(verbatim: version?.current == nil ? "" : " · ") + Text("\(count) 个模型") }
-                    }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    }.font(.note).foregroundStyle(PelorusTheme.subtle)
                     plan(agent)
                 }.help(Text(verbatim: updates.paths[agent] ?? ""))
                 Spacer()
@@ -169,13 +169,13 @@ struct AgentInstallations: View {
             }
             if case .failed(let why) = step {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: why).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: why).font(.note).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Link("安装说明", destination: agent.website).font(.callout)
+                    Link("安装说明", destination: agent.website).font(.note)
                 }
             } else if step == .waiting {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("它正在使用中。用完后会自动更新，你不用等。").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    Text("它正在使用中。用完后会自动更新，你不用等。").font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("现在就更新") { updates.update(agent, now: true) }.help(Text("正在进行的任务可能会中断。"))
                 }
@@ -187,7 +187,7 @@ struct AgentInstallations: View {
         switch step {
         case .updating: working("正在更新…")
         case .installing: working("正在安装…")
-        case .waiting: Label("等它用完", systemImage: "clock").font(.callout).foregroundStyle(PelorusTheme.subtle)
+        case .waiting: Label("等它用完", systemImage: "clock").font(.note).foregroundStyle(PelorusTheme.subtle)
         case .failed: Button("重试") { updates.update(agent) }
         default:
             if agent.signIn != nil { Button("登录…") { WorkbenchState.shared.signIn(agent) } }
@@ -198,7 +198,7 @@ struct AgentInstallations: View {
                 switch version?.install {
                 case .npm where version?.known == true, .brew where version?.known == true: StatusBadge(text: String(localized: "最新"), color: PelorusTheme.live)
                 case .own: Button("检查更新") { updates.update(agent) }.help(Text("它会自己查找并安装新版本。"))
-                case .app(let name): Text("随 \(name) 一起更新").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                case .app(let name): Text("随 \(name) 一起更新").font(.note).foregroundStyle(PelorusTheme.subtle)
                 default: StatusBadge(text: String(localized: "已安装"), color: PelorusTheme.live)
                 }
             }
@@ -207,7 +207,7 @@ struct AgentInstallations: View {
 
     /// The free Muse app and this one share an account, but not the plan.
     @ViewBuilder private func plan(_ agent: NativeAgent) -> some View {
-        if agent == .muse { Text("需要 Meta 的付费套餐或按量付费。Muse 应用的免费额度不能用在这里。").font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true) }
+        if agent == .muse { Text("需要 Meta 的付费套餐或按量付费。Muse 应用的免费额度不能用在这里。").font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true) }
     }
 
     private func absent(_ agent: NativeAgent) -> some View {
@@ -218,18 +218,18 @@ struct AgentInstallations: View {
                 Spacer()
                 if updates.steps[agent] == .installing { working("正在安装…") }
                 else {
-                    Link("安装说明", destination: agent.website).font(.callout)
+                    Link("安装说明", destination: agent.website).font(.note)
                     if updates.installable.contains(agent) { Button("安装") { updates.install(agent) } }
                 }
             }
             if case .failed(let why) = updates.steps[agent] {
-                Text(verbatim: why).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: why).font(.note).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
     private func working(_ words: LocalizedStringKey) -> some View {
-        HStack(spacing: 7) { ProgressView().controlSize(.small); Text(words) }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+        HStack(spacing: 7) { ProgressView().controlSize(.small); Text(words) }.font(.note).foregroundStyle(PelorusTheme.subtle)
     }
 }
 
@@ -281,7 +281,7 @@ struct AgentUpdateCard: View {
                 if updates.open.count > 1 { Button("全部更新") { updates.updateAll() }.buttonStyle(.pelorusPrimary) }
             }
         }
-        .font(.callout).foregroundStyle(PelorusTheme.ink)
+        .font(.note).foregroundStyle(PelorusTheme.ink)
         .padding(16).frame(width: 340)
     }
 
@@ -291,18 +291,18 @@ struct AgentUpdateCard: View {
             HStack(spacing: 10) {
                 ProviderMark(name: agent.name)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: agent.name).font(.body.weight(.medium))
+                    Text(verbatim: agent.name).font(.base.weight(.medium))
                     Text(verbatim: [version?.current, version?.latest].compactMap { $0 }.joined(separator: " → "))
-                        .font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
+                        .font(.small.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
                 }.lineLimit(1)
                 Spacer(minLength: 8)
                 action(agent, step)
             }
             if case .failed(let why) = step {
-                Text(verbatim: why).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                Link("安装说明", destination: agent.website).font(.caption)
+                Text(verbatim: why).font(.small).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Link("安装说明", destination: agent.website).font(.small)
             } else if step == .waiting {
-                Text("它正在使用中。用完后会自动更新，你不用等。").font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                Text("它正在使用中。用完后会自动更新，你不用等。").font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

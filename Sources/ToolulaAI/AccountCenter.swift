@@ -6,7 +6,7 @@ private struct Caption: View {
     let text: LocalizedStringKey
     init(_ text: LocalizedStringKey) { self.text = text }
     var body: some View {
-        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             .frame(minWidth: 0, idealWidth: 420, maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -46,7 +46,7 @@ struct GeminiSettings: View {
                 adding.toggle()
             } label: {
                 Label(adding ? "收起" : "添加账号", systemImage: adding ? "chevron.up" : "plus")
-                    .font(.body.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
+                    .font(.base.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
             }.buttonStyle(.plain)
             if adding {
                 VStack(alignment: .leading, spacing: 10) {
@@ -103,7 +103,7 @@ struct RelaySettings: View {
                     HStack {
                         ProviderMark(name: agent.name)
                         Text(verbatim: "\(index + 1). " + agent.name)
-                        if agent.executable == nil { Text("未安装").font(.caption).foregroundStyle(.secondary) }
+                        if agent.executable == nil { Text("未安装").font(.small).foregroundStyle(.secondary) }
                         Spacer()
                         Button {
                             move(index, by: -1)
@@ -159,7 +159,7 @@ struct CodexBotSettings: View {
                     }.labelsHidden().fixedSize()
                 }
                 Text("影响接下来启动的 Codex Bot 任务，包括排队中的任务。未开启自动换号时，原生对话和终端继续使用系统登录。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .frame(minWidth: 0, idealWidth: 420, maxWidth: .infinity, alignment: .leading)
             }
             PelorusTheme.border.frame(height: 1)
@@ -175,7 +175,7 @@ struct CodexBotSettings: View {
                     .accessibilityLabel(Text("额度用完时自动换号"))
                     .popover(isPresented: $explaining) {
                         Text("用量快到上限时，下一轮改用还有余量的账号；任务中途用完时，把同一个线程复制到下一个账号接着做。复制使用写时复制，不额外占空间。很大的线程改为在本地生成交接说明，不调用模型，可以少用很多 token。")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             .frame(width: 310).padding(16)
                     }
                     Spacer()
@@ -219,7 +219,7 @@ struct CodexBotSettings: View {
                 adding.toggle()
             } label: {
                 Label(adding ? "收起" : "添加账号", systemImage: adding ? "chevron.up" : "plus")
-                    .font(.body.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
+                    .font(.base.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
             }.buttonStyle(.plain)
             if adding {
                 VStack(alignment: .leading, spacing: 10) {
@@ -242,7 +242,7 @@ struct CodexBotSettings: View {
                         if pending { ProgressView().controlSize(.small) }
                     }
                     Text("用小写字母开头，可包含数字和短横线。登录由本机 Codex CLI 完成，完成后请手动选择执行账号。")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.padding(.top, 8)
             }
             if let issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
@@ -285,7 +285,7 @@ struct AccountCenter: View {
                     } label: {
                         Label("刷新用量", systemImage: "arrow.clockwise")
                     }.buttonStyle(.plain).disabled(usage.isScanning)
-                }.font(.callout).padding(.horizontal, 4)
+                }.font(.note).padding(.horizontal, 4)
                 CodexBotSettings(expanded: $expanded)
                 ClaudeAccountsView(expanded: $expanded)
                 GeminiSettings(expanded: $expanded)
@@ -295,7 +295,7 @@ struct AccountCenter: View {
                             .fontWeight(.medium).foregroundStyle(PelorusTheme.accentText)
                         Spacer()
                         Text("云端 API").foregroundStyle(PelorusTheme.subtle)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                        Image(systemName: "chevron.right").font(.small).foregroundStyle(PelorusTheme.subtle)
                     }
                     .padding(14).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 12))
                     .contentShape(Rectangle())
@@ -330,7 +330,7 @@ private struct AccountUsage: View {
                         Text(verbatim: ModelUsageBridge.formatCompact(tool.tokensToday))
                     }
                 }
-            }.font(.caption).foregroundStyle(PelorusTheme.subtle)
+            }.font(.small).foregroundStyle(PelorusTheme.subtle)
         }
     }
 
@@ -362,15 +362,15 @@ struct AccountPanel<Content: View>: View {
                 HStack(spacing: 12) {
                     ProviderMark(name: page.title, size: 23)
                     Text(verbatim: page.title).font(TypeScale.section)
-                    Label(String(count), systemImage: "person.2").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Label(String(count), systemImage: "person.2").font(.small).foregroundStyle(PelorusTheme.subtle)
                     Spacer(minLength: 4)
                     Text(verbatim: current == "default" ? String(localized: "系统默认") : current)
-                        .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                        .font(.note.weight(.medium)).lineLimit(1).truncationMode(.middle)
                         .padding(.horizontal, 9).padding(.vertical, 4)
                         .background(PelorusTheme.surfaceMuted, in: Capsule())
                     AccountUsage(tool: StatusBar.tools(for: usage).first { $0.id.rawValue == page.rawValue })
                     Image(systemName: expanded == page ? "chevron.up" : "chevron.down")
-                        .font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                        .font(.small.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
                 }.contentShape(Rectangle()).frame(minHeight: 34)
             }.buttonStyle(.plain)
             if expanded == page {

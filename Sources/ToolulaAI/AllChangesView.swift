@@ -108,7 +108,7 @@ struct AllChangesView: View {
                 VStack(spacing: 0) {
                     header(roomy: roomy, scroll)
                     PelorusTheme.border.frame(height: 1)
-                    if let issue = model.issue { Text(verbatim: issue).font(.callout).foregroundStyle(PelorusTheme.amber).padding(8) }
+                    if let issue = model.issue { Text(verbatim: issue).font(.note).foregroundStyle(PelorusTheme.amber).padding(8) }
                     if let comparison = model.comparison {
                         if comparison.files.isEmpty { empty } else { files(comparison, sides: sides && roomy) }
                     } else if model.issue == nil { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
@@ -147,7 +147,7 @@ struct AllChangesView: View {
             }.labelsHidden().pickerStyle(.segmented).fixedSize().controlSize(.small)
                 .help(model.scope == .branch ? model.comparison?.name.map { Text("和 \($0) 相比的全部改动，包括没提交的") } ?? Text("整个分支") : Text("上次提交以后的改动"))
             if case .commit(let id)? = model.scope {
-                Text(verbatim: "\(id.prefix(7))  \(model.comparison?.tip == id ? model.comparison?.name ?? "" : "")").font(.callout).lineLimit(1).truncationMode(.tail)
+                Text(verbatim: "\(id.prefix(7))  \(model.comparison?.tip == id ? model.comparison?.name ?? "" : "")").font(.note).lineLimit(1).truncationMode(.tail)
                     .help(Text(verbatim: model.comparison?.name ?? ""))
             }
             if !files.isEmpty {
@@ -158,7 +158,7 @@ struct AllChangesView: View {
                             else { Text(verbatim: file.path) }
                         }
                     }
-                } label: { Text("\(files.count) 个文件").font(.callout) }
+                } label: { Text("\(files.count) 个文件").font(.note) }
                     .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize().help("跳到一个文件")
                 // The water rises with every file that has been looked at.
                 Text("看过 \(String(seen * 100 / files.count) + "%")").font(.system(size: 11).monospacedDigit()).foregroundStyle(PelorusTheme.ink)
@@ -196,11 +196,11 @@ struct AllChangesView: View {
             Button { if closed { model.closed.remove(file.path) } else { model.closed.insert(file.path) } } label: {
                 HStack(spacing: 8) {
                     Image(systemName: closed ? "chevron.right" : "chevron.down").font(.system(size: 10, weight: .semibold)).frame(width: 12)
-                    Text(verbatim: (file.path as NSString).lastPathComponent).font(.callout.weight(.medium)).foregroundStyle(seen ? PelorusTheme.subtle : PelorusTheme.ink)
+                    Text(verbatim: (file.path as NSString).lastPathComponent).font(.note.weight(.medium)).foregroundStyle(seen ? PelorusTheme.subtle : PelorusTheme.ink)
                         .lineLimit(1).truncationMode(.middle).layoutPriority(1)
                     Text(verbatim: file.original.map { $0 + " → " + file.path } ?? (file.path as NSString).deletingLastPathComponent)
-                        .font(.caption).foregroundStyle(PelorusTheme.tertiary).lineLimit(1).truncationMode(.head)
-                    if let word = Self.word(file) { Text(word).font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize() }
+                        .font(.small).foregroundStyle(PelorusTheme.tertiary).lineLimit(1).truncationMode(.head)
+                    if let word = Self.word(file) { Text(word).font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize() }
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).help(Text(verbatim: file.path))
@@ -210,10 +210,10 @@ struct AllChangesView: View {
                 Button { workbench.openFileTab(path: file.path, inLeaf: leaf) } label: { Text(WorkspacePreview.handles(file.path) ? "打开" : "编辑").foregroundStyle(PelorusTheme.subtle) }
                     .buttonStyle(.plain).fixedSize()
             }
-            Toggle("看过了", isOn: Binding(get: { seen }, set: { _ in model.toggleSeen(file) })).toggleStyle(.checkbox).font(.caption).fixedSize()
+            Toggle("看过了", isOn: Binding(get: { seen }, set: { _ in model.toggleSeen(file) })).toggleStyle(.checkbox).font(.small).fixedSize()
                 .help("收起这个文件。它再有改动时会重新出现。")
         }
-        .font(.caption.monospacedDigit()).padding(.horizontal, 12).frame(height: 34)
+        .font(.small.monospacedDigit()).padding(.horizontal, 12).frame(height: 34)
         .background(PelorusTheme.sidebar)
         .overlay(alignment: .bottom) { PelorusTheme.border.frame(height: 1) }
     }

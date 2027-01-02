@@ -76,9 +76,9 @@ struct WorkspacePreviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text(verbatim: path).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: path).font(.note.monospaced()).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
-                Text(verbatim: description).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                Text(verbatim: description).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                 Button { scale = max(0.5, scale / 1.25) } label: { Image(systemName: "minus.magnifyingglass") }
                     .disabled(scale <= 0.5).accessibilityLabel("缩小")
                 Button("适应窗口") { scale = 1 }.fixedSize()

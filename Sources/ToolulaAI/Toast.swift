@@ -36,7 +36,7 @@ private struct ToastHost: ViewModifier {
         content.overlay(alignment: .bottomTrailing) {
             if let item = center.current {
                 Label { Text(item.text) } icon: { Image(systemName: item.icon).foregroundStyle(PelorusTheme.live) }
-                    .font(.callout.weight(.medium))
+                    .font(.note.weight(.medium))
                     .foregroundStyle(PelorusTheme.ink)
                     .padding(.horizontal, Space.m).padding(.vertical, Space.s)
                     .background(PelorusTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.card))

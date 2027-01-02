@@ -318,7 +318,7 @@ struct GitHubWatchControl: View {
                     ProgressView().controlSize(.mini)
                 }
                 if let active, !active.changes.isEmpty {
-                    Text(verbatim: active.changes.map(\.label).joined(separator: " · ")).font(.caption)
+                    Text(verbatim: active.changes.map(\.label).joined(separator: " · ")).font(.small)
                 }
             }
             if let number, let active, !active.finished {
@@ -349,20 +349,20 @@ struct GitHubWatchControl: View {
                 }
             }
             if let error = monitor.errors[target.id] {
-                Text(verbatim: error).foregroundStyle(PelorusTheme.amber).font(.caption)
+                Text(verbatim: error).foregroundStyle(PelorusTheme.amber).font(.small)
                 Button("重试") {
                     if let active { monitor.stop(target.id); monitor.start(active) }
                 }
             } else if number == nil {
                 Text("需要已登录的 gh。首次同步跳过历史留言，之后每分钟检查一次。只接收未编辑的新留言，任务仍需批准。")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             } else if active != nil {
                 if active?.isAutoFix == true {
                     Text("检查失败时只生成一条待审批任务；批准后再创建隔离工作区修复并复测。换提交、合并、关闭或关闭开关会自动停止。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("Orkyn 运行时每分钟检查一次，合并或关闭后停止。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

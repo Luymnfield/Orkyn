@@ -49,7 +49,7 @@ struct FleetCheckSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("合并前验收", systemImage: "checkmark.shield").font(.callout.weight(.medium))
+                Label("合并前验收", systemImage: "checkmark.shield").font(.note.weight(.medium))
                 Spacer()
                 Picker("集成测试", selection: setting(\.test)) {
                     Text("仅检查 Git 冲突").tag(FleetTest?.none)
@@ -71,7 +71,7 @@ struct FleetCheckSettings: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.caption).controlSize(.small).padding(12)
+        .font(.small).controlSize(.small).padding(12)
         .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
         .task(id: path) { detected = await Task.detached { FleetTest.detect(in: path) }.value }
     }
@@ -118,7 +118,7 @@ struct FleetCheckRow: View {
                 }
                 if let retry, !busy { Button("重新检查", action: retry).buttonStyle(.studioSoft).controlSize(.small) }
             }
-            .font(.caption).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8)
+            .font(.small).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8)
             .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
         } label: {
             HStack(spacing: 4) {
@@ -130,7 +130,7 @@ struct FleetCheckRow: View {
                 Text(title).fontWeight(.medium)
                 Spacer()
                 if let test = check.test { Text(verbatim: test.command).lineLimit(1).foregroundStyle(.secondary) }
-            }.font(.caption)
+            }.font(.small)
         }
     }
 }
@@ -173,20 +173,20 @@ struct FleetReportButton: View {
                         }
                         Button("关闭") { visible = false }.keyboardShortcut(.cancelAction)
                     }
-                    Text(verbatim: report.plan.proposal.title).font(.headline)
+                    Text(verbatim: report.plan.proposal.title).font(.heading)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             FleetBudgetView(plan: report.plan, meter: report.meter, save: nil)
                             ForEach(report.tasks, id: \.task.id) { item in
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack {
-                                        Text(verbatim: "#\(item.task.id) · \(item.task.role)").font(.headline)
+                                        Text(verbatim: "#\(item.task.id) · \(item.task.role)").font(.heading)
                                         Spacer()
                                         if let commit = item.mergedCommit {
                                             Text(verbatim: "Git · " + commit.prefix(10)).monospaced().foregroundStyle(PelorusTheme.live)
                                         } else { Text(verbatim: item.worker?.status.rawValue ?? "—").foregroundStyle(.secondary) }
                                     }
-                                    Text(verbatim: item.task.acceptance).font(.callout)
+                                    Text(verbatim: item.task.acceptance).font(.note)
                                     if let summary = item.summary { Text(verbatim: summary).foregroundStyle(.secondary) }
                                     if let workerId = item.worker?.id {
                                         let workerHops = recoveries.filter { $0.workerId == workerId }
@@ -199,7 +199,7 @@ struct FleetReportButton: View {
                                                 Text(hop.successor != nil ? "已接管" : (hop.error != nil ? "接管失败" : "等待中"))
                                                     .foregroundStyle(hop.successor != nil ? PelorusTheme.live : PelorusTheme.amber)
                                             }
-                                            .font(.caption)
+                                            .font(.small)
                                             .padding(8)
                                             .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
                                         }
@@ -261,7 +261,7 @@ struct FleetCheckpointRow: View {
                     }
                 }
             }
-        }.font(.caption)
+        }.font(.small)
     }
 
     private func field(_ label: LocalizedStringKey, _ value: String) -> some View {

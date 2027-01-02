@@ -129,7 +129,7 @@ struct EmbeddedBrowserView: View {
 
             TextField("输入网址…", text: $urlInput)
                 .softField()
-                .font(.caption)
+                .font(.small)
                 .onSubmit { controller.navigate(to: urlInput) }
 
             Menu {
@@ -147,7 +147,7 @@ struct EmbeddedBrowserView: View {
                 }
             } label: {
                 Label(controller.activeProfileId, systemImage: "person.crop.circle")
-                    .font(.caption)
+                    .font(.small)
             }
             .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
             .fixedSize()
@@ -214,7 +214,7 @@ struct EmbeddedBrowserView: View {
     private var snapshotDrawer: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("页面元素").font(.headline)
+                Text("页面元素").font(.heading)
                 Spacer()
                 Button { captureSnapshot() } label: {
                     Image(systemName: "arrow.clockwise")
@@ -226,7 +226,7 @@ struct EmbeddedBrowserView: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(snapshotLines, id: \.self) { line in
                         Text(verbatim: line)
-                            .font(.caption.monospaced())
+                            .font(.small.monospaced())
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -239,13 +239,13 @@ struct EmbeddedBrowserView: View {
 
     private var annotationsDrawer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("页面批注").font(.headline)
+            Text("页面批注").font(.heading)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach(annotations) { item in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: item.note).font(.callout)
-                            Text(verbatim: item.url).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(verbatim: item.note).font(.note)
+                            Text(verbatim: item.url).font(.tiny).foregroundStyle(.secondary).lineLimit(1)
                         }
                         .padding(8)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -256,7 +256,7 @@ struct EmbeddedBrowserView: View {
             HStack(spacing: 6) {
                 TextField("记下页面问题或修改意见…", text: $newNote)
                     .softField()
-                    .font(.caption)
+                    .font(.small)
                     .onSubmit(saveAnnotation)
                 Button("添加", action: saveAnnotation)
                     .buttonStyle(.studioSoft).controlSize(.small)
@@ -310,7 +310,7 @@ private struct BrowserLogButton: View {
         Button(action: toggle) {
             HStack(spacing: 3) {
                 Image(systemName: "ladybug")
-                if log.problems > 0 { Text(verbatim: String(log.problems)).font(.caption2.monospacedDigit()).foregroundStyle(PelorusTheme.danger) }
+                if log.problems > 0 { Text(verbatim: String(log.problems)).font(.tiny.monospacedDigit()).foregroundStyle(PelorusTheme.danger) }
             }
         }
         .buttonStyle(.plain)

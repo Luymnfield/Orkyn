@@ -9,7 +9,7 @@ struct LocalBadge: View {
             Image(systemName: "lock.laptopcomputer").accessibilityHidden(true)
             Text("全程本地")
         }
-            .font(.caption2.weight(.medium))
+            .font(.tiny.weight(.medium))
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 7).padding(.vertical, 3)
             .foregroundStyle(PelorusTheme.live)
@@ -24,18 +24,18 @@ struct PodLogbook: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("航海日志").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+            Text("航海日志").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
             if entries.isEmpty {
-                Text("还没有记录。").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                Text("还没有记录。").font(.small).foregroundStyle(PelorusTheme.tertiary)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(entries) { entry in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(entry.at, format: .dateTime.month(.defaultDigits).day().hour().minute())
-                                    .font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.tertiary)
+                                    .font(.small.monospacedDigit()).foregroundStyle(PelorusTheme.tertiary)
                                     .frame(width: 92, alignment: .leading)
-                                Text(verbatim: entry.text).font(.caption).foregroundStyle(PelorusTheme.ink)
+                                Text(verbatim: entry.text).font(.small).foregroundStyle(PelorusTheme.ink)
                                     .textSelection(.enabled)
                             }
                         }
@@ -61,7 +61,7 @@ private struct PodSheetHeader: View {
             PodSeal(species: bot.species ?? .octopus, size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
-                    Text(verbatim: bot.name).font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                    Text(verbatim: bot.name).font(.small.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
                     LocalBadge()
                 }
                 Text(title).font(TypeScale.display)
@@ -89,7 +89,7 @@ struct QuotaKeeperSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             PodSheetHeader(bot: bot, title: "额度上限")
             Text("定时、间隔和心跳触发的任务，在对应工具的额度超过上限时先等待；额度重置或回落后自动放行。你手动发起、GitHub 评论和聊天消息触发的任务照常运行。")
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
 
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                 limitRow("5 小时窗口", value: $policy.sessionLimit)
@@ -101,18 +101,18 @@ struct QuotaKeeperSheet: View {
                 if claudeManaged {
                     Text("Claude：已开启账号管理，后台任务本来就使用设置里的账号，默认登录的额度不再拦它们。")
                 }
-            }.font(.caption).foregroundStyle(PelorusTheme.tertiary)
+            }.font(.small).foregroundStyle(PelorusTheme.tertiary)
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("当前额度").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                    Text("当前额度").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
                     Button { usage.refresh(force: true) } label: { Image(systemName: "arrow.clockwise") }
                         .buttonStyle(.plain).foregroundStyle(PelorusTheme.tertiary).accessibilityLabel(Text("刷新用量")).help(Text("刷新用量"))
                 }
                 if readings.isEmpty {
                     Text("暂无额度数据。Codex 读取本机会话日志，Claude 需要配置状态栏。")
-                        .font(.caption).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
+                        .font(.small).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(readings) { reading in
                     QuotaBar(reading: reading, limit: policy.limit(for: reading))
@@ -121,15 +121,15 @@ struct QuotaKeeperSheet: View {
 
             if !bots.quotaHolds.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("正在等待").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                    Text("正在等待").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                     ForEach(bots.quotaHolds.values.sorted { $0.heldAt < $1.heldAt }, id: \.runId) { hold in
                         let name = bots.runs.first { $0.id == hold.runId }.flatMap { run in bots.bots.first { $0.id == run.botId }?.name } ?? "Bot"
                         HStack {
-                            Text(verbatim: name).font(.callout.weight(.medium))
-                            Text(verbatim: "\(hold.label) \(Int(hold.used.rounded()))%").font(.caption).foregroundStyle(PelorusTheme.amber)
+                            Text(verbatim: name).font(.note.weight(.medium))
+                            Text(verbatim: "\(hold.label) \(Int(hold.used.rounded()))%").font(.small).foregroundStyle(PelorusTheme.amber)
                             Spacer()
                             if let resets = hold.resetsAt {
-                                Text("\(resets, format: .dateTime.hour().minute()) 重置").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                                Text("\(resets, format: .dateTime.hour().minute()) 重置").font(.small).foregroundStyle(PelorusTheme.tertiary)
                             }
                         }
                     }
@@ -139,7 +139,7 @@ struct QuotaKeeperSheet: View {
             PodLogbook(entries: log)
 
             HStack {
-                Text("关掉额度管家后，所有任务都不再等待。").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                Text("关掉额度管家后，所有任务都不再等待。").font(.small).foregroundStyle(PelorusTheme.tertiary)
                 Spacer()
                 Button("保存") {
                     bots.savePodSettings(policy, for: bot)
@@ -181,8 +181,8 @@ private struct QuotaBar: View {
         let over = reading.usedPercent >= limit
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(verbatim: reading.label).font(.callout)
-                if over { Text(waitingText).font(.caption2.weight(.medium)).foregroundStyle(PelorusTheme.amber) }
+                Text(verbatim: reading.label).font(.note)
+                if over { Text(waitingText).font(.tiny.weight(.medium)).foregroundStyle(PelorusTheme.amber) }
                 Spacer()
                 Text(verbatim: "\(Int(reading.usedPercent.rounded()))%").monospacedDigit()
                     .foregroundStyle(over ? PelorusTheme.amber : PelorusTheme.subtle)
@@ -271,7 +271,7 @@ struct AlbumSheet: View {
 
             results
 
-            if let issue = model.issue { Text(verbatim: issue).font(.caption).foregroundStyle(PelorusTheme.danger) }
+            if let issue = model.issue { Text(verbatim: issue).font(.small).foregroundStyle(PelorusTheme.danger) }
 
             PodLogbook(entries: log)
 
@@ -282,7 +282,7 @@ struct AlbumSheet: View {
                 Spacer()
                 if let report = model.report, !model.chosen.isEmpty {
                     let count = model.chosen.reduce(0) { $0 + $1.others.count }
-                    Text("移到“\(AlbumSweep.holdingFolder)”，不会删除").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                    Text("移到“\(AlbumSweep.holdingFolder)”，不会删除").font(.small).foregroundStyle(PelorusTheme.tertiary)
                     Button("移出 \(count) 张") { tidy(report) }.buttonStyle(.pelorusPrimary)
                 } else {
                     Button(model.report == nil ? "开始扫描" : "重新扫描") { model.scan(log: record) }
@@ -307,7 +307,7 @@ struct AlbumSheet: View {
         if let (done, total) = model.progress {
             VStack(alignment: .leading, spacing: 6) {
                 ProgressView(value: total == 0 ? 0 : Double(done), total: Double(max(total, 1)))
-                Text("正在本机分析 \(String(done)) / \(String(total)) 张").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("正在本机分析 \(String(done)) / \(String(total)) 张").font(.small).foregroundStyle(PelorusTheme.subtle)
             }
         } else if let report = model.report {
             if report.groups.isEmpty {
@@ -315,7 +315,7 @@ struct AlbumSheet: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(report.scanned) 张里有 \(report.groups.count) 组相似，星标是建议保留的一张。取消勾选的组不会动。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                        .font(.small).foregroundStyle(PelorusTheme.subtle)
                     ScrollView {
                         VStack(spacing: 8) {
                             ForEach(report.groups) { group in AlbumGroupRow(group: group, included: binding(group)) }
@@ -326,7 +326,7 @@ struct AlbumSheet: View {
             }
         } else {
             Text("按拍摄时间找出连拍和重复文件，用 Apple Vision 在本机比对画面，再按清晰度挑出最好的一张。")
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -382,13 +382,13 @@ private struct AlbumGroupRow: View {
             AlbumThumb(url: group.keep.url, keep: true)
             ForEach(group.others.prefix(5)) { AlbumThumb(url: $0.url, keep: false) }
             if group.others.count > 5 {
-                Text(verbatim: "+\(group.others.count - 5)").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text(verbatim: "+\(group.others.count - 5)").font(.small).foregroundStyle(PelorusTheme.subtle)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(group.identical ? "完全相同" : "连拍").font(.caption.weight(.medium))
+                Text(group.identical ? "完全相同" : "连拍").font(.small.weight(.medium))
                 Text(group.keep.taken, format: .dateTime.month().day().hour().minute())
-                    .font(.caption2).foregroundStyle(PelorusTheme.tertiary)
+                    .font(.tiny).foregroundStyle(PelorusTheme.tertiary)
             }
         }
         .padding(8)

@@ -15,7 +15,7 @@ struct AutomationList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("自动化任务").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                Text("自动化任务").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
                 Menu {
                     Button("空白任务") { auto.add() }
@@ -53,8 +53,8 @@ struct ToolListRow<Mark: View>: View {
             HStack(spacing: 9) {
                 mark.frame(width: 16)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: title).font(.callout.weight(active ? .semibold : .regular)).lineLimit(1)
-                    if !detail.isEmpty { Text(verbatim: detail).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1) }
+                    Text(verbatim: title).font(.note.weight(active ? .semibold : .regular)).lineLimit(1)
+                    if !detail.isEmpty { Text(verbatim: detail).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
                 if busy { ProgressView().controlSize(.mini) }
@@ -117,8 +117,8 @@ struct TaskEditor: View {
         StudioPage {
             if let a = auto.approval {
                 PreferenceGroup("需要你确认", "exclamationmark.shield") {
-                    Text("「\(a.taskName)」想做一个超出允许范围的操作，允许吗？").font(.body.weight(.medium))
-                    Text(verbatim: a.summary).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                    Text("「\(a.taskName)」想做一个超出允许范围的操作，允许吗？").font(.base.weight(.medium))
+                    Text(verbatim: a.summary).font(.note.monospaced()).textSelection(.enabled)
                     HStack {
                         Button("允许") { auto.answer(a.id, true) }.buttonStyle(.pelorusPrimary)
                         Button("拒绝", role: .cancel) { auto.answer(a.id, false) }
@@ -140,7 +140,7 @@ struct TaskEditor: View {
                 SkillMenu(text: bind(\.prompt))
                 if task.missingPrompt {
                     Label("写下要做的事之后，这个任务才会运行。", systemImage: "exclamationmark.circle")
-                        .font(.callout).foregroundStyle(PelorusTheme.amber)
+                        .font(.note).foregroundStyle(PelorusTheme.amber)
                 }
                 HStack {
                     Text("模型").foregroundStyle(PelorusTheme.subtle)
@@ -156,7 +156,7 @@ struct TaskEditor: View {
             if let n = task.notes, !n.isEmpty {
                 PreferenceGroup("运行笔记", "note.text") {
                     Text("AI 记下的进度，下次运行会带上。").modifier(Hint())
-                    Text(verbatim: n).font(.callout).textSelection(.enabled)
+                    Text(verbatim: n).font(.note).textSelection(.enabled)
                     Button("清空笔记") { auto.update(taskId) { $0.notes = nil } }
                 }
             }
@@ -174,7 +174,7 @@ struct TaskEditor: View {
 
     private struct Hint: ViewModifier {
         func body(content: Content) -> some View {
-            content.font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            content.font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -186,7 +186,7 @@ struct TaskEditor: View {
                     Text(verbatim: task.triggerText)
                     if let d = task.lastRun { Text(verbatim: "·"); Text("上次运行：") + Text(d, style: .relative) }
                 }
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
             }
             Spacer(minLength: 8)
             if auto.runningTask == taskId { ProgressView().controlSize(.small); Text("运行中…").foregroundStyle(PelorusTheme.subtle) }
@@ -258,10 +258,10 @@ struct TaskEditor: View {
         (task.allowActions
              ? Text("⚠️ AI 会在无人确认的情况下执行命令。只给你信任的任务打开，并在任务里写清楚不要删除文件。")
              : Text("关闭时 AI 只能查看文件夹、读文件、修图和发通知，不能执行命令或改文件。"))
-            .font(.callout).foregroundStyle(task.allowActions ? PelorusTheme.amber : PelorusTheme.subtle)
+            .font(.note).foregroundStyle(task.allowActions ? PelorusTheme.amber : PelorusTheme.subtle)
             .fixedSize(horizontal: false, vertical: true)
         if task.allowActions {
-            Text("只允许改动这些文件夹（不填 = 不限）").font(.callout.weight(.medium))
+            Text("只允许改动这些文件夹（不填 = 不限）").font(.note.weight(.medium))
             ForEach(task.allowedFolders ?? [], id: \.self) { f in
                 HStack {
                     Image(systemName: "folder").foregroundStyle(PelorusTheme.subtle)
@@ -297,7 +297,7 @@ struct RunRow: View {
                     UndoButton(turn: run.id)
                 }
                 if !run.log.isEmpty {
-                    Text(run.log).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(run.log).font(.small.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                 }
             }
         } label: {
@@ -305,8 +305,8 @@ struct RunRow: View {
                 Image(systemName: run.trial == true ? "testtube.2" : run.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
                     .foregroundStyle(run.trial == true ? PelorusTheme.accentText : run.ok ? PelorusTheme.live : PelorusTheme.danger)
                 Text(run.date, format: .dateTime.month().day().hour().minute())
-                if run.trial == true { Text("试运行").font(.caption).foregroundStyle(PelorusTheme.accentText) }
-                if (run.attempts ?? 1) > 1 { Text("重试过").font(.caption).foregroundStyle(PelorusTheme.amber) }
+                if run.trial == true { Text("试运行").font(.small).foregroundStyle(PelorusTheme.accentText) }
+                if (run.attempts ?? 1) > 1 { Text("重试过").font(.small).foregroundStyle(PelorusTheme.amber) }
                 Text(run.output.replacingOccurrences(of: "\n", with: " ")).lineLimit(1).foregroundStyle(.secondary)
             }
         }

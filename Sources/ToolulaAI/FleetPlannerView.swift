@@ -66,7 +66,7 @@ struct FleetPlannerView: View {
                             Text(verbatim: model.displayName).tag(model.id)
                         }
                     }.frame(maxWidth: 330).controlSize(.small).disabled(generation != nil)
-                }.font(.callout).foregroundStyle(.secondary)
+                }.font(.note).foregroundStyle(.secondary)
                 TextField("描述目标，例如开发一个支持搜索和去重的图片管理系统", text: $goal, axis: .vertical)
                     .lineLimit(2...6).textFieldStyle(.plain).padding(12)
                     .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
@@ -79,7 +79,7 @@ struct FleetPlannerView: View {
                         Button("取消") { cancel() }
                     } else {
                         Text("规划只发送目标，不读取仓库或执行命令。")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.small).foregroundStyle(.secondary)
                         Spacer()
                         Button { generate(parent.id) } label: {
                             Label(draft == nil ? "生成计划" : "重新规划", systemImage: "list.bullet.indent")
@@ -90,7 +90,7 @@ struct FleetPlannerView: View {
                 if let draft, generation == nil {
                     PaneLine()
                     HStack {
-                        Text(verbatim: draft.proposal.title).font(.headline)
+                        Text(verbatim: draft.proposal.title).font(.heading)
                         Spacer()
                         Button("编辑分工") { editing = draft }
                         Button("移除草稿", role: .destructive) {
@@ -130,9 +130,9 @@ struct FleetPlannerView: View {
                         }.fixedSize()
                         Spacer()
                         if goal.trimmingCharacters(in: .whitespacesAndNewlines) != draft.goal {
-                            Text("目标已改变，请重新规划。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                            Text("目标已改变，请重新规划。").font(.small).foregroundStyle(PelorusTheme.amber)
                         } else if !installed.contains(draft.provider) {
-                            Text("请安装可用的命令行 Agent。").font(.caption)
+                            Text("请安装可用的命令行 Agent。").font(.small)
                         } else {
                             let ready = draft.ready([])
                             Button("确认并启动 \(ready.count) 项任务") {
@@ -148,10 +148,10 @@ struct FleetPlannerView: View {
                         }
                     }
                     Text("从当前分支的最近提交创建工作区，不包含未提交的修改。")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.small).foregroundStyle(.secondary)
                 }
                 if let error {
-                    Text(verbatim: error).foregroundStyle(PelorusTheme.amber).font(.callout).textSelection(.enabled)
+                    Text(verbatim: error).foregroundStyle(PelorusTheme.amber).font(.note).textSelection(.enabled)
                 }
             } else {
                 Label("请先在侧栏选择 Git 工作区。", systemImage: "arrow.triangle.branch")
@@ -214,24 +214,24 @@ private struct PlanRows: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(proposal.waves.enumerated()), id: \.offset) { index, wave in
                 HStack(spacing: 8) {
-                    Text("第 \(index + 1) 批").font(.caption.weight(.semibold))
+                    Text("第 \(index + 1) 批").font(.small.weight(.semibold))
                         .foregroundStyle(PelorusTheme.accentText)
                     Rectangle().fill(PelorusTheme.border).frame(height: 1)
                 }
                 ForEach(wave) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(verbatim: "#\(item.id)").font(.caption.monospaced()).foregroundStyle(.secondary)
+                        Text(verbatim: "#\(item.id)").font(.small.monospaced()).foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(verbatim: item.role).font(.callout.weight(.semibold))
+                                Text(verbatim: item.role).font(.note.weight(.semibold))
                                 if !item.dependsOn.isEmpty {
                                     Text(verbatim: "← " + item.dependsOn.map { "#\($0)" }.joined(separator: ", "))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.small).foregroundStyle(.secondary)
                                 }
                             }
-                            Text(verbatim: item.task).font(.callout)
+                            Text(verbatim: item.task).font(.note)
                             Label { Text(verbatim: item.acceptance) } icon: { Image(systemName: "checkmark.circle") }
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.small).foregroundStyle(.secondary)
                         }.fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -250,13 +250,13 @@ private struct FleetBackupPicker: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text("故障接管")
-                    .font(.caption.weight(.medium))
+                    .font(.small.weight(.medium))
                     .foregroundStyle(.secondary)
                     .fixedSize()
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
                         Text(verbatim: plan.provider.name)
-                            .font(.caption2.weight(.semibold))
+                            .font(.tiny.weight(.semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(PelorusTheme.surfaceMuted, in: Capsule())
@@ -266,7 +266,7 @@ private struct FleetBackupPicker: View {
                                 .foregroundStyle(.tertiary)
                             HStack(spacing: 4) {
                                 Text(verbatim: agent.name)
-                                    .font(.caption2.weight(.medium))
+                                    .font(.tiny.weight(.medium))
                                 if index > 0 {
                                     Button {
                                         var next = chain
@@ -309,7 +309,7 @@ private struct FleetBackupPicker: View {
                                 }
                             } label: {
                                 Label(chain.isEmpty ? "添加备用" : "再加备用", systemImage: "plus")
-                                    .font(.caption2.weight(.medium))
+                                    .font(.tiny.weight(.medium))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
                                     .background(PelorusTheme.surfaceMuted, in: Capsule())
@@ -321,14 +321,14 @@ private struct FleetBackupPicker: View {
                         } else if !chain.isEmpty {
                             Button("关闭") { save([]) }
                                 .buttonStyle(.plain)
-                                .font(.caption2)
+                                .font(.tiny)
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
             }
             Text("额度耗尽或执行器意外退出时，按顺序在原工作区自动接手（每个备用助手最多一次），并保留任务上下文和项目记忆。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -344,10 +344,10 @@ struct ActiveFleetPlan: View {
         VStack(alignment: .leading, spacing: 12) {
             DisclosureGroup {
                 Text(verbatim: plan.goal).padding(.vertical, 8)
-                Text(verbatim: plan.provider.name).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: plan.provider.name).font(.small).foregroundStyle(.secondary)
                 PlanRows(proposal: plan.proposal)
             } label: {
-                Text("主管计划 · 已合并 \(String(done))/\(String(total))").font(.callout.weight(.medium))
+                Text("主管计划 · 已合并 \(String(done))/\(String(total))").font(.note.weight(.medium))
             }
             ProgressView(value: Double(done), total: Double(total)).tint(PelorusTheme.accent)
             ForEach(workers) { worker in
@@ -373,28 +373,28 @@ struct ActiveFleetPlan: View {
             if !meter.paused, let error = fleet.advanceErrors[plan.id] {
                 HStack {
                     Label("自动推进已暂停", systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber)
-                    Text(verbatim: error).font(.caption).textSelection(.enabled)
+                    Text(verbatim: error).font(.small).textSelection(.enabled)
                     Spacer()
                     Button("重试派发") { fleet.setAutomatic(true, for: plan) }
                 }
             } else if !ready.isEmpty && !meter.paused {
                 HStack {
-                    Text(verbatim: ready.map(\.role).joined(separator: " · ")).font(.callout)
+                    Text(verbatim: ready.map(\.role).joined(separator: " · ")).font(.note)
                     Spacer()
                     if plan.automatic {
                         ProgressView().controlSize(.small)
-                        Text("正在创建工作区…").font(.caption)
+                        Text("正在创建工作区…").font(.small)
                     } else {
                         Button("启动后续任务") { Task { _ = await fleet.launch(plan, tasks: ready.map(\.id)) } }
                             .disabled(fleet.dispatching)
                     }
                 }
             } else if workers.contains(where: { $0.status == .discarded }) {
-                Text("有任务已丢弃。请重新规划未完成的工作。").font(.caption).foregroundStyle(.secondary)
+                Text("有任务已丢弃。请重新规划未完成的工作。").font(.small).foregroundStyle(.secondary)
             } else if workers.contains(where: { $0.status == .failed }) {
-                Text("请打开失败任务的工作区，检查改动后继续对话。").font(.caption).foregroundStyle(.secondary)
+                Text("请打开失败任务的工作区，检查改动后继续对话。").font(.small).foregroundStyle(.secondary)
             } else if workers.count < total && !meter.paused {
-                Text("等待前置任务合并。").font(.caption).foregroundStyle(.secondary)
+                Text("等待前置任务合并。").font(.small).foregroundStyle(.secondary)
             }
             FleetReportButton(runId: plan.id)
             FleetHandoffLog(items: fleet.mailbox(for: plan.id).filter {
@@ -421,15 +421,15 @@ private struct FleetHandoffLog: View {
                         }
                         Text(verbatim: item.body).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.callout).padding(12).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
+                    .font(.note).padding(12).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
                     .padding(.top, 6)
                 }
             } label: {
                 HStack {
                     Label("协作记录 (\(items.count))", systemImage: "bubble.left.and.bubble.right")
-                        .font(.callout.weight(.medium)).fixedSize()
+                        .font(.note.weight(.medium)).fixedSize()
                     if !expanded {
-                        Text(verbatim: heading(latest) + "  " + latest.body).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: heading(latest) + "  " + latest.body).lineLimit(1).font(.small).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -449,7 +449,7 @@ private struct FleetPlanEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("编辑分工").font(.headline)
+            Text("编辑分工").font(.heading)
             TextField("计划名称", text: $plan.proposal.title)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -469,7 +469,7 @@ private struct FleetPlanEditor: View {
                                         if on { item.dependsOn.append(other.id) }
                                     })) { Text(verbatim: "#\(other.id)") }
                                 }
-                            }.font(.caption)
+                            }.font(.small)
                         }
                     }
                 }.padding(4)

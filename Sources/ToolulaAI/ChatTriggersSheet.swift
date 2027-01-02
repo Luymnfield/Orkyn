@@ -63,7 +63,7 @@ struct ChatTriggersSheet: View {
     private var services: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("聊天派活").font(TypeScale.title).padding(.horizontal, 10)
-            Text("在聊天里说一句，Bot 就去做。").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            Text("在聊天里说一句，Bot 就去做。").font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 10).padding(.bottom, 14)
             ForEach([ChatPlatform.feishu, .slack, .discord, .linear]) { item in
                 let state = ServiceState(item, bots: bots, daemon: daemon)
@@ -73,11 +73,11 @@ struct ChatTriggersSheet: View {
                         ServiceTile(platform: item)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(verbatim: item.name).fontWeight(.medium)
-                            state.text.font(.caption).foregroundStyle(state.problem ? PelorusTheme.danger : PelorusTheme.subtle).lineLimit(1)
+                            state.text.font(.small).foregroundStyle(state.problem ? PelorusTheme.danger : PelorusTheme.subtle).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                         if waiting > 0 {
-                            Text(verbatim: String(waiting)).font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.onAccent)
+                            Text(verbatim: String(waiting)).font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.onAccent)
                                 .padding(.horizontal, 7).padding(.vertical, 2).background(PelorusTheme.accent, in: Capsule())
                                 .accessibilityLabel(Text("\(String(waiting)) 条消息在等你"))
                         } else if state.live { StatusDot(color: PelorusTheme.live, pulsing: false) }
@@ -89,7 +89,7 @@ struct ChatTriggersSheet: View {
             }
             Spacer()
             Label { Text("每件事都先由你确认，才会开始做。").fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "checkmark.shield") }
-                .font(.caption).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 10)
+                .font(.small).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 10)
         }
         .padding(.horizontal, 12).padding(.vertical, 22).frame(width: 226).background(PelorusTheme.sidebar)
     }
@@ -175,7 +175,7 @@ private struct ServicePage: FormPage {
                 Text(verbatim: platform.name).font(TypeScale.title)
                 HStack(spacing: 6) {
                     if state.waiting { ProgressView().controlSize(.mini) }
-                    (state.reason.map { Text(verbatim: $0) } ?? state.text).font(.callout)
+                    (state.reason.map { Text(verbatim: $0) } ?? state.text).font(.note)
                         .foregroundStyle(state.problem ? PelorusTheme.danger : state.live ? PelorusTheme.live : PelorusTheme.subtle).lineLimit(2)
                 }
             }
@@ -228,7 +228,7 @@ private struct ServicePage: FormPage {
                         Text("用飞书扫码连接")
                     }
                 }.buttonStyle(.pelorusPrimary).disabled(feishu.busy)
-                Text("有些公司需要管理员批准。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text("有些公司需要管理员批准。").font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             SettingsPanel {
                 fold("使用自己建的应用", "slider.horizontal.3", $open)
@@ -266,11 +266,11 @@ private struct ServicePage: FormPage {
 
     private func step<Value: View>(_ number: Int, _ name: LocalizedStringKey, _ text: LocalizedStringKey, @ViewBuilder _ action: () -> Value) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text(verbatim: String(number)).font(.callout.weight(.semibold)).foregroundStyle(PelorusTheme.accentText)
+            Text(verbatim: String(number)).font(.note.weight(.semibold)).foregroundStyle(PelorusTheme.accentText)
                 .frame(width: 24, height: 24).background(PelorusTheme.navSelected, in: Circle())
             VStack(alignment: .leading, spacing: 3) {
                 Text(name).fontWeight(.medium)
-                Text(text).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                Text(text).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }.padding(.top, 2)
             Spacer(minLength: 8)
             action()
@@ -287,7 +287,7 @@ private struct ServicePage: FormPage {
     private var filled: Bool { !token.isEmpty && (!pair || !second.isEmpty) }
     private var finish: some View {
         HStack {
-            Label("密钥只保存在本机钥匙串", systemImage: "lock").font(.caption).foregroundStyle(PelorusTheme.subtle)
+            Label("密钥只保存在本机钥匙串", systemImage: "lock").font(.small).foregroundStyle(PelorusTheme.subtle)
             Spacer()
             Button("连接", action: connect).buttonStyle(.pelorusPrimary).disabled(!filled)
         }
@@ -323,7 +323,7 @@ private struct ServicePage: FormPage {
             }
             if platform != .linear {
                 sample
-                Text("收到后会显示在这里，由你决定交给谁。").font(.callout).foregroundStyle(PelorusTheme.tertiary)
+                Text("收到后会显示在这里，由你决定交给谁。").font(.note).foregroundStyle(PelorusTheme.tertiary)
             }
         }.frame(maxWidth: .infinity).padding(.vertical, 26).padding(.horizontal, 20)
             .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 15))
@@ -349,7 +349,7 @@ private struct ServicePage: FormPage {
             sample
             Spacer(minLength: 0)
             if platform == .discord, let url = bots.discordInvite { Link(destination: url) { Text("邀请到服务器") }.foregroundStyle(PelorusTheme.accentText) }
-        }.font(.callout)
+        }.font(.note)
     }
 
     private func knock(_ item: ChatKnock) -> some View {
@@ -375,7 +375,7 @@ private struct ServicePage: FormPage {
                     Button("忽略") { daemon.dismiss(item) }.buttonStyle(.studioSoft)
                     Button("允许") { act { try bots.welcome(item, bot: bound.isEmpty ? bot : nil, label: message.direct ? place(message) : message.place) } }.buttonStyle(.pelorusPrimary)
                 }
-                Text(message.direct ? "以后可以直接在这个私聊里派活。" : "以后这个人可以在这里派活，不用再问你。").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                Text(message.direct ? "以后可以直接在这个私聊里派活。" : "以后这个人可以在这里派活，不用再问你。").font(.small).foregroundStyle(PelorusTheme.tertiary)
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
@@ -389,7 +389,7 @@ private struct ServicePage: FormPage {
 
     private func face(_ name: String) -> some View {
         Group {
-            if let first = name.first { Text(verbatim: String(first).uppercased()).font(.callout.weight(.semibold)) } else { Image(systemName: "person.fill") }
+            if let first = name.first { Text(verbatim: String(first).uppercased()).font(.note.weight(.semibold)) } else { Image(systemName: "person.fill") }
         }.foregroundStyle(PelorusTheme.accentText).frame(width: 32, height: 32).background(PelorusTheme.navSelected, in: Circle()).accessibilityHidden(true)
     }
 
@@ -421,7 +421,7 @@ private struct ServicePage: FormPage {
                 Group {
                     if bound.isEmpty { Text("没有 Bot 接手").foregroundStyle(PelorusTheme.amber) }
                     else { Text("由 \(bound.map(\.name).joined(separator: " · ")) 接手").foregroundStyle(PelorusTheme.subtle) }
-                }.font(.caption).lineLimit(1)
+                }.font(.small).lineLimit(1)
             }
             Spacer()
             Picker("回复", selection: Binding(get: { trigger.autoReply }, set: { save(trigger, trigger.allowed, $0) })) {
@@ -504,7 +504,7 @@ private struct ChatPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                Text(verbatim: "A").font(.caption.weight(.bold)).foregroundStyle(.white).frame(width: 28, height: 28).background(Color.orange.gradient, in: Circle())
+                Text(verbatim: "A").font(.small.weight(.bold)).foregroundStyle(.white).frame(width: 28, height: 28).background(Color.orange.gradient, in: Circle())
                 bubble(Text(verbatim: platform.call).fontWeight(.semibold).foregroundStyle(PelorusTheme.accentText) + Text(verbatim: " " + String(localized: "修复导入时的重复照片")), PelorusTheme.surface)
             }
             HStack(alignment: .top, spacing: 10) {

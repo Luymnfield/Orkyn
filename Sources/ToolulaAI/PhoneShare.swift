@@ -304,7 +304,7 @@ struct PhonePage: FormPage {
             HStack {
                 title("手机怎么连过来", "point.3.connected.trianglepath.dotted")
                 Spacer()
-                if ready { Label("已就绪", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live).font(.callout) }
+                if ready { Label("已就绪", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live).font(.note) }
             }
             switch phone.network {
             case nil: ProgressView().controlSize(.small)
@@ -367,7 +367,7 @@ struct PhonePage: FormPage {
                 VStack(alignment: .leading, spacing: 4) {
                     title("正在共享", "iphone.radiowaves.left.and.right")
                     Text(verbatim: phone.name).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
-                    Text(phone.writable ? "可操作" : "只能查看").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text(phone.writable ? "可操作" : "只能查看").font(.note).foregroundStyle(PelorusTheme.subtle)
                 }
                 Spacer()
                 Button("停止共享", role: .destructive) { phone.stop() }.buttonStyle(.studioSoft)
@@ -376,8 +376,8 @@ struct PhonePage: FormPage {
             if let push = phone.push {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("在手机的 ntfy 应用里订阅").font(.callout).foregroundStyle(PelorusTheme.subtle)
-                        Text(verbatim: push.topic).font(.callout.monospaced()).textSelection(.enabled)
+                        Text("在手机的 ntfy 应用里订阅").font(.note).foregroundStyle(PelorusTheme.subtle)
+                        Text(verbatim: push.topic).font(.note.monospaced()).textSelection(.enabled)
                     }
                     Spacer()
                     Button(tested ? "已发出" : "发一条测试提醒") { Task { await phone.testNotice(); tested = phone.error == nil } }.buttonStyle(.studioSoft)
@@ -416,21 +416,21 @@ struct PhonePage: FormPage {
                         if direct {
                             title("用手机相机扫一扫", "qrcode.viewfinder")
                             hint("扫开就连上了，不用输入。手机上要先打开 Tailscale。")
-                            Text("也可以打开网址，再输入配对码：").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            Text("也可以打开网址，再输入配对码：").font(.note).foregroundStyle(PelorusTheme.subtle)
                         } else {
                             title("用 SSH 隧道连接", "terminal")
                             hint("把手机的本地端口转发到这台 Mac 的同一端口，保持连接，再打开网址并输入配对码。")
-                            Text(verbatim: "127.0.0.1:\(String(phone.port ?? 0)) → 127.0.0.1:\(String(phone.port ?? 0))").font(.callout.monospaced()).textSelection(.enabled)
+                            Text(verbatim: "127.0.0.1:\(String(phone.port ?? 0)) → 127.0.0.1:\(String(phone.port ?? 0))").font(.note.monospaced()).textSelection(.enabled)
                         }
-                        Text(verbatim: url.absoluteString).font(.callout.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: url.absoluteString).font(.note.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         HStack {
                             Text(verbatim: code).font(.title2.monospacedDigit().weight(.semibold)).textSelection(.enabled)
-                            Text(invitation.writable ? "可操作" : "只能查看").font(.caption)
+                            Text(invitation.writable ? "可操作" : "只能查看").font(.small)
                         }
                         if invitation.writable {
                             Button("换成只读配对码") { _ = share.invite(readOnly: true) }.buttonStyle(.studioSoft)
                         }
-                        Text("两分钟内有效，只能用一次。").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                        Text("两分钟内有效，只能用一次。").font(.small).foregroundStyle(PelorusTheme.tertiary)
                     }
                 }
             } else {
@@ -453,9 +453,9 @@ struct PhonePage: FormPage {
             ForEach(share.devices) { device in
                 HStack {
                     Text(verbatim: device.name)
-                    Text(verbatim: String(device.id.uuidString.prefix(4))).font(.caption.monospaced()).foregroundStyle(PelorusTheme.tertiary)
+                    Text(verbatim: String(device.id.uuidString.prefix(4))).font(.small.monospaced()).foregroundStyle(PelorusTheme.tertiary)
                     Spacer()
-                    Text(device.online ? "在线" : "离线").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Text(device.online ? "在线" : "离线").font(.small).foregroundStyle(PelorusTheme.subtle)
                     if phone.writable {
                         Toggle("可操作", isOn: Binding(get: { device.writable },
                             set: { share.setWritable($0, for: device.id) }))

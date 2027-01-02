@@ -158,9 +158,9 @@ struct MemberChat: View {
                 Button("清空对话") { clearing = true }.disabled(running != nil || turns.isEmpty)
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Text(verbatim: TeamModel.name(models.chatModel)).font(.callout).foregroundStyle(PelorusTheme.accent)
+            Text(verbatim: TeamModel.name(models.chatModel)).font(.note).foregroundStyle(PelorusTheme.accent)
             Text("发送只是聊天，会把职责、最近六轮对话和任务结果交给此聊天模型。「交给它做」才会真正开工。")
-                .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                .font(.note).foregroundStyle(PelorusTheme.subtle)
             HStack {
                 Menu("随消息附上") {
                     Toggle("长期记忆", isOn: $knowledge.memory).disabled(!memory.enabled || memory.forAgents != true)
@@ -175,7 +175,7 @@ struct MemberChat: View {
                 if knowledge.memory && memory.enabled && memory.forAgents == true { Text("长期记忆") }
                 if knowledge.personal { Text("成员记忆") }
                 if let skill = skills.skills.first(where: { $0.enabled && $0.id == knowledge.skill }) { Text(verbatim: skill.name) }
-            }.font(.callout).disabled(running != nil)
+            }.font(.note).disabled(running != nil)
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -183,14 +183,14 @@ struct MemberChat: View {
                             if let workflow = turn.workflow {
                                 Group {
                                     if let run = center.runs.first(where: { $0.id == workflow }) { WorkflowCard(run: run) }
-                                    else { Text(verbatim: turn.question).font(.headline) }
+                                    else { Text(verbatim: turn.question).font(.heading) }
                                 }.id(turn.id)
                             } else {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(verbatim: turn.question).font(.headline)
+                                Text(verbatim: turn.question).font(.heading)
                                 MarkdownText(text: turn.reply)
                                 HStack {
-                                    Text(verbatim: TeamModel.name(turn.model) + " · " + turn.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                                    Text(verbatim: TeamModel.name(turn.model) + " · " + turn.date.formatted()).font(.small).foregroundStyle(.secondary)
                                     Spacer()
                                     Button("按这个去做") { hand(turn.question, proposal: turn.reply) }.buttonStyle(.studioSoft).controlSize(.small).disabled(running != nil || busy(turn.question))
                                 }
@@ -203,7 +203,7 @@ struct MemberChat: View {
             if let problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
             TextField("写下你的要求", text: $text, axis: .vertical).lineLimit(2...5).studioField().focused($focus)
                 .disabled(running != nil)
-            if member.waitsForShift { Text("这个岗位还没有排班。交给它的任务会一直等到它上班。").font(.callout).foregroundStyle(PelorusTheme.amber) }
+            if member.waitsForShift { Text("这个岗位还没有排班。交给它的任务会一直等到它上班。").font(.note).foregroundStyle(PelorusTheme.amber) }
             HStack {
                 if models.chatModel.isEmpty || CLIChatModel.parse(models.chatModel) != nil {
                     Text("请先在聊天页选择非命令行模型。")

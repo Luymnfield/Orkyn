@@ -181,7 +181,7 @@ struct TaskCenterView: View {
         if !empty {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("后台活动").font(.headline)
+                    Text("后台活动").font(.heading)
                     Spacer()
                     if queue.jobs.contains(where: \.isFinished) {
                         Button("清除已完成") { queue.clearFinished() }.buttonStyle(.studioSoft).controlSize(.small)
@@ -198,7 +198,7 @@ struct TaskCenterView: View {
     @ViewBuilder var generationSection: some View {
         let direct = (images.running || videos.running) && queue.running == nil
         if direct || !queue.jobs.isEmpty {
-            Text("绘图和视频").font(.caption).foregroundStyle(.secondary)
+            Text("绘图和视频").font(.small).foregroundStyle(.secondary)
             if direct {
                 if images.running { progressRow(icon: "paintbrush.pointed", title: images.prompt, step: images.step, steps: images.steps, stage: images.stage) { images.cancel() } open: { app.section = .image } }
                 if videos.running { progressRow(icon: "film", title: videos.prompt, step: videos.step, steps: videos.steps, stage: videos.stage) { videos.cancel() } open: { app.section = .video } }
@@ -236,7 +236,7 @@ struct TaskCenterView: View {
     @ViewBuilder var chatSection: some View {
         let running = chat.conversations.filter { chat.running.contains($0.id) }
         if !running.isEmpty {
-            Text("对话").font(.caption).foregroundStyle(.secondary)
+            Text("对话").font(.small).foregroundStyle(.secondary)
             ForEach(running) { c in
                 row(icon: "bubble.left", title: c.title.isEmpty ? String(localized: "新对话") : c.title,
                     detail: chat.live.status[c.id] ?? String(localized: "正在回答…"), spinning: true) {
@@ -250,7 +250,7 @@ struct TaskCenterView: View {
     @ViewBuilder var otherSection: some View {
         let downloads = imageModels.downloading.map { ($0.key, $0.value) } + videoModels.downloading.map { ($0.key, $0.value) }
         if store.working || music.running || automations.runningTask != nil || !downloads.isEmpty {
-            Text("其他").font(.caption).foregroundStyle(.secondary)
+            Text("其他").font(.small).foregroundStyle(.secondary)
             if store.working {
                 row(icon: "wand.and.stars", title: String(localized: "AI 修图"), detail: store.status, spinning: true) {
                     Button("打开") { app.section = .photo }
@@ -299,7 +299,7 @@ struct TaskCenterView: View {
                 Text(title).lineLimit(1).truncationMode(.tail)
                 HStack(spacing: 4) {
                     if spinning { ProgressView().controlSize(.mini) }
-                    Text(detail).font(.caption).foregroundStyle(tint == .primary ? Color.secondary : tint).lineLimit(2)
+                    Text(detail).font(.small).foregroundStyle(tint == .primary ? Color.secondary : tint).lineLimit(2)
                 }
             }
             Spacer(minLength: 4)
@@ -317,9 +317,9 @@ struct BatchPromptSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(kind == .image ? "批量画图" : "批量生成视频").font(.headline)
+            Text(kind == .image ? "批量画图" : "批量生成视频").font(.heading)
             Text("每行一个提示词，会用现在的模型和设置一个接一个生成。可以先加入，晚上让它慢慢做。")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             PromptEditor(text: $text, height: 180)
             HStack {
                 Spacer()
@@ -346,7 +346,7 @@ struct QueueHint: View {
         let n = queue.waiting(kind)
         if n > 0 {
             HStack {
-                Text("还有 \(n) 个在排队").font(.caption).foregroundStyle(.secondary)
+                Text("还有 \(n) 个在排队").font(.small).foregroundStyle(.secondary)
                 Spacer()
                 Button("查看") { app.openTasks() }.buttonStyle(.studioSoft).controlSize(.small)
             }

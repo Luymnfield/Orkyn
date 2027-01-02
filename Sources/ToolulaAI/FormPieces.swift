@@ -12,13 +12,13 @@ extension FormPage {
         }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
     func hint(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.callout).foregroundStyle(PelorusTheme.subtle).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.note).foregroundStyle(PelorusTheme.subtle).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
     }
     func row<Value: View>(_ name: LocalizedStringKey, @ViewBuilder _ value: () -> Value) -> some View {
         HStack(spacing: 12) { Text(name); Spacer(minLength: 12); value() }.accessibilityElement(children: .contain)
     }
     func field<Value: View>(_ name: LocalizedStringKey, @ViewBuilder _ value: () -> Value) -> some View {
-        VStack(alignment: .leading, spacing: 6) { Text(name).font(.callout).foregroundStyle(PelorusTheme.subtle).accessibilityHidden(true); value() }
+        VStack(alignment: .leading, spacing: 6) { Text(name).font(.note).foregroundStyle(PelorusTheme.subtle).accessibilityHidden(true); value() }
     }
     /// The heading of a card that opens and closes.
     func fold(_ text: LocalizedStringKey, _ icon: String, _ open: Binding<Bool>) -> some View {
@@ -45,7 +45,7 @@ struct DutyField: View {
     }
 
     private var editor: some View {
-        TextEditor(text: $text).font(.body).lineSpacing(3).scrollContentBackground(.hidden).focused($writing)
+        TextEditor(text: $text).font(.base).lineSpacing(3).scrollContentBackground(.hidden).focused($writing)
             .padding(.horizontal, 8).padding(.vertical, 10).frame(height: 150)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty, let example {
@@ -68,7 +68,7 @@ struct DayPills: View {
             ForEach(PlainTime.order, id: \.self) { day in
                 let on = days.contains(day)
                 Button { if on { days.remove(day) } else { days.insert(day) } } label: {
-                    Text(verbatim: Calendar.current.shortStandaloneWeekdaySymbols[day - 1]).font(.callout.weight(on ? .semibold : .regular)).lineLimit(1)
+                    Text(verbatim: Calendar.current.shortStandaloneWeekdaySymbols[day - 1]).font(.note.weight(on ? .semibold : .regular)).lineLimit(1)
                         .foregroundStyle(on ? PelorusTheme.accentText : PelorusTheme.subtle)
                         .frame(maxWidth: .infinity).frame(height: 34)
                         .background(on ? PelorusTheme.navSelected : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))

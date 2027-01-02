@@ -544,10 +544,10 @@ struct AgentToolRequests: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label { Text(verbatim: item.tool.isEmpty ? item.provider.name : item.tool) } icon: {
                     Image(systemName: "hand.raised").foregroundStyle(PelorusTheme.accentText)
-                }.font(.callout.weight(.semibold))
+                }.font(.note.weight(.semibold))
                 // All of it: whoever approves a mail has to be able to read its end.
                 AdaptiveScroll {
-                    Text(verbatim: item.detail).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text(verbatim: item.detail).font(.note).foregroundStyle(PelorusTheme.subtle)
                         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(maxHeight: 320).fixedSize(horizontal: false, vertical: true)
                 HStack {

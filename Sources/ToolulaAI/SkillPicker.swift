@@ -87,7 +87,7 @@ struct SkillChoices: View {
                         HStack(spacing: 8) {
                             SkillRow(skill: skill, selected: i == picker.index)
                             Spacer(minLength: 0)
-                            if i == picker.index { Image(systemName: "return").font(.caption).foregroundStyle(PelorusTheme.accentText) }
+                            if i == picker.index { Image(systemName: "return").font(.small).foregroundStyle(PelorusTheme.accentText) }
                         }
                         .lineLimit(1).padding(.horizontal, 10).padding(.vertical, 5)
                         .background(i == picker.index ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 7))
@@ -96,9 +96,9 @@ struct SkillChoices: View {
                     .buttonStyle(.plain).accessibilityAddTraits(i == picker.index ? .isSelected : [])
                 }
                 Text("继续输入可以查找    ↑↓ 选择    ↩ 使用    esc 关闭")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 10).padding(.top, 5)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 10).padding(.top, 5)
             }
-            .font(.callout).padding(6)
+            .font(.note).padding(6)
             .background(floating ? PelorusTheme.surfaceRaised : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
             .overlay { if floating { RoundedRectangle(cornerRadius: 10).stroke(PelorusTheme.border) } }
             .shadow(color: .black.opacity(floating ? 0.14 : 0), radius: 12, y: 4)

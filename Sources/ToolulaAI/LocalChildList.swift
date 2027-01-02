@@ -19,13 +19,13 @@ struct LocalChildList: View {
                 }
             } label: {
                 Text("子对话与子任务（\(String(session.children.count))）").foregroundStyle(PelorusTheme.accentText)
-            }.font(.callout).padding(.leading, 14)
+            }.font(.note).padding(.leading, 14)
             .sheet(item: $reading) { child in ChildTranscript(child: child) }
         }
     }
 }
 
-private struct ChildTranscript: View {
+struct ChildTranscript: View {
     let child: LocalChild
     @Environment(\.dismiss) private var dismiss
     @State private var entries: [AgentEntry]?
@@ -33,7 +33,7 @@ private struct ChildTranscript: View {
     var body: some View {
         VStack(alignment: .leading) {
             HStack {
-                Text(verbatim: child.title).font(.headline).lineLimit(2)
+                Text(verbatim: child.title).font(.heading).lineLimit(2)
                 Spacer()
                 Text("只读").foregroundStyle(.secondary)
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -45,7 +45,7 @@ private struct ChildTranscript: View {
                         if entries.isEmpty { Text("暂无消息") }
                         ForEach(entries) { entry in
                             VStack(alignment: .leading) {
-                                Text(verbatim: entry.kind.rawValue).font(.caption).foregroundStyle(PelorusTheme.accentText)
+                                Text(verbatim: entry.kind.rawValue).font(.small).foregroundStyle(PelorusTheme.accentText)
                                 Text(verbatim: entry.text).textSelection(.enabled)
                                 if !entry.detail.isEmpty { Text(verbatim: entry.detail).textSelection(.enabled).foregroundStyle(.secondary) }
                             }

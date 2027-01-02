@@ -25,11 +25,11 @@ struct ContentView: View {
             // 底部状态栏: 左边是进度/结果, 右边是照片数量
             if !store.photos.isEmpty || !store.status.isEmpty {
                 HStack {
-                    Text(store.status).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(store.status).font(.note).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
                     if !store.photos.isEmpty {
                         Text("\(store.photos.count) 张 · 已选 \(store.selection.count) 张（⌘A 全选）")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.small).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 6)
@@ -151,7 +151,7 @@ struct FilmstripView: View {
                     }
                 }
             } label: {
-                Label(store.filter.rawValue.locKey, systemImage: "line.3.horizontal.decrease").font(.caption)
+                Label(store.filter.rawValue.locKey, systemImage: "line.3.horizontal.decrease").font(.small)
             }
             .menuStyle(.borderlessButton).tint(PelorusTheme.ink)
             .fixedSize()
@@ -171,7 +171,7 @@ struct FilmstripView: View {
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
 
-            Text("\(store.visiblePhotos.count) 张").font(.caption2).foregroundStyle(.secondary).padding(.vertical, 6)
+            Text("\(store.visiblePhotos.count) 张").font(.tiny).foregroundStyle(.secondary).padding(.vertical, 6)
         }
         .background(PelorusTheme.sidebar)
     }
@@ -198,7 +198,7 @@ struct ThumbCell: View {
         .opacity(item.reject ? 0.4 : 1)
         .overlay(alignment: .bottomLeading) {
             if item.stars > 0 {
-                Text(String(repeating: "★", count: item.stars)).font(.system(size: 10)).foregroundStyle(PelorusTheme.amber)
+                Text(String(repeating: "★", count: item.stars)).font(.system(size: 11)).foregroundStyle(PelorusTheme.amber)
                     .padding(.horizontal, 4).padding(.vertical, 1).background(.black.opacity(0.55), in: Capsule()).padding(4)
             }
         }
@@ -264,14 +264,14 @@ struct ViewModeBar: View {
             ForEach(ViewMode.allCases) { m in
                 let on = holdOriginal ? m == .before : store.viewMode == m
                 Button { store.viewMode = m } label: {
-                    Text(label(m)).font(.caption).padding(.horizontal, 12).padding(.vertical, 4)
+                    Text(label(m)).font(.small).padding(.horizontal, 12).padding(.vertical, 4)
                         .foregroundStyle(on ? PelorusTheme.accentText : PelorusTheme.subtle)
                         .background(on ? PelorusTheme.navSelected : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
-            Text("按住 \\ 看原图").font(.caption2).foregroundStyle(PelorusTheme.tertiary).padding(.horizontal, 8)
+            Text("按住 \\ 看原图").font(.tiny).foregroundStyle(PelorusTheme.tertiary).padding(.horizontal, 8)
         }
         .floatingCapsule()
     }
@@ -295,7 +295,7 @@ struct EmptyDropView: View {
                 .frame(width: 64, height: 64)
                 .background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 18))
             Text("把照片拖到这里开始修图").font(TypeScale.title).foregroundStyle(PelorusTheme.ink)
-            Text("支持 RAW、JPEG、HEIC，也可以拖入整个文件夹").font(.callout).foregroundStyle(PelorusTheme.subtle)
+            Text("支持 RAW、JPEG、HEIC，也可以拖入整个文件夹").font(.note).foregroundStyle(PelorusTheme.subtle)
             Button { openPanel(store) } label: { Text("选择照片…").padding(.horizontal, 12) }
                 .buttonStyle(.pelorusPrimary).controlSize(.large)
                 .padding(.top, 4)
@@ -337,7 +337,7 @@ struct CompareView: View {
                                 ZStack {
                                     Rectangle().fill(.white).frame(width: 2, height: fit.height)
                                     Circle().fill(.white).frame(width: 26, height: 26)
-                                        .overlay(Image(systemName: "arrow.left.and.right").font(.caption.bold()).foregroundStyle(.black))
+                                        .overlay(Image(systemName: "arrow.left.and.right").font(.small.bold()).foregroundStyle(.black))
                                 }
                                 .frame(width: 26)
                                 .offset(x: fit.width * split - 13)
@@ -365,7 +365,7 @@ struct CompareView: View {
     }
 
     func tag(_ s: String) -> some View {
-        Text(verbatim: s).font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 4)
+        Text(verbatim: s).font(.small.bold()).padding(.horizontal, 8).padding(.vertical, 4)
             .background(.black.opacity(0.5)).foregroundStyle(.white).clipShape(Capsule()).padding(.horizontal, 8)
     }
 
@@ -432,7 +432,7 @@ struct EraseBar: View {
                     Text(store.eraseStrokes.isEmpty ? "用笔刷涂抹要消除的地方（路人、杂物、电线…）" : "涂好了按「消除」或回车")
                 }
             }
-            .font(.caption).foregroundStyle(.white)
+            .font(.small).foregroundStyle(.white)
             .padding(.horizontal, 12).padding(.vertical, 4)
             .background(.black.opacity(0.55), in: Capsule())
 

@@ -71,7 +71,7 @@ struct BotsBoardView: FormPage {
         }
         .sheet(item: $grouping) { bot in
             VStack(alignment: .leading, spacing: 14) {
-                Text(verbatim: bot.name).font(.headline)
+                Text(verbatim: bot.name).font(.heading)
                 HStack {
                     TextField("分组名称，留空移出分组", text: $folderName)
                     if !folderNames.isEmpty {
@@ -191,11 +191,11 @@ struct BotsBoardView: FormPage {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("你的 Bot").font(TypeScale.display).foregroundStyle(PelorusTheme.ink).accessibilityAddTraits(.isHeader)
-                summary.font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                summary.font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
             if workbench.selectedWorktree != nil {
-                Button("返回工作区") { workbench.board = nil }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Button("返回工作区") { workbench.board = nil }.buttonStyle(.plain).font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             if !bots.bots.isEmpty {
                 let add = Button { podStart = nil; showPod = true } label: { Label("新建 Bot", systemImage: "plus") }
@@ -219,7 +219,7 @@ struct BotsBoardView: FormPage {
     private func trouble(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber).accessibilityHidden(true)
-            Text(verbatim: text).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: text).font(.note).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("知道了") { daemon.lastError = nil; bots.lastError = nil }.buttonStyle(.studioSoft).controlSize(.small)
         }.padding(14).pelorusCard()
@@ -245,7 +245,7 @@ struct BotsBoardView: FormPage {
         HStack(spacing: 14) {
             Image(systemName: icon).font(.system(size: 15, weight: .medium)).foregroundStyle(PelorusTheme.amber)
                 .frame(width: 36, height: 36).background(PelorusTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) { title.fontWeight(.medium); detail.font(.callout).foregroundStyle(PelorusTheme.subtle) }
+            VStack(alignment: .leading, spacing: 2) { title.fontWeight(.medium); detail.font(.note).foregroundStyle(PelorusTheme.subtle) }
             Spacer(minLength: 12)
             Button("查看", action: action).buttonStyle(.studioSoft)
         }.padding(16).pelorusCard()
@@ -260,10 +260,10 @@ struct BotsBoardView: FormPage {
             VStack(alignment: .leading, spacing: 5) {
                 Text(run.status == .needsUser ? "\(bot?.name ?? "Bot") 停下来问你" : "\(bot?.name ?? "Bot") 想开始干活").fontWeight(.semibold)
                 (Text(verbatim: PlainTime.reason(run.triggerReason) + " · ") + Text(run.startedAt, format: .relative(presentation: .named)))
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle)
-                if let link { Text("\(link.source) 交来的").font(.caption).foregroundStyle(PelorusTheme.accentText) }
+                    .font(.small).foregroundStyle(PelorusTheme.subtle)
+                if let link { Text("\(link.source) 交来的").font(.small).foregroundStyle(PelorusTheme.accentText) }
                 RunText(text: run.summary, lines: 4)
-                if !ready { Text("它正在休息，打开开关后才能开始。").font(.caption).foregroundStyle(PelorusTheme.amber) }
+                if !ready { Text("它正在休息，打开开关后才能开始。").font(.small).foregroundStyle(PelorusTheme.amber) }
             }
             Spacer(minLength: 12)
             HStack(spacing: 8) {
@@ -406,7 +406,7 @@ struct BotsBoardView: FormPage {
         return section("最近做完的") {
             list(finished.filter { allResults || short.contains($0.id) || $0.id == bots.focusedRunID })
             if finished.count > short.count {
-                Button(allResults ? "收起" : "显示全部") { allResults.toggle() }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.accentText)
+                Button(allResults ? "收起" : "显示全部") { allResults.toggle() }.buttonStyle(.plain).font(.note).foregroundStyle(PelorusTheme.accentText)
             }
         }
     }
@@ -447,7 +447,7 @@ struct BotsBoardView: FormPage {
                 if let address = daemon.descriptor?.baseURLString {
                     FineRule()
                     row("服务地址") {
-                        Text(verbatim: address).font(.callout.monospaced()).textSelection(.enabled).foregroundStyle(PelorusTheme.subtle)
+                        Text(verbatim: address).font(.note.monospaced()).textSelection(.enabled).foregroundStyle(PelorusTheme.subtle)
                         Button("复制") { daemon.copyEndpointURL(); ToastCenter.shared.show("已复制", icon: "doc.on.doc.fill") }.buttonStyle(.studioSoft).controlSize(.small)
                     }
                     hint("你自己的程序可以把请求发到 /v1/webhooks/webhook，并从 /v1/events 读取进展。只有这台 Mac 能访问。")
@@ -461,7 +461,7 @@ struct BotsBoardView: FormPage {
                 }
                 if !daemon.recentEvents.isEmpty {
                     FineRule()
-                    Text("最近收到的请求").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text("最近收到的请求").font(.note).foregroundStyle(PelorusTheme.subtle)
                     ForEach(daemon.recentEvents.prefix(5)) { event in
                         HStack(spacing: 10) {
                             Text(verbatim: PlainTime.service(event.kind.rawValue)).fontWeight(.medium)
@@ -469,7 +469,7 @@ struct BotsBoardView: FormPage {
                             Spacer()
                             Text(event.matchedBotIds.isEmpty ? "没有 Bot 负责" : "交给了 \(event.matchedBotIds.count) 个 Bot")
                                 .foregroundStyle(event.matchedBotIds.isEmpty ? PelorusTheme.tertiary : PelorusTheme.live)
-                        }.font(.callout)
+                        }.font(.note)
                     }
                 }
             }

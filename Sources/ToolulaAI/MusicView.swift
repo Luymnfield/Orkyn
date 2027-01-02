@@ -28,7 +28,7 @@ struct MusicView: View {
     private var history: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("\(store.items.count) 首").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("\(store.items.count) 首").font(.small).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
                 Button { NSWorkspace.shared.open(AppPaths.music) } label: { Image(systemName: "folder") }
                     .buttonStyle(.borderless).help(Text("在访达中打开音乐文件夹")).accessibilityLabel(Text("在访达中打开音乐文件夹"))
@@ -100,7 +100,7 @@ struct MusicView: View {
                 if !store.instrumental {
                     PromptEditor(text: $store.lyrics, height: 150)
                     HStack {
-                        Text("用 [Verse]、[Chorus] 分段").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                        Text("用 [Verse]、[Chorus] 分段").font(.small).foregroundStyle(PelorusTheme.subtle)
                         Spacer(minLength: 4)
                         Button { store.writeLyrics() } label: {
                             HStack(spacing: 5) {
@@ -125,7 +125,7 @@ struct MusicView: View {
             }
         } footer: {
             if let error = store.error {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.caption)
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.small)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button { store.generate() } label: { Label("生成音乐", systemImage: "music.note").frame(maxWidth: .infinity) }
@@ -133,11 +133,11 @@ struct MusicView: View {
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(store.running || !engine.ready || store.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Text("不要模仿真实歌手的声音或名字，也不要使用别人的歌词。作品由你负责。")
-                .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             if engine.host != nil {
                 HStack(spacing: 6) {
                     StatusDot(color: PelorusTheme.live)
-                    Text("音乐模型已在内存里").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Text("音乐模型已在内存里").font(.small).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
                     if engine.owned { Button("释放内存") { Task { await engine.stop() } }.buttonStyle(.studioSoft).controlSize(.small).disabled(store.running) }
                 }
@@ -156,7 +156,7 @@ struct MusicCredit: View {
             Text(verbatim: "·").foregroundStyle(PelorusTheme.subtle)
             Link(destination: MusicEngine.license) { Text("模型许可") }.foregroundStyle(PelorusTheme.accentText)
         }
-        .font(.callout).lineLimit(1)
+        .font(.note).lineLimit(1)
         .padding(.vertical, 9).frame(maxWidth: .infinity)
         .background(PelorusTheme.canvas)
     }
@@ -174,7 +174,7 @@ struct MusicSetupCard: View {
                     .frame(width: 52, height: 52).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 15))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("在这台 Mac 上写歌").font(TypeScale.title)
-                    Text(verbatim: "ACE Music V1 Flash").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text(verbatim: "ACE Music V1 Flash").font(.note).foregroundStyle(PelorusTheme.subtle)
                 }
             }
             if !engine.accepted {
@@ -189,25 +189,25 @@ struct MusicSetupCard: View {
                     Link(destination: MusicEngine.license) { Text("阅读完整许可和使用政策") }
                     Link(destination: MusicEngine.homepage) { Text(verbatim: "ACE Music") }
                 }
-                .font(.callout).foregroundStyle(PelorusTheme.accentText)
+                .font(.note).foregroundStyle(PelorusTheme.accentText)
                 FineRule()
                 Toggle(isOn: $agreed) { Text("我已阅读并同意上述许可和使用政策") }.toggleStyle(.checkbox)
             }
             if engine.program == nil || !engine.modelsReady {
-                Text("程序和模型从官方发布页直接下载，约 11 GB。建议内存 16 GB 以上。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text("程序和模型从官方发布页直接下载，约 11 GB。建议内存 16 GB 以上。").font(.note).foregroundStyle(PelorusTheme.subtle)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let error = engine.error {
-                Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(PelorusTheme.amber)
+                Label(error, systemImage: "exclamationmark.triangle").font(.note).foregroundStyle(PelorusTheme.amber)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
             if engine.installing {
                 VStack(alignment: .leading, spacing: 8) {
                     if let p = engine.progress { ProgressView(value: p) } else { ProgressView().controlSize(.small) }
                     HStack {
-                        Text(engine.step).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        Text(engine.step).font(.note).foregroundStyle(PelorusTheme.subtle)
                         Spacer()
-                        if let p = engine.progress { Text(verbatim: "\(Int(p * 100))%").font(.callout.monospacedDigit()) }
+                        if let p = engine.progress { Text(verbatim: "\(Int(p * 100))%").font(.note.monospacedDigit()) }
                         Button("停止") { engine.cancelInstall() }.buttonStyle(.studioSoft).controlSize(.small)
                     }
                 }
@@ -231,7 +231,7 @@ struct MusicSetupCard: View {
             Image(systemName: icon).foregroundStyle(PelorusTheme.accentText).frame(width: 18)
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
-        .font(.callout)
+        .font(.note)
     }
 }
 
@@ -331,7 +331,7 @@ struct MusicPlayerCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 20)).shadow(color: .black.opacity(0.16), radius: 14, y: 6)
             VStack(spacing: 5) {
                 Text(verbatim: item.title).font(TypeScale.title).lineLimit(1)
-                Text(verbatim: details).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text(verbatim: details).font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             waveform.frame(height: 56)
             HStack(spacing: 16) {
@@ -346,11 +346,11 @@ struct MusicPlayerCard: View {
                 Spacer()
                 Text(verbatim: MusicPlayer.time(player.duration)).frame(width: 44, alignment: .trailing)
             }
-            .font(.callout.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
-            if player.failed { Text("打不开这个音乐文件").font(.callout).foregroundStyle(PelorusTheme.amber) }
+            .font(.note.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
+            if player.failed { Text("打不开这个音乐文件").font(.note).foregroundStyle(PelorusTheme.amber) }
             if !item.lyrics.isEmpty {
                 ScrollView {
-                    Text(verbatim: item.lyrics).font(.callout).lineSpacing(5).multilineTextAlignment(.center)
+                    Text(verbatim: item.lyrics).font(.note).lineSpacing(5).multilineTextAlignment(.center)
                         .foregroundStyle(PelorusTheme.subtle).textSelection(.enabled).frame(maxWidth: .infinity)
                 }
                 .frame(maxHeight: 170)

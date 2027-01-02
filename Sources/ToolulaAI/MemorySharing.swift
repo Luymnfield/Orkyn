@@ -6,9 +6,9 @@ struct MemorySharingNotice: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Label("让 Claude、Codex 等也知道你的偏好？", systemImage: "brain").font(.callout.weight(.semibold))
+            Label("让 Claude、Codex 等也知道你的偏好？", systemImage: "brain").font(.note.weight(.semibold))
             Text("Orkyn 记住了 \(String(memory.items.count)) 条关于你的事。允许后，它们会随消息发给这些助手的服务商。以后可以在“记忆”页更改。")
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("不用") { memory.decideSharing(false) }.buttonStyle(.studioSoft)

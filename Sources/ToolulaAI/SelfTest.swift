@@ -631,6 +631,7 @@ extension AppDelegate {
                 }
             }
             if args.contains("--composer-test") { await ComposerSelfTest.run(out: out, real: args.contains("--real")) }
+            if args.contains("--speed-test") { await SpeedSelfTest.run(out: out) }
             if args.contains("--conversation-test") { await ConversationSelfTest.run(out: out) }
             if args.contains("--orchestration-shots") { await OrchestrationSelfTest.shots(out: out) }
             // README pictures: the newest saved session of an isolated test home.
@@ -640,9 +641,15 @@ extension AppDelegate {
                 app.section = .workspace
                 wb.showSidebar = true
                 wb.showInspector = args.contains("--with-inspector")
+                if !wb.worktrees.contains(where: { $0.path.hasSuffix("/PhotoShelf") }),
+                   let home = ProcessInfo.processInfo.environment["TOOLULA_TEST_HOME"] { wb.addProject(path: home + "/PhotoShelf", kind: .git) }
                 if let tree = wb.worktrees.first(where: { $0.path.hasSuffix("/PhotoShelf") }) {
                     wb.selectedWorktreeId = tree.id
                     if let item = try? CoreBridge.shared.database?.agentHistory(worktreeId: tree.id).first { wb.openAgent(item.provider, id: item.id) }
+                    else {
+                        for _ in 0..<50 where wb.localSessions(for: tree).isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                        if let item = wb.localSessions(for: tree).first { await wb.openLocalSession(item, from: tree) }
+                    }
                 }
             }
             if args.contains("--demo-workbench") {

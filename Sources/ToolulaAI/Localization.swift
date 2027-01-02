@@ -76,7 +76,7 @@ struct LanguagePicker: View {
 
     var body: some View {
         HStack {
-            Text("界面和 AI 默认回复语言").font(.body.weight(.medium))
+            Text("界面和 AI 默认回复语言").font(.base.weight(.medium))
             Spacer()
             Picker("界面语言", selection: $choice) {
                 Text("跟随系统").tag("")
@@ -89,7 +89,7 @@ struct LanguagePicker: View {
         }
         if changed {
             HStack {
-                Text("重新打开 Orkyn 后生效。").font(.callout).foregroundStyle(.secondary)
+                Text("重新打开 Orkyn 后生效。").font(.note).foregroundStyle(.secondary)
                 Spacer()
                 Button("立即重新打开") { Lang.relaunch() }
             }

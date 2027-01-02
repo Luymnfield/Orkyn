@@ -107,7 +107,7 @@ struct StartPage: View {
                             // Whatever the reason the field is missing, showing this gets it ready.
                             VStack(spacing: 10) {
                                 if let problem = task.problem {
-                                    Text(verbatim: problem).font(.callout).foregroundStyle(PelorusTheme.amber).textSelection(.enabled)
+                                    Text(verbatim: problem).font(.note).foregroundStyle(PelorusTheme.amber).textSelection(.enabled)
                                     Button("重试") { task.prepare(worktree) }
                                 }
                             }
@@ -138,7 +138,7 @@ private struct StartProjects: View {
         ViewThatFits(in: .horizontal) {
             row(shown, rest)
             row(shown.filter { $0.id == worktree.projectId }, workbench.projects.filter { $0.id != worktree.projectId })
-        }.font(.callout)
+        }.font(.note)
     }
 
     private func row(_ shown: [ProjectRecord], _ rest: [ProjectRecord]) -> some View {
@@ -156,7 +156,7 @@ private struct StartProjects: View {
                     Divider()
                     Button("添加项目…") { add() }
                 } label: {
-                    HStack(spacing: 5) { Text("另有 \(String(rest.count)) 个"); Image(systemName: "chevron.down").font(.caption2).accessibilityHidden(true) }
+                    HStack(spacing: 5) { Text("另有 \(String(rest.count)) 个"); Image(systemName: "chevron.down").font(.tiny).accessibilityHidden(true) }
                         .padding(.horizontal, 8).frame(height: 32).contentShape(Rectangle())
                 }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().foregroundStyle(PelorusTheme.subtle)
             }
@@ -204,16 +204,16 @@ private struct StartComposer: View {
         VStack(alignment: .leading, spacing: 12) {
             AgentComposerField(model: model, worktree: worktree, focused: $focused, keys: keys,
                                hint: provider == .claude ? "描述任务，/ 使用命令和技能，@ 引用文件，# 引用议题" : "描述任务，/ 使用技能，@ 引用文件，# 引用议题")
-            if let warning = model.warning { Text(verbatim: warning).font(.caption).foregroundStyle(PelorusTheme.amber).textSelection(.enabled) }
+            if let warning = model.warning { Text(verbatim: warning).font(.small).foregroundStyle(PelorusTheme.amber).textSelection(.enabled) }
             if !model.installed {
                 HStack {
                     Text("还没有安装 \(provider.name)。").foregroundStyle(PelorusTheme.amber)
                     Button("去安装") { app.openSettings(.agents) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
-                }.font(.caption)
+                }.font(.small)
             }
             HStack(spacing: 6) {
                 Button { model.choose(root: worktree.path); focused = true } label: {
-                    Image(systemName: "plus").font(.body.weight(.medium)).frame(width: 28, height: 28).contentShape(Rectangle())
+                    Image(systemName: "plus").font(.base.weight(.medium)).frame(width: 28, height: 28).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(!model.installed)
                     .help(Text("添加图片或文件。也可以拖入、粘贴，或输入 @ 引用文件。")).accessibilityLabel(Text("添加图片或文件"))
                 if provider == .claude {
@@ -228,10 +228,10 @@ private struct StartComposer: View {
                 DictationButton { words in model.draft += (model.draft.isEmpty || model.draft.last?.isWhitespace == true ? "" : " ") + words }
                     .padding(.horizontal, 4)
                 Button { model.send() } label: {
-                    Image(systemName: "arrow.up").font(.body.weight(.semibold)).foregroundStyle(PelorusTheme.onAccent)
+                    Image(systemName: "arrow.up").font(.base.weight(.semibold)).foregroundStyle(PelorusTheme.onAccent)
                         .frame(width: 31, height: 31).background(PelorusTheme.accent.opacity(ready ? 1 : 0.4), in: Circle())
                 }.buttonStyle(.plain).disabled(!ready).accessibilityLabel(Text("发送"))
-            }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+            }.font(.note).foregroundStyle(PelorusTheme.subtle)
         }
         .padding(16).orkComposer()
         .overlay { if dropping { RoundedRectangle(cornerRadius: 19).stroke(PelorusTheme.accent, lineWidth: 2).allowsHitTesting(false) } }
@@ -264,7 +264,7 @@ private struct StartComposer: View {
                 Text(verbatim: session.model.map { CLIChatModel.model(selection)?.name ?? $0 } ?? provider.name).foregroundStyle(PelorusTheme.ink)
                     .frame(maxWidth: 190).truncationMode(.middle).fixedSize(horizontal: true, vertical: false)
                 if session.effort != nil { Text(verbatim: CLIChatModel.effortName(session.effort)) }
-                Image(systemName: "chevron.down").font(.caption2)
+                Image(systemName: "chevron.down").font(.tiny)
             }.lineLimit(1).padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain).help(Text("选择智能体和模型")).accessibilityLabel(Text("选择智能体和模型"))
@@ -309,7 +309,7 @@ private struct StartPlace: View {
             icon("clock.arrow.circlepath", "编程会话历史") { workbench.agentHistoryLeaf = workbench.focusedLeaf.id }
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-        .font(.callout).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 12)
+        .font(.note).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 12)
         .sheet(item: $creating, onDismiss: { workbench.start() }) { NewWorkspaceSheet(model: $0) }
     }
 
@@ -319,7 +319,7 @@ private struct StartPlace: View {
         HStack(spacing: 6) {
             Image(systemName: symbol).accessibilityHidden(true)
             title.lineLimit(1).truncationMode(.middle).frame(maxWidth: 220).fixedSize(horizontal: true, vertical: false)
-            Image(systemName: "chevron.down").font(.caption2).accessibilityHidden(true)
+            Image(systemName: "chevron.down").font(.tiny).accessibilityHidden(true)
         }.frame(height: 26).contentShape(Rectangle())
     }
 

@@ -11,20 +11,20 @@ struct QualityCard: View {
     var body: some View {
         StepCard(title: "质量检查", icon: "checkmark.seal") { EmptyView() } content: {
             if rows.isEmpty {
-                Text("正在量…").font(.caption).foregroundStyle(.secondary)
+                Text("正在量…").font(.small).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(rows, id: \.0) { r in
                         HStack(spacing: 6) {
                             Image(systemName: r.2 ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                                .foregroundStyle(r.2 ? PelorusTheme.live : PelorusTheme.amber).font(.caption)
-                            Text(r.0.locKey).font(.caption).frame(width: 52, alignment: .leading)
-                            Text(verbatim: r.1).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .foregroundStyle(r.2 ? PelorusTheme.live : PelorusTheme.amber).font(.small)
+                            Text(r.0.locKey).font(.small).frame(width: 52, alignment: .leading)
+                            Text(verbatim: r.1).font(.small).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                 }
                 Text("程序在当前效果上量出来的，比用眼睛看缩略图准。橙色的地方值得看一眼（舞台、夜景等本来就暗的照片，死黑多一些是正常的）。")
-                    .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                    .font(.tiny).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .task(id: "\(item.id)-\(item.revision)") {
@@ -140,14 +140,14 @@ struct BlindCompareSheet: View {
     var body: some View {
         VStack(spacing: 16) {
             Text("哪一张更好？").font(.title3.weight(.semibold))
-            Text("两个方案随机放在左右，不告诉你是哪个。点更好的那张（也可以按 ← →）。").font(.callout).foregroundStyle(.secondary)
+            Text("两个方案随机放在左右，不告诉你是哪个。点更好的那张（也可以按 ← →）。").font(.note).foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 side(leftIsChampion ? champion : challenger, key: "←")
                 side(leftIsChampion ? challenger : champion, key: "→")
             }
             .frame(minHeight: 380)
             HStack {
-                Text("第 \(String(challenger)) / \(String(max(1, plans.count - 1))) 组").font(.caption).foregroundStyle(.secondary)
+                Text("第 \(String(challenger)) / \(String(max(1, plans.count - 1))) 组").font(.small).foregroundStyle(.secondary)
                 Spacer()
                 Button("差不多，跳过") { next(winner: nil) }
                 Button("取消") { isPresented = false }.keyboardShortcut(.cancelAction)
@@ -171,7 +171,7 @@ struct BlindCompareSheet: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(alignment: .bottom) {
-                Text(verbatim: key).font(.caption.bold()).padding(6).background(.black.opacity(0.5), in: Capsule()).padding(8)
+                Text(verbatim: key).font(.small.bold()).padding(6).background(.black.opacity(0.5), in: Capsule()).padding(8)
             }
         }
         .buttonStyle(.plain)

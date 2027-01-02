@@ -42,8 +42,8 @@ struct SendKeySettings: View {
                 Text("换行"); KeyCaps(value: key.newline)
                 Spacer().frame(width: 12)
                 Text("立即插话"); KeyCaps(value: key.steer)
-            }.font(.callout).foregroundStyle(PelorusTheme.subtle)
-            Text("用于助手和编程会话。用输入法选字时，回车只确认文字，不会发送。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+            }.font(.note).foregroundStyle(PelorusTheme.subtle)
+            Text("用于助手和编程会话。用输入法选字时，回车只确认文字，不会发送。").font(.note).foregroundStyle(PelorusTheme.subtle)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

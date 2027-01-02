@@ -116,10 +116,10 @@ struct TeamLibrary: View {
                         ForEach(filtered) { item in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(verbatim: item.name + " · " + item.date.formatted() + " · " + item.id)
-                                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                                    .font(.small).foregroundStyle(.secondary).textSelection(.enabled)
                                 DisclosureGroup {
                                     Text(verbatim: item.text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                                } label: { Text(verbatim: item.title).lineLimit(2).font(.headline) }
+                                } label: { Text(verbatim: item.title).lineLimit(2).font(.heading) }
                                 if let file = item.file {
                                     Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
                                 }

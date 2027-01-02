@@ -17,7 +17,7 @@ struct AgentAnswerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let questions = item.questions { ask(questions) } else if let plan = item.plan { review(plan) }
-            if let error = workbench.reviewError { Text(verbatim: error).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
+            if let error = workbench.reviewError { Text(verbatim: error).font(.note).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
         }
         .padding(16).background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(PelorusTheme.borderStrong))
@@ -39,11 +39,11 @@ struct AgentAnswerCard: View {
 
     @ViewBuilder private func ask(_ questions: [AgentQuestion]) -> some View {
         Label { Text("\(item.provider.name) 想问你") } icon: { Image(systemName: "questionmark.bubble").foregroundStyle(PelorusTheme.accentText) }
-            .font(.callout.weight(.semibold))
+            .font(.note.weight(.semibold))
         ForEach(Array(questions.enumerated()), id: \.offset) { index, question in
             VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: question.question).font(.body.weight(.medium)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                if question.multiple { Text("可以选多个").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                Text(verbatim: question.question).font(.base.weight(.medium)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                if question.multiple { Text("可以选多个").font(.small).foregroundStyle(PelorusTheme.subtle) }
                 ForEach(Array(question.options.enumerated()), id: \.offset) { _, option in choice(option, index, question.multiple) }
                 TextField("其他答案", text: Binding(get: { words[index] ?? "" }, set: {
                     words[index] = $0
@@ -78,7 +78,7 @@ struct AgentAnswerCard: View {
                     .foregroundStyle(on ? PelorusTheme.accent : PelorusTheme.tertiary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: option.label)
-                    if !option.detail.isEmpty { Text(verbatim: option.detail).font(.callout).foregroundStyle(PelorusTheme.subtle) }
+                    if !option.detail.isEmpty { Text(verbatim: option.detail).font(.note).foregroundStyle(PelorusTheme.subtle) }
                 }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
@@ -94,7 +94,7 @@ struct AgentAnswerCard: View {
     @ViewBuilder private func review(_ plan: String) -> some View {
         let note = feedback.trimmingCharacters(in: .whitespacesAndNewlines)
         Label { Text("\(item.provider.name) 的计划") } icon: { Image(systemName: "list.bullet.clipboard").foregroundStyle(PelorusTheme.accentText) }
-            .font(.callout.weight(.semibold))
+            .font(.note.weight(.semibold))
         ScrollView { MarkdownText(text: plan).font(.system(size: 14)).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading) }
             .frame(maxHeight: 360).fixedSize(horizontal: false, vertical: true)
         TextField("想改什么？写在这里", text: $feedback, axis: .vertical)
@@ -123,7 +123,7 @@ struct AgentQueueList: View {
                     Text("上一轮没有正常完成，排队的消息先不发送。").foregroundStyle(PelorusTheme.amber)
                     Spacer()
                     Button("继续发送") { model.releaseQueue() }.buttonStyle(.studioSoft).controlSize(.small)
-                }.font(.caption)
+                }.font(.small)
             }
             ForEach(model.queue) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
@@ -136,7 +136,7 @@ struct AgentQueueList: View {
                         Button { model.edit(item) } label: { Image(systemName: "pencil") }.help(Text("改一改再发")).accessibilityLabel(Text("改一改再发"))
                         Button { model.discard(item) } label: { Image(systemName: "xmark") }.help(Text("删除这条消息")).accessibilityLabel(Text("删除这条消息"))
                     }
-                }.buttonStyle(.plain).font(.callout)
+                }.buttonStyle(.plain).font(.note)
             }
         }
         .padding(12).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))

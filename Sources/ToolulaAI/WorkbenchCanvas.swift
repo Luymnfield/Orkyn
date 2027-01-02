@@ -93,7 +93,7 @@ struct WorkbenchCanvas: View {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 10, weight: .semibold))
                         Text("工作室")
-                            .font(.caption.weight(.medium))
+                            .font(.small.weight(.medium))
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -106,10 +106,10 @@ struct WorkbenchCanvas: View {
                     Text(verbatim: chat.current.flatMap { $0.title.isEmpty ? nil : $0.title } ?? String(localized: "对话"))
                         .lineLimit(1)
                 } icon: { Image(systemName: app.section.icon) }
-                .font(.callout.weight(.medium))
+                .font(.note.weight(.medium))
             } else if app.section != .home {
                 Label(app.section.rawValue.locKey, systemImage: app.section.icon)
-                    .font(.callout.weight(.medium))
+                    .font(.note.weight(.medium))
             }
 
             Spacer(minLength: 8)
@@ -123,7 +123,7 @@ struct WorkbenchCanvas: View {
                         Image(systemName: "chevron.left.forwardslash.chevron.right")
                             .font(.system(size: 11, weight: .medium))
                         Text("返回工作区")
-                            .font(.caption.weight(.medium))
+                            .font(.small.weight(.medium))
                     }
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 12)
@@ -183,14 +183,14 @@ struct WorkbenchCanvas: View {
                     Button { app.openTeam() } label: { Label("AI 团队", systemImage: "person.2") }
                         .buttonStyle(.plain)
                     if page != .overview {
-                        Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+                        Image(systemName: "chevron.right").font(.small).accessibilityHidden(true)
                         Button(page.rawValue.locKey) { app.openTeam(page) }.buttonStyle(.plain)
                     }
                 } else {
                     Button { app.openTasks() } label: { Label("任务", systemImage: "checklist") }
                         .buttonStyle(.plain)
                     if workbench.showFleetBoard {
-                        Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+                        Image(systemName: "chevron.right").font(.small).accessibilityHidden(true)
                         Text("多助手分工")
                     }
                 }
@@ -198,7 +198,7 @@ struct WorkbenchCanvas: View {
                 TabStrip(leafId: leaf.id, tabs: leaf.tabs, active: workbench.showStart ? nil : activeTab?.id, workbench: workbench)
             } else {
                 Text(verbatim: workbench.selectedWorktree?.name ?? String(localized: "工作台"))
-                    .font(.callout.weight(.medium))
+                    .font(.note.weight(.medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -356,7 +356,7 @@ private struct LeafPaneView: View {
                 }
             } label: {
                 Label("分屏", systemImage: "rectangle.split.2x1").labelStyle(.iconOnly)
-                    .font(.caption)
+                    .font(.small)
                     .frame(width: 22, height: 22)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
@@ -366,7 +366,7 @@ private struct LeafPaneView: View {
                 workbench.closeLeaf(leafId)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.caption2)
+                    .font(.tiny)
                     .frame(width: 20, height: 20)
             }
             .buttonStyle(.plain)
@@ -452,7 +452,7 @@ struct LocalSessionList: View {
         let local = workbench.localSessions(for: worktree)
         if !local.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text("本机最近的会话").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                Text("本机最近的会话").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                     .padding(.horizontal, 10).padding(.bottom, 4)
                 ForEach(local.prefix(5)) { item in
                     Button {
@@ -466,7 +466,7 @@ struct LocalSessionList: View {
                             if workbench.importingLocal == item.id {
                                 ProgressView().controlSize(.mini)
                             } else {
-                                Text(verbatim: item.provider.name).font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                                Text(verbatim: item.provider.name).font(.small).foregroundStyle(PelorusTheme.tertiary)
                             }
                         }
                         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -504,7 +504,7 @@ struct ConversationLauncherFallback: View {
                         } label: {
                             VStack(spacing: 10) {
                                 ProviderMark(name: agent.name, size: 26)
-                                Text(verbatim: agent.name).font(.body.weight(.medium))
+                                Text(verbatim: agent.name).font(.base.weight(.medium))
                             }.frame(maxWidth: .infinity).padding(.vertical, 18)
                                 .pelorusCard(cornerRadius: 14).contentShape(Rectangle())
                         }.buttonStyle(.plain)
@@ -534,7 +534,7 @@ struct ConversationLauncherFallback: View {
                 }.buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle)
                 LocalSessionList(worktree: worktree, leafId: leafId, workbench: workbench)
                 Text(verbatim: worktree.path)
-                    .font(.caption.monospaced())
+                    .font(.small.monospaced())
                     .foregroundStyle(.tertiary)
             }
             .padding(.vertical, 48).padding(.horizontal, 24).frame(maxWidth: 540)
@@ -576,10 +576,10 @@ struct TabChip: View {
             // A Button here takes the mouse press, so the tab can never be dragged.
             HStack(spacing: 4) {
                 Image(systemName: editors.dirty.contains(tab.id) ? "circle.fill" : icon)
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
                 Text(verbatim: tab.title)
-                    .font(.callout.weight(selected ? .medium : .regular))
+                    .font(.note.weight(selected ? .medium : .regular))
                     .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
                     .lineLimit(1)
                     .frame(maxWidth: 218, alignment: .leading)

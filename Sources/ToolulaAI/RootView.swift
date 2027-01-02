@@ -207,12 +207,12 @@ struct HomeView: View {
                 HStack(spacing: 8) {
                     Circle().fill(models.online ? PelorusTheme.live : .secondary).frame(width: 6, height: 6)
                     (models.online ? Text("本地 AI 在线") : Text("本地 AI 离线"))
-                        .font(.caption)
+                        .font(.small)
                         .foregroundStyle(.secondary)
                     if !models.online && !(LocalEngine.installed && !models.lmOnline && models.cloudModels.isEmpty && !BuiltinEngine.installed) {
                         Button("启动") { models.startServer() }
                             .buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
-                            .font(.callout.weight(.medium))
+                            .font(.note.weight(.medium))
                     }
                 }
             }
@@ -231,11 +231,11 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(verbatim: sysInfo.chip.isEmpty ? sysInfo.machine : "\(sysInfo.chip) · \(sysInfo.memory)")
-                    .font(.caption.weight(.medium))
+                    .font(.small.weight(.medium))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 Text(verbatim: sysInfo.machine)
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(PelorusTheme.subtle)
                     .lineLimit(1)
             }
@@ -264,7 +264,7 @@ struct HomeView: View {
     private var creativeStudioSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("创作工具")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 175), spacing: 12)], spacing: 12) {
@@ -298,7 +298,7 @@ struct HomeView: View {
     private var coreCapabilitiesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("助手与本地能力")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
 
             VStack(spacing: 0) {
@@ -329,12 +329,12 @@ struct HomeView: View {
     var recentChats: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("最近的对话")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
                 if chat.conversations.allSatisfy({ $0.messages.isEmpty }) {
                     Text("还没有对话")
-                        .font(.callout)
+                        .font(.note)
                         .foregroundStyle(PelorusTheme.subtle)
                         .padding(.vertical, 6)
                 } else {
@@ -344,14 +344,14 @@ struct HomeView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "bubble.left")
-                                    .font(.caption)
+                                    .font(.small)
                                     .foregroundStyle(.secondary)
                                 (c.title.isEmpty || c.title == "新对话" ? Text("新对话") : Text(c.title))
-                                    .font(.callout)
+                                    .font(.note)
                                     .lineLimit(1)
                                 Spacer()
                                 Text(c.updated, style: .relative)
-                                    .font(.caption2)
+                                    .font(.tiny)
                                     .foregroundStyle(PelorusTheme.subtle)
                             }
                             .padding(.vertical, 4)
@@ -373,12 +373,12 @@ struct HomeView: View {
     var automationStatus: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("自动化")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
                 if automations.tasks.isEmpty {
                     Text("还没有自动化任务")
-                        .font(.callout)
+                        .font(.note)
                         .foregroundStyle(PelorusTheme.subtle)
                         .padding(.vertical, 6)
                 } else {
@@ -392,12 +392,12 @@ struct HomeView: View {
                                     .fill(t.enabled ? PelorusTheme.live : .secondary.opacity(0.4))
                                     .frame(width: 6, height: 6)
                                 Text(t.name)
-                                    .font(.callout)
+                                    .font(.note)
                                     .lineLimit(1)
                                 Spacer()
                                 if automations.runningTask == t.id { ProgressView().controlSize(.mini) }
                                 Text(t.triggerText)
-                                    .font(.caption2)
+                                    .font(.tiny)
                                     .foregroundStyle(PelorusTheme.subtle)
                             }
                             .padding(.vertical, 4)
@@ -426,11 +426,11 @@ private struct TelemetryMeter: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(verbatim: label)
-                    .font(.caption2.weight(.medium))
+                    .font(.tiny.weight(.medium))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text(verbatim: detail)
-                    .font(.caption2.monospacedDigit())
+                    .font(.tiny.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
             GeometryReader { geo in
@@ -471,10 +471,10 @@ private struct StudioTileCard: View {
                     HStack {
                         Text(title).font(TypeScale.section)
                         Spacer()
-                        Image(systemName: "arrow.up.right").font(.callout.weight(.medium))
+                        Image(systemName: "arrow.up.right").font(.note.weight(.medium))
                             .foregroundStyle(hover ? PelorusTheme.accentText : PelorusTheme.subtle)
                     }
-                    Text(subtitle).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text(subtitle).font(.note).foregroundStyle(PelorusTheme.subtle)
                         .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }.padding(14)
@@ -508,11 +508,11 @@ private struct CapabilityRow: View {
                     .foregroundStyle(PelorusTheme.accentText)
                     .frame(width: 28, height: 28).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 8))
                 Text(title)
-                    .font(.callout.weight(.medium))
+                    .font(.note.weight(.medium))
                     .foregroundStyle(.primary)
                     .frame(width: 88, alignment: .leading)
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.small)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()

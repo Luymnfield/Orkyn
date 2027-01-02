@@ -262,6 +262,7 @@ struct ToolulaAIApp: App {
                 .environmentObject(automations)
                 .frame(minWidth: 1080, idealWidth: 1440, maxWidth: .infinity, minHeight: 660, idealHeight: 820, maxHeight: .infinity)
                 .toastHost()
+                .font(.base)
                 .onAppear(perform: startup)
         }
         .defaultSize(width: 1440, height: 820)
@@ -274,21 +275,22 @@ struct ToolulaAIApp: App {
                 .environmentObject(app)
                 .environmentObject(automations)
                 .toastHost()
+                .font(.base)
         }
         .defaultSize(width: 940, height: 680)
 
         Window("远程与设备", id: "remote") {
-            RemoteView().environmentObject(app)
+            RemoteView().environmentObject(app).font(.base)
         }
         .defaultSize(width: 640, height: 680)
 
         Window("插件市场", id: "market") {
-            PluginMarketView()
+            PluginMarketView().font(.base)
         }
         .defaultSize(width: 825, height: 600)
 
         Window("GitHub 资源中心", id: "resources") {
-            GitHubResourceCenter()
+            GitHubResourceCenter().font(.base)
         }
         .defaultSize(width: 940, height: 640)
 

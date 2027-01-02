@@ -167,21 +167,21 @@ struct NeedsYouView: View {
             HStack {
                 Label { Text(verbatim: "PR #\(repair.number) · \(repair.repo)") } icon: {
                     Image(systemName: "wrench.and.screwdriver").foregroundStyle(PelorusTheme.amber)
-                }.font(.headline)
+                }.font(.heading)
                 Spacer()
                 Text(verbatim: String(repair.headSHA.prefix(8)))
-                    .font(.caption.monospaced()).foregroundStyle(.secondary)
+                    .font(.small.monospaced()).foregroundStyle(.secondary)
             }
             if !repair.title.isEmpty {
-                Text(verbatim: repair.title).font(.callout.weight(.medium)).lineLimit(2)
+                Text(verbatim: repair.title).font(.note.weight(.medium)).lineLimit(2)
             }
             Text(verbatim: checksText)
-                .font(repair.failedChecks.isEmpty ? .callout : .system(.caption, design: .monospaced))
+                .font(repair.failedChecks.isEmpty ? .note : .small.monospaced())
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10).background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
             if let error = repair.error, !error.isEmpty {
-                Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text(verbatim: error).font(.small).foregroundStyle(PelorusTheme.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
@@ -194,7 +194,7 @@ struct NeedsYouView: View {
                     }
                 }.labelsHidden().controlSize(.small).fixedSize().disabled(busy)
                 if let url = repair.url {
-                    Link("在 GitHub 打开", destination: url).font(.caption).tint(PelorusTheme.accentText)
+                    Link("在 GitHub 打开", destination: url).font(.small).tint(PelorusTheme.accentText)
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.mini) }
@@ -215,11 +215,11 @@ struct NeedsYouView: View {
     private var creditSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("等待 Claude 余额恢复", systemImage: "clock").font(.headline).foregroundStyle(PelorusTheme.amber)
+                Label("等待 Claude 余额恢复", systemImage: "clock").font(.heading).foregroundStyle(PelorusTheme.amber)
                 Spacer()
                 Button("管理账号") { app.showRequests = false; app.openSettings(.claude) }
             }
-            Text("开启自动切换后，可用账号恢复时会继续原任务。").font(.caption).foregroundStyle(.secondary)
+            Text("开启自动切换后，可用账号恢复时会继续原任务。").font(.small).foregroundStyle(.secondary)
             ForEach(workbench.waitingForCredit) { job in
                 HStack {
                     Text(verbatim: job.title).lineLimit(1)
@@ -276,15 +276,15 @@ struct NeedsYouView: View {
             HStack {
                 Label { Text(verbatim: title) } icon: {
                     Image(systemName: "hand.raised").foregroundStyle(PelorusTheme.accentText)
-                }.font(.headline).layoutPriority(1)
+                }.font(.heading).layoutPriority(1)
                 Spacer()
                 Label {
                     Text(verbatim: item.directory).lineLimit(1).truncationMode(.middle)
                 } icon: { Image(systemName: "folder") }
-                    .font(.caption).foregroundStyle(.secondary).help(Text(verbatim: item.directory))
+                    .font(.small).foregroundStyle(.secondary).help(Text(verbatim: item.directory))
             }
             Text(verbatim: command ?? item.detail)
-                .font(item.tool.isEmpty ? .body : .system(.body, design: .monospaced))
+                .font(item.tool.isEmpty ? .base : .base.monospaced())
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12).background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 10))
@@ -297,7 +297,7 @@ struct NeedsYouView: View {
                     Text(verbatim: field).textSelection(.enabled)
                 }
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.small).foregroundStyle(.secondary)
             HStack {
                 if let job = workbench.activeAgents.first(where: { $0.id == item.sessionId }) {
                     Button("查看会话") { jump(.session(job.worktreeId, job.provider, job.id)) }
@@ -339,7 +339,7 @@ struct NeedsYouView: View {
         let busy = bots.publishing.contains(thread.runID)
         return card("arrowshape.turn.up.left", "\(bot) → \(thread.reference)", context, thread.body ?? "", markdown: true) {
             if thread.reply == .uncertain {
-                Text("发布结果未知，请先到 GitHub 核对").font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text("发布结果未知，请先到 GitHub 核对").font(.small).foregroundStyle(PelorusTheme.amber)
             }
             Link("在 GitHub 打开", destination: URL(string: "https://github.com/\(thread.repo)/issues/\(thread.number)")!)
                 .tint(PelorusTheme.accentText)
@@ -359,7 +359,7 @@ struct NeedsYouView: View {
         let busy = bots.publishing.contains(thread.runID)
         return card("bubble.left.and.bubble.right", "\(bot) → \(thread.platform == .feishu ? "" : "#")\(channel)", context, thread.body ?? "") {
             if thread.reply == .uncertain {
-                Text("发布结果未知，请先到频道里核对").font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text("发布结果未知，请先到频道里核对").font(.small).foregroundStyle(PelorusTheme.amber)
             }
             if let link = thread.link {
                 Link("在 \(thread.platform.name) 打开", destination: link)
@@ -376,8 +376,8 @@ struct NeedsYouView: View {
                                      markdown: Bool = false,
                                      @ViewBuilder actions: () -> Actions) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label { Text(verbatim: title) } icon: { Image(systemName: icon) }.font(.headline)
-            if !context.isEmpty { Text(verbatim: context).font(.caption).foregroundStyle(.secondary) }
+            Label { Text(verbatim: title) } icon: { Image(systemName: icon) }.font(.heading)
+            if !context.isEmpty { Text(verbatim: context).font(.small).foregroundStyle(.secondary) }
             Group {
                 if markdown, let rich = try? AttributedString(markdown: summary,
                     options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {

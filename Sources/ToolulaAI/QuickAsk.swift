@@ -210,7 +210,7 @@ struct HotKeyRecorder: View {
                 .accessibilityValue(Text(current.display))
             Spacer(minLength: 8)
             Button("恢复默认") { text ? center.resetTextDefault() : center.resetDefault() }
-            if let e = text ? center.textError : center.error { Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber).font(.caption) }
+            if let e = text ? center.textError : center.error { Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber).font(.small) }
         }
         .onDisappear(perform: stop)
     }
@@ -387,7 +387,7 @@ struct QuickAskView: View {
                 HStack {
                     Button("新问题") { quick.newQuestion() }.keyboardShortcut("n", modifiers: .command)
                     Spacer()
-                    Text("Esc 关闭").font(.caption).foregroundStyle(.secondary)
+                    Text("Esc 关闭").font(.small).foregroundStyle(.secondary)
                     Button("在助手中继续") { quick.continueInAssistant() }
                         .keyboardShortcut(.return, modifiers: .command)
                         .buttonStyle(.pelorusPrimary)

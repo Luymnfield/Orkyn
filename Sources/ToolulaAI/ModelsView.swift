@@ -35,8 +35,8 @@ struct ModelsView: View {
                     Image(systemName: info.machine.contains("Book") ? "laptopcomputer" : "desktopcomputer")
                         .font(.title2).foregroundStyle(Color.toolula)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(info.summary.isEmpty ? String(localized: "这台电脑") : info.summary).font(.headline).lineLimit(1)
-                        Text("能流畅运行约 \(Int(Recommender.budgetGB)) GB 以内的模型").font(.caption).foregroundStyle(.secondary)
+                        Text(info.summary.isEmpty ? String(localized: "这台电脑") : info.summary).font(.heading).lineLimit(1)
+                        Text("能流畅运行约 \(Int(Recommender.budgetGB)) GB 以内的模型").font(.small).foregroundStyle(.secondary)
                     }
                 }
                 meter(String(localized: "内存"), String(localized: "已用 \(Int(info.usedGB.rounded())) / \(Int(info.totalGB.rounded())) GB"),
@@ -54,9 +54,9 @@ struct ModelsView: View {
     func meter(_ title: String, _ detail: String, _ f: Double) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(title).font(.caption.bold())
+                Text(title).font(.small.bold())
                 Spacer()
-                Text(detail).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Text(detail).font(.small).foregroundStyle(.secondary).monospacedDigit()
             }
             UsageBar(fraction: f)
         }
@@ -81,7 +81,7 @@ struct ModelsView: View {
             ModelCard(title: "对话和修图模型", icon: "bubble.left.and.text.bubble.right") {
                 engineStatus
                 if models.localChatModels.isEmpty {
-                    Text("还没有下载模型。到「下载新模型」里挑一个推荐给这台电脑的。").foregroundStyle(.secondary).font(.callout)
+                    Text("还没有下载模型。到「下载新模型」里挑一个推荐给这台电脑的。").foregroundStyle(.secondary).font(.note)
                 }
                 ForEach(Array(models.localChatModels.enumerated()), id: \.element.id) { i, m in
                     if i > 0 { FineRule() }
@@ -97,16 +97,16 @@ struct ModelsView: View {
                 }
                 .controlSize(.small)
                 Text("每个对话都可以在顶部单独选模型。切换模型时会自动卸载上一个、加载新的（第一次回复会慢几十秒）。修图必须用能看图的模型。")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ModelCard(title: "图片模型（文字生成图片）", icon: "paintbrush.pointed") {
                 ImageModelPicker()
-                Text("点一下选择绘图页默认用的模型。和视频模型共用一个引擎。").font(.caption).foregroundStyle(.secondary)
+                Text("点一下选择绘图页默认用的模型。和视频模型共用一个引擎。").font(.small).foregroundStyle(.secondary)
             }
         } _: {
             ModelCard(title: "视频模型", icon: "film") {
                 VideoModelsBlock()
-                Text("点一下选择视频页默认用的模型。也可以在视频页随时切换。").font(.caption).foregroundStyle(.secondary)
+                Text("点一下选择视频页默认用的模型。也可以在视频页随时切换。").font(.small).foregroundStyle(.secondary)
             }
             ModelCard(title: "加速", icon: "bolt") {
                 AccelerationBlock()
@@ -121,7 +121,7 @@ struct ModelsView: View {
         if LocalEngine.installed {
             HStack {
                 Circle().fill(models.lmOnline ? PelorusTheme.live : PelorusTheme.danger).frame(width: 8, height: 8)
-                (models.lmOnline ? Text("LM Studio 本地服务在线（127.0.0.1:1234）") : Text("LM Studio 本地服务没有运行")).font(.callout)
+                (models.lmOnline ? Text("LM Studio 本地服务在线（127.0.0.1:1234）") : Text("LM Studio 本地服务没有运行")).font(.note)
                 Spacer()
                 if !models.lmOnline { Button("启动") { models.startServer() }.buttonStyle(.studioSoft).controlSize(.small) }
                 Button("刷新") { models.refresh() }.buttonStyle(.studioSoft).controlSize(.small)
@@ -130,14 +130,14 @@ struct ModelsView: View {
         if BuiltinEngine.installed {
             HStack {
                 Circle().fill(PelorusTheme.live).frame(width: 8, height: 8)
-                Text("Orkyn 内置 AI 引擎（llama.cpp）已安装，用到时自动启动，空闲 15 分钟自动释放内存").font(.callout)
+                Text("Orkyn 内置 AI 引擎（llama.cpp）已安装，用到时自动启动，空闲 15 分钟自动释放内存").font(.note)
                 Spacer()
             }
         }
         if !LocalEngine.installed && !BuiltinEngine.installed {
             HStack {
                 Circle().fill(PelorusTheme.danger).frame(width: 8, height: 8)
-                Text("还没有本地 AI 引擎").font(.callout)
+                Text("还没有本地 AI 引擎").font(.note)
                 Spacer()
                 Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.pelorusPrimary)
             }
@@ -165,13 +165,13 @@ struct ModelsView: View {
                     Button("搜索") { downloader.search(query) }.disabled(downloader.searching)
                     if downloader.searching { ProgressView().controlSize(.small) }
                 }
-                if let e = downloader.searchError { Text(e).foregroundStyle(PelorusTheme.amber).font(.caption) }
+                if let e = downloader.searchError { Text(e).foregroundStyle(PelorusTheme.amber).font(.small) }
                 ForEach(Array(downloader.results.enumerated()), id: \.element.id) { i, m in
                     if i > 0 { FineRule() }
                     HFRow(model: m)
                 }
                 Text("下载完成后在「本地模型」里就能用。断网或取消后再点下载会接着下。")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.small).foregroundStyle(.secondary)
             }
         } _: {
             ModelCard(title: "视频模型", icon: "film") {
@@ -200,7 +200,7 @@ struct CloudProviderSettings: View {
                             "使用云端模型时，对话内容（包括图片和文件内容）会发送给对应的服务商；本地模型则完全不出这台电脑。",
                             systemImage: "lock.shield"
                         )
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle)
                         .fixedSize(horizontal: false, vertical: true)
                         if !models.providers.isEmpty {
                             Spacer()
@@ -275,7 +275,7 @@ private struct ProviderOption: View {
                 ProviderMark(name: preset.name, size: 19)
                 Text(verbatim: preset.name).fontWeight(.medium).lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "plus").font(.callout)
+                Image(systemName: "plus").font(.note)
                     .foregroundStyle(hovered ? PelorusTheme.accentText : PelorusTheme.tertiary)
             }
             .padding(.horizontal, 9).frame(height: 38)
@@ -333,7 +333,7 @@ struct ModelRow: View {
                     if models.fastModel == model.id && models.autoRoute { pill("⚡︎ 快速模型", PelorusTheme.amber) }
                 }
                 if let b = models.bench[model.id], let g = b["gen"] {
-                    Text(benchText(b, g)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text(benchText(b, g)).font(.small).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             Spacer()
@@ -386,7 +386,7 @@ func benchText(_ b: [String: Double], _ gen: Double) -> String {
 }
 
 func pill(_ s: LocalizedStringKey, _ c: Color) -> some View {
-    Text(s).font(.caption2).lineLimit(1).fixedSize().padding(.horizontal, 6).padding(.vertical, 2).background(c.opacity(0.18)).clipShape(Capsule())
+    Text(s).font(.tiny).lineLimit(1).fixedSize().padding(.horizontal, 6).padding(.vertical, 2).background(c.opacity(0.18)).clipShape(Capsule())
 }
 
 // MARK: - Hugging Face 结果
@@ -403,20 +403,20 @@ struct HFRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.id.split(separator: "/").last.map(String.init) ?? model.id).bold()
                 HStack(spacing: 6) {
-                    Text(model.id.split(separator: "/").first.map(String.init) ?? "").font(.caption).foregroundStyle(.secondary)
+                    Text(model.id.split(separator: "/").first.map(String.init) ?? "").font(.small).foregroundStyle(.secondary)
                     if let size = model.size {
-                        Text(SystemInfo.size(size)).font(.caption).foregroundStyle(.secondary)
+                        Text(SystemInfo.size(size)).font(.small).foregroundStyle(.secondary)
                         fit(size)
                     }
                     if model.downloads > 0 {
-                        Label("\(model.downloads)", systemImage: "arrow.down.circle").font(.caption2).foregroundStyle(.tertiary)
+                        Label("\(model.downloads)", systemImage: "arrow.down.circle").font(.tiny).foregroundStyle(.tertiary)
                     }
                 }
-                if let note { Text(note.locKey).font(.caption).foregroundStyle(.secondary) }
+                if let note { Text(note.locKey).font(.small).foregroundStyle(.secondary) }
             }
             Spacer()
             if model.installed {
-                Label("已下载", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live).font(.callout)
+                Label("已下载", systemImage: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live).font(.note)
             } else {
                 Button("下载") { downloader.download(model.id) }
                     .disabled(downloader.jobs.contains { $0.id == model.id && !$0.done && !$0.failed })
@@ -437,7 +437,7 @@ struct DownloadRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(job.id).font(.callout.bold()).lineLimit(1).truncationMode(.middle)
+                Text(job.id).font(.note.bold()).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 if !job.done && !job.failed {
                     Button("取消") { ModelDownloader.shared.cancel(job) }.buttonStyle(.studioSoft).controlSize(.small)
@@ -447,9 +447,9 @@ struct DownloadRow: View {
             }
             ProgressView(value: job.fraction).tint(job.failed ? PelorusTheme.danger : PelorusTheme.live)
             HStack {
-                Text(job.state).font(.caption).foregroundStyle(job.failed ? PelorusTheme.amber : .secondary)
+                Text(job.state).font(.small).foregroundStyle(job.failed ? PelorusTheme.amber : .secondary)
                 Spacer()
-                Text("\(SystemInfo.size(job.received)) / \(SystemInfo.size(job.total))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                Text("\(SystemInfo.size(job.received)) / \(SystemInfo.size(job.total))").font(.small).monospacedDigit().foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
@@ -484,13 +484,13 @@ struct ProviderCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: p.name).font(TypeScale.section)
                             Text(verbatim: URL(string: p.baseURL)?.host ?? "—")
-                                .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                                .font(.note).foregroundStyle(PelorusTheme.subtle)
                         }.lineLimit(1)
                         Spacer()
                         Label("\(p.enabledModels.count) 个模型", systemImage: "square.stack")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle)
                         Image(systemName: expanded == p.id ? "chevron.up" : "chevron.down")
-                            .font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                            .font(.small.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 if expanded == p.id {
@@ -503,7 +503,7 @@ struct ProviderCard: View {
                         TextField(
                             "API 地址", text: Binding(get: { p.baseURL }, set: { v in models.updateProvider(providerId) { $0.baseURL = v } })
                         )
-                        .font(.system(.body, design: .monospaced))
+                        .font(.base.monospaced())
                         .labelsHidden()
                     }
                     if p.needsKey {
@@ -517,7 +517,7 @@ struct ProviderCard: View {
                             }
                             .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loading || URL(string: p.baseURL)?.host == nil)
                             if let url = preset?.keyURL, !url.isEmpty, let u = URL(string: url) {
-                                Link("获取 Key", destination: u).font(.caption)
+                                Link("获取 Key", destination: u).font(.small)
                             }
                         }
                     }
@@ -525,7 +525,7 @@ struct ProviderCard: View {
                         Button("获取模型列表") { Task { await refreshModels() } }.disabled(loading)
                         if loading { ProgressView().controlSize(.small) }
                         if let status {
-                            Text(status).font(.caption).foregroundStyle(status.hasPrefix("✓") ? PelorusTheme.live : PelorusTheme.amber)
+                            Text(status).font(.small).foregroundStyle(status.hasPrefix("✓") ? PelorusTheme.live : PelorusTheme.amber)
                                 .lineLimit(2)
                         }
                         Spacer()
@@ -537,7 +537,7 @@ struct ProviderCard: View {
                             }
                     }
                     if !p.models.isEmpty {
-                        Text("勾选要在 Orkyn 里使用的模型：").font(.caption).foregroundStyle(.secondary)
+                        Text("勾选要在 Orkyn 里使用的模型：").font(.small).foregroundStyle(.secondary)
                         if p.models.count > 8 || !modelQuery.isEmpty {
                             TextField("搜索模型", text: $modelQuery)
                         }
@@ -559,7 +559,7 @@ struct ProviderCard: View {
                                             })
                                     )
                                     .toggleStyle(.checkbox)
-                                    .font(.system(.callout, design: .monospaced))
+                                    .font(.note.monospaced())
                                 }
                             }
                         }
@@ -567,7 +567,7 @@ struct ProviderCard: View {
                     }
                     if status != nil && status?.hasPrefix("✓") != true {
                         Text("如果服务商不提供模型列表，请在下方输入模型 ID。")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                     HStack {
                         TextField("手动添加模型名，例如 gpt-5", text: $manualModel)
@@ -607,7 +607,7 @@ struct VideoModelsBlock: View {
             if !ComfyEngine.installed && Recommender.appleSilicon {
                 HStack {
                     Label("还没有视频引擎。设置向导可以一键安装（不需要另外装 ComfyUI）。", systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(PelorusTheme.amber)
+                        .font(.small).foregroundStyle(PelorusTheme.amber)
                     Spacer()
                     Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.studioSoft).controlSize(.small)
                 }
@@ -638,13 +638,13 @@ struct AccelerationBlock: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("快慢模型自动分流")
                             Text("简单的问题（聊天、翻译、问答）交给快模型，写代码、操作电脑、修图、看图仍用对话默认模型")
-                                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if models.autoRoute {
                         HStack {
-                            Text("快速模型").font(.callout)
+                            Text("快速模型").font(.note)
                             Spacer()
                             Picker("快速模型", selection: $models.fastModel) {
                                 Text("不使用").tag("")
@@ -655,9 +655,9 @@ struct AccelerationBlock: View {
                             .labelsHidden().frame(width: 240)
                         }
                         if models.fastModel.isEmpty {
-                            Text(fastHint).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                            Text(fastHint).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                         } else {
-                            Text(fastMemText).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                            Text(fastMemText).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -667,7 +667,7 @@ struct AccelerationBlock: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("对话太长时自动压缩")
                         Text("超过 3.2 万 token（或模型上下文的 75%）时，把较早的对话写成摘要；也可以在对话页随时手动压缩")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
 
@@ -691,14 +691,14 @@ struct AccelerationBlock: View {
                             .labelsHidden().frame(width: 200)
                         }
                         Text("给「\(main.displayName)」配一个同系列的小模型先打草稿，输出通常快 1.5–2.5 倍。要和主模型同一系列（例如 Qwen 配 Qwen 的小模型）；不配套时会自动改回不用。能看图的模型在 LM Studio 里可能不支持。")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
                 FineRule()
                 Label {
                     Text("想要更快：选「混合专家（MoE）」模型，例如 Gemma 4 26B-A4B、Qwen3 Coder 30B-A3B。它们每个字只动用一小部分参数，比同级别的普通模型快 3–5 倍。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 } icon: { Image(systemName: "lightbulb").foregroundStyle(PelorusTheme.amber) }
             }
         }.toggleStyle(.switch)
@@ -711,10 +711,10 @@ struct AccelerationBlock: View {
                 HStack(spacing: 6) {
                     Text(title).fontWeight(.medium)
                     Spacer()
-                    Text("已开启").font(.caption2.weight(.medium)).foregroundStyle(PelorusTheme.live)
+                    Text("已开启").font(.tiny.weight(.medium)).foregroundStyle(PelorusTheme.live)
                         .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(PelorusTheme.live.opacity(0.12)))
                 }
-                Text(note).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                Text(note).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -742,7 +742,7 @@ struct ComfyWarmupToggle: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("绘图 / 视频页预热")
                 Text("打开绘图或视频页时，在后台先启动 ComfyUI 并加载模型，第一次生成少等 15–50 秒。离开页面 5 分钟后自动释放内存。关掉后，已预加载的模型会立即卸载。")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityLabel(Text("绘图 / 视频页预热"))
@@ -765,7 +765,7 @@ struct OptionalComponentsBlock: View {
             row(name: "AI 消除模型", detail: "修图里的「AI 消除」：涂掉路人、杂物、电线，自动补上背景。LaMa（Apache-2.0）。第一次用 AI 消除时也会自动下载。",
                 sizeMB: 216, installed: Inpainter.installed, download: nil, folder: Inpainter.dir)
             Text("这些模型不在 App 里，也不在 Orkyn 的代码仓库里；下载后放在 ~/Toolula/Models，只在这台 Mac 上用。")
-                .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                .font(.tiny).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }
         .id(tick)
         .onChange(of: store.working) { tick += 1 }
@@ -776,10 +776,10 @@ struct OptionalComponentsBlock: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(name.locKey).bold()
-                    Text(verbatim: "\(sizeMB) MB").font(.caption).foregroundStyle(.secondary)
-                    if installed { Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(PelorusTheme.live) }
+                    Text(verbatim: "\(sizeMB) MB").font(.small).foregroundStyle(.secondary)
+                    if installed { Label("已安装", systemImage: "checkmark.circle.fill").font(.small).foregroundStyle(PelorusTheme.live) }
                 }
-                Text(detail.locKey).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail.locKey).font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if installed {

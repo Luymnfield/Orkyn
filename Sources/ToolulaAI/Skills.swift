@@ -193,7 +193,7 @@ struct SkillList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("我的技能").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                Text("我的技能").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
                 Menu {
                     Button("新建技能") { store.add(name: String(localized: "新技能"), description: "", instructions: "") }
@@ -257,7 +257,7 @@ struct SkillEditor: View {
             }
             .padding(.horizontal, 4).padding(.bottom, 4)
             PreferenceGroup("简介", "text.alignleft") {
-                Text("AI 靠它判断什么时候用这个技能。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text("AI 靠它判断什么时候用这个技能。").font(.note).foregroundStyle(PelorusTheme.subtle)
                 TextField("简介", text: bind(\.description), axis: .vertical).labelsHidden().lineLimit(2...6).studioField()
             }
             PreferenceGroup("具体步骤", "list.number") {
@@ -266,16 +266,16 @@ struct SkillEditor: View {
                     Text("在对话里输入「/\(skill.name) 具体要求」可以直接使用这个技能；AI 也会在合适的时候自己调用。")
                     Text("代码页的助手也会自己调用它。要让 Bot 使用，在 Bot 的「它负责什么」下面点“使用技能”。")
                 }
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
             if let repo = skill.source {
                 PreferenceGroup("来自 GitHub", "shippingbox") {
                     HStack {
                         Label(repo, systemImage: "shippingbox")
                         Spacer()
-                        if let u = skill.sourceURL { Link("在 GitHub 上查看", destination: u).font(.caption) }
+                        if let u = skill.sourceURL { Link("在 GitHub 上查看", destination: u).font(.small) }
                     }
-                    if let l = skill.license, !l.isEmpty { Text(l).font(.caption).foregroundStyle(.secondary) }
+                    if let l = skill.license, !l.isEmpty { Text(l).font(.small).foregroundStyle(.secondary) }
                     HStack {
                         Button("检查更新") {
                             checking = true; updateStatus = nil; update = nil
@@ -294,7 +294,7 @@ struct SkillEditor: View {
                             }
                         }
                         if checking { ProgressView().controlSize(.small) }
-                        if let s = updateStatus { Text(s).font(.caption).foregroundStyle(.secondary) }
+                        if let s = updateStatus { Text(s).font(.small).foregroundStyle(.secondary) }
                         Spacer()
                         if let f = skill.folder {
                             Button("在访达中显示文件") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f)]) }
@@ -303,7 +303,7 @@ struct SkillEditor: View {
                     let files = store.fileList(skill)
                     if !files.isEmpty {
                         Text(files.prefix(12).joined(separator: "\n") + (files.count > 12 ? "\n…" : ""))
-                            .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                            .font(.small.monospaced()).foregroundStyle(.secondary)
                     }
                 }
             }

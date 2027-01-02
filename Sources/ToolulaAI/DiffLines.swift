@@ -230,11 +230,11 @@ private struct DiffPictures: View {
 
     private func picture(_ image: NSImage?, _ title: LocalizedStringKey, missing: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.caption).foregroundStyle(PelorusTheme.subtle)
+            Text(title).font(.small).foregroundStyle(PelorusTheme.subtle)
             if let image {
                 Image(nsImage: image).resizable().scaledToFit()
                     .frame(maxWidth: min(image.size.width, 720), maxHeight: 420).pelorusCard(cornerRadius: 6)
-            } else { Text(missing).font(.callout).foregroundStyle(PelorusTheme.subtle).frame(height: 80) }
+            } else { Text(missing).font(.note).foregroundStyle(PelorusTheme.subtle).frame(height: 80) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -325,7 +325,7 @@ struct ReviewNotesBar: View {
                 }.menuStyle(.button).buttonStyle(.pelorusPrimary).controlSize(.small).fixedSize()
                     .help("批注会放进输入框，由你检查后发送")
             }
-            .font(.callout).padding(.horizontal, 12).padding(.vertical, 8)
+            .font(.note).padding(.horizontal, 12).padding(.vertical, 8)
             .background(PelorusTheme.sidebar).overlay(alignment: .top) { PelorusTheme.border.frame(height: 1) }
         }
     }
@@ -347,8 +347,8 @@ struct ReviewNotesBar: View {
                 ForEach(notes) { note in
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: (note.file as NSString).lastPathComponent + " · " + note.place).font(.caption.monospaced()).foregroundStyle(PelorusTheme.subtle)
-                            Text(verbatim: note.text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                            Text(verbatim: (note.file as NSString).lastPathComponent + " · " + note.place).font(.small.monospaced()).foregroundStyle(PelorusTheme.subtle)
+                            Text(verbatim: note.text).font(.note).fixedSize(horizontal: false, vertical: true)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         Button { workbench.reviewNotes[tree.id]?.removeAll { $0.id == note.id } } label: { Image(systemName: "xmark") }
                             .buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle).accessibilityLabel(Text("删除批注"))

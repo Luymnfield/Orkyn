@@ -327,7 +327,7 @@ struct PositionsView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "pause.circle.fill").foregroundStyle(PelorusTheme.amber)
                     Text("全局自治已暂停：定时 Bot、岗位排班、事件唤醒、PR 修复建卡和 L2 自动合并都已停止。")
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .font(.note).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("恢复自治") { center.setAutonomyPaused(false) }.buttonStyle(.pelorusPrimary).controlSize(.small)
                 }
@@ -336,7 +336,7 @@ struct PositionsView: View {
             if let error = center.error {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber)
-                    Text(verbatim: error).font(.callout).textSelection(.enabled)
+                    Text(verbatim: error).font(.note).textSelection(.enabled)
                     Spacer()
                     Button("关闭") { center.error = nil }.buttonStyle(.studioSoft).controlSize(.small)
                 }
@@ -460,7 +460,7 @@ struct PositionsView: View {
                     else if let next = position.next() { Text("下次上班 \(next.formatted(.dateTime.weekday().hour().minute()))") }
                     else { Text("没有排班") }
                 }
-                .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                .font(.note).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
                 if working { Button("停止这一班", role: .destructive) { center.stop(position.id) } }
                 else { Button("现在上班") { center.work(position.id) }.buttonStyle(.pelorusPrimary).disabled(center.starting.contains(position.id)) }
@@ -481,22 +481,22 @@ struct PositionsView: View {
             if position.autonomous {
                 Label(!center.connected ? "自主发布已打开，但还没有连接平台" : position.active ? "自主发布到 \(center.channels.joined(separator: "、"))：核对通过后自动发出，每个平台每天最多 \(position.postsPerDay) 条" : "自主发布在排班开始后生效",
                       systemImage: center.connected && position.active ? "paperplane.fill" : "paperplane")
-                    .font(.callout).foregroundStyle(center.connected && position.active ? PelorusTheme.live : PelorusTheme.amber)
+                    .font(.note).foregroundStyle(center.connected && position.active ? PelorusTheme.live : PelorusTheme.amber)
             }
             if let tree = center.workspace(position) {
                 HStack(spacing: 8) {
                     if position.testCommand.isEmpty {
                         Label("在自己的分支上写代码。还没有测试命令，PR 会是草稿。", systemImage: "chevron.left.forwardslash.chevron.right")
-                            .font(.callout).foregroundStyle(PelorusTheme.amber)
+                            .font(.note).foregroundStyle(PelorusTheme.amber)
                     } else if position.codeAutonomy == .autoMergeLowRisk {
                         Label("L2 自动合并已开启：命中允许路径且测试与检查全绿会自动合并。", systemImage: "chevron.left.forwardslash.chevron.right")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle)
                     } else if position.opensPulls {
                         Label("在自己的分支上写代码，测试通过后开 PR，由你合并。", systemImage: "chevron.left.forwardslash.chevron.right")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle)
                     } else {
                         Label("在自己的分支上写代码，测试通过后先问你，再开 PR。", systemImage: "chevron.left.forwardslash.chevron.right")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                     Button("看代码") {
                         workbench.reload()
@@ -508,24 +508,24 @@ struct PositionsView: View {
             }
             if position.wakePolicy.enabled {
                 Label("事件唤醒已开启：冷却 \(String(position.wakePolicy.cooldownMinutes)) 分钟，每天最多 \(String(position.wakePolicy.maxWakeShiftsPerDay)) 次。", systemImage: "bolt.fill")
-                    .font(.callout).foregroundStyle(PelorusTheme.accentText)
+                    .font(.note).foregroundStyle(PelorusTheme.accentText)
             }
             if position.answers {
-                Label("读 GitHub 上还没人回答的问题并起草回复，你点了才会发出。", systemImage: "bubble.left.and.text.bubble.right").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Label("读 GitHub 上还没人回答的问题并起草回复，你点了才会发出。", systemImage: "bubble.left.and.text.bubble.right").font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             if center.detail.broke {
-                Label("本月预算不够再上一班了。下个月会自动继续，或者在“编辑”里提高预算。", systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(PelorusTheme.amber)
+                Label("本月预算不够再上一班了。下个月会自动继续，或者在“编辑”里提高预算。", systemImage: "exclamationmark.triangle.fill").font(.note).foregroundStyle(PelorusTheme.amber)
             } else if !position.active, center.detail.shifts.count >= 3, center.detail.shifts.prefix(3).allSatisfy({ $0.status == .failed }) {
-                Label("连续 3 班失败，排班已暂停。看看下面的原因，修好后再开始排班。", systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(PelorusTheme.amber)
+                Label("连续 3 班失败，排班已暂停。看看下面的原因，修好后再开始排班。", systemImage: "exclamationmark.triangle.fill").font(.note).foregroundStyle(PelorusTheme.amber)
             }
-            Text(verbatim: position.mission).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(3).textSelection(.enabled)
+            Text(verbatim: position.mission).font(.note).foregroundStyle(PelorusTheme.subtle).lineLimit(3).textSelection(.enabled)
             PaneLine()
             HStack(alignment: .top, spacing: 28) {
                 if !position.metric.isEmpty {
                     fact(Text(verbatim: position.metric)) {
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
                             if let latest = numbers.first { Text(latest.value, format: .number) } else { Text("还没有数字").foregroundStyle(PelorusTheme.subtle) }
-                            if let target = position.target { Text(verbatim: "/ \(target.formatted(.number))").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+                            if let target = position.target { Text(verbatim: "/ \(target.formatted(.number))").font(.note).foregroundStyle(PelorusTheme.subtle) }
                         }
                     }
                 }
@@ -533,7 +533,7 @@ struct PositionsView: View {
                 fact(Text("本月花费")) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(verbatim: money(center.detail.spent))
-                        Text(verbatim: "/ \(money(position.monthUSD))").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        Text(verbatim: "/ \(money(position.monthUSD))").font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                 }
                 .help(Text("由 Claude Code 估算。使用订阅时不会另外扣款，但会占用订阅额度。"))
@@ -549,7 +549,7 @@ struct PositionsView: View {
             if let target = position.target, target > 0, let latest = numbers.first {
                 ProgressView(value: min(max(latest.value / target, 0), 1)).accessibilityLabel(Text(verbatim: position.metric))
                 (Text(verbatim: latest.source + " · ") + Text(latest.at, format: .relative(presentation: .named)))
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
             }
         }
         .padding(18).pelorusCard()
@@ -559,7 +559,7 @@ struct PositionsView: View {
 
     private func fact<Value: View>(_ title: Text, @ViewBuilder _ value: () -> Value) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            title.font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+            title.font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
             value().font(.title3.monospacedDigit().weight(.semibold))
         }
         .accessibilityElement(children: .combine)
@@ -579,7 +579,7 @@ struct PositionsView: View {
         if !decided.isEmpty {
             DisclosureGroup {
                 VStack(spacing: 10) { ForEach(decided.prefix(20)) { ProposalCard(proposal: $0) } }.padding(.top, 8)
-            } label: { Text("已经决定的内容 (\(decided.count))").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+            } label: { Text("已经决定的内容 (\(decided.count))").font(.note).foregroundStyle(PelorusTheme.subtle) }
         }
     }
 
@@ -593,12 +593,12 @@ struct PositionsView: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
-                                Text(verbatim: event.summary).font(.callout.weight(.medium)).lineLimit(1)
+                                Text(verbatim: event.summary).font(.note.weight(.medium)).lineLimit(1)
                                 Spacer()
-                                Text(verbatim: eventStatusLabel(event.status)).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                                Text(verbatim: eventStatusLabel(event.status)).font(.small).foregroundStyle(PelorusTheme.subtle)
                             }
                             if !event.detail.isEmpty {
-                                Text(verbatim: event.detail).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
+                                Text(verbatim: event.detail).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
                             }
                         }
                     }
@@ -626,7 +626,7 @@ struct PositionsView: View {
         section("还没起草回复的问题", center.detail.questions.count) {
             if let problem = center.deaf[position.id] {
                 HStack(spacing: 8) {
-                    Label { Text(verbatim: problem).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle.fill") }.font(.callout).foregroundStyle(PelorusTheme.amber)
+                    Label { Text(verbatim: problem).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle.fill") }.font(.note).foregroundStyle(PelorusTheme.amber)
                     Button("再试一次") { center.hear(position.id) }.buttonStyle(.studioSoft).controlSize(.small)
                 }
             } else if center.detail.questions.isEmpty { empty("GitHub 上没有等回复的新问题。") }
@@ -636,11 +636,11 @@ struct PositionsView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 9) {
                             Image(systemName: "bubble.left").foregroundStyle(PelorusTheme.subtle).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: item.text.components(separatedBy: "\n").first ?? "").font(.callout).lineLimit(1)
-                                (Text(verbatim: item.author + " · ") + Text(item.at, format: .relative(presentation: .named))).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                                Text(verbatim: item.text.components(separatedBy: "\n").first ?? "").font(.note).lineLimit(1)
+                                (Text(verbatim: item.author + " · ") + Text(item.at, format: .relative(presentation: .named))).font(.small).foregroundStyle(PelorusTheme.subtle)
                             }
                             Spacer(minLength: 0)
-                            if let url = URL(string: item.url), !item.url.isEmpty { Link("在 GitHub 打开", destination: url).font(.caption) }
+                            if let url = URL(string: item.url), !item.url.isEmpty { Link("在 GitHub 打开", destination: url).font(.small) }
                         }
                     }
                 }
@@ -658,8 +658,8 @@ struct PositionsView: View {
             }
             ForEach(center.detail.messages.prefix(5)) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(item.at, format: .dateTime.month().day()).font(.caption).foregroundStyle(PelorusTheme.subtle)
-                    Text(verbatim: item.text).font(.callout).textSelection(.enabled)
+                    Text(item.at, format: .dateTime.month().day()).font(.small).foregroundStyle(PelorusTheme.subtle)
+                    Text(verbatim: item.text).font(.note).textSelection(.enabled)
                     Spacer(minLength: 0)
                     Button { center.act { try $0.forget(item.id) } } label: { Image(systemName: "xmark") }
                         .buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle).accessibilityLabel(Text("删除留言")).help(Text("删除留言，之后的班不再看到它"))
@@ -680,10 +680,10 @@ struct PositionsView: View {
                                 .foregroundStyle(task.status == .done ? PelorusTheme.live : task.status == .doing ? PelorusTheme.accent : PelorusTheme.subtle)
                                 .accessibilityLabel(Text(task.status == .done ? "完成" : task.status == .doing ? "进行中" : "待办"))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: task.title).font(.callout)
-                                if let sender = center.positions.first(where: { $0.id == task.sender }) { Text("\(sender.name) 交来的").font(.caption).foregroundStyle(PelorusTheme.accentText) }
+                                Text(verbatim: task.title).font(.note)
+                                if let sender = center.positions.first(where: { $0.id == task.sender }) { Text("\(sender.name) 交来的").font(.small).foregroundStyle(PelorusTheme.accentText) }
                                 let more = task.result.isEmpty ? task.detail : task.result
-                                if !more.isEmpty { Text(verbatim: more).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(2) }
+                                if !more.isEmpty { Text(verbatim: more).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(2) }
                             }
                             Spacer(minLength: 0)
                         }
@@ -702,7 +702,7 @@ struct PositionsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {
                             if shift.kind == .check { Text("核对").foregroundStyle(PelorusTheme.accentText) }
-                            Text(shift.startedAt, format: .dateTime.month().day().hour().minute()).font(.callout.weight(.medium))
+                            Text(shift.startedAt, format: .dateTime.month().day().hour().minute()).font(.note.weight(.medium))
                             switch shift.status {
                             case .running: Text("正在上班").foregroundStyle(PelorusTheme.live)
                             case .done: Text("完成").foregroundStyle(PelorusTheme.subtle)
@@ -717,7 +717,7 @@ struct PositionsView: View {
                             }
                             .controlSize(.small)
                         }
-                        .font(.caption)
+                        .font(.small)
                         if !shift.report.isEmpty { ReportText(text: shift.report, open: shift.id == shifts.first { $0.kind == .work }?.id) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -727,13 +727,13 @@ struct PositionsView: View {
         }
     }
 
-    private func empty(_ text: LocalizedStringKey) -> some View { Text(text).font(.callout).foregroundStyle(PelorusTheme.subtle) }
+    private func empty(_ text: LocalizedStringKey) -> some View { Text(text).font(.note).foregroundStyle(PelorusTheme.subtle) }
 
     private func section<Content: View>(_ title: LocalizedStringKey, _ count: Int?, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Text(title).font(TypeScale.section).accessibilityAddTraits(.isHeader)
-                if let count, count > 0 { Text(verbatim: String(count)).font(.callout.monospacedDigit()).foregroundStyle(PelorusTheme.subtle) }
+                if let count, count > 0 { Text(verbatim: String(count)).font(.note.monospacedDigit()).foregroundStyle(PelorusTheme.subtle) }
             }
             content()
         }
@@ -748,7 +748,7 @@ private struct ReportText: View {
 
     var body: some View {
         if open { MarkdownText(text: text).textSelection(.enabled) } else {
-            Text(MarkdownText.inline(text.replacingOccurrences(of: "\n", with: " "))).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
+            Text(MarkdownText.inline(text.replacingOccurrences(of: "\n", with: " "))).font(.note).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
         }
         Button(open ? "收起" : "看报告") { open.toggle() }.buttonStyle(.studioSoft).controlSize(.small)
     }
@@ -783,9 +783,9 @@ private struct ProposalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                (proposal.target == nil ? Text(verbatim: proposal.channel) : Text("交给 \(colleague)")).font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
+                (proposal.target == nil ? Text(verbatim: proposal.channel) : Text("交给 \(colleague)")).font(.small.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
                     .padding(.horizontal, 8).padding(.vertical, 3).background(PelorusTheme.navSelected, in: Capsule())
-                Text(verbatim: proposal.title).font(.callout.weight(.semibold)).lineLimit(2)
+                Text(verbatim: proposal.title).font(.note.weight(.semibold)).lineLimit(2)
                 Spacer()
                 if proposal.branch != nil, proposal.status == .published { pullState } else { switch proposal.status {
                 case .pending: EmptyView()
@@ -796,26 +796,26 @@ private struct ProposalCard: View {
                 case .published: Text(proposal.isAnswer ? "已发送" : proposal.target != nil ? "已交接" : "已发布").foregroundStyle(PelorusTheme.live)
                 } }
             }
-            .font(.caption)
+            .font(.small)
             if let comment = center.detail.quoted[proposal.replyTo] {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text("回复 \(comment.author)").font(.caption.weight(.medium))
+                        Text("回复 \(comment.author)").font(.small.weight(.medium))
                         if let url = URL(string: comment.url) { Link("查看留言", destination: url).controlSize(.small) }
                     }
-                    Text(verbatim: comment.text).font(.callout).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled).lineLimit(open ? nil : 3)
+                    Text(verbatim: comment.text).font(.note).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled).lineLimit(open ? nil : 3)
                 }
                 .padding(.leading, 10).overlay(alignment: .leading) { Capsule().fill(PelorusTheme.accentText.opacity(0.35)).frame(width: 3) }
             }
             if let text = draft {
                 TextField("全文", text: Binding { text } set: { draft = $0 }, axis: .vertical).studioField()
             } else {
-                Text(verbatim: proposal.body).font(.callout).textSelection(.enabled).lineLimit(open ? nil : 6)
+                Text(verbatim: proposal.body).font(.note).textSelection(.enabled).lineLimit(open ? nil : 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let site = HandoffSite.of(proposal), site.ownWords, [.pending, .approved].contains(proposal.status) {
                 Label(site == .hackerNews ? "Hacker News 禁止 AI 写的帖子和评论。上面是给你的素材，请用自己的话写。" : "DEV 不允许用 AI 辅助的文章推广产品。上面是给你的素材，请自己写。",
-                      systemImage: "hand.raised").font(.caption).foregroundStyle(PelorusTheme.amber)
+                      systemImage: "hand.raised").font(.small).foregroundStyle(PelorusTheme.amber)
             }
             if !proposal.file.isEmpty, let folder {
                 let video = folder.appendingPathComponent(proposal.file)
@@ -824,13 +824,13 @@ private struct ProposalCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8)).accessibilityLabel(proposal.isPicture ? Text(verbatim: proposal.alt) : Text("视频画面总览"))
                 }
                 if !proposal.isPicture { Button { NSWorkspace.shared.open(video) } label: { Label("播放视频", systemImage: "play.fill") }.controlSize(.small) }
-                else if open { Text("图片说明：\(proposal.alt)").font(.caption).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled) }
+                else if open { Text("图片说明：\(proposal.alt)").font(.small).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled) }
             }
-            if !proposal.stats.isEmpty, proposal.branch == nil { Label { Text(verbatim: proposal.stats) } icon: { Image(systemName: "chart.bar") }.font(.caption).foregroundStyle(PelorusTheme.subtle) }
+            if !proposal.stats.isEmpty, proposal.branch == nil { Label { Text(verbatim: proposal.stats) } icon: { Image(systemName: "chart.bar") }.font(.small).foregroundStyle(PelorusTheme.subtle) }
             if open {
-                if proposal.target == nil { Text(proposal.branch == nil ? "理由：\(proposal.reason)" : "分支：\(proposal.reason)").font(.caption).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled) }
+                if proposal.target == nil { Text(proposal.branch == nil ? "理由：\(proposal.reason)" : "分支：\(proposal.reason)").font(.small).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled) }
             }
-            if !proposal.feedback.isEmpty { Text(proposal.byChecker ? "核对意见：\(proposal.feedback)" : proposal.byOrkyn || proposal.status == .failed || proposal.branch != nil && proposal.status == .pending ? "原因：\(proposal.feedback)" : "你的意见：\(proposal.feedback)").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+            if !proposal.feedback.isEmpty { Text(proposal.byChecker ? "核对意见：\(proposal.feedback)" : proposal.byOrkyn || proposal.status == .failed || proposal.branch != nil && proposal.status == .pending ? "原因：\(proposal.feedback)" : "你的意见：\(proposal.feedback)").font(.small).foregroundStyle(PelorusTheme.subtle) }
             if returning {
                 HStack {
                     TextField("哪里要改？它下一班会看到", text: $feedback, axis: .vertical).studioField().onSubmit(sendBack)
@@ -977,8 +977,8 @@ struct PositionWish: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("你需要一个什么样的员工？").font(TypeScale.title)
-            Text("用一句话说明。AI 会写好职责、目标、上班时间和需要的能力，你检查后再保存。").font(.callout).foregroundStyle(PelorusTheme.subtle)
-            TextEditor(text: $wish).font(.body).scrollContentBackground(.hidden).focused($focused)
+            Text("用一句话说明。AI 会写好职责、目标、上班时间和需要的能力，你检查后再保存。").font(.note).foregroundStyle(PelorusTheme.subtle)
+            TextEditor(text: $wish).font(.base).scrollContentBackground(.hidden).focused($focused)
                 .padding(10).frame(height: 96)
                 .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? PelorusTheme.accent : PelorusTheme.border))
@@ -988,15 +988,15 @@ struct PositionWish: View {
                     Button { wish = text; focused = true } label: {
                         Text(verbatim: text).padding(.horizontal, 12).padding(.vertical, 7)
                             .background(wish == text ? PelorusTheme.navSelected : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9)).contentShape(Rectangle())
-                    }.buttonStyle(.plain).font(.callout)
+                    }.buttonStyle(.plain).font(.note)
                 }
             }
-            if let error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
+            if let error { Text(verbatim: error).font(.small).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
             Spacer(minLength: 0)
             HStack(spacing: 10) {
                 Button("自己填写") { done(nil) }.disabled(work != nil)
                 Spacer()
-                if work != nil { ProgressView().controlSize(.small); Text("正在起草…").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+                if work != nil { ProgressView().controlSize(.small); Text("正在起草…").font(.note).foregroundStyle(PelorusTheme.subtle) }
                 Button("取消", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("起草") { draft() }.buttonStyle(.pelorusPrimary).keyboardShortcut(.return, modifiers: .command)
                     .disabled(work != nil || wish.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1038,13 +1038,13 @@ private struct XConnectSheet: View {
                 Button("断开连接", role: .destructive) { center.disconnect() }
             } else {
                 Text("在 X 开发者后台建一个应用，权限选“Read and write”，再把“Keys and tokens”里的四个值贴到这里。它们只保存在这台 Mac 的钥匙串里，AI 看不到。X 按条收费：普通帖约 $0.015，带链接约 $0.20。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 Link("打开 X 开发者后台", destination: URL(string: "https://console.x.com")!)
                 ForEach(Array(["API Key", "API Key Secret", "Access Token", "Access Token Secret"].enumerated()), id: \.offset) { index, name in
                     SecureField(name, text: $values[index], prompt: Text(verbatim: name)).studioField()
                 }
             }
-            if let error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
+            if let error { Text(verbatim: error).font(.small).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
             HStack {
                 Spacer()
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -1081,14 +1081,14 @@ private struct GoogleConnectSheet: View {
                 Button("断开连接", role: .destructive) { center.disconnectGoogle() }
             } else {
                 Text("1. 在 Google Cloud 建一个项目，启用 YouTube Data API v3 和 Google Analytics Data API。\n2. 在“Google Auth Platform”里把应用设为正式发布，否则授权 7 天后失效。\n3. 建一个“桌面应用”客户端，把编号和密钥贴到这里。\n4. 点“登录”，在浏览器里选择有频道和统计权限的账号。\n授权只允许上传视频、看频道和看统计，只保存在这台 Mac 的钥匙串里，AI 看不到。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 Link("打开 Google Cloud", destination: URL(string: "https://console.cloud.google.com/auth/clients")!)
                 TextField("客户端编号", text: $client, prompt: Text(verbatim: "….apps.googleusercontent.com")).studioField()
                 SecureField("客户端密钥", text: $secret).studioField()
             }
-            if let error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
+            if let error { Text(verbatim: error).font(.small).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
             HStack {
-                if busy { ProgressView().controlSize(.small); Text("在浏览器里完成登录").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                if busy { ProgressView().controlSize(.small); Text("在浏览器里完成登录").font(.small).foregroundStyle(PelorusTheme.subtle) }
                 Spacer()
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
                 if center.google == nil {
@@ -1139,8 +1139,8 @@ private struct SocialConnectSheet: View {
                 Text("已连接：\(keys.account)")
                 Button("断开连接", role: .destructive) { center.disconnect(service) }
             } else {
-                Text(steps).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
-                Text("访问数据只保存在这台 Mac 的钥匙串里，AI 看不到。").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                Text(steps).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                Text("访问数据只保存在这台 Mac 的钥匙串里，AI 看不到。").font(.small).foregroundStyle(PelorusTheme.tertiary)
                 Link("打开 \(service.rawValue) 的页面", destination: service.setupPage)
                 ForEach(Array(service.fields.enumerated()), id: \.offset) { index, field in
                     Group {
@@ -1150,7 +1150,7 @@ private struct SocialConnectSheet: View {
                     .studioField()
                 }
             }
-            if let error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+            if let error { Text(verbatim: error).font(.small).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 if busy { ProgressView().controlSize(.small) }
                 Spacer()

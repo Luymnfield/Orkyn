@@ -55,7 +55,7 @@ struct ToolModelButton: View {
                 Text(verbatim: name(model)).lineLimit(1).truncationMode(.middle)
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(PelorusTheme.subtle)
             }
-            .font(.callout.weight(.medium))
+            .font(.note.weight(.medium))
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(PelorusTheme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
             .contentShape(RoundedRectangle(cornerRadius: 8))
@@ -110,12 +110,12 @@ struct PhotoModelRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text("修图模型").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize()
+                Text("修图模型").font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize()
                 Spacer(minLength: 4)
                 ToolModelButton(selection: models.photoModel, visionOnly: true) { models.photoModel = $0 }
             }
             if let model = models.model(models.photoModel), model.isCloud {
-                Text("照片会缩小后发送给 \(model.providerName) 识别。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("照片会缩小后发送给 \(model.providerName) 识别。").font(.small).foregroundStyle(PelorusTheme.subtle)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -228,10 +228,10 @@ struct CloudImagePicker: View {
     var body: some View {
         let list = CloudImages.models
         VStack(alignment: .leading, spacing: 6) {
-            Text("云端图片模型").font(.callout.weight(.semibold))
+            Text("云端图片模型").font(.note.weight(.semibold))
             if list.isEmpty {
                 Text("连接 OpenAI、SiliconFlow 等有图片模型的服务商并获取模型列表后，可以在这里选用。")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 Button("管理云端 API") { AppDelegate.current?.app?.openSettings(.cloud) }.buttonStyle(.studioSoft).controlSize(.small)
             }
             ForEach(list) { model in
@@ -240,11 +240,11 @@ struct CloudImagePicker: View {
                     HStack(spacing: 8) {
                         ProviderMark(name: model.providerName, size: 16)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: model.remoteName).font(.callout.weight(.medium)).lineLimit(1)
-                            Text(verbatim: model.providerName).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                            Text(verbatim: model.remoteName).font(.note.weight(.medium)).lineLimit(1)
+                            Text(verbatim: model.providerName).font(.small).foregroundStyle(PelorusTheme.subtle)
                         }
                         Spacer(minLength: 4)
-                        if on { Image(systemName: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.accentText) }
+                        if on { Image(systemName: "checkmark").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.accentText) }
                     }
                     .padding(9)
                     .background(on ? PelorusTheme.navSelected : PelorusTheme.ink.opacity(0.03), in: RoundedRectangle(cornerRadius: 10))
@@ -253,7 +253,7 @@ struct CloudImagePicker: View {
                 .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
             }
             if !list.isEmpty {
-                Text("提示词会发送给服务商，并按服务商的价格计费。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("提示词会发送给服务商，并按服务商的价格计费。").font(.small).foregroundStyle(PelorusTheme.subtle)
             }
         }
     }

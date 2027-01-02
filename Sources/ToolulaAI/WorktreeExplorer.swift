@@ -50,7 +50,7 @@ struct WorktreeExplorer: View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
                 Text("文件").font(PelorusTheme.editorialFont(size: 16, weight: .semibold))
-                if let files { Text(verbatim: "\(files.paths.count)").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                if let files { Text(verbatim: "\(files.paths.count)").font(.small).foregroundStyle(PelorusTheme.subtle) }
                 Spacer()
                 Menu {
                     Button("新建文件") { begin(isFolder: false, in: "") }
@@ -78,21 +78,21 @@ struct WorktreeExplorer: View {
                 HStack(alignment: .top) {
                     Text(verbatim: issue).foregroundStyle(PelorusTheme.amber).frame(maxWidth: .infinity, alignment: .leading)
                     Button { self.issue = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle).accessibilityLabel(Text("关闭"))
-                }.font(.caption)
+                }.font(.small)
             }
             if let last {
                 HStack {
                     Text(verbatim: last.words).lineLimit(2).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                     Button("撤销") { undo(last) }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText).fixedSize()
                 }
-                .font(.caption).padding(8).pelorusCard()
+                .font(.small).padding(8).pelorusCard()
                 .task(id: last.id) {
                     try? await Task.sleep(for: .seconds(12))
                     if !Task.isCancelled { self.last = nil }
                 }
             }
             if let failure {
-                Text(verbatim: failure).font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text(verbatim: failure).font(.small).foregroundStyle(PelorusTheme.amber)
             } else if let files {
                 let current = activePath, marks = marks
                 LazyVStack(alignment: .leading, spacing: 1) {
@@ -105,7 +105,7 @@ struct WorktreeExplorer: View {
                 }
                 .disabled(working)
                 if files.children().isEmpty, edit == nil {
-                    Text("这里还没有文件。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Text("这里还没有文件。").font(.small).foregroundStyle(PelorusTheme.subtle)
                 }
                 // Room to drop something at the top level.
                 RoundedRectangle(cornerRadius: 6)
@@ -299,11 +299,11 @@ struct WorktreeExplorer: View {
                 Image(systemName: icon).foregroundStyle(PelorusTheme.subtle).frame(width: 14)
                 Text(title).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
-                ShortcutText(key).foregroundStyle(PelorusTheme.subtle).font(.caption2)
+                ShortcutText(key).foregroundStyle(PelorusTheme.subtle).font(.tiny)
             }
             .padding(4).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).font(.callout)
+        .buttonStyle(.plain).font(.note)
     }
 
     private func reveal(_ path: String?) {
@@ -346,7 +346,7 @@ struct WorktreeExplorer: View {
             Spacer(minLength: 0)
             if let mark { Circle().fill(mark.color).frame(width: 6, height: 6).help(mark.words).accessibilityLabel(Text(mark.words)) }
         }
-        .font(.callout)
+        .font(.note)
         .padding(.leading, (item.isFolder ? 3 : 9) + CGFloat(min(item.depth, 6)) * 10)
         .padding(.vertical, 4).padding(.trailing, 6)
         .background(selected || item.isFolder && target == item.path ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 6))
@@ -397,7 +397,7 @@ private struct FileNameField: View {
             TextField(isFolder ? "文件夹名称" : "文件名称", text: $text).textFieldStyle(.plain).focused($focused)
                 .onSubmit { commit(text) }.onExitCommand(perform: cancel)
         }
-        .font(.callout).padding(.vertical, 4).padding(.horizontal, 6)
+        .font(.note).padding(.vertical, 4).padding(.horizontal, 6)
         .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(PelorusTheme.accent.opacity(0.6)))
         .onAppear { focused = true }

@@ -46,7 +46,7 @@ struct BotDelegationSheet: View {
                 SheetCloseButton()
             }
             Text("勾选同一项目的接收方。每项委派都需你确认，接收方只使用自己的记忆和权限。")
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             AdaptiveScroll {
                 VStack(alignment: .leading, spacing: 12) {
                     if candidates.isEmpty {
@@ -58,7 +58,7 @@ struct BotDelegationSheet: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(verbatim: target.name).fontWeight(.medium)
                                         Text(verbatim: target.runner.displayName + " · " + target.id)
-                                            .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                                            .font(.small).foregroundStyle(PelorusTheme.subtle)
                                     }.lineLimit(1)
                                 }
                                 .toggleStyle(.checkbox).frame(maxWidth: .infinity, alignment: .leading)
@@ -66,7 +66,7 @@ struct BotDelegationSheet: View {
                             }
                         }
                     }
-                    Text("委派汇总").font(.headline).padding(.top, 6)
+                    Text("委派汇总").font(.heading).padding(.top, 6)
                     if groups.isEmpty {
                         Text("主管 Bot 提出任务后，可在这里审阅和追踪结果。").foregroundStyle(.secondary)
                     }
@@ -76,7 +76,7 @@ struct BotDelegationSheet: View {
                 }.padding(2)
             }
             if let error = issue ?? bots.lastError {
-                Text(verbatim: error).foregroundStyle(PelorusTheme.danger).font(.caption).textSelection(.enabled)
+                Text(verbatim: error).foregroundStyle(PelorusTheme.danger).font(.small).textSelection(.enabled)
             }
         }
         .padding(24).frame(width: 620).frame(minHeight: 240, maxHeight: 640)
@@ -91,35 +91,35 @@ struct BotDelegationSheet: View {
         let completed = rows.filter { $0.run.status == .completed }.count
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(verbatim: rows.first?.parent ?? "").font(.caption.monospaced())
+                Text(verbatim: rows.first?.parent ?? "").font(.small.monospaced())
                 Spacer()
-                Text(finished ? "待验收" : "进行中").font(.caption.weight(.medium))
-                Text("已完成").font(.caption)
-                Text(verbatim: "\(completed)/\(rows.count)").font(.caption.monospacedDigit())
+                Text(finished ? "待验收" : "进行中").font(.small.weight(.medium))
+                Text("已完成").font(.small)
+                Text(verbatim: "\(completed)/\(rows.count)").font(.small.monospacedDigit())
             }.foregroundStyle(PelorusTheme.subtle)
             if let summary = rows.first?.parentSummary, !summary.isEmpty {
-                Text(verbatim: summary).font(.callout).lineLimit(3).textSelection(.enabled)
+                Text(verbatim: summary).font(.note).lineLimit(3).textSelection(.enabled)
             }
             ForEach(rows) { item in
                 Divider().opacity(0.35)
                 HStack {
-                    Text(verbatim: item.target).font(.headline)
-                    Text(verbatim: item.run.botId).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(verbatim: item.target).font(.heading)
+                    Text(verbatim: item.run.botId).font(.small.monospaced()).foregroundStyle(.secondary)
                     Spacer()
                     if item.awaitingApproval {
-                        Text("待确认").font(.caption).foregroundStyle(PelorusTheme.amber)
+                        Text("待确认").font(.small).foregroundStyle(PelorusTheme.amber)
                         Button("拒绝") { bots.rejectQueuedRun(item.run) }
                         Button("后台运行") { bots.approveBackground(item.run) }
                             .buttonStyle(.pelorusPrimary).disabled(!allowed.contains(item.run.botId) || !candidates.contains { $0.id == item.run.botId && $0.enabled })
                     } else {
-                        Text(status(item)).font(.caption.weight(.medium))
+                        Text(status(item)).font(.small.weight(.medium))
                             .foregroundStyle(item.run.status == .failed ? PelorusTheme.danger : PelorusTheme.accentText)
                     }
                 }.controlSize(.small)
                 Text(verbatim: item.task).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 if item.run.summary != item.task && [.completed, .failed].contains(item.run.status) {
                     Text(verbatim: item.run.summary).textSelection(.enabled)
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

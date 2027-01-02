@@ -39,10 +39,10 @@ struct FleetBudgetView: View {
                         }
                         Text("≈ 表示按可见文本或自定义单价估算。未提供单价的用量可能缺少费用。")
                             .foregroundStyle(.secondary)
-                    }.padding(.vertical, 6).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(.vertical, 6).font(.small).frame(maxWidth: .infinity, alignment: .leading)
                 } label: {
-                    Text("用量与预算").font(.callout.weight(.medium))
-                    Text(verbatim: Self.summary(meter.total, limits: meter.budget)).foregroundStyle(.secondary).font(.callout)
+                    Text("用量与预算").font(.note.weight(.medium))
+                    Text(verbatim: Self.summary(meter.total, limits: meter.budget)).foregroundStyle(.secondary).font(.note)
                 }
                 if let save {
                     Button("调整预算") { editing = true }
@@ -52,7 +52,7 @@ struct FleetBudgetView: View {
             }
             if meter.paused {
                 Label("已达预算，暂停新请求。请调整预算后继续。", systemImage: "pause.circle.fill")
-                    .foregroundStyle(PelorusTheme.amber).font(.callout)
+                    .foregroundStyle(PelorusTheme.amber).font(.note)
             }
         }.monospacedDigit().padding(12).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
     }
@@ -84,7 +84,7 @@ private struct FleetBudgetEditor: View {
                 GridRow { Text("每百万 Token 估算单价（美元）"); TextField("可选", text: $rate) }
             }
             Text("优先使用执行器返回的费用。单价用于整份计划中缺少报价的请求，包括已完成的请求。")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.note).foregroundStyle(.secondary)
             if let error { Text(verbatim: error).foregroundStyle(PelorusTheme.danger) }
             HStack {
                 Spacer()

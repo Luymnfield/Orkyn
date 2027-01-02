@@ -31,21 +31,21 @@ struct GitChangesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let error = issue ?? workbench.gitError ?? refsIssue {
-                Text(verbatim: error).foregroundStyle(PelorusTheme.amber).textSelection(.enabled).font(.caption)
+                Text(verbatim: error).foregroundStyle(PelorusTheme.amber).textSelection(.enabled).font(.small)
                 if let failure { agentMenu("交给 AI 修复", prompt: failure) }
             }
             if let snapshot = workbench.gitSnapshot, snapshot.root == tree.path {
                 branchBar(snapshot)
-                if let done { Text(verbatim: done).font(.caption).foregroundStyle(PelorusTheme.live) }
+                if let done { Text(verbatim: done).font(.small).foregroundStyle(PelorusTheme.live) }
                 if snapshot.paused { pausedBar(snapshot) }
                 else if !snapshot.conflicts.isEmpty { agentMenu("让 AI 处理冲突", prompt: Self.conflictPrompt(snapshot)) }
                 if snapshot.changes.isEmpty && !snapshot.paused {
-                    Text("工作区干净，没有未提交的修改。").font(.caption).foregroundStyle(.secondary)
+                    Text("工作区干净，没有未提交的修改。").font(.small).foregroundStyle(.secondary)
                 }
                 if !snapshot.changes.isEmpty || refs.base != nil || refs.ahead > 0 {
                     Button { workbench.openAllChanges(snapshot.changes.isEmpty ? .branch : .uncommitted) } label: {
                         Label(snapshot.changes.isEmpty ? "查看这个分支的全部改动" : "逐个查看全部改动", systemImage: "rectangle.split.2x1").contentShape(Rectangle())
-                    }.buttonStyle(.plain).font(.callout)
+                    }.buttonStyle(.plain).font(.note)
                 }
                 group("冲突", snapshot.conflicts, snapshot, staged: false)
                 group("将提交", snapshot.staged, snapshot, staged: true)
@@ -128,7 +128,7 @@ struct GitChangesView: View {
                 }.menuStyle(.borderlessButton).tint(PelorusTheme.ink).disabled(state.paused)
                 if workbench.gitBusy { ProgressView().controlSize(.mini) }
             }
-            if !state.paused { Text(verbatim: position(state)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !state.paused { Text(verbatim: position(state)).font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .help(Text(verbatim: [state.head.map { String($0.prefix(8)) }, state.upstream].compactMap { $0 }.joined(separator: "  "))) }
             HStack {
                 Menu {
@@ -189,7 +189,7 @@ struct GitChangesView: View {
     private func pausedBar(_ state: GitSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(state.rebasing ? "正在变基" : "正在合并分支", systemImage: "arrow.triangle.merge")
-                .font(.caption).foregroundStyle(PelorusTheme.amber)
+                .font(.small).foregroundStyle(PelorusTheme.amber)
             ViewThatFits(in: .horizontal) {
                 HStack { pausedButtons(state) }
                 VStack(alignment: .leading, spacing: 6) { pausedButtons(state) }
@@ -208,7 +208,7 @@ struct GitChangesView: View {
 
     @ViewBuilder private func commitArea(_ state: GitSnapshot) -> some View {
         if refs.amendable && !state.paused {
-            Toggle("修改上一次提交", isOn: $amending).toggleStyle(.checkbox).font(.caption)
+            Toggle("修改上一次提交", isOn: $amending).toggleStyle(.checkbox).font(.small)
                 .onChange(of: amending) { _, on in
                     if on, message.wrappedValue.isEmpty { message.wrappedValue = refs.lastMessage }
                     else if !on, message.wrappedValue == refs.lastMessage { message.wrappedValue = "" }
@@ -292,12 +292,12 @@ struct GitChangesView: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(title).font(.callout.weight(.medium))
-                    Text(verbatim: "\(items.count)").foregroundStyle(.secondary).font(.caption.monospacedDigit())
+                    Text(title).font(.note.weight(.medium))
+                    Text(verbatim: "\(items.count)").foregroundStyle(.secondary).font(.small.monospacedDigit())
                     Spacer(minLength: 0)
                     if !items.contains(where: \.conflict), state.conflicts.isEmpty {
                         Button(staged ? "全部移出" : "全部加入") { run(staged ? .unstageAll : .stageAll, state) }
-                            .buttonStyle(.plain).font(.caption).foregroundStyle(PelorusTheme.accentText)
+                            .buttonStyle(.plain).font(.small).foregroundStyle(PelorusTheme.accentText)
                     }
                 }
                 ForEach(items) { file in
@@ -307,10 +307,10 @@ struct GitChangesView: View {
                                 Circle().fill(file.conflict ? PelorusTheme.amber : staged ? PelorusTheme.live : PelorusTheme.accentText)
                                     .frame(width: 6, height: 6).frame(width: 14)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: (file.path as NSString).lastPathComponent).font(.callout)
+                                    Text(verbatim: (file.path as NSString).lastPathComponent).font(.note)
                                     Text(verbatim: [Self.kind(file, staged: staged), (file.path as NSString).deletingLastPathComponent]
                                         .filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.caption2).foregroundStyle(.secondary)
+                                        .font(.tiny).foregroundStyle(.secondary)
                                 }.lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                             }.contentShape(Rectangle())
                         }.buttonStyle(.plain).help(Text(verbatim: file.path))

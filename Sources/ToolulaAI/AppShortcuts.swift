@@ -210,12 +210,12 @@ struct ShortcutRow: View {
                 Text(verbatim: item.title)
                 Spacer(minLength: 8)
                 if store.own[item.rawValue] != nil, !active {
-                    Button("恢复默认") { give(item.standard) }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.accentText)
+                    Button("恢复默认") { give(item.standard) }.buttonStyle(.plain).font(.note).foregroundStyle(PelorusTheme.accentText)
                 }
                 Button { recording = active ? nil : item } label: {
                     Group {
-                        if active { Text("按下新的组合…").font(.callout).foregroundStyle(PelorusTheme.accentText) }
-                        else if store.keys(item).isEmpty { Text("设置快捷键").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+                        if active { Text("按下新的组合…").font(.note).foregroundStyle(PelorusTheme.accentText) }
+                        else if store.keys(item).isEmpty { Text("设置快捷键").font(.note).foregroundStyle(PelorusTheme.subtle) }
                         else { KeyCaps(value: store.keys(item)) }
                     }
                     .padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
@@ -224,7 +224,7 @@ struct ShortcutRow: View {
                 .buttonStyle(.plain).help(Text("点一下更改"))
                 .accessibilityLabel(Text(verbatim: item.title)).accessibilityValue(Text(verbatim: store.keys(item)))
             }
-            if active { hint.font(.callout).foregroundStyle(PelorusTheme.subtle) }
+            if active { hint.font(.note).foregroundStyle(PelorusTheme.subtle) }
         }
         .onChange(of: active) { _, on in on ? listen() : stop() }
         .onDisappear(perform: stop)

@@ -104,7 +104,7 @@ struct TeamView: View {
                         Button("\(String(pending)) 项待确认") { app.openTasks() }
                             .buttonStyle(.plain).foregroundStyle(PelorusTheme.amber)
                     }
-                }.font(.callout)
+                }.font(.note)
             }
             Spacer()
             Button("团队资料") { library = true }.buttonStyle(.studioSoft)
@@ -127,10 +127,10 @@ struct TeamView: View {
             Button { app.openTeam(page) } label: {
                 HStack(spacing: 5) {
                     Text(page.rawValue.locKey).font(TypeScale.title)
-                    Image(systemName: "chevron.right").font(.caption)
+                    Image(systemName: "chevron.right").font(.small)
                 }
             }.buttonStyle(.plain)
-            Text(hint).font(.callout).foregroundStyle(PelorusTheme.subtle)
+            Text(hint).font(.note).foregroundStyle(PelorusTheme.subtle)
         }
     }
 
@@ -144,7 +144,7 @@ struct TeamView: View {
                         Button { editing = job } label: {
                             VStack(alignment: .leading, spacing: 10) {
                                 TeamPortrait(position: job)
-                                Text(verbatim: job.name).font(.headline)
+                                Text(verbatim: job.name).font(.heading)
                                 Text(verbatim: job.mission).lineLimit(2, reservesSpace: true).foregroundStyle(PelorusTheme.subtle)
                                 Label("使用模板", systemImage: "plus").foregroundStyle(PelorusTheme.accentText)
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(18).pelorusCard()
@@ -168,8 +168,8 @@ struct TeamView: View {
                         Spacer()
                         jobStatus(job)
                     }
-                    Text(verbatim: job.name).font(.headline).lineLimit(1)
-                    Text(verbatim: String(job.mission.prefix(while: { !$0.isNewline }))).lineLimit(1).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text(verbatim: job.name).font(.heading).lineLimit(1)
+                    Text(verbatim: String(job.mission.prefix(while: { !$0.isNewline }))).lineLimit(1).font(.note).foregroundStyle(PelorusTheme.subtle)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
             FineRule()
@@ -180,8 +180,8 @@ struct TeamView: View {
                     else if let next = job.next() { Text("下次上班 \(next.formatted(.dateTime.weekday().hour().minute()))") }
                     else { Text("没有排班") }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.caption)
-                }.lineLimit(1).font(.callout).foregroundStyle(latest?.review == true ? PelorusTheme.amber : PelorusTheme.subtle)
+                    Image(systemName: "chevron.right").font(.small)
+                }.lineLimit(1).font(.note).foregroundStyle(latest?.review == true ? PelorusTheme.amber : PelorusTheme.subtle)
             }.buttonStyle(.plain)
             jobActions(job)
         }.padding(17).pelorusCard()
@@ -244,11 +244,11 @@ struct TeamView: View {
             HStack(spacing: 12) {
                 BotFace(bot: bot, size: 50)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: bot.name).font(.headline)
+                    Text(verbatim: bot.name).font(.heading)
                     Group {
                         if let member = PodMember.member(bot.species), member.local { Text(member.rhythm) }
                         else { Text(verbatim: Self.schedule(bot)) }
-                    }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    }.font(.note).foregroundStyle(PelorusTheme.subtle)
                 }.lineLimit(1)
                 Spacer()
                 status(review ? "待确认" : busy ? "工作中" : !bot.enabled ? "已暂停" : runs.contains { $0.status == .queued } ? "排队中" : "待命",
@@ -282,7 +282,7 @@ struct TeamView: View {
 
     private func action(_ title: LocalizedStringKey, _ symbol: String, accent: Bool = false, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
-            Label(title, systemImage: symbol).font(.callout.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+            Label(title, systemImage: symbol).font(.note.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 34)
                 .foregroundStyle(accent ? PelorusTheme.accentText : PelorusTheme.ink)
                 .background(accent ? PelorusTheme.navSelected : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
@@ -292,7 +292,7 @@ struct TeamView: View {
     private func status(_ label: LocalizedStringKey, review: Bool, busy: Bool) -> some View {
         HStack(spacing: 6) {
             Circle().frame(width: 7, height: 7)
-            Text(label).font(.callout)
+            Text(label).font(.note)
         }.foregroundStyle(review ? PelorusTheme.amber : busy ? PelorusTheme.accentText : PelorusTheme.subtle).fixedSize()
     }
 
@@ -333,7 +333,7 @@ struct TeamView: View {
             ForEach(items.prefix(6)) { item in
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(verbatim: item.title).font(.headline)
+                        Text(verbatim: item.title).font(.heading)
                         Text(verbatim: item.detail).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
                     }
                     Spacer()
@@ -343,7 +343,7 @@ struct TeamView: View {
         }
         let notes = center.detail.notes
         VStack(alignment: .leading, spacing: 10) {
-            Label("岗位记忆", systemImage: "book.closed").font(.headline)
+            Label("岗位记忆", systemImage: "book.closed").font(.heading)
             if notes.isEmpty && center.detail.messages.isEmpty { Text("暂无记忆").foregroundStyle(PelorusTheme.subtle) }
             ForEach(center.detail.messages.prefix(3)) { message in Text(verbatim: message.text).textSelection(.enabled) }
             ForEach(notes.prefix(3).indices, id: \.self) { i in Text(verbatim: notes[i]).textSelection(.enabled) }
@@ -358,8 +358,8 @@ struct TeamView: View {
             HStack(spacing: 12) {
                 Image(systemName: "pause.circle.fill").foregroundStyle(PelorusTheme.amber)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("连续失败 \(failures) 次，已暂停").font(.headline)
-                    Text("先看看下面最近的失败原因，处理好再让它继续。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text("连续失败 \(failures) 次，已暂停").font(.heading)
+                    Text("先看看下面最近的失败原因，处理好再让它继续。").font(.note).foregroundStyle(PelorusTheme.subtle)
                 }
                 Spacer()
                 Button("让它继续工作") { bots.toggleEnabled(bot) }.buttonStyle(.pelorusPrimary)

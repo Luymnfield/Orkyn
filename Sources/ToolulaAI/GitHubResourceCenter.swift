@@ -34,14 +34,14 @@ struct GitHubResourceCenter: View {
             HStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("探索项目").font(.headline).padding(8)
+                        Text("探索项目").font(.heading).padding(8)
                         ForEach(["remotion-dev/remotion", "migueldeicaza/SwiftTerm", "FFmpeg/FFmpeg"], id: \.self) { repo in
                             row(repo, subtitle: repo, selected: current?.repository == repo && local == nil) {
                                 inspect(repo, "")
                             }
                         }
                         PaneLine().padding(.vertical, 8)
-                        Text("本地资源").font(.headline).padding(8)
+                        Text("本地资源").font(.heading).padding(8)
                         if saved.isEmpty {
                             Text("尚未保存版本").foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 8)
                         }
@@ -102,8 +102,8 @@ struct GitHubResourceCenter: View {
     private func row(_ repo: String, subtitle: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: String(repo.split(separator: "/").last ?? "")).font(.headline)
-                Text(verbatim: subtitle).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text(verbatim: String(repo.split(separator: "/").last ?? "")).font(.heading)
+                Text(verbatim: subtitle).font(.small).foregroundStyle(PelorusTheme.subtle)
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).padding(9)
                 .background(selected ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
@@ -120,7 +120,7 @@ struct GitHubResourceCenter: View {
                     Spacer()
                     if let url = item.source { Link("GitHub ↗", destination: url) }
                 }
-                Text(verbatim: item.commit).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                Text(verbatim: item.commit).font(.small.monospaced()).textSelection(.enabled)
                     .foregroundStyle(PelorusTheme.subtle)
                 Text(verbatim: item.summary).lineLimit(3).textSelection(.enabled)
                 if !item.markers.isEmpty {
@@ -129,7 +129,7 @@ struct GitHubResourceCenter: View {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack {
                         Label(terms.title, systemImage: caution ? "exclamationmark.triangle" : "doc.text")
-                            .font(.headline).foregroundStyle(caution ? PelorusTheme.amber : PelorusTheme.ink)
+                            .font(.heading).foregroundStyle(caution ? PelorusTheme.amber : PelorusTheme.ink)
                         Spacer()
                         if let url = item.licenseURL, !terms.paths.isEmpty {
                             Link("核对原文 ↗", destination: url)
@@ -138,13 +138,13 @@ struct GitHubResourceCenter: View {
                     Text(terms.guidance).fixedSize(horizontal: false, vertical: true)
                     if !terms.paths.isEmpty {
                         Text(verbatim: (terms.paths + (terms.notice ? ["NOTICE"] : [])).joined(separator: "  ·  "))
-                            .font(.caption).textSelection(.enabled)
+                            .font(.small).textSelection(.enabled)
                     }
                     if !terms.text.isEmpty {
                         DisclosureGroup("查看首份许可文件") { excerpt(terms.text, height: 210) }
                     }
                     Text("仅初查根目录，未审查依赖、素材或子目录。使用或分发前请核对完整条款。")
-                        .foregroundStyle(PelorusTheme.subtle).font(.callout)
+                        .foregroundStyle(PelorusTheme.subtle).font(.note)
                 }.padding().background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                 if !item.readme.isEmpty {
                     DisclosureGroup("README 摘录") { excerpt(item.readme, height: 240) }
@@ -152,7 +152,7 @@ struct GitHubResourceCenter: View {
                 PaneLine()
                 if let local {
                     Text(verbatim: "SHA-256  " + local.sha256)
-                        .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                        .font(.small.monospaced()).textSelection(.enabled)
                     HStack {
                         Button("校验并在访达中显示") {
                             run {
@@ -174,7 +174,7 @@ struct GitHubResourceCenter: View {
                         }.buttonStyle(.pelorusPrimary)
                             .disabled((caution && !reviewed) || address != item.repository || ref != item.revision)
                         Text("仅保存 ZIP，不解压、不安装、不运行。上限 512 MiB。")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
@@ -183,7 +183,7 @@ struct GitHubResourceCenter: View {
 
     private func excerpt(_ text: String, height: CGFloat) -> some View {
         ScrollView {
-            Text(verbatim: text).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+            Text(verbatim: text).font(.small.monospaced()).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(8)
         }.frame(height: height).background(PelorusTheme.surfaceMuted)
     }

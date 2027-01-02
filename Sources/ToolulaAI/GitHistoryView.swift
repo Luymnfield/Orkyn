@@ -12,7 +12,7 @@ struct GitHistoryView: View {
         let lanes = GitLanes.of(commits)
         let widest = min(Self.columns, 1 + (lanes.flatMap { [$0.column] + $0.passing + $0.below }.max() ?? 0))
         VStack(alignment: .leading, spacing: 4) {
-            Text("历史").font(.callout.weight(.medium))
+            Text("历史").font(.note.weight(.medium))
             VStack(spacing: 0) {
                 ForEach(Array(zip(commits, lanes)), id: \.0.id) { commit, lane in
                     Button { open(commit) } label: { row(commit, lane, CGFloat(widest) * Self.step + 5) }
@@ -26,7 +26,7 @@ struct GitHistoryView: View {
                         }
                 }
             }
-            if let more { Button("显示更多", action: more).buttonStyle(.plain).font(.caption).foregroundStyle(PelorusTheme.accentText) }
+            if let more { Button("显示更多", action: more).buttonStyle(.plain).font(.small).foregroundStyle(PelorusTheme.accentText) }
         }
     }
 
@@ -50,7 +50,7 @@ struct GitHistoryView: View {
                 context.stroke(dot, with: .color(commit.unpushed ? PelorusTheme.accent : PelorusTheme.subtle), lineWidth: 1.5)
             }.frame(width: width).clipped().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: commit.subject).font(.callout).foregroundStyle(PelorusTheme.ink).lineLimit(1).truncationMode(.tail)
+                Text(verbatim: commit.subject).font(.note).foregroundStyle(PelorusTheme.ink).lineLimit(1).truncationMode(.tail)
                 HStack(spacing: 5) {
                     (Text(verbatim: commit.author + " · ") + Text(commit.date, format: .relative(presentation: .named))).lineLimit(1)
                     if commit.unpushed { Text("未推送").foregroundStyle(PelorusTheme.accentText).fixedSize() }
@@ -58,7 +58,7 @@ struct GitHistoryView: View {
                         Text(verbatim: name).lineLimit(1).truncationMode(.middle).padding(.horizontal, 5)
                             .background(PelorusTheme.surface, in: Capsule()).help(Text(verbatim: commit.names.joined(separator: "\n")))
                     }
-                }.font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                }.font(.tiny).foregroundStyle(PelorusTheme.subtle)
             }
             Spacer(minLength: 0)
         }.frame(height: 38).contentShape(Rectangle())
@@ -74,13 +74,13 @@ struct GitShelvesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("放在一边的改动").font(.callout.weight(.medium))
+            Text("放在一边的改动").font(.note.weight(.medium))
             ForEach(shelves) { shelf in
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: Self.name(shelf)).font(.callout).lineLimit(1).truncationMode(.tail)
+                        Text(verbatim: Self.name(shelf)).font(.note).lineLimit(1).truncationMode(.tail)
                         (Text(shelf.date, format: .relative(presentation: .named)) + Text(verbatim: shelf.branch.isEmpty ? "" : " · " + shelf.branch))
-                            .font(.caption2).foregroundStyle(PelorusTheme.subtle).lineLimit(1).truncationMode(.middle)
+                            .font(.tiny).foregroundStyle(PelorusTheme.subtle).lineLimit(1).truncationMode(.middle)
                     }.help(Text(verbatim: Self.name(shelf)))
                     Spacer(minLength: 0)
                     Button("放回来") { back(shelf) }.fixedSize()

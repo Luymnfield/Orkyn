@@ -59,11 +59,11 @@ struct TerminalPaneView: View {
                 .fill(running ? PelorusTheme.live : PelorusTheme.subtle)
                 .frame(width: 7, height: 7)
             Text(verbatim: session?.title ?? handle)
-                .font(.caption.monospaced())
+                .font(.small.monospaced())
                 .foregroundStyle(PelorusTheme.subtle)
             if !running {
                 Text("已结束")
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(PelorusTheme.amber)
             }
 
@@ -75,7 +75,7 @@ struct TerminalPaneView: View {
                                 workbench.openBrowserTab(url: "http://127.0.0.1:\(port.port)")
                             } label: {
                                 Label(":\(port.port)", systemImage: "globe")
-                                    .font(.caption2.monospaced())
+                                    .font(.tiny.monospaced())
                             }
                             .buttonStyle(.studioSoft)
                             .controlSize(.mini)
@@ -91,7 +91,7 @@ struct TerminalPaneView: View {
                 session?.interrupt()
             } label: {
                 Image(systemName: "stop.circle")
-                    .font(.caption)
+                    .font(.small)
             }
             .buttonStyle(.plain)
             .focusEffectDisabled()
@@ -102,7 +102,7 @@ struct TerminalPaneView: View {
                 surface?.clear()
             } label: {
                 Image(systemName: "trash")
-                    .font(.caption)
+                    .font(.small)
             }
             .buttonStyle(.plain)
             .focusEffectDisabled()
@@ -117,11 +117,11 @@ struct TerminalPaneView: View {
     private var commandBar: some View {
         HStack(spacing: 8) {
             Text(verbatim: "$")
-                .font(.caption.monospaced().bold())
+                .font(.small.monospaced().bold())
                 .foregroundStyle(PelorusTheme.accentText)
             TextField("输入命令…", text: $quickCommand)
                 .textFieldStyle(.plain)
-                .font(.callout.monospaced())
+                .font(.note.monospaced())
                 .onSubmit {
                     guard !quickCommand.isEmpty else { return }
                     session?.write(quickCommand, enter: true)

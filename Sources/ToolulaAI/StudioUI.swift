@@ -32,7 +32,7 @@ struct CanvasEmpty<Extra: View>: View {
                 .frame(width: 64, height: 64)
                 .background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 18))
             Text(title).font(TypeScale.title).foregroundStyle(PelorusTheme.ink)
-            Text(subtitle).font(.callout).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.center)
+            Text(subtitle).font(.note).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             extra.padding(.top, 6)
         }
@@ -48,7 +48,7 @@ struct ExampleChip: View {
     @State private var hover = false
     var body: some View {
         Button(action: action) {
-            text.font(.callout).lineLimit(1).foregroundStyle(hover ? PelorusTheme.accentText : PelorusTheme.subtle)
+            text.font(.note).lineLimit(1).foregroundStyle(hover ? PelorusTheme.accentText : PelorusTheme.subtle)
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(PelorusTheme.surface, in: Capsule())
                 .overlay(Capsule(style: .circular).strokeBorder(hover ? PelorusTheme.accent.opacity(0.4) : PelorusTheme.border))
@@ -88,7 +88,7 @@ extension View {
 struct FloatingBarButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.caption)
+            .font(.small)
             .labelStyle(.titleAndIcon)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .foregroundStyle(configuration.isPressed ? PelorusTheme.accentText : PelorusTheme.ink)
@@ -106,7 +106,7 @@ struct StudioSoftButtonStyle: ButtonStyle {
         let small = size == .small || size == .mini
         let large = size == .large || size == .extraLarge
         configuration.label
-            .font(small ? .caption.weight(.medium) : .callout.weight(.medium))
+            .font(small ? .small.weight(.medium) : .note.weight(.medium))
             .lineLimit(1)
             .padding(.horizontal, small ? 9 : large ? 14 : 12)
             .padding(.vertical, small ? 4 : large ? 9 : 6)
@@ -165,7 +165,7 @@ struct SoftTabs<Value: Hashable>: View {
                 let on = item.value == selection
                 Button { selection = item.value } label: {
                     Text(item.title)
-                        .font(.callout.weight(on ? .semibold : .regular))
+                        .font(.note.weight(on ? .semibold : .regular))
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(on ? PelorusTheme.accentText : PelorusTheme.subtle)
                         .padding(.horizontal, fill ? 4 : 14).padding(.vertical, 5)
@@ -239,7 +239,7 @@ struct CanvasProgress: View {
         VStack(spacing: 16) {
             ProgressView(value: value).frame(width: 320).tint(Color.toolula)
             Text(stage).font(TypeScale.section).foregroundStyle(PelorusTheme.ink)
-            if let detail { detail.font(.callout).foregroundStyle(PelorusTheme.subtle).monospacedDigit() }
+            if let detail { detail.font(.note).foregroundStyle(PelorusTheme.subtle).monospacedDigit() }
             Button("停止", action: stop).buttonStyle(.studioSoft)
         }
     }
@@ -257,11 +257,11 @@ struct ModelDisclosure<Picker: View>: View {
             Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
                 HStack(spacing: 6) {
                     Circle().fill(ready ? PelorusTheme.live : PelorusTheme.amber).frame(width: 7, height: 7)
-                    Text(verbatim: name).font(.callout.weight(.medium)).lineLimit(1)
-                    if !ready { Text("需要下载").font(.caption2).foregroundStyle(PelorusTheme.amber) }
+                    Text(verbatim: name).font(.note.weight(.medium)).lineLimit(1)
+                    if !ready { Text("需要下载").font(.tiny).foregroundStyle(PelorusTheme.amber) }
                     Spacer()
-                    Text(open ? "收起" : "更换").font(.caption).foregroundStyle(.secondary)
-                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2).foregroundStyle(.secondary)
+                    Text(open ? "收起" : "更换").font(.small).foregroundStyle(.secondary)
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.tiny).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
             }
@@ -303,7 +303,7 @@ struct PromptEditor: View {
 
     private var editor: some View {
         TextEditor(text: $text)
-            .font(.body).lineSpacing(2).frame(height: height)
+            .font(.base).lineSpacing(2).frame(height: height)
             .scrollContentBackground(.hidden).padding(.horizontal, 5).padding(.vertical, 8)
             .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(focused ? PelorusTheme.accent.opacity(0.55) : PelorusTheme.border))
@@ -375,7 +375,7 @@ struct StudioGroup<Content: View, Header: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            label.font(.subheadline.weight(.semibold))
+            label.font(.note.weight(.semibold))
             content
         }
         .padding(12)

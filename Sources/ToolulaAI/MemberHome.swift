@@ -13,7 +13,7 @@ struct MemberSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("设置", systemImage: "slider.horizontal.3").font(.headline)
+                Label("设置", systemImage: "slider.horizontal.3").font(.heading)
                 Spacer()
                 Button("修改设置", action: edit).buttonStyle(.studioSoft)
             }
@@ -40,7 +40,7 @@ struct MemberSettings: View {
         GridRow { name("可以做"); Text(verbatim: Self.abilities(job).joined(separator: " · ")) }
         if job.codes {
             GridRow { name("代码改动"); Text(Self.code(job)) }
-            GridRow { name("测试命令"); Text(verbatim: job.testCommand.isEmpty ? "—" : job.testCommand).font(.callout.monospaced()) }
+            GridRow { name("测试命令"); Text(verbatim: job.testCommand.isEmpty ? "—" : job.testCommand).font(.note.monospaced()) }
         }
         // Shifts keep to their own instructions. See `SharedKnowledge`.
         GridRow { name("记忆和技能"); Text("只用自己的岗位记忆，不读你的全局记忆和技能") }
@@ -106,14 +106,14 @@ struct MemberLessons: View {
         // A plain group would never appear while it is empty, and so never load.
         VStack(alignment: .leading, spacing: 12) {
             if !lessons.isEmpty || problem != nil {
-                Label("要记住这些吗？", systemImage: "lightbulb").font(.headline)
-                Text("你退回工作时说过这些话。记住后，它下次工作会先读到。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Label("要记住这些吗？", systemImage: "lightbulb").font(.heading)
+                Text("你退回工作时说过这些话。记住后，它下次工作会先读到。").font(.note).foregroundStyle(PelorusTheme.subtle)
                 if let problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
                 ForEach(lessons) { lesson in
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(verbatim: lesson.text).textSelection(.enabled)
-                            Text(verbatim: lesson.task).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                            Text(verbatim: lesson.task).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                         }
                         Spacer()
                         Button("不用") { dismiss(lesson) }.buttonStyle(.studioSoft)

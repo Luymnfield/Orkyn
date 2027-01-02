@@ -59,9 +59,9 @@ struct RemoteWorkspaceView: View {
                 Circle().fill(disconnected ? PelorusTheme.danger : hostInfo != nil ? PelorusTheme.live : PelorusTheme.disabledText)
                     .frame(width: 7, height: 7)
                 Text(verbatim: "\(workspace.destination):\(workspace.directory)")
-                    .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
+                    .font(.small.monospaced()).lineLimit(1).truncationMode(.middle)
                 if let hostInfo {
-                    Text(verbatim: hostInfo.system).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                    Text(verbatim: hostInfo.system).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.mini) }
@@ -72,10 +72,10 @@ struct RemoteWorkspaceView: View {
                 portHealthStrip
             }
             if let error {
-                Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled)
+                Text(verbatim: error).font(.small).foregroundStyle(PelorusTheme.danger).textSelection(.enabled)
             }
             if let notice {
-                Text(verbatim: notice).font(.caption).foregroundStyle(PelorusTheme.live)
+                Text(verbatim: notice).font(.small).foregroundStyle(PelorusTheme.live)
             }
             Picker("远端视图", selection: $tab) {
                 Text("远端文件").tag(0)
@@ -112,9 +112,9 @@ struct RemoteWorkspaceView: View {
                     Circle().fill(status.listening ? PelorusTheme.live : PelorusTheme.amber)
                         .frame(width: 6, height: 6)
                     Text(verbatim: "127.0.0.1:\(status.local) → \(status.remote)")
-                        .font(.caption2.monospaced())
+                        .font(.tiny.monospaced())
                     Text(status.listening ? "监听中" : "未监听")
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(status.listening ? PelorusTheme.live : PelorusTheme.subtle)
                 }
                 .padding(.horizontal, 6).padding(.vertical, 2)
@@ -141,7 +141,7 @@ struct RemoteWorkspaceView: View {
                         Task { await openFile(path) }
                     } label: {
                         Text(verbatim: path)
-                            .font(.caption.monospaced())
+                            .font(.small.monospaced())
                             .lineLimit(1).truncationMode(.head)
                             .foregroundStyle(selectedFile == path ? PelorusTheme.accentText : PelorusTheme.ink)
                     }
@@ -159,8 +159,8 @@ struct RemoteWorkspaceView: View {
             VStack(alignment: .leading, spacing: 6) {
                 if let selectedFile {
                     HStack {
-                        Text(verbatim: selectedFile).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
-                        if dirty { Text("未保存").font(.caption).foregroundStyle(PelorusTheme.amber) }
+                        Text(verbatim: selectedFile).font(.small.monospaced()).lineLimit(1).truncationMode(.middle)
+                        if dirty { Text("未保存").font(.small).foregroundStyle(PelorusTheme.amber) }
                         Spacer()
                         Button("重载") { Task { await openFile(selectedFile, discardDraft: true) } }
                             .controlSize(.small).buttonStyle(.studioSoft).disabled(busy)
@@ -169,8 +169,8 @@ struct RemoteWorkspaceView: View {
                     }
                     if let remote = conflictingFile {
                         HStack {
-                            Text("远端文件").font(.caption.bold())
-                            Text(verbatim: String(remote.sha256.prefix(10))).font(.caption.monospaced())
+                            Text("远端文件").font(.small.bold())
+                            Text(verbatim: String(remote.sha256.prefix(10))).font(.small.monospaced())
                             Spacer()
                             Button("保留草稿，基于最新版本编辑") {
                                 originalText = remote.content
@@ -180,20 +180,20 @@ struct RemoteWorkspaceView: View {
                             }.buttonStyle(.studioSoft).controlSize(.small).disabled(busy)
                         }
                         ScrollView([.vertical, .horizontal]) {
-                            Text(verbatim: remote.content).font(.system(.caption, design: .monospaced))
+                            Text(verbatim: remote.content).font(.small.monospaced())
                                 .textSelection(.enabled).padding(6)
                         }.frame(maxWidth: .infinity, minHeight: 80, maxHeight: 150, alignment: .topLeading)
                             .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 6))
                     }
                     TextEditor(text: $editorText)
                         .disabled(busy)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(.small.monospaced())
                         .frame(minHeight: 200)
                         .padding(4)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(PelorusTheme.borderStrong))
                 } else {
                     Text("选择左侧文件开始查看或编辑。保存前会校验远端 SHA-256，防止覆盖外部修改。")
-                        .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                        .font(.small).foregroundStyle(PelorusTheme.subtle)
                         .frame(maxWidth: .infinity, minHeight: 200, alignment: .center)
                 }
             }
@@ -205,9 +205,9 @@ struct RemoteWorkspaceView: View {
             HStack {
                 if let gitStatus {
                     Text(verbatim: "\(gitStatus.branch ?? "HEAD") · \(gitStatus.head.map { String($0.prefix(8)) } ?? "—")")
-                        .font(.caption.monospaced())
+                        .font(.small.monospaced())
                     if let div = gitStatus.divergence {
-                        Text(verbatim: div).font(.caption.monospaced()).foregroundStyle(PelorusTheme.subtle)
+                        Text(verbatim: div).font(.small.monospaced()).foregroundStyle(PelorusTheme.subtle)
                     }
                 }
                 Spacer()
@@ -219,11 +219,11 @@ struct RemoteWorkspaceView: View {
                         ForEach(gitStatus.entries) { entry in
                             HStack(spacing: 6) {
                                 Text(verbatim: entry.conflict ? "U" : "\(entry.index)\(entry.working)")
-                                    .font(.caption.monospaced()).foregroundStyle(entry.conflict ? PelorusTheme.danger : PelorusTheme.subtle)
+                                    .font(.small.monospaced()).foregroundStyle(entry.conflict ? PelorusTheme.danger : PelorusTheme.subtle)
                                 Button {
                                     Task { await loadDiff(entry.path, staged: entry.staged && !entry.unstaged) }
                                 } label: {
-                                    Text(verbatim: entry.path).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
+                                    Text(verbatim: entry.path).font(.small.monospaced()).lineLimit(1).truncationMode(.middle)
                                 }.buttonStyle(.plain)
                                 Spacer()
                                 if entry.staged {
@@ -240,13 +240,13 @@ struct RemoteWorkspaceView: View {
                 .frame(height: min(max(CGFloat(gitStatus.entries.count) * 30 + 8, 38), 150))
                 .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 6))
             } else if hostInfo?.isGitRepo == true {
-                Text("远端工作区干净。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("远端工作区干净。").font(.small).foregroundStyle(PelorusTheme.subtle)
             } else {
-                Text("此远端目录不是 Git 仓库。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("此远端目录不是 Git 仓库。").font(.small).foregroundStyle(PelorusTheme.subtle)
             }
             if !selectedDiff.isEmpty {
                 ScrollView([.vertical, .horizontal]) {
-                    Text(verbatim: selectedDiff).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: selectedDiff).font(.small.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(height: 110)
                 .padding(6)
@@ -285,7 +285,7 @@ struct RemoteWorkspaceView: View {
                     .disabled(busy || commandText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             Text("命令通过系统 SSH 在远端目录以你的远端账号权限执行。")
-                .font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                .font(.tiny).foregroundStyle(PelorusTheme.subtle)
             if hostInfo?.system.hasPrefix("Linux ") == true {
                 linuxJobPane
             }
@@ -294,7 +294,7 @@ struct RemoteWorkspaceView: View {
                     HStack(spacing: 6) {
                         ForEach(commandHistory, id: \.self) { item in
                             Button { commandText = item } label: {
-                                Text(verbatim: item).font(.caption2.monospaced()).lineLimit(1)
+                                Text(verbatim: item).font(.tiny.monospaced()).lineLimit(1)
                             }.controlSize(.mini).buttonStyle(.studioSoft)
                         }
                     }
@@ -303,10 +303,10 @@ struct RemoteWorkspaceView: View {
             if let result = commandResult {
                 HStack(spacing: 8) {
                     Text(verbatim: "exit \(result.exitCode)")
-                        .font(.caption.monospaced())
+                        .font(.small.monospaced())
                         .foregroundStyle(result.exitCode == 0 ? PelorusTheme.live : PelorusTheme.danger)
                     if result.truncated {
-                        Text("输出已截断（最多 1 MiB）").font(.caption2).foregroundStyle(PelorusTheme.amber)
+                        Text("输出已截断（最多 1 MiB）").font(.tiny).foregroundStyle(PelorusTheme.amber)
                     }
                     Spacer()
                     Button("复制输出") {
@@ -321,16 +321,16 @@ struct RemoteWorkspaceView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         if !result.stdout.isEmpty {
                             Text(verbatim: String(result.stdout.prefix(65536)))
-                                .font(.caption.monospaced()).textSelection(.enabled)
+                                .font(.small.monospaced()).textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if !result.stderr.isEmpty {
                             Text(verbatim: String(result.stderr.prefix(16384)))
-                                .font(.caption.monospaced()).foregroundStyle(PelorusTheme.danger).textSelection(.enabled)
+                                .font(.small.monospaced()).foregroundStyle(PelorusTheme.danger).textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if result.stdout.isEmpty && result.stderr.isEmpty {
-                            Text("无输出").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                            Text("无输出").font(.small).foregroundStyle(PelorusTheme.subtle)
                         }
                     }
                 }
@@ -339,7 +339,7 @@ struct RemoteWorkspaceView: View {
                 .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 6))
             } else {
                 Text("输入命令后点击“运行”查看远端退出码与输出。")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle)
                     .frame(maxWidth: .infinity, minHeight: 130, alignment: .center)
             }
         }
@@ -369,10 +369,10 @@ struct RemoteWorkspaceView: View {
                 }
                 Button("刷新运行状态") { Task { await updateJob(.refresh) } }
             }
-            .font(.caption).buttonStyle(.studioSoft).controlSize(.small).disabled(busy)
+            .font(.small).buttonStyle(.studioSoft).controlSize(.small).disabled(busy)
             if let job, !job.output.isEmpty {
                 ScrollView([.vertical, .horizontal]) {
-                    Text(verbatim: job.output).font(.caption.monospaced()).textSelection(.enabled).padding(6)
+                    Text(verbatim: job.output).font(.small.monospaced()).textSelection(.enabled).padding(6)
                 }
                 .frame(maxWidth: .infinity, minHeight: 65, maxHeight: 150, alignment: .topLeading)
                 .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 6))

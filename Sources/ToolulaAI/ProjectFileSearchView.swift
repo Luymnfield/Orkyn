@@ -40,7 +40,7 @@ struct ProjectFileSearchView: View {
                     .textFieldStyle(.plain).font(.title3).focused($focused)
                     .onSubmit { select(index) }
                 if search.mode == .content {
-                    Toggle(isOn: $search.caseSensitive) { Text(verbatim: "Aa").font(.body.monospaced()) }
+                    Toggle(isOn: $search.caseSensitive) { Text(verbatim: "Aa").font(.base.monospaced()) }
                         .toggleStyle(.button).help("区分大小写").accessibilityLabel(Text("区分大小写"))
                 }
                 if waiting { ProgressView().controlSize(.small) }
@@ -62,7 +62,7 @@ struct ProjectFileSearchView: View {
                 Spacer()
                 Text("↑↓ 选择    ↩ 打开    esc 关闭")
             }
-            .font(.caption).foregroundStyle(PelorusTheme.subtle)
+            .font(.small).foregroundStyle(PelorusTheme.subtle)
             .padding(.horizontal, 20).frame(height: 36)
         }
         .frame(width: 660, height: 465)
@@ -133,13 +133,13 @@ struct ProjectFileSearchView: View {
                     HStack {
                         Text(verbatim: (hit.path as NSString).lastPathComponent).fontWeight(.medium)
                         if let line = hit.line {
-                            Text(verbatim: "L\(line)").foregroundStyle(PelorusTheme.accentText).font(.caption.monospaced())
+                            Text(verbatim: "L\(line)").foregroundStyle(PelorusTheme.accentText).font(.small.monospaced())
                         }
                         if !parent.isEmpty {
-                            Text(verbatim: parent).font(.caption).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle)
+                            Text(verbatim: parent).font(.small).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle)
                         }
                     }
-                    if !hit.snippet.isEmpty { snippet(hit.snippet).font(.callout.monospaced()) }
+                    if !hit.snippet.isEmpty { snippet(hit.snippet).font(.note.monospaced()) }
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)

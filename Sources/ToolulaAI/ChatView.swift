@@ -9,7 +9,7 @@ struct ChatHistoryList: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("最近的对话").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                Text("最近的对话").font(.small.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
             }.padding(.horizontal, 16).padding(.bottom, 6)
             List(selection: $chat.selected) {
@@ -28,7 +28,7 @@ struct ChatHistoryList: View {
             }
             .overlay(alignment: .topLeading) {
                 if shown.isEmpty {
-                    Text("还没有对话").font(.callout).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 16).padding(.top, 6)
+                    Text("还没有对话").font(.note).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 16).padding(.top, 6)
                 }
             }
             .listStyle(.plain)
@@ -37,7 +37,7 @@ struct ChatHistoryList: View {
 
             if !shown.isEmpty {
                 HStack {
-                    Text(verbatim: String(shown.count)).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: String(shown.count)).font(.small).foregroundStyle(.secondary)
                     Spacer()
                     Menu {
                         Button("删除所有空对话") { chat.deleteEmpty() }
@@ -91,7 +91,7 @@ struct ConversationRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 (conversation.title.isEmpty || conversation.title == "新对话" ? Text("新对话") : Text(conversation.title)).lineLimit(1)
-                Text(conversation.updated, style: .relative).font(.caption2).foregroundStyle(.secondary)
+                Text(conversation.updated, style: .relative).font(.tiny).foregroundStyle(.secondary)
             }
             Spacer()
             if running {
@@ -168,16 +168,16 @@ struct ConversationView: View {
                 if inWorkbench && !workbench.changedFiles.isEmpty {
                     HStack(spacing: 12) {
                         Image(systemName: "arrow.triangle.branch")
-                            .font(.caption)
+                            .font(.small)
                             .foregroundStyle(PelorusTheme.accentText)
                         Text("\(workbench.changedFiles.count) 个文件存在未提交变更 · 引擎就绪")
-                            .font(.callout)
+                            .font(.note)
                             .foregroundStyle(.secondary)
                         Spacer()
                         Button("查看更改") {
                             workbench.openInspector(.changes)
                         }
-                        .font(.caption.weight(.medium))
+                        .font(.small.weight(.medium))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
                         .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
@@ -212,13 +212,13 @@ struct ConversationView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "bubble.left.and.text.bubble.right")
-                            .font(.caption)
+                            .font(.small)
                             .foregroundStyle(.secondary)
                         Text("进行中")
-                            .font(.caption.weight(.medium))
+                            .font(.small.weight(.medium))
                             .foregroundStyle(PelorusTheme.amber)
                         Text(verbatim: wt.displayName ?? wt.name)
-                            .font(.callout)
+                            .font(.note)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -234,10 +234,10 @@ struct ConversationView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.triangle.branch")
-                            .font(.caption)
+                            .font(.small)
                             .foregroundStyle(.secondary)
                         Text("继续未提交的工作")
-                            .font(.callout)
+                            .font(.note)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -297,7 +297,7 @@ struct ConversationView: View {
                         if !isRunning, let why = ChatStore.interrupted(conv) {
                             HStack(spacing: 8) {
                                 Image(systemName: "pause.circle").foregroundStyle(PelorusTheme.amber)
-                                Text(why).font(.callout).foregroundStyle(.secondary)
+                                Text(why).font(.note).foregroundStyle(.secondary)
                                 Button("继续") { chat.resume(conversationId) }.buttonStyle(.pelorusPrimary)
                             }
                             .padding(8)
@@ -337,7 +337,7 @@ struct ConversationView: View {
                     Text(verbatim: "Orkyn")
                         .font(PelorusTheme.editorialFont(size: 24, weight: .semibold))
                     Text("试试这些：")
-                        .font(.callout)
+                        .font(.note)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -352,7 +352,7 @@ struct ConversationView: View {
                 ForEach(items, id: \.self) { s in
                     Button { input = s } label: {
                         Text(s)
-                            .font(.callout)
+                            .font(.note)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
                             .pelorusCard(elevated: true, cornerRadius: 10)
@@ -408,11 +408,11 @@ struct ConversationView: View {
                         }
                         ForEach(reading, id: \.self) { n in
                             HStack(spacing: 6) { ProgressView().controlSize(.mini); Text(n).lineLimit(1) }
-                                .font(.callout).padding(.horizontal, 12).padding(.vertical, 6)
+                                .font(.note).padding(.horizontal, 12).padding(.vertical, 6)
                                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
                         }
                         if let docError {
-                            Text(docError).font(.caption).foregroundStyle(PelorusTheme.danger).lineLimit(2)
+                            Text(docError).font(.small).foregroundStyle(PelorusTheme.danger).lineLimit(2)
                         }
                     }
                 }
@@ -431,7 +431,7 @@ struct ConversationView: View {
                         }
                     }
                     if let conv, !(models.model(conv.model)?.vision ?? false) {
-                        Text("当前模型看不了图片，请切换到带 👁 的模型").font(.caption).foregroundStyle(PelorusTheme.amber)
+                        Text("当前模型看不了图片，请切换到带 👁 的模型").font(.small).foregroundStyle(PelorusTheme.amber)
                     }
                 }
             }
@@ -442,10 +442,10 @@ struct ConversationView: View {
                     HStack(spacing: 6) {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.triangle.branch")
-                                .font(.caption2)
+                                .font(.tiny)
                                 .foregroundStyle(PelorusTheme.accentText)
                             Text("\(workbench.changedFiles.count) 个文件已修改")
-                                .font(.caption2.weight(.medium))
+                                .font(.tiny.weight(.medium))
                                 .foregroundStyle(.secondary)
                         }
                         ForEach(workbench.changedFiles.prefix(5), id: \.path) { file in
@@ -455,10 +455,10 @@ struct ConversationView: View {
                             } label: {
                                 HStack(spacing: 4) {
                                     Text(verbatim: file.status)
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
                                         .foregroundStyle(file.status.contains("?") ? PelorusTheme.live : PelorusTheme.accentText)
                                     Text(verbatim: (file.path as NSString).lastPathComponent)
-                                        .font(.caption2.monospaced())
+                                        .font(.tiny.monospaced())
                                         .lineLimit(1)
                                 }
                                 .padding(.horizontal, 8)
@@ -480,7 +480,7 @@ struct ConversationView: View {
                 ZStack(alignment: .topLeading) {
                     if input.isEmpty {
                         Text("描述任务，/ 使用技能，@ 指派成员")
-                            .font(.body)
+                            .font(.base)
                             .foregroundStyle(PelorusTheme.subtle)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 6)
@@ -651,7 +651,7 @@ struct ConversationView: View {
                 })
             }
         }
-        .font(.caption)
+        .font(.small)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 4)
     }
@@ -727,11 +727,11 @@ struct SuggestionCard: View {
                     Image(systemName: icon).foregroundStyle(color)
                         .frame(width: 27, height: 27).background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
                     Spacer()
-                    Image(systemName: "arrow.up.left").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                    Image(systemName: "arrow.up.left").font(.small).foregroundStyle(PelorusTheme.tertiary)
                         .opacity(hovering ? 1 : 0)
                 }
                 Text(verbatim: text)
-                    .font(.callout)
+                    .font(.note)
                     .foregroundStyle(PelorusTheme.ink)
                     .multilineTextAlignment(.leading)
                     .lineLimit(2, reservesSpace: true)
@@ -844,7 +844,7 @@ struct MessageView: View, Equatable {
             }
         }
         .buttonStyle(.borderless)
-        .font(.caption)
+        .font(.small)
         .foregroundStyle(.secondary)
         .disabled(actions.busy)
         .opacity(hovering && !actions.busy ? 1 : 0)
@@ -872,13 +872,13 @@ struct MessageView: View, Equatable {
                     if editing {
                         VStack(alignment: .trailing, spacing: 6) {
                             TextEditor(text: $draft)
-                                .font(.body).scrollContentBackground(.hidden)
+                                .font(.base).scrollContentBackground(.hidden)
                                 .frame(minWidth: 320, minHeight: 60, maxHeight: 200)
                                 .padding(6)
                                 .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
                             HStack {
-                                Text("后面的回答会被替换").font(.caption).foregroundStyle(.secondary)
+                                Text("后面的回答会被替换").font(.small).foregroundStyle(.secondary)
                                 Button("取消") { editing = false }
                                 Button("发送") {
                                     let t = draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -904,13 +904,13 @@ struct MessageView: View, Equatable {
             VStack(alignment: .leading, spacing: 8) {
                 if !message.reasoning.isEmpty {
                     DisclosureGroup(isExpanded: $showReasoning) {
-                        Text(message.reasoning).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                    } label: { Label("思考过程", systemImage: "brain").font(.caption).foregroundStyle(.secondary) }
+                        Text(message.reasoning).font(.note).foregroundStyle(.secondary).textSelection(.enabled)
+                    } label: { Label("思考过程", systemImage: "brain").font(.small).foregroundStyle(.secondary) }
                 }
                 if !message.text.isEmpty { MarkdownText(text: message.text) }
                 if let m = message.model {
                     Label(String(localized: "快速模型回答 · \(ModelManager.shared.model(m)?.displayName ?? m)"), systemImage: "bolt.fill")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.tiny).foregroundStyle(.secondary)
                         .help(Text("这个问题比较简单，自动交给了快速模型（可在模型页的「加速」里关闭）"))
                 }
                 ForEach(message.toolCalls) { call in
@@ -926,7 +926,7 @@ struct MessageView: View, Equatable {
                 if let t = actions.undoTurn, !actions.busy { UndoButton(turn: t) }
                 if let save = actions.saveSkill, !actions.busy {
                     Button { save() } label: { Label("把这次的做法存成技能，下次一句话就能用", systemImage: "sparkles") }
-                        .buttonStyle(.link).font(.callout)
+                        .buttonStyle(.link).font(.note)
                 }
                 if !message.text.isEmpty { actionBar(user: false) }
             }
@@ -983,19 +983,19 @@ struct ToolCallCard: View {
             Button { open.toggle() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: result.state.icon).frame(width: 18).foregroundStyle(result.state.color).accessibilityHidden(true)
-                    Text(title).font(.system(.callout, design: .monospaced)).lineLimit(1).truncationMode(.middle)
+                    Text(title).font(.note.monospaced()).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     // The usual case needs no words.
                     if result.state != .done, result.state != .running {
-                        Text(verbatim: result.state.name).font(.callout).foregroundStyle(result.state.color).fixedSize()
+                        Text(verbatim: result.state.name).font(.note).foregroundStyle(result.state.color).fixedSize()
                     }
-                    Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption)
+                    Image(systemName: open ? "chevron.down" : "chevron.right").font(.small)
                 }
             }
             .buttonStyle(.plain).accessibilityLabel(Text(verbatim: title)).accessibilityValue(Text(verbatim: result.state.name))
             if open, let text = result.text {
                 ScrollView {
-                    Text(verbatim: text).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    Text(verbatim: text).font(.small.monospaced()).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 220)
@@ -1018,17 +1018,17 @@ struct AgentPlanCard: View {
         let done = cur == 0 || cur > steps.count
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Label("计划", systemImage: "list.bullet.clipboard").font(.callout.weight(.semibold))
+                Label("计划", systemImage: "list.bullet.clipboard").font(.note.weight(.semibold))
                 Spacer()
                 Text(done ? String(localized: "已完成") : String(localized: "第 \(String(cur))/\(String(steps.count)) 步"))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .font(.small).foregroundStyle(.secondary).monospacedDigit()
             }
             ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
                 let state = done || i + 1 < cur ? 2 : (i + 1 == cur ? 1 : 0)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: state == 2 ? "checkmark.circle.fill" : state == 1 ? "arrow.right.circle.fill" : "circle")
                         .foregroundStyle(state == 2 ? PelorusTheme.live : state == 1 ? PelorusTheme.accentText : Color.secondary)
-                    Text(verbatim: s).font(.callout)
+                    Text(verbatim: s).font(.note)
                         .foregroundStyle(state == 0 ? .secondary : .primary)
                         .fontWeight(state == 1 ? .medium : .regular)
                 }
@@ -1054,10 +1054,10 @@ struct StuckBar: View {
             Image(systemName: "lightbulb").foregroundStyle(PelorusTheme.amber)
             if cloud.isEmpty {
                 Text("这个任务对本地模型有点难。在「设置 › 云端 API」添加服务商后，可以交给更强的模型来做。")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.note).foregroundStyle(.secondary)
                 Button("去添加") { app.openSettings(.cloud) }
             } else {
-                Text("这个任务对本地模型有点难，要换更强的云端模型重试吗？").font(.callout).foregroundStyle(.secondary)
+                Text("这个任务对本地模型有点难，要换更强的云端模型重试吗？").font(.note).foregroundStyle(.secondary)
                 if cloud.count == 1, let m = cloud.first {
                     Button(String(localized: "用 \(m.displayName) 重试")) { retryWith(m.id) }
                 } else {
@@ -1079,9 +1079,9 @@ struct ApprovalCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("AI 想要执行这个操作，允许吗？", systemImage: "exclamationmark.shield").font(.headline)
+            Label("AI 想要执行这个操作，允许吗？", systemImage: "exclamationmark.shield").font(.heading)
             Text(approval.summary)
-                .font(.system(.body, design: .monospaced))
+                .font(.base.monospaced())
                 .textSelection(.enabled)
                 .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.black.opacity(0.06)).clipShape(RoundedRectangle(cornerRadius: 6))
@@ -1178,7 +1178,7 @@ struct ContextBar: View {
             .disabled(running || chat.compressing.contains(conv.id) || chat.compressibleRange(conv) == nil)
             .help(Text("让 AI 把较早的对话写成摘要，只保留最近两轮原文，回答更快。至少要有 3 轮对话才能压缩。"))
         }
-        .font(compact ? .caption2 : .caption)
+        .font(compact ? .tiny : .small)
         .foregroundStyle(nearly ? AnyShapeStyle(PelorusTheme.amber) : AnyShapeStyle(.secondary))
     }
 
@@ -1214,11 +1214,11 @@ struct CompressedDivider: View {
                     Image(systemName: open ? "chevron.up" : "chevron.down")
                     Rectangle().fill(.quaternary).frame(height: 1)
                 }
-                .font(.caption).foregroundStyle(.secondary).contentShape(Rectangle())
+                .font(.small).foregroundStyle(.secondary).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             if open {
-                Text(summary).font(.callout).textSelection(.enabled)
+                Text(summary).font(.note).textSelection(.enabled)
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.04)))
             }
@@ -1338,7 +1338,7 @@ struct DocChip: View {
             Image(systemName: icon).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 0) {
                 Text(doc.name).lineLimit(1).truncationMode(.middle)
-                Text(detail).font(.caption2).foregroundStyle(.secondary)
+                Text(detail).font(.tiny).foregroundStyle(.secondary)
             }
             if let onRemove {
                 Button(action: onRemove) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
@@ -1346,7 +1346,7 @@ struct DocChip: View {
                     .accessibilityLabel(Text("移除 \(doc.name)"))
             }
         }
-        .font(.callout)
+        .font(.note)
         .frame(maxWidth: 240, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 6)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
@@ -1377,7 +1377,7 @@ struct DictationPreview: View {
         if d.listening {
             HStack(spacing: 6) {
                 Image(systemName: "waveform").foregroundStyle(PelorusTheme.danger).symbolEffect(.variableColor, isActive: true)
-                Text(d.partial.isEmpty ? String(localized: "正在听…") : d.partial).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                Text(d.partial.isEmpty ? String(localized: "正在听…") : d.partial).font(.note).foregroundStyle(.secondary).lineLimit(2)
                 Spacer()
             }
             .padding(.horizontal, 4)
@@ -1396,7 +1396,7 @@ struct UndoButton: View {
     var body: some View {
         if let r = undo.record(for: turn) {
             Button { confirm = true } label: { Label("撤销这次的文件改动", systemImage: "arrow.uturn.backward") }
-                .buttonStyle(.link).font(.callout)
+                .buttonStyle(.link).font(.note)
                 .confirmationDialog(Text("撤销这次任务对文件做的所有改动？"), isPresented: $confirm) {
                     Button("撤销改动", role: .destructive) { result = undo.undo(turn) }
                     Button("取消", role: .cancel) {}
@@ -1405,7 +1405,7 @@ struct UndoButton: View {
                                        : String(localized: "AI 写过、改过的文件会恢复成原来的样子，现在的版本移到废纸篓。"))
                 }
         } else if let result {
-            Text(result).font(.caption).foregroundStyle(.secondary)
+            Text(result).font(.small).foregroundStyle(.secondary)
         }
     }
 }

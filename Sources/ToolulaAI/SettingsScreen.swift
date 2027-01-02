@@ -183,7 +183,7 @@ struct SettingsScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             Button { app.closeSettings() } label: {
                 Label("返回应用", systemImage: "arrow.left")
-                    .font(.callout.weight(.medium))
+                    .font(.note.weight(.medium))
                     .padding(.horizontal, 8).padding(.vertical, 5)
                     .contentShape(Rectangle())
             }
@@ -206,7 +206,7 @@ struct SettingsScreen: View {
                         }
                     }
                 if !searching && query.isEmpty {
-                    Text(verbatim: "⌘F").font(.caption).foregroundStyle(PelorusTheme.tertiary).accessibilityHidden(true)
+                    Text(verbatim: "⌘F").font(.small).foregroundStyle(PelorusTheme.tertiary).accessibilityHidden(true)
                 }
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(PelorusTheme.tertiary) }
@@ -224,13 +224,13 @@ struct SettingsScreen: View {
                         let items = shown.filter { $0.group == group }
                         if !items.isEmpty {
                             Text(group.title)
-                                .font(.callout.weight(.medium)).foregroundStyle(PelorusTheme.tertiary)
+                                .font(.note.weight(.medium)).foregroundStyle(PelorusTheme.tertiary)
                                 .padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 2)
                             ForEach(items) { item in row(item) }
                         }
                     }
                     if shown.isEmpty {
-                        Text("没有匹配的设置").font(.callout).foregroundStyle(.secondary).padding(8)
+                        Text("没有匹配的设置").font(.note).foregroundStyle(.secondary).padding(8)
                     }
                 }
             }
@@ -244,7 +244,7 @@ struct SettingsScreen: View {
             Label { Text(verbatim: item.heading) } icon: {
                 Image(systemName: item.isProvider ? "person.crop.circle.badge.checkmark" : item.icon).frame(width: 18)
             }
-            .font(.body.weight(selected ? .semibold : .regular))
+            .font(.base.weight(selected ? .semibold : .regular))
             .foregroundStyle(PelorusTheme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10).padding(.vertical, 8)
@@ -267,7 +267,7 @@ struct SettingsScreen: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(verbatim: page.heading).font(TypeScale.display).accessibilityAddTraits(.isHeader)
                     Text(verbatim: page.isProvider ? String(localized: "管理编程助手的登录和自动切换。用量来自本机记录。") : page.summary)
-                        .font(.body).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        .font(.base).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }

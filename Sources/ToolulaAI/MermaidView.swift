@@ -146,7 +146,7 @@ struct MermaidView: View {
             else { CodeBlockView(lang: "mermaid", code: code).padding(page ? 20 : 0) }
             if let problem {
                 Label { Text(verbatim: problem).lineLimit(4).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle") }
-                    .font(.caption).foregroundStyle(PelorusTheme.amber).padding(.horizontal, page ? 20 : 0)
+                    .font(.small).foregroundStyle(PelorusTheme.amber).padding(.horizontal, page ? 20 : 0)
                 if page { Spacer() }
             } else if image != nil, !page {
                 HStack {
