@@ -6,6 +6,7 @@ struct GeneralSettings: View {
     @EnvironmentObject var automations: AutomationStore
 
     @AppStorage("backgroundMode") private var backgroundMode = false
+    @AppStorage(WorkflowKeeper.setting) private var keepWorkflows = true
     @AppStorage("verifyTasks") private var verify = true
 
     var body: some View {
@@ -28,6 +29,8 @@ struct GeneralSettings: View {
                                                                        set: { automations.setLaunchAtLogin($0) }))
                 FineRule()
                 PreferenceSwitch("在后台运行", detail: "关闭窗口后，Orkyn 会留在菜单栏，自动化任务继续运行。", isOn: $backgroundMode)
+                FineRule()
+                PreferenceSwitch("退出后继续工作流", detail: "退出 Orkyn 后，已经开始的工作流会接着做，需要你决定时会通知你。做图片和视频的岗位会等你打开 Orkyn。", isOn: $keepWorkflows)
             }
             Button { SetupWizardState.shared.show = true; WindowOpener.showMain() } label: {
                 Label("设置向导…", systemImage: "wand.and.stars")

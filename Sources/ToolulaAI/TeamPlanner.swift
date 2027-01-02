@@ -227,7 +227,7 @@ struct TeamPlanner: View {
                 }.padding(2)
             }
             HStack {
-                Text(ordered ? "退出后暂停推进，重开自动恢复。停止不会取消已提交的任务。" : "岗位排队，Bot 立即运行。重试只提交未成功的步骤。").font(.callout).foregroundStyle(.secondary)
+                Text(ordered ? WorkflowKeeper.enabled ? "退出 Orkyn 后也会继续。停止不会取消已提交的任务。" : "退出后暂停推进，重开自动恢复。停止不会取消已提交的任务。" : "岗位排队，Bot 立即运行。重试只提交未成功的步骤。").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(ordered ? "启动工作流" : "确认分配") {
                     if ordered {

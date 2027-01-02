@@ -130,12 +130,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
             CLIChatModel.discardPrepared()
+            WorkflowCenter.shared.stopChecks()
             TerminalManager.shared.save()
             BrowserMemory.saveAll()
             AgentWorkspace.shared.detachAll()
             PhoneShare.shared.stop(); DaemonBridge.shared.stop(); AgentToolHost.shared.stop()
             ComfyEngine.shared.stopOwned(); MusicEngine.shared.stopOwned(); BuiltinEngine.shared.stop(); MLXEngine.shared.stop()
             if let chat { chat.save(); chat.storage.flush() }
+            WorkflowKeeper.appQuits()
         }
     }
 
@@ -227,6 +229,13 @@ private struct MainCommands: Commands {
 }
 
 @main
+enum Program {
+    static func main() {
+        if WorkflowKeeper.active { WorkflowKeeper.run() }
+        ToolulaAIApp.main()
+    }
+}
+
 struct ToolulaAIApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var store = Store()
@@ -238,6 +247,7 @@ struct ToolulaAIApp: App {
     init() {
         // 第一次启动新版本: 把旧位置的数据和作品搬进 ~/Toolula (要在任何地方读写数据之前)
         StorageMigration.runIfNeeded()
+        WorkflowKeeper.appOpened()
         StorageUsage.trimMLXCache()     // 引擎还没启动, 这时清提示词缓存最安全
         // 滚动条只在滚动时出现 (只影响 Orkyn 自己, 不改系统设置)
         UserDefaults.standard.set("WhenScrolling", forKey: "AppleShowScrollBars")

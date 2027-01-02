@@ -48,6 +48,26 @@ final class WorkflowCenter: ObservableObject {
         }
     }
 
+    /// What is known before the first tick, so that changes in that tick are announced.
+    func prime() {
+        guard let db = CoreBridge.shared.database else { return }
+        runs = (try? WorkflowStore(db).list()) ?? []
+    }
+
+    /// Ends running checks without a verdict. Whoever goes on with the workflow starts them again.
+    func suspend() async {
+        stopChecks()
+        for check in checks.values { await check.value }
+    }
+
+    /// For the moment the app quits, when nothing can be awaited. Tests that run are killed within a second.
+    func stopChecks() {
+        clock?.cancel()
+        WorkflowChecker.leaving = true
+        for check in checks.values { check.cancel() }
+        WorkflowChecker.waitForTests()
+    }
+
     func launch(_ goal: String, steps: [TeamStep], roster: [TeamMember]) throws {
         guard TeamProposal.valid(steps, roster: roster), let db = CoreBridge.shared.database,
               steps.allSatisfy({ $0.receipt == nil }) else { throw AgentRunError.wrongSession }
@@ -78,7 +98,9 @@ final class WorkflowCenter: ObservableObject {
         do {
             let store = try WorkflowStore(db)
             let active = try store.list(activeOnly: true)
-            if !active.isEmpty, try !db.autonomyPaused(), let chat = BotOrchestrator.shared.chatStore {
+            let chat = BotOrchestrator.shared.chatStore
+            // While the background process hands over, only look.
+            if !active.isEmpty, try !db.autonomyPaused(), WorkflowKeeper.active || chat != nil && !Presence.held(.keeper) {
                 for var flow in active {
                     do {
                         try advance(&flow, db: db, store: store, chat: chat)
@@ -105,14 +127,14 @@ final class WorkflowCenter: ObservableObject {
         }
     }
 
-    private func advance(_ flow: inout TeamWorkflow, db: ToolulaDatabase, store: WorkflowStore, chat: ChatStore) throws {
+    private func advance(_ flow: inout TeamWorkflow, db: ToolulaDatabase, store: WorkflowStore, chat: ChatStore?) throws {
         for id in flow.steps.map(\.id) where !flow.state.terminal {
             guard let step = flow.steps.first(where: { $0.id == id }) else { continue }
             try advance(step, &flow, db: db, store: store, chat: chat)
         }
     }
 
-    private func advance(_ step: TeamWorkflow.Step, _ flow: inout TeamWorkflow, db: ToolulaDatabase, store: WorkflowStore, chat: ChatStore) throws {
+    private func advance(_ step: TeamWorkflow.Step, _ flow: inout TeamWorkflow, db: ToolulaDatabase, store: WorkflowStore, chat: ChatStore?) throws {
         switch step.phase {
         case .ready:
             guard flow.mayBegin(step.id) else { return }
@@ -123,9 +145,14 @@ final class WorkflowCenter: ObservableObject {
                 try store.save(&flow)
                 return
             }
+            // Left for the app, which has the chat or terminal this Bot works in.
+            guard chat != nil || WorkflowKeeper.reaches(member) else { return }
             try flow.begin(step.id)
             try store.save(&flow)
-            do { try flow.accepted(member.dispatch(step.task, detail: step.detail, chat: chat), step.id) }
+            do {
+                let receipt = try chat.map { try member.dispatch(step.task, detail: step.detail, chat: $0) } ?? WorkflowKeeper.dispatch(step, to: member, db: db)
+                try flow.accepted(receipt, step.id)
+            }
             catch { flow.fail(error.localizedDescription) }
         case .running:
             guard let result = try Self.result(step, db: db) else { return }

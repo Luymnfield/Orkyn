@@ -3,6 +3,11 @@ import ToolulaCore
 
 /// Tests first, then the reviewer, who also sees what the tests said. Nothing here sends or changes work.
 enum WorkflowChecker {
+    /// This process is about to end. What a check finds from now on does not count.
+    nonisolated(unsafe) static var leaving = false
+    private static let tests = DispatchGroup()
+    static func waitForTests() { _ = tests.wait(timeout: .now() + 3) }
+
     /// Nil: the workspace is busy or the workflow was stopped. The next tick decides.
     @MainActor static func run(_ step: TeamWorkflow.Step, of flow: UUID, db: ToolulaDatabase) async throws -> TeamWorkflow.Outcome? {
         var evidence: String?
@@ -10,6 +15,7 @@ enum WorkflowChecker {
             let outcome: TeamWorkflow.Outcome
             do { outcome = try await Task.detached { try test(command, step, of: flow, db: db) }.value }
             catch GitIssue.busy { return nil }
+            if leaving { return nil }
             guard case .passed(let text) = outcome else { return outcome }
             evidence = text
         }
@@ -22,12 +28,18 @@ enum WorkflowChecker {
             let verdict = try FleetVerdict.parse(reply)
             let text = [evidence, member.name + "：" + verdict.summary].compactMap { $0 }.joined(separator: "\n")
             return verdict.approved ? .passed(text) : .failed(verdict.summary)
-        } catch { return .unclear(String(localized: "无法自动验收：\(error.localizedDescription)")) }
+        } catch {
+            if leaving { return nil }
+            return .unclear(String(localized: "无法自动验收：\(error.localizedDescription)"))
+        }
     }
 
     private static func test(_ command: String, _ step: TeamWorkflow.Step, of flow: UUID, db: ToolulaDatabase) throws -> TeamWorkflow.Outcome {
         let core = Positions(store: db)
+        tests.enter()
+        defer { tests.leave() }
         func stopped() -> Bool {
+            if leaving { return true }
             let active = try? WorkflowStore(db).list(activeOnly: true).first { $0.id == flow }
             return active?.steps.contains { $0.id == step.id && $0.phase == .checking } != true
         }
