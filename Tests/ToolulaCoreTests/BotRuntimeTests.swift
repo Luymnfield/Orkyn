@@ -114,6 +114,61 @@ final class BotRuntimeTests: XCTestCase {
         XCTAssertEqual(try second.scheduleDue(now: now.addingTimeInterval(61)).count, 1)
     }
 
+    func testRestsAfterThreeScheduledFailuresInARow() throws {
+        try installFixture("echo broken; exit 3")
+        bot.scheduleKind = .interval
+        bot.intervalMinutes = 1
+        bot.autoApprove = true
+        try store.upsertBot(bot)
+        var now = bot.createdAt
+        func round() throws -> BotRunStatus? {
+            now += 61
+            guard try runtime.scheduleDue(now: now).count == 1 else { return nil }
+            return try runtime.runNext()?.status
+        }
+        func enabled() throws -> Bool { try XCTUnwrap(store.getBot(selector: bot.id)).enabled }
+        XCTAssertEqual(try round(), .failed)
+        XCTAssertEqual(try round(), .failed)
+        // Work the owner asks for says nothing about the schedule when it fails, and ends the row when it succeeds.
+        _ = try runtime.enqueue(bot: bot.id, prompt: "by hand")
+        XCTAssertEqual(try runtime.runNext()?.status, .failed)
+        XCTAssertEqual(try store.scheduledFailures(bot: bot.id), 2)
+        XCTAssertTrue(try enabled())
+        try installFixture("echo fine")
+        XCTAssertEqual(try round(), .completed)
+        XCTAssertEqual(try store.scheduledFailures(bot: bot.id), 0)
+
+        try installFixture("echo broken; exit 3")
+        for n in 1...3 {
+            XCTAssertTrue(try enabled(), "before failure \(n)")
+            XCTAssertEqual(try round(), .failed)
+        }
+        XCTAssertFalse(try enabled())
+        XCTAssertNil(try round())
+        let open = try store.listMailboxMessages().filter { !$0.resolved && $0.title.contains("3") }
+        XCTAssertEqual(open.count, 1)
+        XCTAssertEqual(open.first?.kind, .needsYou)
+
+        // Resumed by the owner: three new tries, not one.
+        var resumed = try XCTUnwrap(store.getBot(selector: bot.id))
+        resumed.enabled = true
+        try store.upsertBot(resumed)
+        XCTAssertEqual(try round(), .failed)
+        XCTAssertEqual(try round(), .failed)
+        XCTAssertTrue(try enabled())
+        XCTAssertEqual(try round(), .failed)
+        XCTAssertFalse(try enabled())
+    }
+
+    func testFailuresByHandNeverPause() throws {
+        try installFixture("exit 3")
+        for _ in 0..<4 {
+            _ = try runtime.enqueue(bot: bot.id, prompt: "try")
+            XCTAssertEqual(try runtime.runNext()?.status, .failed)
+        }
+        XCTAssertEqual(try store.getBot(selector: bot.id)?.enabled, true)
+    }
+
     func testScheduledRunWaitsForItsOwner() throws {
         bot.scheduleKind = .interval
         bot.intervalMinutes = 1

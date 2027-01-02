@@ -128,8 +128,12 @@ public final class BotRuntime: Sendable {
             run.summary = error.localizedDescription
             run.finishedAt = now
             try store.upsertBotRun(run)
+            // `advance` writes the whole Bot, so it goes before a pause.
+            try advance(bot, now: now)
+            let rest = try store.restAfterFailures(run)
             try store.addMailboxMessage(MailboxMessage(runId: run.id, fromName: bot.name, kind: .needsYou,
-                title: bot.name + " · Bot memory", body: run.summary))
+                title: rest ?? bot.name + " · Bot memory", body: run.summary))
+            return run
         }
         try advance(bot, now: now)
         return run
@@ -413,12 +417,12 @@ public final class BotRuntime: Sendable {
         try store.upsertBotRun(run)
         try sql.run("UPDATE runtime_jobs SET owner_pid=NULL, exit_code=? WHERE run_id=?",
                     [code.map { .int(Int64($0)) } ?? .null, .text(run.id)])
-        let ok = run.status == .completed
+        let ok = run.status == .completed, rest = try store.restAfterFailures(run)
         if ok { try store.recordProposals(parent: run.id, output: output) }
         let entry = "[\(run.id) · \(run.status.rawValue)] " + run.summary.prefix(180).replacingOccurrences(of: "\n", with: " ")
         try store.appendBotJournal(botID: bot.id, run: run.id, entry: entry)
         try store.addMailboxMessage(MailboxMessage(runId: run.id, worktreeId: run.worktreeId, fromName: bot.name,
-            kind: run.status == .failed ? .needsYou : .result, title: "\(bot.name) · \(run.status.rawValue)",
+            kind: run.status == .failed ? .needsYou : .result, title: rest ?? "\(bot.name) · \(run.status.rawValue)",
             body: run.summary, resolved: ok || run.status == .cancelled))
     }
 

@@ -43,6 +43,17 @@ enum TeamSelfTest {
             await shoot(TeamView(workbench: workbench), 900, 1150, "job")
             workbench.board = .member(.bot(bot.id))
             await shoot(TeamView(workbench: workbench), 900, 900, "bot")
+            var tired = bot
+            tired.scheduleKind = .interval
+            try? db.upsertBot(tired)
+            for n in 1...3 {
+                let run = BotRunRecord(botId: bot.id, triggerReason: "interval", status: .failed, summary: "无法连接到邮箱",
+                                       startedAt: Date(), finishedAt: Date().addingTimeInterval(Double(n)))
+                try? db.upsertBotRun(run)
+                _ = try? db.restAfterFailures(run)
+            }
+            BotOrchestrator.shared.reload()
+            await shoot(TeamView(workbench: workbench), 900, 900, "resting")
         }
     }
 }
