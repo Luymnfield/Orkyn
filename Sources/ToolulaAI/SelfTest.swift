@@ -237,7 +237,9 @@ extension AppDelegate {
                     let write = TeamStep(member: "task-" + worker, task: "写一份三行的中文介绍，主题是照片整理软件 PhotoShelf，保存为 intro.md，并把这个文件交出来")
                     let translate = TeamStep(member: "bot-" + bot.id, task: "把前面交来的 intro.md 译成英文，在项目里存为 README.md，并把它交出来", handoff: true)
                     let roster = TeamMember.roster(jobs, BotOrchestrator.shared.bots)
-                    do { try WorkflowCenter.shared.launch("LIVE", steps: [write, translate], roster: roster); WorkflowCenter.shared.start() } catch { NSLog("live: \(error)") }
+                    // With --workflow-idle the work is handed over by hand.
+                    if args.contains("--workflow-idle") { WorkflowCenter.shared.start() }
+                    else { do { try WorkflowCenter.shared.launch("LIVE", steps: [write, translate], roster: roster); WorkflowCenter.shared.start() } catch { NSLog("live: \(error)") } }
                 }
                 if args.contains("--workflow-fixture") {
                     let roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
@@ -1465,7 +1467,7 @@ extension AppDelegate {
                 if let qid { chat.delete(qid) }
             }
             if args.contains("--wait") { try? await Task.sleep(for: .seconds(4)) }
-            if args.contains("--hold") { try? await Task.sleep(for: .seconds(90)) }
+            if args.contains("--hold") { try? await Task.sleep(for: .seconds(args.contains("--workflow-idle") ? 5400 : 90)) }
             log += "scroller style: \(NSScroller.preferredScrollerStyle == .overlay ? "overlay" : "legacy")\n"
             log += "apps: " + EditorApp.allCases.map { "\($0.rawValue)=\($0.url?.path ?? "not installed")" }.joined(separator: " | ") + "\n"
             log += "windows: " + NSApp.windows.map { $0.identifier?.rawValue ?? "nil" }.joined(separator: ", ") + "\n"

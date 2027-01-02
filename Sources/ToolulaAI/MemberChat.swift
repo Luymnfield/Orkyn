@@ -188,7 +188,7 @@ struct MemberChat: View {
                             } else {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(verbatim: turn.question).font(.headline)
-                                Text(verbatim: turn.reply)
+                                MarkdownText(text: turn.reply)
                                 HStack {
                                     Text(verbatim: TeamModel.name(turn.model) + " · " + turn.date.formatted()).font(.caption).foregroundStyle(.secondary)
                                     Spacer()

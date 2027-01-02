@@ -353,7 +353,7 @@ private struct WorkflowStepRow: View {
                 if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }
                 if step.attempt > 1 { Text("第 \(step.attempt) 次尝试").font(.caption).foregroundStyle(.secondary) }
                 if step.phase == .done, let verdict = step.verdict { DisclosureGroup("验收记录") { text(verdict) } }
-                if let result = step.result, !result.isEmpty, step.phase != .reviewing { DisclosureGroup("成果") { text(result) } }
+                if let result = step.result, !result.isEmpty, step.phase != .reviewing { DisclosureGroup("成果") { MarkdownText(text: result).frame(maxWidth: .infinity, alignment: .leading) } }
                 if step.phase != .reviewing { files(step.files) }
                 if active, step.phase == .waiting { approval }
                 if active, step.phase == .reviewing { review }
@@ -367,10 +367,11 @@ private struct WorkflowStepRow: View {
         Text(verbatim: value).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func quote(_ title: LocalizedStringKey, _ value: String) -> some View {
+    /// Members answer in Markdown. What the owner wrote is shown as it is.
+    private func quote(_ title: LocalizedStringKey, _ value: String, answer: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            text(value)
+            if answer { MarkdownText(text: value).frame(maxWidth: .infinity, alignment: .leading) } else { text(value) }
         }.padding(10).background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
     }
 
@@ -380,7 +381,7 @@ private struct WorkflowStepRow: View {
 
     @ViewBuilder private var approval: some View {
         if let feedback = step.feedback { quote("退回原因，会一起发给成员", feedback) }
-        if let input = step.input { quote("上一步的结果，会一起发给成员", input) }
+        if let input = step.input { quote("上一步的结果，会一起发给成员", input, answer: true) }
         if let handed = step.inputFiles {
             Text("前面的文件，会一起交给成员").font(.caption).foregroundStyle(.secondary)
             files(handed)
@@ -407,7 +408,7 @@ private struct WorkflowStepRow: View {
 
     @ViewBuilder private var finished: some View {
         if step.result?.isEmpty == false || step.files == nil {
-            quote("成果", step.result?.isEmpty == false ? step.result! : String(localized: "成员没有写明结果。"))
+            quote("成果", step.result?.isEmpty == false ? step.result! : String(localized: "成员没有写明结果。"), answer: true)
         }
         files(step.files)
         if let verdict = step.verdict { quote("验收记录", verdict) }
