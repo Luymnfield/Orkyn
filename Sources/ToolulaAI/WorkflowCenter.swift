@@ -266,6 +266,10 @@ final class WorkflowCenter: ObservableObject {
 struct WorkflowList: View {
     var again: ((TeamWorkflow) -> Void)?
     @ObservedObject private var center = WorkflowCenter.shared
+
+    /// What waits for the owner comes first.
+    static func ordered(_ runs: [TeamWorkflow]) -> [TeamWorkflow] { runs.filter(\.state.needsOwner) + runs.filter { !$0.state.needsOwner } }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
@@ -275,7 +279,7 @@ struct WorkflowList: View {
                     Button { PhoneShare.shared.scope = .all; WindowOpener.open?(id: "remote") } label: { Label("在手机上批准和验收…", systemImage: "iphone") }
                         .buttonStyle(.studioSoft)
                 }
-                ForEach(center.runs) { WorkflowCard(run: $0, again: again) }
+                ForEach(Self.ordered(center.runs)) { WorkflowCard(run: $0, again: again) }
             }.padding(2)
         }.onAppear { center.tick() }
     }

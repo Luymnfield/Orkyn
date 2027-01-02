@@ -79,4 +79,25 @@ final class MemberTests: XCTestCase {
         let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","question":"q","reply":"r","model":"m","date":0}"#
         XCTAssertNil(try JSONDecoder().decode(MemberTurn.self, from: Data(old.utf8)).workflow)
     }
+
+    func testWhatWaitsForTheOwnerComesFirst() throws {
+        let running = try member.assignment("one")
+        var waiting = try member.assignment("two")
+        try waiting.begin(); try waiting.accepted("1"); try waiting.finish("done")
+        XCTAssertEqual(WorkflowList.ordered([running, waiting]).map(\.goal), ["two", "one"])
+    }
+
+    func testHandedOverWorkIsNoEmptyResult() throws {
+        let layout = CorePathLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: layout.root) }
+        let db = try ToolulaDatabase(layout: layout), bot = BotRecord(name: "Scout", role: "", preamble: "x")
+        try db.upsertBot(bot)
+        let history = MemberHistory(file: layout.root.appendingPathComponent("chats.json"))
+        let id = TeamMember.bot(bot).id
+        try history.update(id, adding: MemberTurn(question: "q", reply: "answer", model: "m"))
+        try history.update(id, adding: MemberTurn(question: "work", reply: "", model: "", workflow: UUID()))
+        XCTAssertEqual(try TeamArtifact.collect(db, history: history).map(\.text), ["answer"])
+        XCTAssertFalse(TeamMember.bot(bot).waitsForShift)
+        XCTAssertTrue(member.waitsForShift)
+    }
 }

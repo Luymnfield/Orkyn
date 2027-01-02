@@ -17546,5 +17546,9 @@
  "模型的回答无法使用，没有改动任何记忆。可以再试一次，或换一个模型。": [
   "The model's answer could not be used. No memory was changed. Try again or choose another model.",
   "Die Antwort des Modells war unbrauchbar. Es wurde nichts geändert. Versuche es erneut oder wähle ein anderes Modell."
+ ],
+ "这个岗位还没有排班。交给它的任务会一直等到它上班。": [
+  "This job has no schedule yet. Tasks handed to it wait until it starts work.",
+  "Diese Stelle hat noch keinen Dienstplan. Übergebene Aufgaben warten, bis sie arbeitet."
  ]
 }
