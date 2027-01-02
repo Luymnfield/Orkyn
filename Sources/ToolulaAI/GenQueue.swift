@@ -142,7 +142,7 @@ struct TaskCenterButton: View {
     }
 
     var body: some View {
-        Button { app.showTasks.toggle() } label: {
+        Button { app.openTasks() } label: {
             Label {
                 Text("任务")
             } icon: {
@@ -155,9 +155,8 @@ struct TaskCenterButton: View {
                 }
             }
         }
-        .help(Text("任务中心：正在进行和排队中的任务"))
-        .accessibilityLabel(Text(count > 0 ? "任务中心，\(count) 个任务进行中" : "任务中心"))
-        .popover(isPresented: $app.showTasks, arrowEdge: .bottom) { TaskCenterView().frame(width: 420) }
+        .help(Text("查看所有任务"))
+        .accessibilityLabel(Text(count > 0 ? "任务，\(count) 个任务进行中" : "任务"))
     }
 }
 
@@ -179,31 +178,19 @@ struct TaskCenterView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("任务中心").font(.headline)
-                Spacer()
-                if queue.jobs.contains(where: \.isFinished) { Button("清除已完成") { queue.clearFinished() }.buttonStyle(.studioSoft).controlSize(.small) }
-            }
-            .padding(12)
-            FineRule()
-            if empty {
-                VStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle").font(.title).foregroundStyle(.secondary)
-                    Text("没有正在进行的任务").foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity).padding(32)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        generationSection
-                        chatSection
-                        otherSection
+        if !empty {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("后台活动").font(.headline)
+                    Spacer()
+                    if queue.jobs.contains(where: \.isFinished) {
+                        Button("清除已完成") { queue.clearFinished() }.buttonStyle(.studioSoft).controlSize(.small)
                     }
-                    .padding(12)
                 }
-                .frame(maxHeight: 460)
-            }
+                generationSection
+                chatSection
+                otherSection
+            }.padding(16).pelorusCard()
         }
     }
 
@@ -225,7 +212,6 @@ struct TaskCenterView: View {
         let open = {
             app.section = j.kind == .image ? .image : .video
             if let r = j.results.first { if j.kind == .image { images.selected = r } else { videos.selected = r } }
-            app.showTasks = false
         }
         switch j.state {
         case .running:
@@ -254,7 +240,7 @@ struct TaskCenterView: View {
             ForEach(running) { c in
                 row(icon: "bubble.left", title: c.title.isEmpty ? String(localized: "新对话") : c.title,
                     detail: chat.live.status[c.id] ?? String(localized: "正在回答…"), spinning: true) {
-                    Button("打开") { app.section = .chat; chat.selected = c.id; app.showTasks = false }
+                    Button("打开") { app.section = .chat; chat.selected = c.id }
                     Button { chat.stop(c.id) } label: { Image(systemName: "stop.fill") }.help(Text("停止")).accessibilityLabel(Text("停止"))
                 }
             }
@@ -267,24 +253,24 @@ struct TaskCenterView: View {
             Text("其他").font(.caption).foregroundStyle(.secondary)
             if store.working {
                 row(icon: "wand.and.stars", title: String(localized: "AI 修图"), detail: store.status, spinning: true) {
-                    Button("打开") { app.section = .photo; app.showTasks = false }
+                    Button("打开") { app.section = .photo }
                 }
             }
             if music.running {
                 row(icon: "music.note", title: music.prompt, detail: music.stage, spinning: true) {
-                    Button("打开") { app.section = .music; app.showTasks = false }
+                    Button("打开") { app.section = .music }
                     Button { music.cancel() } label: { Image(systemName: "stop.fill") }.help(Text("停止")).accessibilityLabel(Text("停止"))
                 }
             }
             if let tid = automations.runningTask {
                 let t = automations.tasks.first { $0.id == tid }?.name ?? String(localized: "自动化任务")
                 row(icon: "clock.arrow.circlepath", title: t, detail: String(localized: "自动化任务运行中"), spinning: true) {
-                    Button("打开") { app.section = .automation; app.showTasks = false }
+                    Button("打开") { app.section = .automation }
                 }
             }
             ForEach(downloads, id: \.0) { name, job in
                 row(icon: "arrow.down.circle", title: String(localized: "下载模型：\(name)"), detail: job.total > 0 ? "\(job.state) · \(Int(Double(job.received) / Double(job.total) * 100))%" : job.state, spinning: true) {
-                    Button("打开") { app.section = .models; app.showTasks = false }
+                    Button("打开") { app.section = .models }
                 }
             }
         }
@@ -362,7 +348,7 @@ struct QueueHint: View {
             HStack {
                 Text("还有 \(n) 个在排队").font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("查看") { app.showTasks = true }.buttonStyle(.studioSoft).controlSize(.small)
+                Button("查看") { app.openTasks() }.buttonStyle(.studioSoft).controlSize(.small)
             }
         }
     }

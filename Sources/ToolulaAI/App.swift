@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if parts.count > 1, let id = UUID(uuidString: parts[1]) { VideoStore.shared.selected = id }
             if let p = URLActions.query(u, "prompt"), !p.isEmpty { VideoStore.shared.prompt = p; GenQueue.shared.addVideos([p]) }
         case "tasks":
-            app.showTasks = true
+            app.openTasks()
         case "automation":
             app.section = .automation
             if parts.count > 1, let id = UUID(uuidString: parts[1]) { AutomationStore.shared?.selected = id }
@@ -65,8 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "positions":
             app.section = .workspace
             if parts.count > 1 { PositionCenter.shared.selected = parts[1] }
-            WorkbenchState.shared.showPositions = true
-            WorkbenchState.shared.showBotsBoard = true
+            WorkbenchState.shared.board = .team(.positions)
         default: app.section = .home
         }
     }
@@ -211,8 +210,8 @@ private struct MainCommands: Commands {
             ForEach(WorkspaceCommand.allCases) { command in
                 ShortcutButton(command.keys) { command.perform(app) }
             }
-            ShortcutButton(.fleet) { app.section = .workspace; WorkbenchState.shared.showFleetBoard = true }
-            ShortcutButton(.bots) { app.section = .workspace; WorkbenchState.shared.showBotsBoard = true }
+            ShortcutButton(.fleet) { app.section = .workspace; WorkbenchState.shared.board = .fleet }
+            ShortcutButton(.bots) { app.openTeam() }
             ShortcutButton(.changes) { app.section = .workspace; WorkbenchState.shared.openInspector(.changes) }
             ShortcutButton(.browser) { app.section = .workspace; WorkbenchState.shared.openInspector(.browser) }
             ShortcutButton(.files) { app.section = .workspace; WorkbenchState.shared.openInspector(.files) }

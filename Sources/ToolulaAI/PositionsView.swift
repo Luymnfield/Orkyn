@@ -9,9 +9,11 @@ final class PositionCenter: ObservableObject {
 
     struct Detail {
         var tasks: [PositionTask] = [], metrics: [PositionMetric] = [], proposals: [PositionProposal] = [], shifts: [PositionShift] = [], messages: [PositionMessage] = [], questions: [PositionComment] = [], quoted: [Int64: PositionComment] = [:], events: [PositionEvent] = []
+        var notes: [String] = []
         var spent = 0.0, broke = false
     }
 
+    @Published private(set) var workItems: [PositionWork] = []
     @Published private(set) var positions: [Position] = []
     @Published private(set) var detail = Detail()
     @Published private(set) var working = Set<String>()
@@ -122,9 +124,12 @@ final class PositionCenter: ObservableObject {
             autonomyPaused = (try CoreBridge.shared.database?.autonomyPaused()) ?? false
             positions = try core.all()
             working = Set(try positions.filter { try core.running($0.id) != nil }.map(\.id))
+            if let db = CoreBridge.shared.database {
+                workItems = try PositionWork.load(db, positions: positions)
+            }
             guard let current else { detail = Detail(); return }
             detail = Detail(tasks: try core.tasks(current.id), metrics: try core.metrics(current.id), proposals: try core.proposals(current.id),
-                            shifts: try core.shifts(current.id), messages: try core.messages(current.id), questions: current.answers ? try core.questions(current.id) : [], quoted: try core.quoted(current.id), events: try core.events(current.id), spent: try core.spent(current.id),
+                            shifts: try core.shifts(current.id), messages: try core.messages(current.id), questions: current.answers ? try core.questions(current.id) : [], quoted: try core.quoted(current.id), events: try core.events(current.id), notes: try core.notes(current.id), spent: try core.spent(current.id),
                             broke: try core.outOfBudget(current))
         } catch { self.error = error.localizedDescription }
     }
@@ -447,6 +452,7 @@ struct PositionsView: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Circle().fill(working ? PelorusTheme.live : position.active ? PelorusTheme.accent : PelorusTheme.disabledText).frame(width: 8, height: 8)
+                TeamPortrait(position: position, size: 36)
                 Text(verbatim: position.name).font(TypeScale.title)
                 Group {
                     if center.starting.contains(position.id) { Text("正在准备工作区") }

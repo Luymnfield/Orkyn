@@ -8,6 +8,7 @@ struct TaskHubView: View {
     @ObservedObject private var github = GitHubMonitor.shared
     @ObservedObject private var positions = PositionCenter.shared
     @EnvironmentObject var app: AppState
+    @EnvironmentObject var automations: AutomationStore
 
     enum Mode: String, CaseIterable, Identifiable {
         case tasks, monitor, timeline, archived
@@ -71,6 +72,12 @@ struct TaskHubView: View {
         .onChange(of: filtered.map(\.id)) { _, visible in
             picked.formIntersection(visible)
             if let selection, !filtered.contains(where: { $0.source == selection }) { self.selection = nil }
+        }
+        .task {
+            while !Task.isCancelled {
+                positions.reload()
+                try? await Task.sleep(for: .seconds(positions.working.isEmpty ? 15 : 4))
+            }
         }
         .onAppear {
             fleet.reload()
@@ -159,6 +166,9 @@ struct TaskHubView: View {
                     .pelorusCard(elevated: true, cornerRadius: 10)
                 }
                 summaryStrip(snap)
+                if mode == .tasks && filter == .all && kind == .all && projectId == nil && query.isEmpty {
+                    TaskCenterView()
+                }
                 filterBar(compact: compact)
                 if picking { batchBar(filtered) }
                 if mode == .timeline {
@@ -184,7 +194,7 @@ struct TaskHubView: View {
             HStack(spacing: 12) {
                 PelorusMark(size: 34)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("任务看板")
+                    Text("任务")
                         .font(PelorusTheme.editorialFont(size: 26, weight: .semibold))
                     Text("跨项目一眼看清谁在做、卡在哪里，以及下一步操作。")
                         .font(.callout)
@@ -216,13 +226,20 @@ struct TaskHubView: View {
                     .buttonStyle(.studioSoft)
                     .controlSize(.small)
                 }
-                Button {
-                    workbench.showFleetBoard = true
+                Menu {
+                    Button("单个助手") {
+                        if workbench.selectedWorktree != nil || workbench.pickAndAddProject() { workbench.start() }
+                    }
+                    Button("多助手分工") { workbench.board = .fleet }
+                    Button("分配给 AI 团队") { app.openTeam() }
+                    Divider()
+                    Button("新建自动化") {
+                        app.section = .automation
+                        automations.add()
+                    }
                 } label: {
-                    Label("新建计划", systemImage: "plus")
-                }
-                .buttonStyle(.pelorusPrimary)
-                .controlSize(.small)
+                    Label("新建任务", systemImage: "plus")
+                }.menuStyle(.button).buttonStyle(.pelorusPrimary)
             }
         }
     }
@@ -240,8 +257,7 @@ struct TaskHubView: View {
             }
             Spacer()
             Button("前往恢复") {
-                workbench.showPositions = true
-                workbench.showBotsBoard = true
+                workbench.board = .team(.positions)
             }
             .buttonStyle(.studioSoft)
             .controlSize(.small)
@@ -423,7 +439,7 @@ struct TaskHubView: View {
                                     if fleet.runs.contains(where: { $0.id == item.runId }) {
                                         fleet.selectedRunId = item.runId
                                     }
-                                    workbench.showFleetBoard = true
+                                    workbench.board = .fleet
                                 }
                                 .buttonStyle(.studioSoft)
                                 .controlSize(.small)
@@ -469,7 +485,7 @@ struct TaskHubView: View {
             workbench.navigate(.session(treeId, provider, sid), app: app)
         case .fleet(let runId):
             if fleet.runs.contains(where: { $0.id == runId }) { fleet.selectedRunId = runId }
-            workbench.showFleetBoard = true
+            workbench.board = .fleet
         case .bot(let runId):
             workbench.navigate(.bot(runId), app: app)
         case .workspace(let treeId):
@@ -556,15 +572,15 @@ struct TaskHubView: View {
             Image(systemName: totalCount == 0 ? "checklist" : "magnifyingglass")
                 .font(.title2)
                 .foregroundStyle(.secondary)
-            Text(totalCount == 0 ? "当前没有任务" : "没有匹配筛选条件的任务")
+            Text(totalCount == 0 ? "暂无项目或团队任务" : "没有匹配筛选条件的任务")
                 .font(.callout.weight(.medium))
-            Text(totalCount == 0 ? "在分配台创建主管计划，或打开工作区启动编程会话，这里会自动汇总进度。" : "清空搜索词或切换筛选条件即可查看全部任务。")
+            Text(totalCount == 0 ? "新建任务，选择一个助手、多个助手或 AI 团队成员。" : "清空搜索词或切换筛选条件即可查看全部任务。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
             if totalCount == 0 {
-                Button("前往分配台") { workbench.showFleetBoard = true }
+                Button("多助手分工") { workbench.board = .fleet }
                     .buttonStyle(.pelorusPrimary)
                     .controlSize(.small)
                     .padding(.top, 4)
@@ -592,12 +608,12 @@ struct TaskHubView: View {
             app.showRequests = true
         case .manageClaude:
             app.openSettings(.claude)
-        case .openPositions:
-            workbench.showPositions = true
-            workbench.showBotsBoard = true
+        case .openPositions(let id):
+            positions.selected = id
+            workbench.board = .team(.positions)
         case .openFleet(let runId):
             if fleet.runs.contains(where: { $0.id == runId }) { fleet.selectedRunId = runId }
-            workbench.showFleetBoard = true
+            workbench.board = .fleet
         case .openSession(let treeId, let provider, let sessionId):
             workbench.navigate(.session(treeId, provider, sessionId), app: app)
         case .openBot(let runId):

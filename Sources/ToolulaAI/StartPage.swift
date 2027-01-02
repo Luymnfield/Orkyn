@@ -81,9 +81,7 @@ extension WorkbenchState {
     /// Opens the page for a new conversation in the current project.
     func start() {
         guard selectedWorktree != nil else { return }
-        showTaskBoard = false
-        showFleetBoard = false
-        showBotsBoard = false
+        board = nil
         showStart = true
     }
 }

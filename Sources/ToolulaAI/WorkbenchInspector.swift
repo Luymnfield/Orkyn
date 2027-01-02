@@ -220,7 +220,7 @@ struct WorkbenchInspector: View {
             // 2. Live Needs-You Gate Alert (only when blockers wait)
             if fleet.unresolvedMailboxCount > 0 {
                 Button {
-                    workbench.showFleetBoard = true
+                    workbench.board = .fleet
                 } label: {
                     HStack(spacing: 8) {
                         Circle().fill(PelorusTheme.accent).frame(width: 7, height: 7)
@@ -309,7 +309,7 @@ struct WorkbenchInspector: View {
                 .font(PelorusTheme.editorialFont(size: 16, weight: .semibold))
             Spacer()
             Button("打开总面板") {
-                workbench.showFleetBoard = true
+                workbench.board = .fleet
             }
             .buttonStyle(.studioSoft)
             .controlSize(.small)

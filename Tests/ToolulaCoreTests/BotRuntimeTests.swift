@@ -64,6 +64,24 @@ final class BotRuntimeTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(store.getBot(selector: bot.id)).memoryJournal.contains(run.id))
     }
 
+    func testManualAssignmentRechecksBotBeforeQueueing() throws {
+        let expected = try XCTUnwrap(store.getBot(selector: bot.id))
+        var changed = expected
+        changed.autoApprove.toggle()
+        try store.upsertBot(changed)
+        XCTAssertThrowsError(try runtime.enqueue(assignmentFor: expected, prompt: "Do not send"))
+        changed = expected
+        changed.enabled = false
+        try store.upsertBot(changed)
+        XCTAssertThrowsError(try runtime.enqueue(assignmentFor: expected, prompt: "Do not send"))
+        XCTAssertFalse(try runtime.hasQueuedWork())
+        try store.upsertBot(expected)
+        let run = try runtime.enqueue(assignmentFor: expected, prompt: "Check the latest release")
+        let done = try XCTUnwrap(runtime.runNext())
+        XCTAssertEqual(done.id, run.id)
+        XCTAssertTrue(done.summary.contains("Check the latest release"))
+    }
+
     func testCancelAndRetryPreserveInput() throws {
         let run = try runtime.enqueue(bot: bot.id, prompt: "original request")
         try runtime.cancel(run.id)

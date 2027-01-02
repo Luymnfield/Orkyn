@@ -5,7 +5,8 @@ import ToolulaCore
 /// Shared navigation with a single context list for each destination.
 struct WorkbenchSidebar: View {
     @ObservedObject var workbench: WorkbenchState
-    @ObservedObject var fleet = FleetOrchestrator.shared
+    @ObservedObject var positions = PositionCenter.shared
+    @AppStorage("teamExpanded") private var teamExpanded = true
     @ObservedObject var bots = BotOrchestrator.shared
     @ObservedObject var models = ModelManager.shared
     @Environment(\.taskHub) private var taskHub
@@ -131,14 +132,17 @@ struct WorkbenchSidebar: View {
         let active = section == .home ? ![.workspace,.chat].contains(app.section) : app.section == section
         return Button {
             searchOpen = false
-            workbench.showTaskBoard = false
-            workbench.showFleetBoard = false
-            workbench.showBotsBoard = false
+            workbench.board = nil
             app.section = section
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 12, weight: .medium))
-                Text(title)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 5) {
+                        Image(systemName: icon).font(.system(size: 12, weight: .medium))
+                        Text(title)
+                    }.fixedSize()
+                    Text(title)
+                }
             }
                 .font(.callout.weight(active ? .semibold : .regular))
                 .lineLimit(1).minimumScaleFactor(0.75)
@@ -210,9 +214,7 @@ struct WorkbenchSidebar: View {
                                 }
                                 SidebarNavRow(icon: "bubble.left", title: "新对话") {
                                     choosingAgent = false
-                                    workbench.showTaskBoard = false
-                                    workbench.showFleetBoard = false
-                                    workbench.showBotsBoard = false
+                                    workbench.board = nil
                                     workbench.openNewChat(chat: chat)
                                 }
                                 SidebarNavRow(icon: "clock.arrow.circlepath", title: "编程会话历史") {
@@ -239,40 +241,47 @@ struct WorkbenchSidebar: View {
                 }
             }
             SidebarNavRow(icon: "magnifyingglass", title: "搜索", active: searchOpen) { codingSearch = false; searchOpen.toggle() }
-            let pending = taskHub.pendingCount
-            if pending > 0 {
-                SidebarNavRow(icon: "tray.full", title: "待处理", badge: String(pending)) { app.showRequests = true }
+            let workspace = app.section == .workspace
+            let count = taskHub.attentionCount
+            SidebarNavRow(icon: "checklist", title: "任务", badge: count > 0 ? String(count) : nil,
+                          active: workspace && (workbench.showTaskBoard || workbench.showFleetBoard), mark: .tasks) {
+                searchOpen = false
+                app.openTasks()
             }
-            if app.section == .workspace {
-                let count = fleet.activeWorkersCount + fleet.unresolvedMailboxCount
-                let badge = taskHub.attentionCount > 0 ? String(taskHub.attentionCount) : nil
-                SidebarNavRow(
-                    icon: "checklist", title: "任务看板", badge: badge, active: workbench.showTaskBoard
-                ) {
+            SidebarNavRow(icon: "clock", title: "自动化", active: app.section == .automation, mark: .automation) {
+                searchOpen = false
+                app.section = .automation
+            }
+            HStack(spacing: 0) {
+                SidebarNavRow(icon: "person.2", title: "AI 团队", active: workspace && workbench.showBotsBoard, mark: .team) {
                     searchOpen = false
-                    workbench.showTaskBoard = true
+                    teamExpanded = true
+                    app.openTeam()
                 }
-                HStack(spacing: 0) {
-                    SidebarNavRow(
-                        icon: "square.stack.3d.up", title: "分配台", badge: count > 0 ? String(count) : nil, active: workbench.showFleetBoard
-                    ) {
+                Button { teamExpanded.toggle() } label: {
+                    Image(systemName: teamExpanded ? "chevron.down" : "chevron.right")
+                        .font(.caption.weight(.medium)).frame(width: 30, height: 28).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(Text(teamExpanded ? "收起 AI 团队" : "展开 AI 团队"))
+            }
+            .background(workspace && workbench.showBotsBoard ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 10))
+            if teamExpanded {
+                VStack(spacing: 2) {
+                    SidebarNavRow(icon: "person.text.rectangle", title: "岗位", badge: String(positions.positions.count),
+                                  active: workspace && workbench.teamPage == .positions) {
                         searchOpen = false
-                        workbench.showFleetBoard = true
+                        app.openTeam(.positions)
                     }
-                    SidebarNavRow(
-                        icon: "person.text.rectangle", title: "岗位", badge: bots.activeBotCount > 0 ? String(bots.activeBotCount) : nil,
-                        active: workbench.showBotsBoard
-                    ) {
+                    SidebarNavRow(icon: "cpu", title: "Bots", badge: String(bots.bots.count),
+                                  active: workspace && workbench.teamPage == .bots, mark: .bot) {
                         searchOpen = false
-                        workbench.showBotsBoard = true
+                        app.openTeam(.bots)
                     }
-                }
-            } else if app.section == .chat {
+                }.padding(.leading, 7).overlay(alignment: .leading) { PelorusTheme.border.frame(width: 1) }.padding(.leading, 20)
+            }
+            if app.section == .chat {
                 SidebarNavRow(icon: "folder.badge.plus", title: "添加项目") {
                     if workbench.pickAndAddProject() {
-                        workbench.showTaskBoard = false
-                        workbench.showFleetBoard = false
-                        workbench.showBotsBoard = false
+                        workbench.board = nil
                         app.section = .workspace
                     }
                 }
@@ -284,14 +293,18 @@ struct WorkbenchSidebar: View {
     private var studioList: some View {
         ScrollView {
             VStack(spacing: 4) {
+                if app.section == .automation {
+                    AutomationList()
+                    FineRule().padding(.vertical, 8)
+                }
                 ForEach(AppSection.tools) { item in
                     SidebarNavRow(icon: item.icon, title: item.rawValue.locKey, active: app.section == item) {
                         app.section = item
                     }
                 }
-                if app.section == .automation || app.section == .skills {
+                if app.section == .skills {
                     FineRule().padding(.vertical, 8)
-                    if app.section == .automation { AutomationList() } else { SkillList() }
+                    SkillList()
                 }
             }
             .padding(.horizontal, 12).padding(.bottom, 12)
@@ -372,7 +385,6 @@ struct WorkbenchSidebar: View {
         return HStack(spacing: 8) {
             Menu {
                 Button { app.showPalette = true } label: { Label("命令面板…", systemImage: "magnifyingglass") }
-                Button { app.showTasks.toggle() } label: { Label("任务中心", systemImage: "tray.and.arrow.down") }
                 Button { app.section = .models } label: { Label("管理模型", systemImage: "cpu") }
                 Button { app.section = .home } label: { Label("主页", systemImage: "house") }
                 Divider()
@@ -429,12 +441,13 @@ private struct SidebarNavRow: View {
     let title: LocalizedStringKey
     var badge: String? = nil
     var active: Bool = false
+    var mark: TeamMark.Kind? = nil
     let action: () -> Void
     @State private var hover = false
 
     var body: some View {
         Button(action: action) {
-            SidebarNavLabel(icon: icon, title: title, trailingBadge: badge, active: active)
+            SidebarNavLabel(icon: icon, title: title, trailingBadge: badge, active: active, mark: mark)
                 .background(
                     RoundedRectangle(cornerRadius: 10)
                         .fill(active ? PelorusTheme.navSelected : (hover ? PelorusTheme.navSelected.opacity(0.55) : .clear))
@@ -442,6 +455,7 @@ private struct SidebarNavRow: View {
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
+        .accessibilityAddTraits(active ? .isSelected : [])
         .onHover { hover = $0 }
     }
 }
@@ -451,10 +465,14 @@ private struct SidebarNavLabel: View {
     let title: LocalizedStringKey
     var trailingBadge: String? = nil
     var active = false
+    var mark: TeamMark.Kind? = nil
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: icon)
+            Group {
+                if let mark { TeamMark(kind: mark).frame(width: 17, height: 17) }
+                else { Image(systemName: icon) }
+            }
                 .font(.system(size: 13, weight: active ? .semibold : .regular))
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.subtle)
                 .frame(width: 18)
@@ -462,6 +480,7 @@ private struct SidebarNavLabel: View {
                 .font(.body.weight(active ? .semibold : .regular))
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.ink)
                 .lineLimit(1)
+            Spacer(minLength: 0)
             if let trailingBadge {
                 Text(verbatim: trailingBadge)
                     .font(.system(size: 10, weight: .medium))
@@ -470,7 +489,6 @@ private struct SidebarNavLabel: View {
                     .padding(.vertical, 1.5)
                     .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 5))
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -530,9 +548,7 @@ private struct WorktreeTreeRow: View {
                     Button {
                         expanded = true
                         app.section = .workspace
-                        workbench.showTaskBoard = false
-                        workbench.showFleetBoard = false
-                        workbench.showBotsBoard = false
+                        workbench.board = nil
                         workbench.selectedWorktreeId = worktree.id
                         if worktree.unread {
                             workbench.toggleWorktreeUnread(worktree)
@@ -615,9 +631,7 @@ private struct WorktreeTreeRow: View {
                         }
                         Button("新建工作区…") { onNewChild(worktree) }
                         Button("编程会话历史") {
-                            workbench.showTaskBoard = false
-                            workbench.showFleetBoard = false
-                            workbench.showBotsBoard = false
+                            workbench.board = nil
                             workbench.selectedWorktreeId = worktree.id
                             workbench.agentHistoryLeaf = workbench.focusedLeaf.id
                         }

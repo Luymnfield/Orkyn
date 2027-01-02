@@ -105,11 +105,16 @@ struct CommandPalette: View {
                            subtitle: command.shortcut, keywords: command.keywords) { command.perform(app) })
         }
         c.append(.init(id: "task-board", kind: .page, icon: "checklist",
-                       title: String(localized: "任务看板"),
+                       title: String(localized: "任务"),
                        keywords: "task board kanban overview fleet agents 任务 看板 总览 多agent") {
             app.section = .workspace
-            workbench.showTaskBoard = true
+            workbench.board = .tasks
         })
+        for page in WorkbenchState.TeamPage.allCases {
+            c.append(.init(id: "team-\(page.rawValue)", kind: .page, icon: "person.2",
+                           title: String(localized: String.LocalizationValue(page.rawValue)),
+                           keywords: "team jobs bots roles AI 团队 岗位 机器人") { app.openTeam(page) })
+        }
         if let tree = workbench.selectedWorktree, workbench.projects.contains(where: { $0.id == tree.projectId && $0.kind == .git }) {
             c.append(.init(id: "github", kind: .page, icon: "point.3.connected.trianglepath.dotted",
                            title: "GitHub", subtitle: tree.name, keywords: "PR Issues Actions CI") {

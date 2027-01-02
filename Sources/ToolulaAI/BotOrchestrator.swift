@@ -225,6 +225,27 @@ final class BotOrchestrator: ObservableObject {
         dispatchBackground { _ = try $0.enqueue(bot: bot.id) }
     }
 
+    func assign(_ prompt: String, to bot: BotRecord, chat: ChatStore) -> String? {
+        guard let current = try? db?.getBot(selector: bot.id), current.acceptsAssignment(for: bot) else {
+            return String(localized: "Bot 设置已改变，请重新创建任务。")
+        }
+        if !current.inBackground {
+            guard let run = triggerBot(current, promptOverride: prompt, chat: chat) else {
+                return lastError ?? String(localized: "执行失败")
+            }
+            return run.status == .failed ? run.summary : nil
+        }
+        guard let runtime else { return String(localized: "保存失败") }
+        MemoryStore.shared.offerSharing()
+        do { _ = try runtime.enqueue(assignmentFor: current, prompt: prompt) }
+        catch { return error.localizedDescription }
+        // Once queued, a launch failure must not invite duplicate submissions. tick() retries the worker.
+        do { try BotRuntime.launchWorker(); lastError = nil }
+        catch { lastError = error.localizedDescription }
+        reload()
+        return nil
+    }
+
     var pendingRequests: [BotRunRecord] {
         runs.filter { $0.status == .queued && !backgroundIDs.contains($0.id) }
     }

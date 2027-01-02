@@ -87,15 +87,15 @@ struct FleetBoardView: View {
             }
             Spacer()
             Button {
-                workbench.showTaskBoard = true
+                workbench.board = .tasks
             } label: {
-                Label("任务看板", systemImage: "checklist")
+                Label("任务", systemImage: "checklist")
             }
             .buttonStyle(.studioSoft)
             .controlSize(.small)
             if workbench.selectedWorktree != nil {
                 Button("返回工作区") {
-                    workbench.showFleetBoard = false
+                    workbench.board = nil
                 }
                 .buttonStyle(.studioSoft)
                 .controlSize(.small)
@@ -289,7 +289,7 @@ struct FleetBoardView: View {
                         if let wtId = item.worktreeId {
                             Button("前往工作区") {
                                 workbench.selectedWorktreeId = wtId
-                                workbench.showFleetBoard = false
+                                workbench.board = nil
                             }
                             .buttonStyle(.plain)
                             .font(.caption)
@@ -377,11 +377,11 @@ struct FleetBoardView: View {
                             retryCheck: { fleet.retryCheck(worker) },
                             onOpenWorkspace: {
                                 workbench.selectedWorktreeId = worker.worktreeId
-                                workbench.showFleetBoard = false
+                                workbench.board = nil
                             },
                             onInspectDiff: {
                                 workbench.selectedWorktreeId = worker.worktreeId
-                                workbench.showFleetBoard = false
+                                workbench.board = nil
                                 workbench.openInspector(.changes)
                             },
                             onCancel: { fleet.cancel(worker) },

@@ -117,7 +117,7 @@ struct NeedsYouView: View {
                                 Button("多 Agent 分配台") {
                                     app.section = .workspace
                                     if fleet.runs.contains(where: { $0.id == item.runId }) { fleet.selectedRunId = item.runId }
-                                    workbench.showFleetBoard = true
+                                    workbench.board = .fleet
                                     dismiss()
                                 }
                             }

@@ -27,6 +27,7 @@ enum TaskHubKind: String, CaseIterable, Identifiable {
     case fleet
     case bot
     case repair
+    case position
 
     var id: String { rawValue }
 
@@ -36,6 +37,7 @@ enum TaskHubKind: String, CaseIterable, Identifiable {
         case .agent: return "Agent"
         case .fleet: return "Fleet"
         case .bot: return "Bot"
+        case .position: return String(localized: "岗位")
         case .repair: return "PR"
         }
     }
@@ -45,7 +47,7 @@ struct TaskHubAction: Equatable {
     enum Kind: Equatable {
         case openRequests
         case manageClaude
-        case openPositions
+        case openPositions(String)
         case openFleet(String)
         case openSession(String, NativeAgent, UUID)
         case openBot(String)
@@ -85,6 +87,7 @@ struct TaskHubItem: Identifiable, Equatable {
         case assignment(String, Int)
         case bot(String)
         case repair(String)
+        case position(String)
         case chatApprovals, automationApproval
     }
 
@@ -164,6 +167,7 @@ enum TaskHubBuilder {
         replyCount: Int? = nil,
         standaloneProgress: [UUID: AgentProgress] = [:],
         archives: Set<String> = [],
+        positionWork: [PositionWork] = [],
         savedSessionLimit: Int = 12
     ) -> TaskHubSnapshot {
         let projectNames = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.name) })
@@ -719,6 +723,24 @@ enum TaskHubBuilder {
                 statusLabel: String(localized: "等待审批"),
                 detail: String(localized: "批准后才会执行此次自动化任务。"),
                 primaryAction: TaskHubAction(String(localized: "去审批"), icon: "hand.raised", prominent: true, kind: .openRequests)
+            ))
+        }
+
+        // The job's private workspace holds its records. Project filters should follow the
+        // checkout it was hired for, including when that checkout is a secondary worktree.
+        for work in positionWork {
+            let tree = work.position.projectPath.flatMap { path in worktrees.first { $0.path == path } }
+                ?? treeMap[work.position.worktreeId]
+            let bucket: TaskHubFilter = work.review ? .needsYou : work.done ? .done : work.running ? .running : .waiting
+            items.append(makeItem(
+                id: work.id, source: .position(work.id), kind: .position, bucket: bucket,
+                priority: work.review ? 0 : work.done ? 6 : work.running ? 3 : 4,
+                tone: work.review ? .attention : work.done ? .done : work.running ? .live : .waiting,
+                icon: "person.text.rectangle", title: work.title, who: work.position.name,
+                context: locationText(projectId: tree?.projectId, tree: tree), projectId: tree?.projectId,
+                statusLabel: work.review ? String(localized: "待确认") : bucket.title,
+                detail: oneLine(work.detail), updatedAt: work.updated,
+                primaryAction: TaskHubAction(String(localized: "查看岗位"), kind: .openPositions(work.position.id))
             ))
         }
 

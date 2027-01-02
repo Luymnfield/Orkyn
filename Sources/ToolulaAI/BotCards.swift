@@ -6,7 +6,7 @@ extension BotRecord {
     var inBackground: Bool { runner.executableName != nil && projectId != nil }
 }
 
-/// The seal of a pod member, or the first letter of the name.
+/// Use the same mascot in the team, Bot list and approval requests.
 struct BotFace: View {
     let bot: BotRecord?
     var size: CGFloat = 36
@@ -14,13 +14,10 @@ struct BotFace: View {
     var body: some View {
         if let species = bot?.species {
             PodSeal(species: species, size: size, muted: bot?.enabled == false)
+        } else if let bot {
+            CreatureArt(creature: .bot(bot), size: size).opacity(bot.enabled ? 1 : 0.6)
         } else {
-            let on = bot?.enabled != false
-            Text(verbatim: String((bot?.name ?? "B").prefix(1)).uppercased()).font(.system(size: size * 0.44, weight: .semibold))
-                .foregroundStyle(on ? PelorusTheme.accentText : PelorusTheme.tertiary)
-                .frame(width: size, height: size)
-                .background(on ? PelorusTheme.navSelected : PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: size * 0.28))
-                .accessibilityHidden(true)
+            TeamMark(kind: .bot).frame(width: size, height: size)
         }
     }
 }

@@ -31,7 +31,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         }
     }
     /// 工具页侧边栏里的顺序
-    static let tools: [AppSection] = [.photo, .image, .video, .music, .automation, .skills, .memory, .models]
+    static let tools: [AppSection] = [.photo, .image, .video, .music, .skills, .memory, .models]
 }
 
 @MainActor
@@ -54,9 +54,7 @@ final class AppState: ObservableObject {
         if let tree = wb.worktrees.first(where: { $0.path == conversation.workDir }),
            conversation.workDir != NSHomeDirectory() {
             section = .workspace
-            wb.showTaskBoard = false
-            wb.showFleetBoard = false
-            wb.showBotsBoard = false
+            wb.board = nil
             wb.selectedWorktreeId = tree.id
             wb.openExistingChat(conversation, chat: chat)
         } else {
@@ -83,7 +81,14 @@ final class AppState: ObservableObject {
     @Published var showRequests = false
     @Published var taskSearch = false
     @Published var showPalette = false
-    @Published var showTasks = false
+    func openTasks() {
+        section = .workspace
+        WorkbenchState.shared.board = .tasks
+    }
+    func openTeam(_ page: WorkbenchState.TeamPage = .overview) {
+        section = .workspace
+        WorkbenchState.shared.board = .team(page)
+    }
 }
 
 struct RootView: View {
@@ -139,9 +144,7 @@ struct RootView: View {
             if target != .workspace { workbench.revealInspector = false }
         }
         .onChange(of: workbench.focusedLeaf.activeTabId) { _, _ in workbench.revealInspector = false }
-        .onChange(of: workbench.showTaskBoard) { _, _ in workbench.revealInspector = false }
-        .onChange(of: workbench.showFleetBoard) { _, _ in workbench.revealInspector = false }
-        .onChange(of: workbench.showBotsBoard) { _, _ in workbench.revealInspector = false }
+        .onChange(of: workbench.board) { _, _ in workbench.revealInspector = false }
         .sheet(isPresented: $app.showGuide) {
             StartGuide().environmentObject(app)
                 .onAppear { UserDefaults.standard.set(true, forKey: "guideShown") }

@@ -88,7 +88,7 @@ enum ConversationSelfTest {
             _ = try core.sync()
             PositionCenter.shared.reload()
             workbench.reload()
-            workbench.showBotsBoard = true
+            workbench.board = .team(.positions)
             try? await Task.sleep(for: .seconds(2))
             OrchestrationSelfTest.shoot(out, "engineer")
             var writer = Position.marketing(workbench)
@@ -111,7 +111,7 @@ enum ConversationSelfTest {
             _ = BotOrchestrator.shared.saveBot(night)
             try db.upsertBotRun(BotRunRecord(botId: night.id, triggerReason: "cron", status: .queued, summary: night.preamble))
             BotOrchestrator.shared.reload()
-            workbench.showPositions = false
+            workbench.board = .team(.bots)
             try? await Task.sleep(for: .seconds(1))
             OrchestrationSelfTest.shoot(out, "bots")
         } catch { print("engineer shots:", error.localizedDescription) }
@@ -156,7 +156,7 @@ enum ConversationSelfTest {
             try add(Positions.handover, "Skip damaged photos during import", "Issue 1: the import ends at the first unreadable file. To see it, put an empty file called a.jpg into a folder and import that folder. Import.swift returns from the loop instead of continuing.", engineer.id, 0, "pending")
             try db.db.run("INSERT INTO position_tasks(position_id,title,detail,status,sender,updated_at) VALUES (?,'Keep the album order after a restart','Issue 9: two users lose the order they set.','todo',?,1)", [.text(engineer.id), .text(position.id)])
             workbench.reload()
-            workbench.showBotsBoard = true
+            workbench.board = .team(.positions)
             for (item, name) in [(position, "support"), (engineer, "colleague")] {
                 PositionCenter.shared.selected = item.id
                 PositionCenter.shared.reload()

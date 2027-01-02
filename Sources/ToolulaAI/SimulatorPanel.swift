@@ -291,9 +291,7 @@ extension WorkbenchState {
         }
         if front() == nil { openAgent(AgentPreferences.offered.first ?? .claude) }
         guard let tree = selectedWorktree, let id = front(), let agent = try? AgentWorkspace.shared.controller(id: id, worktree: tree) else { return false }
-        showTaskBoard = false
-        showFleetBoard = false
-        showBotsBoard = false
+        board = nil
         agent.add(picture, name: name)
         return true
     }
