@@ -577,6 +577,13 @@ public final class BotRuntime: Sendable {
         case .aider: process.arguments = ["--message", job.prompt]
         default: throw Failure("Unsupported background runner.")
         }
+        if let inbox = WorkflowFiles(layout).inbox(in: job.prompt) {
+            if job.bot.runner == .claudeCode { process.arguments? += ["--add-dir", inbox] }
+            if job.bot.runner == .gemini { process.arguments? += ["--include-directories", inbox] }
+            if job.bot.runner == .aider {
+                process.arguments? += ((try? FileManager.default.contentsOfDirectory(atPath: inbox)) ?? []).flatMap { ["--read", inbox + "/" + $0] }
+            }
+        }
         process.currentDirectoryURL = URL(fileURLWithPath: dir)
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = paths.joined(separator: ":")
@@ -687,10 +694,18 @@ public final class BotRuntime: Sendable {
             let awake = AwakeHold()
             awake.set((try? store.keepsAwake()) == true)
             defer { awake.set(false) }
+            // Only a workflow asks for files.
+            let asked = WorkflowFiles.asked(job.prompt), before = asked ? WorkflowFiles(layout).changes(in: wt.path, run: job.run.id) : nil
             let result = try execute(job, in: wt.path)
             code = result.0
             output = result.1
             status = result.0 == 0 ? .completed : .failed
+            if asked, status == .completed {
+                let files = WorkflowFiles(layout), key = WorkflowFiles.key(run: job.run.id)
+                output = files.collect(output, from: URL(fileURLWithPath: wt.path), key: key)
+                do { if let patch = try before?.patch() { try files.add(patch, named: WorkflowFiles.patch, key: key) } }
+                catch { output += "\n[" + error.localizedDescription + "]" }
+            }
         } catch {
             var resume: UUID?
             if case ClaudeAccounts.Failure.drained(let session) = error { resume = session }

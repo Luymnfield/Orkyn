@@ -228,7 +228,7 @@ extension AppDelegate {
                 if args.contains("--workflow-resume") { AgentToolHost.shared.start(); WorkflowCenter.shared.start() }
                 if args.contains("--workflow-fixture") {
                     let roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
-                    let steps: [TeamStep] = roster.prefix(2).map { m in TeamStep(member: m.id, task: "CHECKED", criteria: "price", checker: roster[2].id) }
+                    let steps: [TeamStep] = roster.prefix(2).map { m in TeamStep(member: m.id, task: "CHECKED", criteria: "price", checker: roster[2].id, handoff: args.contains("--workflow-files")) }
                     if args.contains("--workflow-branches") {
                         var fan = [0, 1, 2, 0].enumerated().map { i, m in TeamStep(member: roster[m].id, task: "STEP-\(i + 1)") }
                         fan[2].after = [fan[0].id]

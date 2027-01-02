@@ -32,6 +32,15 @@ enum TeamSelfTest {
             try? flow.begin(b.id); try? flow.accepted("45", b.id)
             await shoot(WorkflowCard(run: flow).padding(16), 600, 560, "workflow")
         }
+        let c = step(0, first.task, .init(owner: true))
+        let d = TeamWorkflow.Step(member: roster[1].id, name: roster[1].name, task: third.task, configuration: "", approval: false, condition: "", check: .init(owner: true), handoff: true, after: [c.id])
+        if var flow = try? TeamWorkflow(goal: "发布 1.9", steps: [c, d]) {
+            let files = [("发布文案.md", 4_200), ("cover.png", 812_000), ("changes.patch", 18_300)].map { TeamWorkflow.File(name: $0.0, size: $0.1, sha: "", key: "task-41") }
+            try? flow.begin(c.id); try? flow.accepted("41", c.id); try? flow.finish("标题：更快的照片整理", c.id, files: files)
+            await shoot(WorkflowCard(run: flow).padding(16), 600, 520, "files-review")
+            try? flow.accept(c.id)
+            await shoot(WorkflowCard(run: flow).padding(16), 600, 480, "files-handover")
+        }
         if let job = PositionCenter.shared.positions.first, let bot = BotOrchestrator.shared.bots.first {
             if var flow = try? TeamWorkflow(goal: "g", steps: [step(0, first.task, .init(owner: true))]) {
                 try? flow.begin(); try? flow.accepted("0"); try? flow.finish("draft")

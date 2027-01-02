@@ -1,6 +1,7 @@
 import CryptoKit
 import SwiftUI
 import ToolulaCore
+import UniformTypeIdentifiers
 
 extension TeamMember {
     /// Detect changes to permissions, prompt or destination. Do not retain a copy of the Bot journal.
@@ -25,6 +26,15 @@ extension TeamMember {
             bytes = try encoder.encode(job) + encoder.encode(weekdays)
         }
         return Data(SHA256.hash(data: bytes)).base64EncodedString()
+    }
+
+    /// The rest of the task, and copies of the files that go with it, where this member can read them.
+    func pack(_ step: TeamWorkflow.Step, db: ToolulaDatabase) throws -> String {
+        let files = WorkflowFiles(db)
+        switch self {
+        case .job(let job): return try files.pack(step, for: job, folder: Positions(store: db).folder(job))
+        case .bot(let bot): return bot.inBackground ? try files.pack(step) : files.packText(step)
+        }
     }
 }
 
@@ -150,13 +160,13 @@ final class WorkflowCenter: ObservableObject {
             try flow.begin(step.id)
             try store.save(&flow)
             do {
-                let receipt = try chat.map { try member.dispatch(step.task, detail: step.detail, chat: $0) } ?? WorkflowKeeper.dispatch(step, to: member, db: db)
+                let receipt = try chat.map { try member.dispatch(step.task, detail: member.pack(step, db: db), chat: $0) } ?? WorkflowKeeper.dispatch(step, to: member, db: db)
                 try flow.accepted(receipt, step.id)
             }
             catch { flow.fail(error.localizedDescription) }
         case .running:
             guard let result = try Self.result(step, db: db) else { return }
-            if result.ok { try flow.finish(result.text, step.id) }
+            if result.ok { try flow.finish(result.text, step.id, files: Self.files(step, db: db)) }
             else { try flow.stumble(result.text, step.id) }
             try store.save(&flow)
             if let next = flow.steps.first(where: { $0.id == step.id }), next.phase == .checking { check(next, of: flow.id, db: db) }
@@ -184,6 +194,12 @@ final class WorkflowCenter: ObservableObject {
                 tick()
             } catch { problem = error.localizedDescription }
         }
+    }
+
+    private static func files(_ step: TeamWorkflow.Step, db: ToolulaDatabase) -> [TeamWorkflow.File] {
+        guard let receipt = step.receipt else { return [] }
+        let key = Int64(receipt).flatMap { step.member.hasPrefix("task-") ? WorkflowFiles.key(task: $0) : nil } ?? WorkflowFiles.key(run: receipt)
+        return WorkflowFiles(db).files(key)
     }
 
     static func result(_ step: TeamWorkflow.Step, db: ToolulaDatabase) throws -> (ok: Bool, text: String)? {
@@ -286,6 +302,7 @@ private struct WorkflowStepRow: View {
                 if step.attempt > 1 { Text("第 \(step.attempt) 次尝试").font(.caption).foregroundStyle(.secondary) }
                 if step.phase == .done, let verdict = step.verdict { DisclosureGroup("验收记录") { text(verdict) } }
                 if let result = step.result, !result.isEmpty, step.phase != .reviewing { DisclosureGroup("成果") { text(result) } }
+                if step.phase != .reviewing { files(step.files) }
                 if active, step.phase == .waiting { approval }
                 if active, step.phase == .reviewing { review }
             }
@@ -305,9 +322,17 @@ private struct WorkflowStepRow: View {
         }.padding(10).background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
     }
 
+    @ViewBuilder private func files(_ files: [TeamWorkflow.File]?) -> some View {
+        ForEach(files ?? [], id: \.self) { WorkflowFileRow(file: $0) }
+    }
+
     @ViewBuilder private var approval: some View {
         if let feedback = step.feedback { quote("退回原因，会一起发给成员", feedback) }
         if let input = step.input { quote("上一步的结果，会一起发给成员", input) }
+        if let handed = step.inputFiles {
+            Text("前面的文件，会一起交给成员").font(.caption).foregroundStyle(.secondary)
+            files(handed)
+        }
         HStack {
             Button("拒绝") { center.change(run) { try $0.decide(step.id, allow: false) } }.buttonStyle(.studioSoft)
             Button("批准此步骤") { center.change(run) { try $0.decide(step.id, allow: true) } }.buttonStyle(.pelorusPrimary)
@@ -329,7 +354,26 @@ private struct WorkflowStepRow: View {
     }
 
     @ViewBuilder private var finished: some View {
-        quote("成果", step.result?.isEmpty == false ? step.result! : String(localized: "成员没有写明结果。"))
+        if step.result?.isEmpty == false || step.files == nil {
+            quote("成果", step.result?.isEmpty == false ? step.result! : String(localized: "成员没有写明结果。"))
+        }
+        files(step.files)
         if let verdict = step.verdict { quote("验收记录", verdict) }
+    }
+}
+
+/// Shows the copy in Finder. Files made by a member are never opened from here.
+private struct WorkflowFileRow: View {
+    let file: TeamWorkflow.File
+
+    var body: some View {
+        Button { NSWorkspace.shared.activateFileViewerSelecting([WorkflowFiles(CoreBridge.shared.layout).url(file)]) } label: {
+            HStack(spacing: 8) {
+                Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: (file.name as NSString).pathExtension) ?? .data))
+                    .resizable().frame(width: 20, height: 20)
+                Text(verbatim: file.name).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: file.size.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).help("在访达中显示")
     }
 }
