@@ -93,6 +93,7 @@ struct Provider: Codable, Identifiable, Hashable {
         .compatible("Fireworks AI", "https://api.fireworks.ai/inference/v1", "https://app.fireworks.ai/"),
         Preset(name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", needsKey: true, kind: "openai", defaults: [],
                keyURL: "https://openrouter.ai/keys"),
+        .compatible("Meta Muse", "https://api.meta.ai/v1", "https://dev.meta.ai/"),
         Preset(name: "Groq", baseURL: "https://api.groq.com/openai/v1", needsKey: true, kind: "openai", defaults: [],
                keyURL: "https://console.groq.com/keys"),
         Preset(name: "Mistral", baseURL: "https://api.mistral.ai/v1", needsKey: true, kind: "openai", defaults: [],

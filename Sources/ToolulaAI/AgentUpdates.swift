@@ -162,6 +162,7 @@ struct AgentInstallations: View {
                         let count = models.list(agent).count
                         if count > 0 { Text(verbatim: version?.current == nil ? "" : " · ") + Text("\(count) 个模型") }
                     }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    plan(agent)
                 }.help(Text(verbatim: updates.paths[agent] ?? ""))
                 Spacer()
                 action(agent, version, step)
@@ -204,11 +205,16 @@ struct AgentInstallations: View {
         }
     }
 
+    /// The free Muse app and this one share an account, but not the plan.
+    @ViewBuilder private func plan(_ agent: NativeAgent) -> some View {
+        if agent == .muse { Text("需要 Meta 的付费套餐或按量付费。Muse 应用的免费额度不能用在这里。").font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true) }
+    }
+
     private func absent(_ agent: NativeAgent) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 ProviderMark(name: agent.name)
-                Text(verbatim: agent.name)
+                VStack(alignment: .leading, spacing: 2) { Text(verbatim: agent.name); plan(agent) }
                 Spacer()
                 if updates.steps[agent] == .installing { working("正在安装…") }
                 else {

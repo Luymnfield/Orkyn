@@ -158,7 +158,7 @@ public struct AgentUpdater: Sendable {
         case .deepseek: "@deepseek-ai/dsh"
         case .opencode: "opencode-ai"
         case .copilot: "@github/copilot"
-        case .antigravity, .grok: nil
+        case .antigravity, .grok, .muse: nil
         }
     }
     public func canInstall(_ agent: NativeAgent) -> Bool { Self.package(agent) != nil && npm(nil) != nil }

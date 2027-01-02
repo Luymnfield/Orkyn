@@ -61,6 +61,8 @@ final class AgentRPC {
             options = [("model", session.model), ("thought_level", session.effort)].compactMap { id, value in value.map { (id, $0) } }
             // Copilot can be set up to approve everything itself. Approvals belong to the user here.
             if provider == .copilot { options.insert(("permissions", "off"), at: 0) }
+            // Muse would otherwise decide itself which actions need approval.
+            if provider == .muse { options.insert(("mode", "promptUnmatched"), at: 0) }
         }
         let info = ["name": "orkyn", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"]
         if provider == .codex {

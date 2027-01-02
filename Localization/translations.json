@@ -17370,5 +17370,9 @@
  "只能读，不能改": [
   "Read only",
   "Nur lesen"
+ ],
+ "需要 Meta 的付费套餐或按量付费。Muse 应用的免费额度不能用在这里。": [
+  "Needs a paid Meta plan or pay as you go. The free allowance of the Muse app does not apply here.",
+  "Braucht ein bezahltes Meta-Abo oder Zahlung nach Verbrauch. Das kostenlose Kontingent der Muse-App gilt hier nicht."
  ]
 }

@@ -300,6 +300,49 @@ final class AgentRPCTests: XCTestCase {
         XCTAssertTrue(text.contains("copilot login"))
     }
 
+    func testMuseLeavesEveryDecisionToTheUser() throws {
+        var environment = ["PATH": "/bin"]
+        NativeAgent.muse.prepare(&environment)
+        XCTAssertEqual(environment["MUSE_DISABLE_APPROVAL_JUDGE"], "1")
+        try begin(.muse)
+        try receive(["id": 1, "result": ["protocolVersion": 1]])
+        let options: [AgentJSON] = [["id": "mode", "category": "mode", "currentValue": "allowAll"]]
+        try receive(["id": 2, "result": ["sessionId": remote, "configOptions": options] as AgentJSON])
+        let sent = try XCTUnwrap(try reply()["params"] as? AgentJSON)
+        XCTAssertEqual([sent["configId"] as? String, sent["value"] as? String], ["mode", "promptUnmatched"])
+        // Refused, for example by a company's rules: do not start with more freedom than the user knows.
+        XCTAssertEqual(try receive(["id": 3, "error": ["message": "managed"]]), [.error("managed")])
+
+        try begin(.muse)
+        try receive(["id": 1, "result": ["protocolVersion": 1]])
+        guard case .error(let text)? = try receive(["id": 2, "error": ["code": -32000, "message": "log in"] as AgentJSON]).first else { return XCTFail("no error") }
+        XCTAssertTrue(text.contains("muse login"))
+    }
+
+    /// The installed program in its own offline mode, which needs no login and costs nothing.
+    func testRealMuseAnswersAndContinues() async throws {
+        guard let muse = NativeAgent.muse.executable else { throw XCTSkip("Muse Code is not installed.") }
+        let wrapper = layout.root.appendingPathComponent("muse-echo"), data = layout.root.path
+        try "#!/bin/sh\nexport XDG_DATA_HOME='\(data)/d' XDG_CONFIG_HOME='\(data)/c'\nexec '\(muse)' \"$@\" --provider echo\n".write(to: wrapper, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: wrapper.path)
+        var session = AgentSession(worktreeId: tree.id, provider: .muse), ids: [UUID] = []
+        for prompt in ["one", "two"] {
+            var text = "", done = false
+            for try await event in try AgentProcess().run(executable: wrapper.path, session: session, directory: tree.path, prompt: prompt, database: db.db, turn: UUID().uuidString) {
+                switch event {
+                case .session(let id, _): ids.append(id); session.remoteID = id
+                case .delta(let part), .message(let part): text += part
+                case .done: done = true
+                case .error(let problem): XCTFail(problem)
+                default: break
+                }
+            }
+            XCTAssertTrue(done)
+            XCTAssertEqual(text, "echo: " + prompt, "the second turn must not repeat the history")
+        }
+        XCTAssertEqual(Set(ids).count, 1)
+    }
+
     func testNewAgentsStartWithApprovals() {
         var environment = ["COPILOT_ALLOW_ALL": "1", "COPILOT_ASSISTED_APPROVAL": "1", "PATH": "/bin"]
         NativeAgent.copilot.prepare(&environment)
