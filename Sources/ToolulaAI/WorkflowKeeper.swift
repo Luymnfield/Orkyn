@@ -81,11 +81,12 @@ enum WorkflowKeeper {
 
     /// Hands a step over without the app's screens. Returns the receipt.
     static func dispatch(_ step: TeamWorkflow.Step, to member: TeamMember, db: ToolulaDatabase) throws -> String {
+        let detail = try member.pack(step, db: db)
         switch member {
         case .job(let job):
-            return String(try Positions(store: db).assign(job.id, title: step.task, detail: step.detail, workflow: !step.detail.isEmpty))
+            return String(try Positions(store: db).assign(job.id, title: step.task, detail: detail, workflow: !detail.isEmpty))
         case .bot(let bot):
-            let prompt = step.detail.isEmpty ? step.task : step.task + "\n\n" + step.detail
+            let prompt = detail.isEmpty ? step.task : step.task + "\n\n" + detail
             // `turn` starts the worker, also after a failed attempt.
             return try BotRuntime(store: db, layout: CoreBridge.shared.layout).enqueue(assignmentFor: bot, prompt: prompt).id
         }

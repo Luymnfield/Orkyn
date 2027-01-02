@@ -216,7 +216,7 @@ struct TeamPlanner: View {
                                     }
                                 }
                                 if let i = steps.firstIndex(where: { $0.id == step.id }), !TeamStep.waits(i, in: steps).isEmpty {
-                                    Toggle("带上前面的结果（发送前给你看）", isOn: $step.handoff)
+                                    Toggle("带上前面的结果和文件（发送前给你看）", isOn: $step.handoff)
                                     TextField("前面的结果含有…才做（可选）", text: $step.condition).studioField()
                                 }
                                 acceptance($step)
@@ -288,7 +288,7 @@ struct TeamPlanner: View {
             }
         }
         if roster.contains(where: { $0.id == value.checker }) {
-            Text("验收时会把这一步的要求、标准和结果发给 \(TeamModel.name(models.chatModel))。没通过会自动退回，试满 \(TeamWorkflow.attempts) 次后来问你。")
+            Text("验收时会把这一步的要求、标准、结果和文件里的文字发给 \(TeamModel.name(models.chatModel))。没通过会自动退回，试满 \(TeamWorkflow.attempts) 次后来问你。")
                 .font(.caption).foregroundStyle(.secondary)
         } else if value.test != nil {
             Text("测试没通过会自动退回，试满 \(TeamWorkflow.attempts) 次后来问你。").font(.caption).foregroundStyle(.secondary)

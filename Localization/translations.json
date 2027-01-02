@@ -17059,9 +17059,9 @@
   "Run the tests first: %@",
   "Zuerst Tests ausführen: %@"
  ],
- "验收时会把这一步的要求、标准和结果发给 %@。没通过会自动退回，试满 %lld 次后来问你。": [
-  "The check sends this step's task, criteria and result to %@. Work that fails goes back automatically. After %lld attempts you are asked.",
-  "Zur Prüfung gehen Aufgabe, Kriterien und Ergebnis dieses Schritts an %@. Nicht Bestandenes geht automatisch zurück. Nach %lld Versuchen wirst du gefragt."
+ "验收时会把这一步的要求、标准、结果和文件里的文字发给 %@。没通过会自动退回，试满 %lld 次后来问你。": [
+  "The check sends this step's task, criteria, result and the text in its files to %@. Work that fails goes back automatically. After %lld attempts you are asked.",
+  "Zur Prüfung gehen Aufgabe, Kriterien, Ergebnis und der Text der Dateien dieses Schritts an %@. Nicht Bestandenes geht automatisch zurück. Nach %lld Versuchen wirst du gefragt."
  ],
  "测试没通过会自动退回，试满 %lld 次后来问你。": [
   "Work that fails the tests goes back automatically. After %lld attempts you are asked.",
@@ -17155,9 +17155,9 @@
   "Run as a workflow with order, approvals and checks",
   "Als Ablauf mit Reihenfolge, Freigaben und Prüfung ausführen"
  ],
- "带上前面的结果（发送前给你看）": [
-  "Include earlier results (you see them before they are sent)",
-  "Frühere Ergebnisse mitgeben (du siehst sie vor dem Senden)"
+ "带上前面的结果和文件（发送前给你看）": [
+  "Include earlier results and files (you see them before they are sent)",
+  "Frühere Ergebnisse und Dateien mitgeben (du siehst sie vor dem Senden)"
  ],
  "前面的结果含有…才做（可选）": [
   "Only if the earlier result contains… (optional)",
@@ -17342,5 +17342,17 @@
  "退出 Orkyn 后也会继续。停止不会取消已提交的任务。": [
   "Goes on after you quit Orkyn. Stopping leaves submitted tasks intact.",
   "Läuft nach dem Beenden weiter. Übergebene Aufgaben bleiben beim Stoppen bestehen."
+ ],
+ "前面的文件，会一起交给成员": [
+  "Files from earlier steps, handed to the member as well",
+  "Dateien aus früheren Schritten, gehen mit an das Mitglied"
+ ],
+ "找不到要交接的文件：%@": [
+  "A file to hand over is missing: %@",
+  "Eine Datei zum Übergeben fehlt: %@"
+ ],
+ "要交接的文件被改动过：%@": [
+  "A file to hand over was changed: %@",
+  "Eine Datei zum Übergeben wurde verändert: %@"
  ]
 }

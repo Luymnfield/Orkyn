@@ -77,6 +77,21 @@ final class WorkflowKeeperTests: XCTestCase {
         XCTAssertThrowsError(try WorkflowKeeper.dispatch(item, to: .bot(bot), db: store))
     }
 
+    func testHandsFilesOnWithoutTheApp() throws {
+        let files = WorkflowFiles(store), a = try job(), b = try job()
+        let first = try step(.job(a)), member = TeamMember.job(b)
+        let second = TeamWorkflow.Step(member: member.id, name: "B", task: "Do it", configuration: try member.configuration(), approval: false, condition: "", handoff: true, after: [first.id])
+        try Data("plan".utf8).write(to: Positions(store: store).folder(a).appendingPathComponent("plan.md"))
+        let taken = try files.take(["plan.md"], from: [Positions(store: store).folder(a)], key: "task-1")
+        var flow = try TeamWorkflow(goal: "g", steps: [first, second])
+        try flow.begin(first.id); try flow.accepted("1", first.id); try flow.finish("ok", first.id, files: taken)
+        let receipt = try WorkflowKeeper.dispatch(flow.steps[1], to: member, db: store)
+        let task = try XCTUnwrap(Positions(store: store).tasks(b.id).first { String($0.id) == receipt })
+        let inbox = "inbox/\(second.id.uuidString.prefix(8).lowercased())-1"
+        XCTAssertTrue(task.detail.contains(inbox), task.detail)
+        XCTAssertEqual(try String(contentsOf: Positions(store: store).folder(b).appendingPathComponent(inbox + "/plan.md"), encoding: .utf8), "plan")
+    }
+
     func testOpensOnlyShiftsAWorkflowWaitsFor() throws {
         let wanted = try job(), other = try job(), media = try job(media: true), paused = try job(active: false)
         for job in [wanted, media, paused] {

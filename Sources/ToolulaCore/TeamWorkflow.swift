@@ -25,6 +25,15 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
         public static let criteriaLimit = 600
     }
 
+    /// A copy of a file that a member handed in. `key` is the run or task it belongs to.
+    public struct File: Codable, Equatable, Hashable, Sendable {
+        public let name: String
+        public let size: Int
+        public let sha: String
+        public let key: String
+        public init(name: String, size: Int, sha: String, key: String) { self.name = name; self.size = size; self.sha = sha; self.key = key }
+    }
+
     public enum Phase: String, Codable, Sendable { case blocked, waiting, ready, sending, running, checking, reviewing, done, skipped }
 
     public struct Step: Codable, Identifiable, Equatable, Sendable {
@@ -42,6 +51,8 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
         public fileprivate(set) var phase: Phase
         public fileprivate(set) var receipt: String?
         public fileprivate(set) var result: String?
+        /// What came with the result.
+        public fileprivate(set) var files: [File]?
         public fileprivate(set) var attempt: Int
         /// Why the last attempt was sent back.
         public fileprivate(set) var feedback: String?
@@ -54,6 +65,7 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
         fileprivate var broke: Bool?
         /// Frozen when the step comes up, so that what was approved is what gets sent.
         public fileprivate(set) var input: String?
+        public fileprivate(set) var inputFiles: [File]?
 
         public init(member: String, name: String, task: String, configuration: String, approval: Bool, condition: String,
                     check: Check = Check(), handoff: Bool = false, id: UUID = UUID(), after: [UUID]? = nil) {
@@ -73,7 +85,7 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
         }
 
         /// Text that did not come from the owner goes along, so approving needs a screen that shows it.
-        public var carriesText: Bool { input != nil || feedback != nil }
+        public var carriesText: Bool { input != nil || inputFiles != nil || feedback != nil }
 
         /// Everything besides the task itself. Other members' words are marked as material, never as orders.
         public var detail: String {
@@ -204,9 +216,10 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
     }
 
     /// The member says it is finished. That alone is not enough when the step has a check.
-    public mutating func finish(_ result: String, _ step: UUID? = nil) throws {
+    public mutating func finish(_ result: String, _ step: UUID? = nil, files: [File] = []) throws {
         let i = try index(step, .running)
         steps[i].result = result.count > 4000 ? String(result.prefix(4000)) + "…" : result
+        steps[i].files = files.isEmpty ? nil : files
         steps[i].verdict = nil
         if steps[i].check.automatic { steps[i].phase = .checking }
         else if steps[i].check.owner { steps[i].phase = .reviewing }
@@ -217,6 +230,7 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
     public mutating func stumble(_ reason: String, _ step: UUID) throws {
         let i = try index(step, .running)
         steps[i].result = nil
+        steps[i].files = nil
         steps[i].verdict = String(reason.prefix(4000))
         steps[i].broke = true
         steps[i].phase = .reviewing
@@ -269,6 +283,10 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
                 continue
             }
             let results = done.filter { $0.result?.isEmpty == false }
+            if steps[i].handoff {
+                let files = done.flatMap { $0.files ?? [] }
+                steps[i].inputFiles = files.isEmpty ? nil : files
+            }
             if steps[i].handoff, !results.isEmpty {
                 let share = 2000 / results.count
                 steps[i].input = results.map { step in
@@ -276,7 +294,7 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
                     return results.count == 1 ? String(cut) : step.name + ":\n" + cut
                 }.joined(separator: "\n\n")
             }
-            steps[i].phase = steps[i].approval || steps[i].input != nil ? .waiting : .ready
+            steps[i].phase = steps[i].approval || steps[i].carriesText ? .waiting : .ready
         }
     }
 
@@ -314,6 +332,8 @@ extension TeamWorkflow.Step {
         feedback = try c.decodeIfPresent(String.self, forKey: .feedback)
         verdict = try c.decodeIfPresent(String.self, forKey: .verdict)
         input = try c.decodeIfPresent(String.self, forKey: .input)
+        files = try c.decodeIfPresent([TeamWorkflow.File].self, forKey: .files)
+        inputFiles = try c.decodeIfPresent([TeamWorkflow.File].self, forKey: .inputFiles)
     }
 }
 

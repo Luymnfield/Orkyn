@@ -20,11 +20,12 @@ enum WorkflowChecker {
             evidence = text
         }
         guard let reviewer = step.check.reviewer, let model = step.check.model else { return .passed(evidence ?? "") }
-        guard step.result?.isEmpty == false else { return .failed(String(localized: "成员没有写明结果。")) }
+        guard step.result?.isEmpty == false || step.files != nil else { return .failed(String(localized: "成员没有写明结果。")) }
         let roster = TeamMember.roster(try Positions(store: db).all(), try db.listBots())
         guard let member = roster.first(where: { $0.id == reviewer }) else { return .unclear(String(localized: "负责验收的成员已不在团队里。")) }
         do {
-            let reply = try await TeamModel.answer(model, step.reviewMessages(name: member.name, duty: member.duty, tests: evidence))
+            let reply = try await TeamModel.answer(model, step.reviewMessages(name: member.name, duty: member.duty, tests: evidence,
+                                                                             files: WorkflowFiles(db).excerpt(step.files ?? [])))
             let verdict = try FleetVerdict.parse(reply)
             let text = [evidence, member.name + "：" + verdict.summary].compactMap { $0 }.joined(separator: "\n")
             return verdict.approved ? .passed(text) : .failed(verdict.summary)
