@@ -5,8 +5,8 @@
 #   ./build_app.sh --beta      测试版 (单独的数据、钥匙串和偏好设置, 不自动更新) -> build/beta/Orkyn Beta.app
 set -e
 cd "$(dirname "$0")"
-APP_VERSION=1.9
-BUILD_NUMBER=13
+APP_VERSION=2.0
+BUILD_NUMBER=14
 SELFTEST=0
 [[ "$1" == "--selftest" ]] && SELFTEST=1
 BETA=0
