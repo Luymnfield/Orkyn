@@ -255,3 +255,28 @@ final class WorkflowBranchTests: XCTestCase {
         XCTAssertThrowsError(try TeamWorkflow(goal: "", steps: [step(0, []), step(1, [], "needs a result")]))
     }
 }
+
+final class MemberLessonTests: XCTestCase {
+    func testOnlyTheOwnersOwnCorrectionsAreOffered() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try WorkflowStore(ToolulaDatabase(layout: CorePathLayout(root: root)))
+        var flow = try TeamWorkflow(goal: "g", steps: [.init(member: "task-1", name: "A", task: "write", configuration: "", approval: false, condition: "",
+                                                             check: .init(reviewer: "task-2", owner: true))])
+        func work() throws { try flow.begin(); try flow.accepted("r"); try flow.finish("text") }
+        try work(); try flow.judge(flow.current.id, .failed("written by a model"))
+        for reason in ["Use short titles", "use  short titles", "password=hunter2", "No emoji"] {
+            try work(); try flow.judge(flow.current.id, .passed("ok")); try flow.sendBack(flow.current.id, reason: reason)
+        }
+        try flow.begin(); try flow.accepted("r"); try flow.stumble("no network", flow.current.id); try flow.sendBack(flow.current.id, reason: "no network")
+        try store.save(&flow)
+        func texts(known: String = "", dismissed: Set<String> = [], member: String = "task-1") throws -> [String] {
+            try store.lessons(for: member, known: known, dismissed: dismissed).map(\.text)
+        }
+        XCTAssertEqual(try texts(), ["No emoji", "use  short titles"])
+        XCTAssertEqual(try texts(known: "- No emoji"), ["use  short titles"])
+        let first = try XCTUnwrap(store.lessons(for: "task-1", known: "", dismissed: []).first)
+        XCTAssertEqual(try texts(dismissed: [first.id]), ["use  short titles"])
+        XCTAssertEqual(try texts(member: "task-2"), [])
+    }
+}
