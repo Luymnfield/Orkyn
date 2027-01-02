@@ -23,7 +23,7 @@ struct InspectorView: View {
                             RecognizeArea(item: item)
                         } else {
                             Text("添加照片后，AI 会先看一看照片，说出问题并给 3 个修法。")
-                                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                         }
                         PhotoModelRow()
                     }
@@ -50,7 +50,7 @@ struct InspectorView: View {
             if store.working {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text(store.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(store.status).font(.small).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
                     Button("停止") { store.cancel() }.buttonStyle(.studioSoft).controlSize(.small)
                 }
@@ -93,8 +93,8 @@ struct InspectorView: View {
                 Spacer()
                 Button { withAnimation(.easeOut(duration: 0.15)) { advancedOpen.toggle() } } label: {
                     HStack(spacing: 2) {
-                        Text("高级").font(.caption)
-                        Image(systemName: advancedOpen ? "chevron.down" : "chevron.up").font(.caption2)
+                        Text("高级").font(.small)
+                        Image(systemName: advancedOpen ? "chevron.down" : "chevron.up").font(.tiny)
                     }
                 }
                 .buttonStyle(.borderless)
@@ -110,13 +110,13 @@ struct InspectorView: View {
                     Toggle("参考我的修图习惯", isOn: $store.useTaste).controlSize(.small)
                     if store.useTaste && !store.tasteSummary.isEmpty {
                         HStack(alignment: .top) {
-                            Text(store.tasteSummary).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Text(store.tasteSummary).font(.tiny).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             Spacer()
                             Button("清空") { store.resetTaste() }.buttonStyle(.studioSoft).controlSize(.mini)
                         }
                     }
                 }
-                .font(.caption)
+                .font(.small)
             }
         }
         .padding(14)
@@ -135,12 +135,12 @@ struct StepCard<Trailing: View, Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 if let number {
-                    Text(verbatim: "\(number)").font(.caption2.weight(.bold)).foregroundStyle(Color.toolula)
+                    Text(verbatim: "\(number)").font(.tiny.weight(.bold)).foregroundStyle(Color.toolula)
                         .frame(width: 18, height: 18).background(Color.toolula.opacity(0.16), in: Circle())
                 } else {
-                    Image(systemName: icon).font(.caption).foregroundStyle(.secondary).frame(width: 18, height: 18)
+                    Image(systemName: icon).font(.small).foregroundStyle(.secondary).frame(width: 18, height: 18)
                 }
-                Text(title).font(.subheadline.weight(.semibold))
+                Text(title).font(.note.weight(.semibold))
                 Spacer()
                 trailing
             }
@@ -195,7 +195,7 @@ struct StylePicker: View {
                 ForEach(styles, id: \.self) { full in
                     let on = store.style == full
                     Button { store.style = full } label: {
-                        Text(verbatim: Self.shortName(full)).font(.caption).lineLimit(1)
+                        Text(verbatim: Self.shortName(full)).font(.small).lineLimit(1)
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .foregroundStyle(on ? Color.toolula : .primary)
                             .background(on ? Color.toolula.opacity(0.16) : Color.primary.opacity(0.06), in: Capsule())
@@ -211,7 +211,7 @@ struct StylePicker: View {
             }
 
             if !store.style.isEmpty {
-                Text(verbatim: store.style).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                Text(verbatim: store.style).font(.small).foregroundStyle(.secondary).lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -219,7 +219,7 @@ struct StylePicker: View {
                 VStack(alignment: .leading, spacing: 8) {
                     PromptEditor(text: $store.style, height: 58)
                     HStack {
-                        Text("写下你想要的效果，越具体越好").font(.caption2).foregroundStyle(.secondary)
+                        Text("写下你想要的效果，越具体越好").font(.tiny).foregroundStyle(.secondary)
                         Spacer()
                         Button("存为常用") { store.saveCustomStyle(); group = Self.mine }.buttonStyle(.studioSoft).controlSize(.small)
                             .disabled(!isCustom)
@@ -229,7 +229,7 @@ struct StylePicker: View {
                 .padding(.top, 6)
             } label: {
                 Label(store.referenceURL == nil ? "自定义要求和参考图" : "自定义要求和参考图（已选参考图）", systemImage: "pencil")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.small).foregroundStyle(.secondary)
             }
         }
     }
@@ -266,7 +266,7 @@ struct ReferenceBox: View {
                 return true
             }
             VStack(alignment: .leading, spacing: 4) {
-                (store.referenceURL == nil ? Text("参考图（可选）") : Text("照着这张图的风格调")).font(.caption)
+                (store.referenceURL == nil ? Text("参考图（可选）") : Text("照着这张图的风格调")).font(.small)
                 HStack {
                     Button("选择…") {
                         let p = NSOpenPanel()
@@ -324,7 +324,7 @@ struct ItemPanels: View {
                 StepCard(title: "AI 的分析", icon: "text.bubble") { EmptyView() } content: {
                     VStack(alignment: .leading, spacing: 8) {
                         if !item.analysis.isEmpty {
-                            Text(item.analysis).font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                            Text(item.analysis).font(.note).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                         }
                         if item.ai != nil {
                             HStack {
@@ -348,12 +348,12 @@ struct ItemPanels: View {
                                 Text(String(repeating: "★", count: item.stars)).foregroundStyle(PelorusTheme.amber)
                                 if item.reject { Text("废片").foregroundStyle(PelorusTheme.danger) }
                             }
-                            Text(item.reason).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Text(item.reason).font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         if !item.title.isEmpty { Text(item.title).bold() }
-                        if !item.caption.isEmpty { Text(item.caption).font(.callout).fixedSize(horizontal: false, vertical: true) }
+                        if !item.caption.isEmpty { Text(item.caption).font(.note).fixedSize(horizontal: false, vertical: true) }
                         if !item.keywords.isEmpty {
-                            Text(item.keywords.joined(separator: "、")).font(.caption).foregroundStyle(.secondary)
+                            Text(item.keywords.joined(separator: "、")).font(.small).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -383,15 +383,15 @@ struct ItemPanels: View {
                         if let a { item.setValue("CropAngle", a); store.status = String(localized: "已拉正 \(String(format: "%.1f", a))°") }
                         else { store.status = String(localized: "没有找到明显倾斜的地平线") }
                     }
-                } label: { Label("自动拉正", systemImage: "level").font(.caption) }
+                } label: { Label("自动拉正", systemImage: "level").font(.small) }
                 .buttonStyle(.borderless).foregroundStyle(Color.toolula)
                 .help(Text("用 Vision 找出地平线, 把照片转平, 再裁掉转出来的空角"))
             } content: {
                 HStack(spacing: 6) {
-                    Text("角度").font(.caption).frame(width: 40, alignment: .leading)
+                    Text("角度").font(.small).frame(width: 40, alignment: .leading)
                     Slider(value: Binding(get: { item.value("CropAngle") }, set: { item.setValue("CropAngle", ($0 * 10).rounded() / 10) }), in: -10...10)
                         .controlSize(.mini)
-                    Text(verbatim: String(format: "%+.1f°", item.value("CropAngle"))).font(.caption.monospacedDigit()).frame(width: 44, alignment: .trailing)
+                    Text(verbatim: String(format: "%+.1f°", item.value("CropAngle"))).font(.small.monospacedDigit()).frame(width: 44, alignment: .trailing)
                         .onTapGesture(count: 2) { item.setValue("CropAngle", 0) }
                 }
             }
@@ -419,11 +419,11 @@ struct ItemPanels: View {
             } label: {
                 let changed = Params.all.filter { item.value($0.key) != 0 }.count
                 Label(changed > 0 ? "调整 · \(Params.all.count) 项（已改 \(changed) 项）" : "调整 · \(Params.all.count) 项", systemImage: "slider.horizontal.3")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.note.weight(.semibold))
             }
 
             Text("预览由 Orkyn 自己的引擎渲染；「发送到 Lightroom」后由 Lightroom 渲染，效果会略有不同。")
-                .font(.caption2).foregroundStyle(.tertiary)
+                .font(.tiny).foregroundStyle(.tertiary)
         }
     }
 }
@@ -447,7 +447,7 @@ struct Panel: View {
                 HStack {
                     Label(title.locKey, systemImage: icon)
                     Spacer()
-                    Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption)
+                    Image(systemName: open ? "chevron.down" : "chevron.right").font(.small)
                 }
             }
             .buttonStyle(.plain)
@@ -476,7 +476,7 @@ struct SliderRow: View {
                 .controlSize(.small)
             Text(format(binding.wrappedValue))
                 .monospacedDigit()
-                .font(.callout)
+                .font(.note)
                 .frame(width: 44, alignment: .trailing)
                 .foregroundStyle(binding.wrappedValue == 0 ? .secondary : .primary)
         }
@@ -517,19 +517,19 @@ struct PlansPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 12) {
                 if !item.scene.isEmpty {
-                    Text(item.scene).font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    Text(item.scene).font(.note).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
                 if !item.issues.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(item.issues, id: \.self) { i in
-                            Label(i, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(PelorusTheme.amber)
+                            Label(i, systemImage: "exclamationmark.circle").font(.small).foregroundStyle(PelorusTheme.amber)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
                 let done = item.plans.filter(\.complete)
                 if done.count >= 2 && !item.recognizing {
-                    Button { blind = true } label: { Label("盲选比较（不看名字选更好的）", systemImage: "eye.slash").font(.caption) }
+                    Button { blind = true } label: { Label("盲选比较（不看名字选更好的）", systemImage: "eye.slash").font(.small) }
                         .buttonStyle(.borderless).foregroundStyle(Color.toolula)
                         .help(Text("两个方案并排、随机左右，选更好的。你的选择会记下来，以后修类似的照片时告诉 AI 你的偏好"))
                 }
@@ -557,17 +557,17 @@ struct PlanCard: View {
                 Button(open ? "收起" : "看参数") { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } }
                     .buttonStyle(.borderless).controlSize(.small)
             }
-            Text(plan.why).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(plan.why).font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if !plan.complete {
-                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("AI 正在写这个方案的参数…").font(.caption2).foregroundStyle(.secondary) }
+                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("AI 正在写这个方案的参数…").font(.tiny).foregroundStyle(.secondary) }
             }
             if open || chosen {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(plan.changes) { c in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(c.label).font(.caption.bold()).frame(width: 96, alignment: .leading).lineLimit(1).minimumScaleFactor(0.85)
-                            Text(c.display).font(.caption.monospacedDigit()).foregroundStyle(Color.toolula).frame(width: 64, alignment: .leading)
-                            Text(c.reason).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Text(c.label).font(.small.bold()).frame(width: 96, alignment: .leading).lineLimit(1).minimumScaleFactor(0.85)
+                            Text(c.display).font(.small.monospacedDigit()).foregroundStyle(Color.toolula).frame(width: 64, alignment: .leading)
+                            Text(c.reason).font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -575,7 +575,7 @@ struct PlanCard: View {
             }
             if chosen {
                 FineRule()
-                Text("接下来在哪里继续？").font(.caption.bold())
+                Text("接下来在哪里继续？").font(.small.bold())
                 HStack(spacing: 6) {
                     ForEach(EditorApp.allCases.filter(\.installed)) { app in
                         Button { store.send(to: app) } label: {
@@ -593,7 +593,7 @@ struct PlanCard: View {
                     Label("按这个方案让 AI 精修所有参数", systemImage: "wand.and.stars").frame(maxWidth: .infinity)
                 }
                 .controlSize(.small)
-                Text("也可以直接在下面的滑块里继续微调。").font(.caption2).foregroundStyle(.tertiary)
+                Text("也可以直接在下面的滑块里继续微调。").font(.tiny).foregroundStyle(.tertiary)
             } else {
                 Button("用这个方案预览") { store.applyPlan(plan, to: item) }.buttonStyle(.studioSoft).controlSize(.small).disabled(!plan.complete)
             }
@@ -621,19 +621,19 @@ struct PortraitPanel: View {
                 StepCard(number: 3, title: "人像精修", icon: "person.crop.circle") {
                     if item.portrait.isEmpty {
                         Button("一键精修") { item.portrait = Self.recommended(faceWidth: faceWidth) }
-                            .buttonStyle(.borderless).foregroundStyle(Color.toolula).font(.caption)
+                            .buttonStyle(.borderless).foregroundStyle(Color.toolula).font(.small)
                     } else {
-                        Button("全部归零") { item.portrait = PortraitRetouch() }.buttonStyle(.borderless).font(.caption)
+                        Button("全部归零") { item.portrait = PortraitRetouch() }.buttonStyle(.borderless).font(.small)
                     }
                 } content: {
                     let specs = showAll ? PortraitRetouch.specs : Array(PortraitRetouch.specs.prefix(4))
                     VStack(spacing: 4) {
                         ForEach(specs) { spec in
                             HStack(spacing: 6) {
-                                Text(spec.label.locKey).font(.caption).frame(width: 70, alignment: .leading).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(spec.label.locKey).font(.small).frame(width: 70, alignment: .leading).lineLimit(1).minimumScaleFactor(0.8)
                                 Slider(value: Binding(get: { item.portrait[spec.key] }, set: { item.portrait[spec.key] = $0.rounded() }), in: 0...100)
                                     .controlSize(.mini)
-                                Text(verbatim: "\(Int(item.portrait[spec.key]))").font(.caption.monospacedDigit())
+                                Text(verbatim: "\(Int(item.portrait[spec.key]))").font(.small.monospacedDigit())
                                     .foregroundStyle(item.portrait[spec.key] == 0 ? .secondary : .primary)
                                     .frame(width: 24, alignment: .trailing)
                             }
@@ -641,12 +641,12 @@ struct PortraitPanel: View {
                         }
                     }
                     Button { withAnimation(.easeOut(duration: 0.15)) { showAll.toggle() } } label: {
-                        Text(showAll ? "收起" : "更多 \(PortraitRetouch.specs.count - 4) 项").font(.caption)
+                        Text(showAll ? "收起" : "更多 \(PortraitRetouch.specs.count - 4) 项").font(.small)
                     }
                     .buttonStyle(.borderless).foregroundStyle(.secondary)
                     if item.portrait.hasPixelOnly {
                         Text("去瑕疵、淡化眼袋、肤色均匀、光影塑形是像素级修改，Lightroom 的参数表达不了；发送到 Lightroom 时可以选择发修好的 TIFF，或者发可编辑的 RAW（这几项不带过去）。")
-                            .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                            .font(.tiny).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             } else {
@@ -687,7 +687,7 @@ struct LocalPanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 if item.locals.isEmpty {
                     Text("只调某一块：例如提亮人脸、压暗天空找回云层、压暗背景突出主体。AI 会自动找出这些区域。")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(item.locals) { l in row(l) }
                 Menu {
@@ -697,14 +697,14 @@ struct LocalPanel: View {
                 } label: { Label("添加局部调整", systemImage: "plus.circle") }
                 .fixedSize()
                 if !item.patches.isEmpty {
-                    Text("已 AI 消除 \(item.patches.count) 处").font(.caption).foregroundStyle(.secondary)
+                    Text("已 AI 消除 \(item.patches.count) 处").font(.small).foregroundStyle(.secondary)
                 }
                 if !item.patches.isEmpty {
                     Text("发送到 Lightroom / Photoshop 时，会发送已经修好的 16 位 TIFF（AI 消除无法写进它们的参数文件）。")
-                        .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                        .font(.tiny).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                 } else if item.retouched {
                     Text("发送到 Lightroom 时，局部调整会在导入后由 Orkyn 插件自动做成 Lightroom 的 AI 蒙版，可以继续调；发送到 Photoshop 时是修好的 16 位 TIFF。")
-                        .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                        .font(.tiny).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -726,9 +726,9 @@ struct LocalPanel: View {
                 Image(systemName: l.area.icon).foregroundStyle(Color.toolula).frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(l.area.label).bold()
-                    Text(summary(l)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text(summary(l)).font(.tiny).foregroundStyle(.secondary).lineLimit(1)
                     if MaskKind.lightroomOnly.contains(l.area) {
-                        Text("只在发送到 Lightroom 后生效（由 Lightroom 的 AI 风景蒙版做），Orkyn 的预览里看不到").font(.caption2).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
+                        Text("只在发送到 Lightroom 后生效（由 Lightroom 的 AI 风景蒙版做），Orkyn 的预览里看不到").font(.tiny).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
                         Button("下载语义分割模型（85 MB），Orkyn 里也能用") { store.downloadSegmenter() }
                             .buttonStyle(.studioSoft).controlSize(.small).disabled(store.working)
                     }
@@ -746,7 +746,7 @@ struct LocalPanel: View {
             if isOpen {
                 ForEach(LocalAdjustment.params) { p in
                     HStack(spacing: 6) {
-                        Text(p.label.locKey).font(.caption).frame(width: 92, alignment: .leading).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(p.label.locKey).font(.small).frame(width: 92, alignment: .leading).lineLimit(1).minimumScaleFactor(0.8)
                         Slider(value: Binding(
                             get: { item.locals.first { $0.id == l.id }?.settings[p.key] ?? 0 },
                             set: { v in
@@ -756,7 +756,7 @@ struct LocalPanel: View {
                             }), in: p.min...p.max)
                         .controlSize(.small)
                         Text(p.key == "Exposure2012" ? String(format: "%+.2f", l.settings[p.key] ?? 0) : String(format: "%+.0f", l.settings[p.key] ?? 0))
-                            .font(.caption.monospacedDigit()).frame(width: 40, alignment: .trailing)
+                            .font(.small.monospacedDigit()).frame(width: 40, alignment: .trailing)
                     }
                 }
             }

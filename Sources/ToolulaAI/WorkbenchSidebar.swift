@@ -6,7 +6,7 @@ import ToolulaCore
 struct WorkbenchSidebar: View {
     @ObservedObject var workbench: WorkbenchState
     @ObservedObject var positions = PositionCenter.shared
-    @AppStorage("teamExpanded") private var teamExpanded = true
+    @AppStorage("teamOpen") private var teamExpanded = false
     @ObservedObject var bots = BotOrchestrator.shared
     @ObservedObject var models = ModelManager.shared
     @Environment(\.taskHub) private var taskHub
@@ -44,7 +44,7 @@ struct WorkbenchSidebar: View {
             sidebarFooter
         }
         .ignoresSafeArea(.container, edges: .top)
-        .frame(minWidth: 246, idealWidth: 262, maxWidth: 326, maxHeight: .infinity)
+        .frame(minWidth: 260, idealWidth: 288, maxWidth: 360, maxHeight: .infinity)
         .background(PelorusTheme.sidebar)
         .onChange(of: app.section) { _, _ in searchOpen = false }
         .sheet(item: $newChildParent) { parent in
@@ -125,7 +125,7 @@ struct WorkbenchSidebar: View {
         }
         .padding(4)
         .background(PelorusTheme.ink.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal, 12).padding(.bottom, 12)
+        .padding(.horizontal, 12).padding(.bottom, 14)
     }
 
     private func modeButton(_ section: AppSection, _ title: LocalizedStringKey, icon: String) -> some View {
@@ -144,7 +144,7 @@ struct WorkbenchSidebar: View {
                     Text(title)
                 }
             }
-                .font(.callout.weight(active ? .semibold : .regular))
+                .font(.note.weight(active ? .semibold : .regular))
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 4)
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.subtle)
@@ -175,7 +175,7 @@ struct WorkbenchSidebar: View {
                         Button {
                             searchOpen = false
                             if workbench.selectedWorktree != nil || workbench.pickAndAddProject() { choosingAgent = true }
-                        } label: { Image(systemName: "chevron.down").font(.caption).frame(width: 34, height: 35).contentShape(Rectangle()) }
+                        } label: { Image(systemName: "chevron.down").font(.small).frame(width: 34, height: 35).contentShape(Rectangle()) }
                             .buttonStyle(.plain).help(Text("直接打开某个智能体")).accessibilityLabel(Text("直接打开某个智能体"))
                     }
                         .foregroundStyle(PelorusTheme.onAccent)
@@ -184,7 +184,7 @@ struct WorkbenchSidebar: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 if let wt = workbench.selectedWorktree {
                                     Label(wt.displayName ?? wt.name, systemImage: "folder").lineLimit(1)
-                                        .font(.caption).foregroundStyle(PelorusTheme.subtle).padding(8)
+                                        .font(.small).foregroundStyle(PelorusTheme.subtle).padding(8)
                                 }
                                 ForEach(AgentPreferences.offered, id: \.self) { agent in
                                     Button {
@@ -195,7 +195,7 @@ struct WorkbenchSidebar: View {
                                             ProviderMark(name: agent.name)
                                             Text(verbatim: agent.name)
                                             Spacer()
-                                            Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+                                            Image(systemName: "arrow.up.right").font(.small).foregroundStyle(.secondary)
                                         }.padding(8).contentShape(Rectangle())
                                     }.buttonStyle(.plain)
                                 }
@@ -232,7 +232,7 @@ struct WorkbenchSidebar: View {
                             Image(systemName: "square.and.pencil")
                             Text("新对话").fontWeight(.medium)
                             Spacer()
-                            ShortcutText(.newChat).font(.callout).opacity(0.8)
+                            ShortcutText(.newChat).font(.note).opacity(0.8)
                         }
                         .padding(.horizontal, 12).frame(height: 35)
                         .foregroundStyle(PelorusTheme.onAccent)
@@ -255,23 +255,22 @@ struct WorkbenchSidebar: View {
             HStack(spacing: 0) {
                 SidebarNavRow(icon: "person.2", title: "AI 团队", active: workspace && workbench.showBotsBoard, mark: .team) {
                     searchOpen = false
-                    teamExpanded = true
                     app.openTeam()
                 }
                 Button { teamExpanded.toggle() } label: {
                     Image(systemName: teamExpanded ? "chevron.down" : "chevron.right")
-                        .font(.caption.weight(.medium)).frame(width: 30, height: 28).contentShape(Rectangle())
+                        .font(.small.weight(.medium)).frame(width: 30, height: 28).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(Text(teamExpanded ? "收起 AI 团队" : "展开 AI 团队"))
             }
             .background(workspace && workbench.showBotsBoard ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 10))
             if teamExpanded {
                 VStack(spacing: 2) {
-                    SidebarNavRow(icon: "person.text.rectangle", title: "岗位", badge: String(positions.positions.count),
+                    SidebarNavRow(icon: "person.text.rectangle", title: "岗位", badge: positions.positions.isEmpty ? nil : String(positions.positions.count),
                                   active: workspace && workbench.teamPage == .positions) {
                         searchOpen = false
                         app.openTeam(.positions)
                     }
-                    SidebarNavRow(icon: "cpu", title: "Bots", badge: String(bots.bots.count),
+                    SidebarNavRow(icon: "cpu", title: "Bots", badge: bots.bots.isEmpty ? nil : String(bots.bots.count),
                                   active: workspace && workbench.teamPage == .bots, mark: .bot) {
                         searchOpen = false
                         app.openTeam(.bots)
@@ -313,10 +312,10 @@ struct WorkbenchSidebar: View {
 
     private var projectWorktreeList: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Text("工作区")
-                        .font(.caption.weight(.semibold))
+                        .font(.small.weight(.semibold))
                         .foregroundStyle(PelorusTheme.subtle)
                     Spacer()
                     Button {
@@ -336,7 +335,7 @@ struct WorkbenchSidebar: View {
                 if workbench.projects.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("还没有项目")
-                            .font(.callout.weight(.medium))
+                            .font(.note.weight(.medium))
                         Button("添加项目") { workbench.pickAndAddProject() }
                             .buttonStyle(.link)
                     }
@@ -364,7 +363,7 @@ struct WorkbenchSidebar: View {
                                                    onNewChild: { newChildParent = $0 }, onTidy: { tidying = $0 })
                             }
                         } label: {
-                            Text("其他项目").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                            Text("其他项目").font(.small.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
                         }
                     }
                 }
@@ -398,11 +397,11 @@ struct WorkbenchSidebar: View {
                     PelorusMark(size: 26)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(verbatim: "Orkyn")
-                            .font(.callout.weight(.medium))
+                            .font(.note.weight(.medium))
                             .foregroundStyle(PelorusTheme.ink)
                             .lineLimit(1)
                         ModelAndMemory(model: modelShort)
-                            .font(.caption2)
+                            .font(.tiny)
                             .foregroundStyle(PelorusTheme.subtle)
                             .lineLimit(1)
                     }
@@ -473,17 +472,17 @@ private struct SidebarNavLabel: View {
                 if let mark { TeamMark(kind: mark).frame(width: 17, height: 17) }
                 else { Image(systemName: icon) }
             }
-                .font(.system(size: 13, weight: active ? .semibold : .regular))
+                .font(.system(size: 14, weight: active ? .semibold : .regular))
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.subtle)
-                .frame(width: 18)
+                .frame(width: 20)
             Text(title)
-                .font(.body.weight(active ? .semibold : .regular))
+                .font(.base.weight(active ? .semibold : .regular))
                 .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.ink)
                 .lineLimit(1)
             Spacer(minLength: 0)
             if let trailingBadge {
                 Text(verbatim: trailingBadge)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.tiny.weight(.medium))
                     .foregroundStyle(PelorusTheme.subtle)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
@@ -491,7 +490,7 @@ private struct SidebarNavLabel: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.vertical, 7)
         .contentShape(Rectangle())
     }
 }
@@ -563,7 +562,7 @@ private struct WorktreeTreeRow: View {
                             }
 
                             Text(verbatim: worktree.displayName ?? worktree.name)
-                                .font(.body.weight(selected ? .semibold : .medium))
+                                .font(.base.weight(selected ? .semibold : .medium))
                                 .truncationMode(.middle)
                                 .help(Text(verbatim: worktree.path))
                                 .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.ink)
@@ -575,13 +574,13 @@ private struct WorktreeTreeRow: View {
                                 let text = [facts.ahead > 0 ? "↑\(facts.ahead)" : nil, facts.behind > 0 ? "↓\(facts.behind)" : nil]
                                     .compactMap { $0 }.joined()
                                 Text(verbatim: text)
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .font(.tiny.weight(.medium).monospaced())
                                     .foregroundStyle(PelorusTheme.subtle).fixedSize()
                                     .help(Text("\(facts.ahead) 个提交未推送，\(facts.behind) 个提交未拉取"))
                             }
                             if changes > 0 {
                                 Text(verbatim: "+\(changes)")
-                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .font(.tiny.weight(.semibold).monospaced())
                                     .foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle).fixedSize()
                                     .help(Text("\(changes) 个文件有改动"))
                             }
@@ -603,7 +602,7 @@ private struct WorktreeTreeRow: View {
                                     onNewChild(worktree)
                                 } label: {
                                     Image(systemName: "plus")
-                                        .font(.caption2)
+                                        .font(.tiny)
                                         .foregroundStyle(PelorusTheme.subtle)
                                 }
                                 .buttonStyle(.plain)
@@ -680,14 +679,14 @@ private struct WorktreeTreeRow: View {
                                 HStack(spacing: 4) {
                                     Text(verbatim: job.provider.name)
                                     Text(job.displayTitle).truncationMode(.middle)
-                                }.font(.caption2).foregroundStyle(
+                                }.font(.tiny).foregroundStyle(
                                     job.state == .waitingCredit || job.state == .awaitingApproval ? PelorusTheme.amber : PelorusTheme.subtle)
                             }
                             Spacer(minLength: 0)
                         }
-                        .lineLimit(1).font(.caption)
+                        .lineLimit(1).font(.note)
                         .padding(.leading, CGFloat(24 + depth * 12)).padding(.trailing, 12)
-                        .padding(.vertical, 4).contentShape(Rectangle())
+                        .padding(.vertical, 6).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(Text(verbatim: job.title))
@@ -710,19 +709,19 @@ private struct RecentSessionsSection: View {
     var body: some View {
         let active = workbench.activeAgents.map(\.id)
         let items = RecentSession.latest(local: RecentSession.local(in: workbench), saved: saved, active: Set(active))
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 6) {
             if !items.isEmpty {
                 HStack {
-                    Text("最近会话").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                    Text("最近会话").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
                     Button(action: showAll) {
                         HStack(spacing: 3) {
                             Text("全部会话")
-                            Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
+                            Image(systemName: "chevron.right").font(.tiny).accessibilityHidden(true)
                         }
                         .frame(minHeight: 24).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).font(.caption).foregroundStyle(PelorusTheme.accentText)
+                    .buttonStyle(.plain).font(.small).foregroundStyle(PelorusTheme.accentText)
                 }
                 .padding(.horizontal, 6)
             }
@@ -738,7 +737,6 @@ private struct RecentSessionsSection: View {
                         Button("添加为项目") { workbench.addProject(path: directory) }
                     }
                 }
-                if let session = item.external { LocalChildList(session: session) }
             }
         }
         .task(id: workbench.worktrees.map(\.id) + active.map(\.uuidString)) {
@@ -830,6 +828,8 @@ private struct LocalSessionRow: View {
     var active = false
     let open: () -> Void
     @State private var hover = false
+    @State private var showsChildren = false
+    @State private var reading: LocalChild?
 
     private static let age: DateComponentsFormatter = {
         let f = DateComponentsFormatter()
@@ -839,35 +839,69 @@ private struct LocalSessionRow: View {
         return f
     }()
 
+    private var children: [LocalChild] { item.external?.children ?? [] }
+
     var body: some View {
-        Button(action: open) {
-            HStack(spacing: 6) {
-                ProviderMark(name: item.provider.name, size: 13)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: item.title)
-                        .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.ink.opacity(0.85))
-                        .fontWeight(active ? .semibold : .regular)
-                    Text(verbatim: item.folder)
-                        .font(.caption2).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle)
-                }.lineLimit(1)
-                Spacer(minLength: 4)
-                if importing {
-                    ProgressView().controlSize(.mini)
-                } else {
-                    (item.date.timeIntervalSinceNow > -60 ? Text("刚刚") : Text(verbatim: Self.age.string(from: -item.date.timeIntervalSinceNow) ?? ""))
-                        .font(.caption2).foregroundStyle(PelorusTheme.tertiary).lineLimit(1)
+        VStack(alignment: .leading, spacing: 2) {
+            row
+            if showsChildren {
+                ForEach(children) { child in
+                    Button { reading = child } label: {
+                        Text(verbatim: child.title).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                            .padding(.leading, 32).padding(.trailing, 10).padding(.vertical, 4)
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(Text(verbatim: child.title))
                 }
             }
-            .font(.callout)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 8).fill(active ? PelorusTheme.navSelected : hover ? PelorusTheme.ink.opacity(0.05) : .clear))
+        }
+        .sheet(item: $reading) { ChildTranscript(child: $0) }
+    }
+
+    private var row: some View {
+        Button(action: open) {
+            HStack(alignment: .top, spacing: 8) {
+                ProviderMark(name: item.provider.name, size: 14).frame(height: 18)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(verbatim: item.title).font(.base).lineSpacing(2).lineLimit(2).multilineTextAlignment(.leading)
+                            .foregroundStyle(active ? PelorusTheme.accentText : PelorusTheme.ink.opacity(0.9))
+                            .fontWeight(active ? .semibold : .regular)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if importing {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            (item.date.timeIntervalSinceNow > -60 ? Text("刚刚") : Text(verbatim: Self.age.string(from: -item.date.timeIntervalSinceNow) ?? ""))
+                                .font(.small).foregroundStyle(PelorusTheme.tertiary).lineLimit(1).fixedSize()
+                        }
+                    }
+                    Text(verbatim: item.folder).lineLimit(1).truncationMode(.middle)
+                        .font(.small).foregroundStyle(PelorusTheme.subtle)
+                        .padding(.trailing, children.isEmpty ? 0 : 52)
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 10).fill(active ? PelorusTheme.navSelected : hover ? PelorusTheme.ink.opacity(0.05) : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
         .help(item.external == nil ? Text(verbatim: item.title) : Text("\(item.provider.name) 本机会话：\(item.title)。点一下导入并在代码页继续，原记录不会被修改。"))
         .accessibilityLabel(Text(verbatim: item.provider.name + " " + item.title))
+        .overlay(alignment: .bottomTrailing) {
+            if !children.isEmpty {
+                Button { showsChildren.toggle() } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.turn.down.right")
+                        Text(verbatim: String(children.count)).monospacedDigit()
+                        Image(systemName: showsChildren ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .semibold))
+                    }
+                    .font(.tiny).foregroundStyle(PelorusTheme.subtle)
+                    .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, 9).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(Text("子对话与子任务（\(String(children.count))）")).accessibilityLabel(Text("子对话与子任务（\(String(children.count))）"))
+            }
+        }
+        .onHover { hover = $0 }
     }
 }
 

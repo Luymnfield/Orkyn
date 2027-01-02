@@ -81,7 +81,7 @@ private struct TraceRow: View {
                 }
             }
         }
-        .font(.caption)
+        .font(.small)
     }
 }
 
@@ -119,7 +119,7 @@ struct TaskInspector: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Label("任务详情", systemImage: "sidebar.right").font(.headline)
+                Label("任务详情", systemImage: "sidebar.right").font(.heading)
                 Spacer()
                 Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel(Text("关闭"))
@@ -128,12 +128,12 @@ struct TaskInspector: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: item.statusLabel).font(.caption.bold())
+                        Text(verbatim: item.statusLabel).font(.small.bold())
                             .foregroundStyle(item.tone == .attention ? PelorusTheme.amber : PelorusTheme.accentText)
                         Text(verbatim: item.title).font(.title3.bold()).textSelection(.enabled)
                         Text(verbatim: [item.who, item.context].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
-                        if let badge = item.badgeText { Text(verbatim: badge).font(.caption.monospacedDigit()) }
+                            .font(.small).foregroundStyle(.secondary)
+                        if let badge = item.badgeText { Text(verbatim: badge).font(.small.monospacedDigit()) }
                         if item.detail != item.title { note(item.detail) }
                     }
                     sourceDetails
@@ -244,16 +244,16 @@ struct TaskInspector: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(verbatim: text).font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        Text(verbatim: text).font(.note).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
     }
 
     private func block<Content: View>(_ title: LocalizedStringKey, _ symbol: String,
                                       @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             PaneLine()
-            Label(title, systemImage: symbol).font(.caption.bold()).foregroundStyle(.secondary)
+            Label(title, systemImage: symbol).font(.small.bold()).foregroundStyle(.secondary)
             content()
-        }.font(.caption)
+        }.font(.small)
     }
 
     private func observe(_ key: SessionKey?) async {

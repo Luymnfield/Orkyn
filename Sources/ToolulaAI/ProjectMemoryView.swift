@@ -59,8 +59,8 @@ struct ProjectMemoryEditor: View {
                 }
             }
             Text("保存后，本项目所有工作区的新编程请求都会附带这些内容，所选助手可见。请勿填写密钥。")
-                .font(.callout).foregroundStyle(.secondary)
-            TextEditor(text: $draft).font(.body.monospaced()).scrollContentBackground(.hidden)
+                .font(.note).foregroundStyle(.secondary)
+            TextEditor(text: $draft).font(.base.monospaced()).scrollContentBackground(.hidden)
                 .padding(10).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(alignment: .topLeading) {
                     if draft.isEmpty {
@@ -170,7 +170,7 @@ struct AutomaticProgressRow: View {
                 Spacer()
                 Text(item.date, style: .relative).foregroundStyle(.secondary)
             }
-        }.font(.caption)
+        }.font(.small)
     }
 }
 
@@ -183,7 +183,7 @@ struct SessionProgressView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("自动进度").font(.headline)
+                Text("自动进度").font(.heading)
                 Spacer()
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
@@ -240,7 +240,7 @@ struct ProjectMemoryCandidatesSheet: View {
                 Button("刷新") { load() }.buttonStyle(.studioSoft).controlSize(.small)
             }
             Text("以下候选提炼自已合并的验收成果，仅供参考。确认加入后才会写入项目记忆，共享给本项目所有助手。")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.note).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let issue {
                 HStack(spacing: 8) {
@@ -250,7 +250,7 @@ struct ProjectMemoryCandidatesSheet: View {
                         Button("重新加载") { load() }.buttonStyle(.studioSoft).controlSize(.small)
                     }
                 }
-                .font(.caption)
+                .font(.small)
             }
             if candidates.isEmpty {
                 ContentUnavailableView(
@@ -272,7 +272,7 @@ struct ProjectMemoryCandidatesSheet: View {
                                         }
                                     )) {
                                         Text(verbatim: categoryLabel(item.category))
-                                            .font(.caption2.weight(.semibold))
+                                            .font(.tiny.weight(.semibold))
                                             .padding(.horizontal, 7)
                                             .padding(.vertical, 2)
                                             .background(PelorusTheme.accent.opacity(0.12), in: Capsule())
@@ -280,13 +280,13 @@ struct ProjectMemoryCandidatesSheet: View {
                                     }
                                     .toggleStyle(.checkbox)
                                     Text(verbatim: item.source)
-                                        .font(.caption)
+                                        .font(.small)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                     Spacer()
                                     Button("忽略") { dismissCandidate(item) }
                                         .buttonStyle(.plain)
-                                        .font(.caption)
+                                        .font(.small)
                                         .foregroundStyle(.secondary)
                                 }
                                 TextField("编辑后再加入项目记忆", text: Binding(
@@ -294,7 +294,7 @@ struct ProjectMemoryCandidatesSheet: View {
                                     set: { drafts[item.id] = $0 }
                                 ), axis: .vertical)
                                 .textFieldStyle(.plain)
-                                .font(.callout)
+                                .font(.note)
                                 .padding(8)
                                 .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(PelorusTheme.border))
@@ -309,7 +309,7 @@ struct ProjectMemoryCandidatesSheet: View {
             HStack {
                 if let base {
                     Text(verbatim: "#\(base.revision) · \(base.text.count) / \(ProjectMemory.limit)")
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        .font(.small).foregroundStyle(.secondary).monospacedDigit()
                 }
                 Spacer()
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)

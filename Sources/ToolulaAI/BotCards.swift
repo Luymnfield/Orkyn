@@ -39,7 +39,7 @@ struct RunText: View {
 
     var body: some View {
         if !text.isEmpty {
-            Text(verbatim: text).font(.callout).foregroundStyle(PelorusTheme.subtle).lineSpacing(2).multilineTextAlignment(.leading)
+            Text(verbatim: text).font(.note).foregroundStyle(PelorusTheme.subtle).lineSpacing(2).multilineTextAlignment(.leading)
                 .lineLimit(open ? nil : lines).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 .onTapGesture { open.toggle() }
                 .accessibilityAddTraits(.isButton).accessibilityHint(Text(open ? "收起" : "显示全部"))
@@ -72,13 +72,13 @@ struct BotCard: View {
                 BotFace(bot: bot, size: 40)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
-                        if pinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(PelorusTheme.accentText) }
+                        if pinned { Image(systemName: "pin.fill").font(.small).foregroundStyle(PelorusTheme.accentText) }
                         Text(verbatim: bot.name).font(TypeScale.section).lineLimit(1).layoutPriority(1)
-                        if let folder { Text(verbatim: folder).lineLimit(1).font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                        if let folder { Text(verbatim: folder).lineLimit(1).font(.small).foregroundStyle(PelorusTheme.subtle) }
                     }
                     HStack(spacing: 6) {
                         StatusDot(color: color, size: 7, pulsing: run?.status == .running)
-                        state.font(.callout).foregroundStyle(asks ? PelorusTheme.amber : PelorusTheme.subtle).lineLimit(1)
+                        state.font(.note).foregroundStyle(asks ? PelorusTheme.amber : PelorusTheme.subtle).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
@@ -89,9 +89,9 @@ struct BotCard: View {
             Group {
                 if let member, local || member.preamble == bot.preamble { Text(member.duty) } else { Text(verbatim: bot.preamble) }
             }
-            .font(.callout).lineSpacing(2).foregroundStyle(PelorusTheme.ink.opacity(0.82)).lineLimit(2)
+            .font(.note).lineSpacing(2).foregroundStyle(PelorusTheme.ink.opacity(0.82)).lineLimit(2)
             .frame(maxWidth: .infinity, minHeight: 38, alignment: .topLeading)
-            details.font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1).frame(height: 20)
+            details.font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1).frame(height: 20)
             HStack(spacing: 8) {
                 if local {
                     Button(bot.species == .octopus ? "额度与日志" : "整理相册") { act(.tool) }.buttonStyle(.studioSoft)
@@ -172,7 +172,7 @@ struct BotRunRow<Actions: View>: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     title.lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(run.finishedAt ?? run.startedAt, format: .relative(presentation: .named)).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Text(run.finishedAt ?? run.startedAt, format: .relative(presentation: .named)).font(.small).foregroundStyle(PelorusTheme.subtle)
                 }
                 RunText(text: run.summary)
                 HStack(spacing: 12) {
@@ -185,7 +185,7 @@ struct BotRunRow<Actions: View>: View {
                     }
                     Spacer(minLength: 8)
                     HStack(spacing: 8) { actions() }.buttonStyle(.studioSoft).controlSize(.small)
-                }.font(.caption).foregroundStyle(PelorusTheme.subtle)
+                }.font(.small).foregroundStyle(PelorusTheme.subtle)
             }
         }.padding(16)
     }
@@ -235,10 +235,10 @@ struct SourceTile: View {
                         Text(name).fontWeight(.semibold)
                         if live { StatusDot(color: PelorusTheme.live, size: 7) }
                     }
-                    detail.font(.callout).foregroundStyle(problem ? PelorusTheme.danger : PelorusTheme.subtle).multilineTextAlignment(.leading).lineLimit(2)
+                    detail.font(.note).foregroundStyle(problem ? PelorusTheme.danger : PelorusTheme.subtle).multilineTextAlignment(.leading).lineLimit(2)
                 }
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.tertiary).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.tertiary).accessibilityHidden(true)
             }
             .padding(15).frame(maxWidth: .infinity, minHeight: 80)
             .background(hover ? PelorusTheme.surfaceRaised : PelorusTheme.surface, in: RoundedRectangle(cornerRadius: Radius.card))

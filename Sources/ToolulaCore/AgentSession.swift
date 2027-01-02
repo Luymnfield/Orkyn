@@ -305,6 +305,11 @@ extension ToolulaDatabase {
         guard changed == 1 else { throw AgentRunError.wrongSession }
     }
 
+    /// Whether a conversation is stored, without reading its transcript.
+    public func hasAgentSession(_ id: UUID, worktreeId: String) throws -> Bool {
+        try !db.query("SELECT 1 FROM agent_sessions WHERE id = ? AND worktree_id = ?", [.text(id.uuidString), .text(worktreeId)]).isEmpty
+    }
+
     public func agentSession(id: UUID, worktreeId: String) throws -> AgentSession? {
         guard let row = try db.query("""
             SELECT transcript, coalesce(t.turn_id, r.turn_id) AS turn_id FROM agent_sessions s

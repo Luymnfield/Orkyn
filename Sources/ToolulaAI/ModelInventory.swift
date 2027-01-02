@@ -419,7 +419,7 @@ struct AllModelsPage: View {
                 Button { inv.scan() } label: { Label("重新扫描", systemImage: "arrow.clockwise") }.disabled(inv.scanning)
             }
             if let e = inv.error {
-                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.callout)
+                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.note)
             }
             if inv.items.isEmpty && !inv.scanning {
                 Text("硬盘上没有找到模型。").foregroundStyle(.secondary)
@@ -430,7 +430,7 @@ struct AllModelsPage: View {
                     ModelCard(title: kind.title, icon: kind.icon) {
                         HStack {
                             Text("\(list.count) 个 · \(DiskModel.size(list.reduce(0) { $0 + $1.bytes }))")
-                                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                .font(.small).foregroundStyle(.secondary).monospacedDigit()
                             Spacer()
                         }
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, m in
@@ -441,7 +441,7 @@ struct AllModelsPage: View {
                 }
             }
             Text("删除会先把模型从内存卸载（或停掉用它的引擎），再把文件移到废纸篓；清空废纸篓后才真正释放硬盘空间。Ollama 的模型由 Ollama 自己删除，不经过废纸篓。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: 1100)
         .frame(maxWidth: .infinity)
@@ -466,13 +466,13 @@ struct DiskModelRow: View {
                     if inv.inUse(model) { pill("正在使用", PelorusTheme.amber) }
                 }
                 Text(verbatim: (model.location.path as NSString).abbreviatingWithTildeInPath)
-                    .font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .font(.small.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
                 if !model.parts.isEmpty {
                     Text("包含 \(model.parts.count) 个文件：\(model.parts.joined(separator: "、"))")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else if !model.usedBy.isEmpty {
-                    Text("用于：\(model.usedBy.joined(separator: "、"))").font(.caption).foregroundStyle(.secondary)
+                    Text("用于：\(model.usedBy.joined(separator: "、"))").font(.small).foregroundStyle(.secondary)
                 }
             }
             Spacer()

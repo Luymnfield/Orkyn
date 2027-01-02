@@ -677,10 +677,14 @@ final class WorkbenchState: ObservableObject {
         defer { importingLocal = nil }
         let tree = target
         let layout = CoreBridge.shared.layout
+        // Opened before: show what is known at once. Newer turns appear when they have been read.
+        let known = item.imported && (try? db.hasAgentSession(item.id, worktreeId: tree.id)) == true
+        if known { openAgent(item.provider, id: item.id, inLeaf: leaf) }
         do {
             let session = try await Task.detached {
                 try ExternalSessions.importSession(item, worktree: tree, into: db, layout: layout)
             }.value
+            if known { return }
             // Drop a cached, closed conversation so the refreshed transcript shows. Never touch an open tab.
             if !hasAgentTab(session.id) { AgentWorkspace.shared.close(session.id) }
             openAgent(item.provider, id: session.id, inLeaf: leaf)

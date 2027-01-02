@@ -51,12 +51,12 @@ struct SimulatorPanel: FormPage {
                             HStack(spacing: 0) {
                                 Text(verbatim: device.system)
                                 if !device.lastUsed.isEmpty, device.id == first { Text(verbatim: " · ") + Text("上次用的") }
-                            }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            }.font(.note).foregroundStyle(PelorusTheme.subtle)
                         }
                         Spacer(minLength: 12)
                         if model.isStarting(device) {
                             ProgressView().controlSize(.small)
-                            Text("正在启动…").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            Text("正在启动…").font(.note).foregroundStyle(PelorusTheme.subtle)
                         } else if device.id == first {
                             Button("启动") { Task { await model.start(device) } }.buttonStyle(.pelorusPrimary)
                         } else {
@@ -105,7 +105,7 @@ struct SimulatorPanel: FormPage {
                 }
             case .failed(let reason):
                 Text("下载没有完成。").foregroundStyle(PelorusTheme.danger)
-                if !reason.isEmpty { Text(verbatim: reason).font(.callout).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled).lineLimit(4) }
+                if !reason.isEmpty { Text(verbatim: reason).font(.note).foregroundStyle(PelorusTheme.subtle).textSelection(.enabled).lineLimit(4) }
                 Button("再试一次") { model.downloadIOS() }.buttonStyle(.pelorusPrimary)
             }
         }
@@ -151,7 +151,7 @@ private struct AwakeDevice: View {
                         HStack(spacing: 6) {
                             StatusDot(color: PelorusTheme.live, size: 7)
                             if let what = model.busy[device.id] { Text(what) } else { Text(verbatim: device.system + " · ") + Text("正在运行") }
-                        }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        }.font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                     Spacer(minLength: 8)
                     Menu {
@@ -177,7 +177,7 @@ private struct AwakeDevice: View {
                         Button("主屏幕") { Task { await model.input(.home, on: device) } }
                         Button("最近任务") { Task { await model.input(.recent, on: device) } }
                     }.controlSize(.small)
-                    if interactive { Text("在画面上点按或拖动。").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                    if interactive { Text("在画面上点按或拖动。").font(.small).foregroundStyle(PelorusTheme.subtle) }
                 }
                 HStack(spacing: 8) {
                     TextField("打开网址", text: $address, prompt: Text("打开网址，例如 localhost:3000")).studioField().onSubmit(visit)
@@ -188,7 +188,7 @@ private struct AwakeDevice: View {
                         Image(systemName: "square.and.arrow.down").foregroundStyle(PelorusTheme.accentText).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("安装 App")
-                            Text(device.platform == .ios ? "把 .app 拖到这里，或点击选择" : "把 .apk 拖到这里，或点击选择").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            Text(device.platform == .ios ? "把 .app 拖到这里，或点击选择" : "把 .apk 拖到这里，或点击选择").font(.note).foregroundStyle(PelorusTheme.subtle)
                         }
                         Spacer(minLength: 0)
                     }

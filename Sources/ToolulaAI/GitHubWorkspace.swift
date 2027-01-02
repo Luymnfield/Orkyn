@@ -161,7 +161,7 @@ struct GitHubWorkspace: View {
                         Link("在 GitHub 上查看", destination: repo.url)
                     } label: { Text(verbatim: repo.name).lineLimit(1).truncationMode(.middle) }
                         .menuStyle(.borderlessButton).tint(PelorusTheme.ink).frame(maxWidth: 250, alignment: .leading)
-                } else { Text(verbatim: "GitHub").font(.headline) }
+                } else { Text(verbatim: "GitHub").font(.heading) }
                 Spacer(minLength: 0)
                 GitHubWatchMenu()
                 if model.loading { ProgressView().controlSize(.mini) }
@@ -179,7 +179,7 @@ struct GitHubWorkspace: View {
                     Spacer()
                     Button { model.published = nil } label: { Image(systemName: "xmark") }
                         .buttonStyle(.plain).accessibilityLabel(Text("关闭"))
-                }.font(.caption)
+                }.font(.small)
             }
         }.padding(.horizontal, 16).padding(.vertical, 12).background(PelorusTheme.sidebar)
     }
@@ -197,7 +197,7 @@ struct GitHubWorkspace: View {
                 }
                 Spacer()
                 if let date = model.updated { Text(date, style: .time).foregroundStyle(.secondary) }
-            }.font(.caption).controlSize(.small)
+            }.font(.small).controlSize(.small)
             ScrollView {
                 LazyVStack(spacing: 4) {
                     ForEach(model.filtered) { item in
@@ -207,15 +207,15 @@ struct GitHubWorkspace: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
-                                    Text(verbatim: item.reference).font(.caption.monospaced().bold())
+                                    Text(verbatim: item.reference).font(.small.monospaced().bold())
                                     Spacer()
                                     GitHubStateBadge(state: item.result)
                                 }
-                                Text(verbatim: item.heading).font(.callout.weight(.medium)).lineLimit(2)
+                                Text(verbatim: item.heading).font(.note.weight(.medium)).lineLimit(2)
                                     .multilineTextAlignment(.leading)
                                 Text(verbatim: [item.user?.login ?? item.headBranch, String(item.updatedAt.prefix(10))]
                                     .compactMap { $0 }.joined(separator: "  ·  "))
-                                    .lineLimit(1).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                                    .lineLimit(1).font(.small).foregroundStyle(PelorusTheme.subtle)
                             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                                 .background(item.id == model.selection?.id ? PelorusTheme.navSelected : PelorusTheme.surface,
                                             in: RoundedRectangle(cornerRadius: 10))
@@ -223,7 +223,7 @@ struct GitHubWorkspace: View {
                         }.buttonStyle(.plain)
                     }
                     if !model.loading && model.filtered.isEmpty {
-                        Text("没有匹配的记录").font(.callout).foregroundStyle(.secondary).padding(.top, 24)
+                        Text("没有匹配的记录").font(.note).foregroundStyle(.secondary).padding(.top, 24)
                     }
                 }
             }.frame(maxHeight: .infinity)
@@ -231,7 +231,7 @@ struct GitHubWorkspace: View {
                 Button { model.reset(page: model.page - 1) } label: { Image(systemName: "chevron.left") }
                     .disabled(model.page == 1 || model.loading).accessibilityLabel(Text("上一页"))
                 Spacer()
-                Text(verbatim: "\(model.page)").font(.caption.monospacedDigit())
+                Text(verbatim: "\(model.page)").font(.small.monospacedDigit())
                 Spacer()
                 Button { model.reset(page: model.page + 1) } label: { Image(systemName: "chevron.right") }
                     .disabled(model.items.count < GitHubClient.pageSize || model.loading).accessibilityLabel(Text("下一页"))
@@ -257,7 +257,7 @@ struct GitHubWorkspace: View {
 
     private func placeholder(_ title: String, _ message: String) -> some View {
         VStack(spacing: 12) {
-            Text(verbatim: title).font(.headline)
+            Text(verbatim: title).font(.heading)
             Text(verbatim: message).multilineTextAlignment(.center).foregroundStyle(.secondary).textSelection(.enabled)
             Button("重试") { model.revision = UUID() }
         }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -293,7 +293,7 @@ struct GitHubStateBadge: View {
     }
     var body: some View {
         Text(verbatim: label)
-            .font(.caption.weight(.medium)).foregroundStyle(color).lineLimit(1)
+            .font(.small.weight(.medium)).foregroundStyle(color).lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 2).background(color.opacity(0.1), in: Capsule())
     }
 }

@@ -100,6 +100,8 @@ public struct ClaudeSessionImport: Sendable {
             guard !existing.busy, existing.provider == external.provider else { return existing }
             let kept = existing.entries.filter { $0.kind != .failure && $0.kind != .interrupted && $0.kind != .terminal }.count
             guard entries.count >= kept else { return existing }
+            // Nothing new. Saving would only make an open conversation draw everything again.
+            guard !existing.entries.elementsEqual(entries, by: { $0.kind == $1.kind && $0.text == $1.text && $0.detail == $1.detail && $0.succeeded == $1.succeeded }) else { return existing }
             var refreshed = existing
             refreshed.entries = entries
             try store.saveAgentSession(refreshed)
@@ -118,9 +120,9 @@ public struct ClaudeSessionImport: Sendable {
     }
 
     /// Clips long transcripts, keeping the original request.
-    static func bounded(_ entries: [AgentEntry]) -> [AgentEntry] {
-        guard entries.count > entryLimit else { return entries }
-        var kept = Array(entries.suffix(entryLimit - 2))
+    static func bounded(_ entries: [AgentEntry], limit: Int = entryLimit) -> [AgentEntry] {
+        guard entries.count > limit else { return entries }
+        var kept = Array(entries.suffix(limit - 2))
         if let first = entries.first(where: { $0.kind == .user }), !kept.contains(where: { $0.id == first.id }) {
             kept.insert(contentsOf: [first, AgentEntry(.interrupted, detail: "omitted")], at: 0)
         }
@@ -136,9 +138,15 @@ public struct ClaudeSessionImport: Sendable {
     // MARK: - Parsing
 
     private enum Edge { case head, tail }
-    private struct Peek { var cwd: String?; var prompt: String?; var title: String? }
+    private struct Peek: Sendable { var cwd: String?; var prompt: String?; var title: String? }
 
-    private static func peek(_ file: URL, from edge: Edge, bytes: UInt64 = 256 * 1024) -> Peek? {
+    private static let heads = FileMemo<Peek>(), tails = FileMemo<Peek>()
+
+    private static func peek(_ file: URL, from edge: Edge) -> Peek? {
+        (edge == .head ? heads : tails).value(file) { read(file, from: edge) }
+    }
+
+    private static func read(_ file: URL, from edge: Edge, bytes: UInt64 = 256 * 1024) -> Peek? {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
         defer { try? handle.close() }
         if edge == .tail, let size = try? handle.seekToEnd(), size > bytes { try? handle.seek(toOffset: size - bytes) }
@@ -185,8 +193,10 @@ public struct ClaudeSessionImport: Sendable {
     }
 
     static func entries(from file: URL, worker: Bool = false) throws -> [AgentEntry] {
-        let reader = try FileHandle(forReadingFrom: file)
-        defer { try? reader.close() }
+        try TranscriptFile.latest(file, limit: entryLimit) { parser(worker: worker) }
+    }
+
+    static func parser(worker: Bool = false) -> TranscriptFile.Parser {
         var entries: [AgentEntry] = []
         var tools: [String: UUID] = [:]
         var lastMessage: String?
@@ -230,17 +240,6 @@ public struct ClaudeSessionImport: Sendable {
             default: return
             }
         }
-        var pending = Data()
-        while let chunk = try reader.read(upToCount: 1 << 20), !chunk.isEmpty {
-            pending.append(chunk)
-            while let newline = pending.firstIndex(of: 10) {
-                let line = pending[pending.startIndex..<newline]
-                if line.count <= 16 * 1024 * 1024 { handle(Data(line)) }
-                pending.removeSubrange(pending.startIndex...newline)
-            }
-            if pending.count > 16 * 1024 * 1024 { pending.removeAll() }
-        }
-        if !pending.isEmpty { handle(pending) }
-        return bounded(entries)
+        return (handle, { entries })
     }
 }

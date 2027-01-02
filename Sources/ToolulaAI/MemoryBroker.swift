@@ -281,7 +281,7 @@ struct MemoryUsageView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("内存去哪了").font(.headline)
+                Text("内存去哪了").font(.heading)
                 Spacer()
                 Text("已用 \(Int(info.usedGB.rounded())) / \(Int(info.totalGB.rounded())) GB").monospacedDigit().foregroundStyle(.secondary)
             }
@@ -306,7 +306,7 @@ struct MemoryUsageView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(r.name).lineLimit(1)
                         Text(r.kind + (r.busy ? " · " + String(localized: "正在使用") : r.lastUsed.map { " · " + String(localized: "\($0.formatted(.relative(presentation: .named))) 用过") } ?? ""))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.small).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text("约 \(Int(r.gb.rounded())) GB").monospacedDigit().foregroundStyle(.secondary)
@@ -317,15 +317,15 @@ struct MemoryUsageView: View {
             }
             HStack(spacing: 6) {
                 Circle().fill(Color.gray.opacity(0.45)).frame(width: 9, height: 9)
-                Text("系统和其他程序").font(.caption).foregroundStyle(.secondary)
+                Text("系统和其他程序").font(.small).foregroundStyle(.secondary)
                 Spacer()
-                Text("约 \(Int(max(0, info.usedGB - modelsGB).rounded())) GB").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                Text("约 \(Int(max(0, info.usedGB - modelsGB).rounded())) GB").font(.small).monospacedDigit().foregroundStyle(.secondary)
             }
             Divider()
             Text("Orkyn 会自动安排：内存够时对话、绘图、视频的模型同时留在内存里，切换不用重新加载；不够时让最久没用的先让位，正在工作的不会被卸载。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = broker.lastEvent {
-                Label(e, systemImage: "arrow.triangle.2.circlepath").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Label(e, systemImage: "arrow.triangle.2.circlepath").font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(16)

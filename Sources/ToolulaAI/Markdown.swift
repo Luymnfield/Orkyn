@@ -546,7 +546,7 @@ struct MDBlockView: View {
         switch block {
         case .heading(let level, let text):
             Text(MarkdownText.inline(text))
-                .font(level == 1 ? .title2.bold() : level == 2 ? .title3.bold() : level == 3 ? .headline : .subheadline.bold())
+                .font(level == 1 ? .title2.bold() : level == 2 ? .title3.bold() : level == 3 ? .heading : .note.bold())
                 .padding(.top, level <= 2 ? 6 : 2)
                 .textSelection(.enabled)
                 .accessibilityAddTraits(.isHeader)
@@ -608,7 +608,7 @@ struct CodeBlockView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(lang.isEmpty ? String(localized: "代码") : lang).font(.caption.monospaced()).foregroundStyle(.secondary)
+                Text(lang.isEmpty ? String(localized: "代码") : lang).font(.small.monospaced()).foregroundStyle(.secondary)
                 Spacer()
                 Button {
                     NSPasteboard.general.clearContents()
@@ -617,7 +617,7 @@ struct CodeBlockView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
                 } label: {
                     Label(copied ? String(localized: "已复制") : String(localized: "复制"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .font(.caption)
+                        .font(.small)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text("复制代码"))
@@ -626,7 +626,7 @@ struct CodeBlockView: View {
             .background(Color.primary.opacity(0.05))
             ScrollView(.horizontal) {
                 Text(SyntaxHighlighter.highlight(code, lang: lang))
-                    .font(.system(.callout, design: .monospaced))
+                    .font(.note.monospaced())
                     .textSelection(.enabled)
                     .fixedSize()
                     .padding(12)
@@ -656,7 +656,7 @@ struct MDTableView: View {
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     ForEach(header.indices, id: \.self) { i in
-                        cell(header[i], i).font(.body.bold()).background(Color.primary.opacity(0.06))
+                        cell(header[i], i).font(.base.bold()).background(Color.primary.opacity(0.06))
                     }
                 }
                 ForEach(rows.indices, id: \.self) { r in

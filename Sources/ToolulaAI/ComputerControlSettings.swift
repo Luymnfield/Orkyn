@@ -25,7 +25,7 @@ struct ComputerControlSettings: View {
                     Image(systemName: "checkmark.shield").foregroundStyle(PelorusTheme.accentText).frame(width: 20)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 9) { Text("操作电脑").font(TypeScale.section); StatusBadge(text: state.text, color: state.color) }
-                        Text(state.detail).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        Text(state.detail).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     Button { check() } label: { Label("刷新", systemImage: "arrow.clockwise") }
@@ -42,11 +42,11 @@ struct ComputerControlSettings: View {
                     ComputerControl.openSettings("Privacy_ScreenCapture")
                 }
                 HStack {
-                    Text("授权后如果状态没有变化，请重新打开 Orkyn。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Text("授权后如果状态没有变化，请重新打开 Orkyn。").font(.small).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
-                    Button { confirmReset = true } label: { Text("重置访问权限").underline() }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Button { confirmReset = true } label: { Text("重置访问权限").underline() }.buttonStyle(.plain).font(.note).foregroundStyle(PelorusTheme.subtle)
                 }
-                if let issue { Text(verbatim: issue).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
+                if let issue { Text(verbatim: issue).font(.note).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
             }
             PreferenceGroup("AI 浏览器", "globe") {
                 Picker("对话中的网页操作", selection: $browser) {
@@ -58,10 +58,10 @@ struct ComputerControlSettings: View {
                 switch browser {
                 case .builtIn:
                     Text("在 Orkyn 窗口中查看 AI 打开的网页。你也可以在这里登录。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle)
                 case .chrome:
                     Text("使用 Chrome 当前的登录状态。请开启操作电脑，并在 Chrome 的开发者菜单中允许 Apple 事件中的 JavaScript。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle)
                     if !ChromeControl.installed { Text("这台 Mac 没有安装 Google Chrome。").foregroundStyle(PelorusTheme.amber) }
                 case .ego:
                     HStack {
@@ -77,10 +77,10 @@ struct ComputerControlSettings: View {
                         }
                     }
                     Text("首次使用前请打开 Ego Lite 完成设置。每个对话有独立的标签页，但会共享登录状态。遇到验证时，请在浏览器中完成后回到对话点「允许」。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 }
                 Text("更改后请开始新一轮对话。不会改变默认浏览器或自动化任务。")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle)
             }
             .onChange(of: browser) { EgoBrowser.shared.reset() }
             PreferenceGroup("智能体的 Orkyn 工具", "wrench.and.screwdriver") {
@@ -89,16 +89,16 @@ struct ComputerControlSettings: View {
                 ForEach(coverage, id: \.0) { agent, state in
                     HStack(spacing: 10) {
                         ProviderMark(name: agent.name)
-                        Text(verbatim: agent.name).font(.body.weight(.medium))
+                        Text(verbatim: agent.name).font(.base.weight(.medium))
                         Spacer()
-                        Text(verbatim: state.title).font(.callout).foregroundStyle(state.color)
+                        Text(verbatim: state.title).font(.note).foregroundStyle(state.color)
                     }
                 }
-                Text("不需要另外安装技能。Orkyn 启动智能体时会自动带上这些工具。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("不需要另外安装技能。Orkyn 启动智能体时会自动带上这些工具。").font(.small).foregroundStyle(PelorusTheme.subtle)
             }
             PreferenceGroup("安全规则", "hand.raised") {
                 Text("不操作密码管理器、钥匙串和系统设置，也不往密码框里输入。操作时屏幕顶部会显示提示条，按 Esc 立即停止。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
         }
         .onAppear(perform: check)
@@ -131,10 +131,10 @@ struct ComputerControlSettings: View {
             Image(systemName: icon).foregroundStyle(PelorusTheme.subtle).frame(width: 20)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 9) {
-                    Text(title).font(.body.weight(.medium))
+                    Text(title).font(.base.weight(.medium))
                     StatusBadge(text: granted ? String(localized: "已授予") : String(localized: "未授予"), color: granted ? PelorusTheme.live : PelorusTheme.amber)
                 }
-                Text(detail).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text(detail).font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             Spacer()
             Button(action: open) { Label("打开", systemImage: "arrow.up.forward.square") }.accessibilityLabel(Text(title))

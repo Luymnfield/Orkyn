@@ -222,7 +222,7 @@ struct MemoryTidySheet: View {
             } else {
                 Text("找出重复、互相矛盾和过时的记忆。由你决定留下什么，不会自动删除。").fixedSize(horizontal: false, vertical: true)
                 Text("会把 \(min(entries.count, MemoryTidy.most)) 条记忆发送给 \(TeamModel.name(models.chatModel))。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 if !TeamModel.usable(models.chatModel) { Text("请先在聊天页选择非命令行模型。").foregroundStyle(PelorusTheme.amber) }
                 Spacer()
             }
@@ -234,7 +234,7 @@ struct MemoryTidySheet: View {
                     Button("停止") { running?.cancel() }.buttonStyle(.studioSoft)
                 } else if let groups {
                     if !groups.isEmpty {
-                        Text("删除 \(removed) 条，新增 \(added) 条").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        Text("删除 \(removed) 条，新增 \(added) 条").font(.note).foregroundStyle(PelorusTheme.subtle)
                         Button("应用") {
                             problem = apply(groups)
                             if problem == nil { dismiss() }
@@ -260,14 +260,14 @@ struct MemoryTidySheet: View {
     private func card(_ i: Int) -> some View {
         let group = groups![i]
         return VStack(alignment: .leading, spacing: 10) {
-            Text(title(group.kind)).font(.headline)
-            if !group.reason.isEmpty { Text(verbatim: group.reason).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true) }
+            Text(title(group.kind)).font(.heading)
+            if !group.reason.isEmpty { Text(verbatim: group.reason).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true) }
             ForEach(group.entries) { entry in
                 Toggle(isOn: Binding(get: { !group.merges && group.keep.contains(entry.id) },
                                      set: { on in if on { groups?[i].keep.insert(entry.id) } else { groups?[i].keep.remove(entry.id) } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: entry.text).strikethrough(group.removed.contains(entry)).fixedSize(horizontal: false, vertical: true)
-                        if let date = entry.date { Text(date, style: .date).font(.caption).foregroundStyle(PelorusTheme.tertiary) }
+                        if let date = entry.date { Text(date, style: .date).font(.small).foregroundStyle(PelorusTheme.tertiary) }
                     }
                 }.toggleStyle(.checkbox).disabled(group.merges)
             }

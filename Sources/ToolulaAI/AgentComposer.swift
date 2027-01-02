@@ -49,14 +49,14 @@ struct AgentComposerField: View {
             }
             if query != nil, !choices.isEmpty { list }
             else if query?.kind == .issue, let note {
-                Text(verbatim: note).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: note).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
                     .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
             }
             if !model.pictures.isEmpty {
                 AgentPictureStrip(pictures: model.pictures) { picture in model.pictures.removeAll { $0 == picture } }
                 if !model.session.provider.seesPictures {
-                    Text("此智能体看不到图片，只会收到文件路径。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                    Text("此智能体看不到图片，只会收到文件路径。").font(.small).foregroundStyle(PelorusTheme.amber)
                 }
             }
             TextField(model.session.busy ? "继续写，会在这一轮结束后发送…" : hint, text: $model.draft, axis: .vertical)
@@ -79,7 +79,7 @@ struct AgentComposerField: View {
                         case .file(let hit):
                             Image(systemName: "doc.text").foregroundStyle(PelorusTheme.accentText)
                             Text(verbatim: (hit.path as NSString).lastPathComponent)
-                            Text(verbatim: (hit.path as NSString).deletingLastPathComponent).font(.caption).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle)
+                            Text(verbatim: (hit.path as NSString).deletingLastPathComponent).font(.small).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle)
                         case .command(let command):
                             Text(verbatim: "/" + command.name).fontWeight(.semibold).foregroundStyle(i == index ? PelorusTheme.accentText : PelorusTheme.ink)
                                 .layoutPriority(1)
@@ -89,11 +89,11 @@ struct AgentComposerField: View {
                             Text(verbatim: "#\(issue.number)").fontWeight(.semibold).monospacedDigit()
                                 .foregroundStyle(i == index ? PelorusTheme.accentText : PelorusTheme.ink).layoutPriority(1)
                             Text(verbatim: issue.title).help(Text(verbatim: issue.title))
-                            if let note = issue.note { Text(verbatim: note).font(.caption).foregroundStyle(PelorusTheme.subtle).layoutPriority(1) }
-                            if several { Text(verbatim: issue.repository.name).font(.caption).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle) }
+                            if let note = issue.note { Text(verbatim: note).font(.small).foregroundStyle(PelorusTheme.subtle).layoutPriority(1) }
+                            if several { Text(verbatim: issue.repository.name).font(.small).foregroundStyle(PelorusTheme.subtle).truncationMode(.middle) }
                         }
                         Spacer(minLength: 0)
-                        if i == index { Image(systemName: "return").font(.caption).foregroundStyle(PelorusTheme.accentText) }
+                        if i == index { Image(systemName: "return").font(.small).foregroundStyle(PelorusTheme.accentText) }
                     }
                     .lineLimit(1).padding(.horizontal, 10).padding(.vertical, 5)
                     .background(i == index ? PelorusTheme.navSelected : .clear, in: RoundedRectangle(cornerRadius: 7))
@@ -102,9 +102,9 @@ struct AgentComposerField: View {
                 .buttonStyle(.plain).accessibilityAddTraits(i == index ? .isSelected : [])
             }
             Text(query?.command == true ? "继续输入可以查找    ↑↓ 选择    ↩ 使用    esc 关闭" : "↑↓ 选择    ↩ 引用    esc 关闭")
-                .font(.caption).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 10).padding(.top, 5)
+                .font(.small).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 10).padding(.top, 5)
         }
-        .font(.callout).padding(6)
+        .font(.note).padding(6)
         .background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .contain).accessibilityLabel(query?.command == true ? Text("命令") : query?.kind == .issue ? Text("引用议题") : Text("引用文件"))
     }

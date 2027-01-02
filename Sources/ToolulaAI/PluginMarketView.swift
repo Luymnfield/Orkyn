@@ -96,7 +96,7 @@ struct PluginMarketView: View {
                     Spacer()
                     Text("市场仅安装数据主题，不执行插件代码")
                 }
-            }.font(.caption).foregroundStyle(.secondary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            }.font(.small).foregroundStyle(.secondary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(PelorusTheme.canvas).tint(PelorusTheme.accent)
         .frame(minWidth: 720, minHeight: 470)
@@ -129,11 +129,11 @@ struct PluginMarketView: View {
                         .frame(width: 30, height: 30)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(name(id)).font(.body.weight(.medium)).lineLimit(1)
-                    Text(status(id)).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Text(name(id)).font(.base.weight(.medium)).lineLimit(1)
+                    Text(status(id)).font(.small).foregroundStyle(PelorusTheme.subtle)
                 }
                 Spacer(minLength: 0)
-                if selected { Image(systemName: "checkmark").font(.caption.bold()) }
+                if selected { Image(systemName: "checkmark").font(.small.bold()) }
             }
             .foregroundStyle(PelorusTheme.ink)
             .padding(9).contentShape(Rectangle())
@@ -154,17 +154,17 @@ struct PluginMarketView: View {
         let item = local(id)
         VStack(alignment: .leading, spacing: 16) {
             Text(name(id)).font(TypeScale.display)
-            Text(id).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+            Text(id).font(.small.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
             if let release = entry(id) {
                 Text([release.version, release.license, String(release.contentHash.prefix(10))]
-                    .joined(separator: "   ·   ")).font(.caption).foregroundStyle(.secondary)
+                    .joined(separator: "   ·   ")).font(.small).foregroundStyle(.secondary)
                 HStack(spacing: 10) {
                     ForEach(release.palettes.filter { !$0.terminal }) { palette in
                         if let bg = palette.colors["--background"], let fg = palette.colors["--foreground"],
                            let accent = palette.colors["--primary"] {
                             VStack(alignment: .leading, spacing: 12) {
-                                Text(palette.title).font(.headline)
-                                Text("let sea = \"Orkyn\"").font(.system(.caption, design: .monospaced))
+                                Text(palette.title).font(.heading)
+                                Text("let sea = \"Orkyn\"").font(.small.monospaced())
                                     .foregroundStyle(Color(nsColor: PluginThemes.color(accent)))
                             }.foregroundStyle(Color(nsColor: PluginThemes.color(fg)))
                                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -181,7 +181,7 @@ struct PluginMarketView: View {
             if let item {
                 PaneLine()
                 HStack {
-                    Text("已安装 \(item.manifest.version)").font(.headline)
+                    Text("已安装 \(item.manifest.version)").font(.heading)
                     Spacer()
                     if item.contentHash != nil {
                         Button(item.enabled ? "停用" : "启用") {
@@ -193,7 +193,7 @@ struct PluginMarketView: View {
                 if item.contentHash == nil {
                     Text("手动安装的插件请通过 CLI 或原入口管理。").foregroundStyle(.secondary)
                 } else if item.enabled {
-                    Text("界面配色随深浅模式生效。终端配色独立设置。").font(.caption).foregroundStyle(.secondary)
+                    Text("界面配色随深浅模式生效。终端配色独立设置。").font(.small).foregroundStyle(.secondary)
                     ForEach(item.palettes ?? []) { palette in
                         HStack {
                             Image(systemName: palette.terminal ? "terminal" : palette.mode == "light" ? "sun.max" : "moon")

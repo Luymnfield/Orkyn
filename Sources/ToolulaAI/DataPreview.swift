@@ -52,7 +52,7 @@ private struct TablePreview: View {
 
     private func line(_ cells: [String], number: String) -> some View {
         HStack(spacing: 0) {
-            Text(verbatim: number).font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.tertiary).frame(width: 52, alignment: .trailing).padding(.trailing, 10)
+            Text(verbatim: number).font(.small.monospacedDigit()).foregroundStyle(PelorusTheme.tertiary).frame(width: 52, alignment: .trailing).padding(.trailing, 10)
             ForEach(0..<columns, id: \.self) { i in
                 let value = cells.indices.contains(i) ? cells[i] : ""
                 Text(verbatim: value.replacingOccurrences(of: "\n", with: " ")).lineLimit(1).truncationMode(.tail)
@@ -74,12 +74,12 @@ private struct TablePreview: View {
                                     line(table.rows[i], number: String(i + 1)).textSelection(.enabled).frame(minWidth: space.size.width, alignment: .leading).background(i % 2 == 1 ? PelorusTheme.sidebar.opacity(0.6) : .clear)
                                 }
                             } header: {
-                                line(table.header, number: "").font(.callout.weight(.semibold))
+                                line(table.header, number: "").font(.note.weight(.semibold))
                                     .frame(minWidth: space.size.width, alignment: .leading).background(PelorusTheme.sidebar)
                                     .overlay(alignment: .bottom) { PaneLine() }
                             }
                         }
-                        .font(.callout)
+                        .font(.note)
                         .frame(minWidth: space.size.width, minHeight: space.size.height, alignment: .topLeading)
                     }
                 }
@@ -88,7 +88,7 @@ private struct TablePreview: View {
                     if table.cut { Text("只显示前 \(String(DelimitedTable.rowLimit)) 行和 \(String(DelimitedTable.columnLimit)) 列").foregroundStyle(PelorusTheme.amber) }
                     Spacer()
                 }
-                .font(.caption).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 12).frame(height: 26)
+                .font(.small).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 12).frame(height: 26)
             }
         }
     }
@@ -109,10 +109,10 @@ private struct NotebookPreview: View {
     @ViewBuilder private func cell(_ cell: Notebook.Cell) -> some View {
         switch cell.kind {
         case .markdown where MarkdownPreview.canRender(cell.source): MarkdownText(text: cell.source)
-        case .markdown, .raw: Text(verbatim: cell.source).font(.callout.monospaced()).textSelection(.enabled)
+        case .markdown, .raw: Text(verbatim: cell.source).font(.note.monospaced()).textSelection(.enabled)
         case .code:
             HStack(alignment: .top, spacing: 10) {
-                Text(verbatim: cell.number.map { "[\($0)]" } ?? "[ ]").font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.accentText).frame(width: 38, alignment: .trailing).padding(.top, 6)
+                Text(verbatim: cell.number.map { "[\($0)]" } ?? "[ ]").font(.small.monospacedDigit()).foregroundStyle(PelorusTheme.accentText).frame(width: 38, alignment: .trailing).padding(.top, 6)
                 VStack(alignment: .leading, spacing: 8) {
                     CodeBlockView(lang: notebook.language, code: cell.source)
                     ForEach(Array(cell.outputs.enumerated()), id: \.offset) { output($0.element) }
@@ -126,14 +126,14 @@ private struct NotebookPreview: View {
         case .text(let text), .error(let text):
             let failed = output == .error(text)
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(verbatim: text).font(.system(.callout, design: .monospaced)).foregroundStyle(failed ? PelorusTheme.danger : PelorusTheme.ink).textSelection(.enabled)
+                Text(verbatim: text).font(.note.monospaced()).foregroundStyle(failed ? PelorusTheme.danger : PelorusTheme.ink).textSelection(.enabled)
             }
             .fixedSize(horizontal: false, vertical: true).padding(.leading, 10).overlay(alignment: .leading) { Capsule().fill(failed ? PelorusTheme.danger : PelorusTheme.border).frame(width: 3) }
         case .picture(let data):
             if let image = WorkspacePreview.thumbnail(data) {
                 Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: min(image.size.width, 760), alignment: .leading).accessibilityLabel(Text("运行结果的图片"))
             }
-        case .hidden: Text("这项结果只能在 Jupyter 里查看。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+        case .hidden: Text("这项结果只能在 Jupyter 里查看。").font(.small).foregroundStyle(PelorusTheme.subtle)
         }
     }
 }

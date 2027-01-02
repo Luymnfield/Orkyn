@@ -93,7 +93,7 @@ struct AgentSettingsPage: View {
             AgentInstallations()
             PreferenceGroup("打开方式", "macwindow") {
                 Text("在这台 Mac 上新建编程会话时用哪种界面。对话收到第一条回复后，也可以随时在两者之间切换。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 14) {
                     tile(.chat, "聊天", "富文本消息、审批和工作者")
                     tile(.terminal, "终端", "智能体自己的命令行界面")
@@ -115,13 +115,13 @@ struct AgentSettingsPage: View {
                     }.padding(.top, 10)
                 }
                 Text("终端里的会话由命令行自己管理，不能派工，退出 Orkyn 时会结束。")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
             PreferenceGroup("新会话", "plus.bubble") {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("默认智能体").font(.body.weight(.medium))
-                        Text("新建编程会话时排在最前面。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        Text("默认智能体").font(.base.weight(.medium))
+                        Text("新建编程会话时排在最前面。").font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                     Spacer()
                     Picker("默认智能体", selection: Binding(get: { standard }, set: { standard = $0; AgentPreferences.standard = $0 })) {
@@ -167,8 +167,8 @@ struct AgentSettingsPage: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? PelorusTheme.accent : PelorusTheme.tertiary)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(title).font(.body.weight(.semibold))
-                        Text(detail).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        Text(title).font(.base.weight(.semibold))
+                        Text(detail).font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                 }
             }
@@ -180,9 +180,9 @@ struct AgentSettingsPage: View {
 
     private var chatPreview: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("登录是怎么工作的？").font(.caption).padding(.horizontal, 9).padding(.vertical, 5)
+            Text("登录是怎么工作的？").font(.small).padding(.horizontal, 9).padding(.vertical, 5)
                 .background(PelorusTheme.userBubble, in: RoundedRectangle(cornerRadius: 9)).frame(maxWidth: .infinity, alignment: .trailing)
-            HStack(spacing: 6) { ProviderMark(name: "Claude Code", size: 12); Text(verbatim: "Claude Code").font(.caption.weight(.semibold)) }
+            HStack(spacing: 6) { ProviderMark(name: "Claude Code", size: 12); Text(verbatim: "Claude Code").font(.small.weight(.semibold)) }
             Capsule().fill(PelorusTheme.ink.opacity(0.16)).frame(height: 5)
             Capsule().fill(PelorusTheme.ink.opacity(0.16)).frame(width: 120, height: 5)
             Spacer(minLength: 0)
@@ -198,7 +198,7 @@ struct AgentSettingsPage: View {
             Text(verbatim: "  ⎿ 84 lines").foregroundStyle(.white.opacity(0.55))
             Spacer(minLength: 0)
             Text(verbatim: "❯ ▌")
-        }.font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.white.opacity(0.92))
+        }.font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.92))
             .padding(11).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color(white: 0.11))
     }
 }

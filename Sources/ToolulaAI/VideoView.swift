@@ -33,7 +33,7 @@ struct VideoView: View {
     var history: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                Text("\(store.items.count) 段").font(.caption).foregroundStyle(.secondary)
+                Text("\(store.items.count) 段").font(.small).foregroundStyle(.secondary)
                 Spacer()
                 Button { NSWorkspace.shared.open(VideoStore.videosFolder) } label: { Image(systemName: "folder") }
                     .buttonStyle(.borderless).help(Text("在访达中打开视频文件夹")).accessibilityLabel(Text("在访达中打开视频文件夹"))
@@ -43,7 +43,7 @@ struct VideoView: View {
                 ForEach(store.items) { v in
                     VStack(alignment: .leading, spacing: 4) {
                         VideoThumb(path: v.path).frame(height: 70).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 5))
-                        Text("\(String(format: "%.0f", v.seconds)) 秒 · \(v.model ?? "MiniMax H3")").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        Text("\(String(format: "%.0f", v.seconds)) 秒 · \(v.model ?? "MiniMax H3")").font(.tiny).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .tag(v.id)
                     .help(Text(verbatim: v.prompt))
@@ -75,14 +75,14 @@ struct VideoView: View {
                         Image(nsImage: live).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                             .frame(maxWidth: 640, maxHeight: 360)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
-                        Text("生成中的粗略预览").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                        Text("生成中的粗略预览").font(.small).foregroundStyle(PelorusTheme.tertiary)
                     }
                     if let p = store.previewPath {
                         PlayerView(url: URL(fileURLWithPath: p))
                             .aspectRatio(16 / 9, contentMode: .fit)
                             .frame(maxWidth: 640, maxHeight: 360)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
-                        Text("预览（快速解码，画质略低）。高清版完成后会自动替换。").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                        Text("预览（快速解码，画质略低）。高清版完成后会自动替换。").font(.small).foregroundStyle(PelorusTheme.tertiary)
                     }
                     CanvasProgress(value: store.steps > 0 ? Double(store.step) / Double(store.steps) : nil, stage: store.stage,
                                    detail: store.startedAt.map { t in Text(timerInterval: t...Date.distantFuture, countsDown: false) + Text(" · ") + Text("预计共约 \(Int(store.estimateMinutes.rounded())) 分钟") }) {
@@ -97,10 +97,10 @@ struct VideoView: View {
                         .aspectRatio(CGFloat(v.width) / CGFloat(max(v.height, 1)), contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .shadow(color: .black.opacity(0.16), radius: 12, y: 4)
-                    Text(verbatim: v.prompt).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(2).textSelection(.enabled)
+                    Text(verbatim: v.prompt).font(.note).foregroundStyle(PelorusTheme.subtle).lineLimit(2).textSelection(.enabled)
                         .multilineTextAlignment(.center)
                     Text("\(v.model ?? "MiniMax H3") · \(String(v.width))×\(String(v.height)) · 种子 \(String(v.seed)) · 用时 \(Int(v.elapsed / 60)) 分钟")
-                        .font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                        .font(.small).foregroundStyle(PelorusTheme.tertiary)
                     FloatingBar {
                         Button { store.prompt = v.prompt } label: { Label("用这个提示词", systemImage: "text.quote") }
                         Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: v.path)]) } label: { Label("在访达中显示", systemImage: "folder") }
@@ -127,7 +127,7 @@ struct VideoView: View {
                 PromptEditor(text: $store.prompt, height: 120)
                 AssistRow(tool: .video, busy: store.improving, disabled: store.prompt.isEmpty || store.running,
                           help: "让对话模型把你的想法扩写成详细的英文视频提示词") { store.improvePrompt() }
-                Text("英文效果最好；可以加一行 Audio: 描述声音").font(.caption2).foregroundStyle(.secondary)
+                Text("英文效果最好；可以加一行 Audio: 描述声音").font(.tiny).foregroundStyle(.secondary)
             }
             StepCard(number: 2, title: "首帧图片（可选）", icon: "photo") { EmptyView() } content: {
                 HStack(spacing: 12) {
@@ -145,7 +145,7 @@ struct VideoView: View {
                         return true
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(store.firstFrame == nil ? "拖一张图片进来，让它动起来" : "从这张图开始动起来").font(.caption)
+                        Text(store.firstFrame == nil ? "拖一张图片进来，让它动起来" : "从这张图开始动起来").font(.small)
                         HStack {
                             Button("选择…") {
                                 let p = NSOpenPanel(); p.allowedContentTypes = [.image]
@@ -191,7 +191,7 @@ struct VideoView: View {
             }
         } footer: {
             if let e = store.error {
-                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.caption)
+                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.small)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -210,7 +210,7 @@ struct VideoView: View {
             .sheet(isPresented: $showBatch) { BatchPromptSheet(kind: .video, isPresented: $showBatch) }
             let (w, h) = store.currentSize
             Text("\(w) × \(h) · \(VideoMath.frames(store.seconds)) 帧 · 预计约 \(Int(store.currentEstimate.rounded())) 分钟")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.small).foregroundStyle(.secondary)
             engineLine
             QueueHint(kind: .video)
         }
@@ -222,21 +222,21 @@ struct VideoView: View {
             HStack(spacing: 6) {
                 Circle().fill(engine.online ? PelorusTheme.live : .gray).frame(width: 7, height: 7)
                 (engine.online ? Text("ComfyUI 在线（端口 \(String(engine.port))）") : Text("ComfyUI 未运行（生成时会自动在后台启动）"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.small).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 if engine.starting { ProgressView().controlSize(.mini) }
                 else if engine.online {
-                    Button("释放内存") { store.freeMemory() }.buttonStyle(.borderless).font(.caption).foregroundStyle(.secondary)
+                    Button("释放内存") { store.freeMemory() }.buttonStyle(.borderless).font(.small).foregroundStyle(.secondary)
                         .help(Text("释放视频模型内存"))
                 }
             }
             if !ComfyEngine.installed {
                 HStack {
-                    Text("还没有视频引擎。设置向导可以一键安装（不需要另外装 ComfyUI）。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                    Text("还没有视频引擎。设置向导可以一键安装（不需要另外装 ComfyUI）。").font(.small).foregroundStyle(PelorusTheme.amber)
                     Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.studioSoft).controlSize(.small)
                 }
             }
-            if let m = engine.message { Text(m).font(.caption).foregroundStyle(PelorusTheme.amber) }
+            if let m = engine.message { Text(m).font(.small).foregroundStyle(PelorusTheme.amber) }
         }
     }
 }

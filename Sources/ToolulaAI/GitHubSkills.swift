@@ -379,7 +379,7 @@ struct GitHubSkillsSheet: View {
                 TextField("或者粘贴 GitHub 链接（仓库或技能文件夹）", text: $gh.link).onSubmit { gh.openLink() }
                 Button("打开") { gh.openLink() }.disabled(gh.link.isEmpty)
             }
-            if let e = gh.error { Text(e).font(.caption).foregroundStyle(PelorusTheme.amber) }
+            if let e = gh.error { Text(e).font(.small).foregroundStyle(PelorusTheme.amber) }
         }
         .padding(16)
     }
@@ -392,10 +392,10 @@ struct GitHubSkillsSheet: View {
                         HStack {
                             Text(r.fullName).bold().lineLimit(1)
                             Spacer()
-                            if r.stars > 0 { Label("\(r.stars)", systemImage: "star").font(.caption2).foregroundStyle(.secondary) }
+                            if r.stars > 0 { Label("\(r.stars)", systemImage: "star").font(.tiny).foregroundStyle(.secondary) }
                         }
                         if !r.description.isEmpty {
-                            Text(r.description.locKey).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            Text(r.description.locKey).font(.small).foregroundStyle(.secondary).lineLimit(2)
                         }
                     }
                     .tag(r.fullName)
@@ -416,7 +416,7 @@ struct GitHubSkillsSheet: View {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live)
                             }
                         }
-                        Text(s.description).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Text(s.description).font(.small).foregroundStyle(.secondary).lineLimit(2)
                     }
                     .tag(s.id)
                 }
@@ -435,8 +435,8 @@ struct GitHubSkillsSheet: View {
                             Text(s.name).font(.title2.bold())
                             Text(s.description).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             HStack(spacing: 12) {
-                                Label(s.repo, systemImage: "person.crop.circle").font(.caption)
-                                if let l = s.license, !l.isEmpty { Label(l, systemImage: "doc.text").font(.caption).lineLimit(1) }
+                                Label(s.repo, systemImage: "person.crop.circle").font(.small)
+                                if let l = s.license, !l.isEmpty { Label(l, systemImage: "doc.text").font(.small).lineLimit(1) }
                             }
                             .foregroundStyle(.secondary)
                         }
@@ -458,7 +458,7 @@ struct GitHubSkillsSheet: View {
                             Link(destination: URL(string: "https://github.com/\(s.repo)/tree/\(s.branch)/\(s.folder)")!) {
                                 Label("在 GitHub 上查看", systemImage: "arrow.up.right.square")
                             }
-                            .font(.caption)
+                            .font(.small)
                         }
                     }
 
@@ -472,10 +472,10 @@ struct GitHubSkillsSheet: View {
                                 Label { Text(r.text) + Text("  · \(r.file)").foregroundColor(.secondary) } icon: {
                                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PelorusTheme.amber)
                                 }
-                                .font(.callout)
+                                .font(.note)
                             }
                             Text("这是别人写的技能，添加前请看一下下面的步骤。AI 执行任何命令、写文件、在网页上操作前都会先问你。")
-                                .font(.caption).foregroundStyle(.secondary).padding(.top, 2)
+                                .font(.small).foregroundStyle(.secondary).padding(.top, 2)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     } label: { Label("安全检查", systemImage: "shield.lefthalf.filled") }
@@ -487,18 +487,18 @@ struct GitHubSkillsSheet: View {
                                     HStack {
                                         Image(systemName: GitHub.scriptExtensions.contains((f.path as NSString).pathExtension.lowercased()) ? "terminal" : "doc")
                                             .foregroundStyle(.secondary)
-                                        Text(f.path).font(.system(.caption, design: .monospaced))
+                                        Text(f.path).font(.small.monospaced())
                                         Spacer()
-                                        Text(SystemInfo.size(Int64(f.size))).font(.caption2).foregroundStyle(.tertiary)
+                                        Text(SystemInfo.size(Int64(f.size))).font(.tiny).foregroundStyle(.tertiary)
                                     }
                                 }
-                                if s.files.count > 40 { Text("… \(s.files.count - 40)").font(.caption).foregroundStyle(.secondary) }
+                                if s.files.count > 40 { Text("… \(s.files.count - 40)").font(.small).foregroundStyle(.secondary) }
                             }
                         } label: { Label("附带的文件（\(s.files.count)）", systemImage: "folder") }
                     }
 
                     GroupBox {
-                        Text(s.body).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                        Text(s.body).font(.note.monospaced()).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     } label: { Label("技能内容（SKILL.md）", systemImage: "doc.richtext") }
                 }

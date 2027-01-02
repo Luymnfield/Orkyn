@@ -17,7 +17,7 @@ struct QuietButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.callout.weight(.medium))
+            .font(.note.weight(.medium))
             .foregroundStyle(configuration.role == .destructive ? PelorusTheme.danger : PelorusTheme.ink)
             .padding(.horizontal, 11).padding(.vertical, 7)
             .background(PelorusTheme.ink.opacity(configuration.isPressed ? 0.12 : 0.045), in: RoundedRectangle(cornerRadius: 8))
@@ -70,9 +70,9 @@ struct PreferenceSwitch: View {
     var body: some View {
         Toggle(isOn: $value) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.body.weight(.medium))
+                Text(title).font(.base.weight(.medium))
                 if let detail {
-                    Text(detail).font(.callout).foregroundStyle(PelorusTheme.subtle).lineSpacing(2)
+                    Text(detail).font(.note).foregroundStyle(PelorusTheme.subtle).lineSpacing(2)
                 }
             }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }.toggleStyle(.switch)
@@ -157,7 +157,7 @@ struct AppearanceTile: View {
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? PelorusTheme.accent : .clear, lineWidth: 2))
             HStack(spacing: 6) {
                 Image(systemName: selected ? "checkmark.circle.fill" : mode.icon)
-                Text(verbatim: mode.title).font(.body.weight(selected ? .semibold : .medium))
+                Text(verbatim: mode.title).font(.base.weight(selected ? .semibold : .medium))
             }.foregroundStyle(selected ? PelorusTheme.accentText : PelorusTheme.subtle)
         }.contentShape(Rectangle())
     }

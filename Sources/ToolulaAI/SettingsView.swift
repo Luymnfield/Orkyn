@@ -48,15 +48,15 @@ struct AgentCapacityPreference: View {
         Stepper(value: Binding(get: { capacity }, set: save), in: AgentRuntime.capacities) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("同时运行的 Agent 数量").font(.body.weight(.medium))
+                    Text("同时运行的 Agent 数量").font(.base.weight(.medium))
                     Text("对话和 Bot 分别计算，超出的会排队。同一个工作区一次只运行一个任务。数量越多，内存和账号额度用得越快。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle).lineSpacing(2)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle).lineSpacing(2)
                 }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: "\(capacity)").font(.body.weight(.semibold)).monospacedDigit()
+                Text(verbatim: "\(capacity)").font(.base.weight(.semibold)).monospacedDigit()
             }
         }
         .onAppear { capacity = (try? database.agentCapacity()) ?? capacity }
-        if let failure { Text(verbatim: failure).font(.caption).foregroundStyle(PelorusTheme.danger) }
+        if let failure { Text(verbatim: failure).font(.small).foregroundStyle(PelorusTheme.danger) }
     }
 
     private func save(_ value: Int) {
@@ -94,7 +94,7 @@ struct AppearanceSettings: View {
                         let selected = themes.accent == color
                         Button { themes.accent = color } label: {
                             Circle().fill(PelorusTheme.adaptive(color.light, color.dark)).frame(width: 24, height: 24)
-                                .overlay { if selected { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(PelorusTheme.canvas) } }
+                                .overlay { if selected { Image(systemName: "checkmark").font(.small.bold()).foregroundStyle(PelorusTheme.canvas) } }
                                 .padding(3).overlay(Circle().strokeBorder(selected ? PelorusTheme.ink.opacity(0.55) : .clear, lineWidth: 1.5))
                         }.buttonStyle(.plain).help(Text(color.title)).accessibilityLabel(Text(color.title))
                             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -102,7 +102,7 @@ struct AppearanceSettings: View {
                 }
                 if themes.active.values.contains(where: { !$0.terminal }) {
                     Text("插件主题自带的配色优先。恢复默认主题后会使用所选强调色。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle)
                 }
             }
             PreferenceGroup("主题", "square.on.square") {
@@ -137,23 +137,23 @@ struct ShortcutSettings: View {
                 PreferenceSwitch("在任何程序里用快捷键唤出", isOn: $hk.enabled)
                 HotKeyRecorder()
                 Text("点按钮后按下新的组合（至少带 ⌘、⌥ 或 ⌃）。被其他程序占用时会提示。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             PreferenceGroup("处理选中的文字（全局）", "text.cursor") {
                 PreferenceSwitch("在任何程序里选中文字后用快捷键翻译、解释、改写", isOn: $hk.textEnabled)
                 HotKeyRecorder(text: true)
                 Text("需要「辅助功能」权限。改写和翻译的结果可以一键替换原文。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             PreferenceGroup("程序内", "keyboard") {
                 HStack {
-                    Text("点一下按键，再按下新的组合。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text("点一下按键，再按下新的组合。").font(.note).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
                     if !shortcuts.own.isEmpty { Button("全部恢复默认") { recording = nil; shortcuts.reset() } }
                 }
                 ForEach(Array(MenuAction.groups.enumerated()), id: \.offset) { _, group in
                     FineRule()
-                    Text(group.title).font(.callout.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                    Text(group.title).font(.note.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                     ForEach(group.items) { ShortcutRow(item: $0, recording: $recording) }
                 }
             }
@@ -184,7 +184,7 @@ struct PrivacySettings: View {
             StorageSection()
             PreferenceGroup("重新打开后恢复", "arrow.counterclockwise") {
                 PreferenceSwitch("恢复终端里的内容和网页的前进后退", isOn: Binding(get: { restoring }, set: { restoring = $0; RestoreStore.enabled = $0 }))
-                Text("终端输出和网页记录只存在这台 Mac 上，关闭标签时一起删除。命令不会自动重新运行。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text("终端输出和网页记录只存在这台 Mac 上，关闭标签时一起删除。命令不会自动重新运行。").font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             PreferenceGroup("聚焦搜索", "magnifyingglass") {
                 PreferenceSwitch("在聚焦搜索（⌘Space）里能搜到对话", isOn: Binding(get: { spotlight }, set: { v in
@@ -192,17 +192,17 @@ struct PrivacySettings: View {
                     SpotlightIndex.enabled = v
                     if v { SpotlightIndex.rebuild(chat.conversations) }
                 }))
-                Text("每个对话在 Toolula 文件夹的 Chats/Search 里有一份纯文本索引，只存在这台 Mac 上。关掉后会立即删除。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text("每个对话在 Toolula 文件夹的 Chats/Search 里有一份纯文本索引，只存在这台 Mac 上。关掉后会立即删除。").font(.note).foregroundStyle(PelorusTheme.subtle)
             }
             PreferenceGroup("对话", "bubble.left") {
                 Text("每个对话保存在 Chats 文件夹中的独立文件里。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 HStack { Text("对话数量"); Spacer(); Text("\(chat.conversations.count)").monospacedDigit() }
             }
             PreferenceGroup("备份", "clock.arrow.circlepath") {
-                Text("启动时自动备份对话（间隔至少 6 小时，保留最近 5 份）。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text("启动时自动备份对话（间隔至少 6 小时，保留最近 5 份）。").font(.note).foregroundStyle(PelorusTheme.subtle)
                 ForEach(backups.prefix(5), id: \.self) { b in
-                    Text(b.lastPathComponent).font(.callout.monospaced())
+                    Text(b.lastPathComponent).font(.note.monospaced())
                 }
                 HStack {
                     Button("立即备份") {
@@ -213,12 +213,12 @@ struct PrivacySettings: View {
                         backups = st.backupList
                     }
                     Button("打开备份文件夹") { NSWorkspace.shared.open(chat.storage.backups) }
-                    if let note { Text(note).font(.callout).foregroundStyle(PelorusTheme.subtle) }
+                    if let note { Text(note).font(.note).foregroundStyle(PelorusTheme.subtle) }
                 }
             }
             PreferenceGroup("清除数据", "trash") {
                 Button("删除全部对话…", role: .destructive) { confirmDelete = true }
-                Text("删除前会先自动备份一份，可以从备份文件夹找回。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text("删除前会先自动备份一份，可以从备份文件夹找回。").font(.note).foregroundStyle(PelorusTheme.subtle)
             }
         }
         .onAppear { backups = chat.storage.backupList }
@@ -240,7 +240,7 @@ struct DiagnosticsSettings: View {
         PreferenceList {
             PreferenceGroup("诊断报告", "doc.text.magnifyingglass") {
                 Text("把日志、系统信息、模型和引擎状态、最近错误打成 zip 放到 Toolula 文件夹的 Logs/Diagnostics 里，方便排查问题。不包含 API Key、对话内容和照片。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("导出诊断报告…") {
                         exporting = true
@@ -255,7 +255,7 @@ struct DiagnosticsSettings: View {
                     }
                     .disabled(exporting)
                     if exporting { ProgressView().controlSize(.small) }
-                    if let result { Text(result).font(.callout).foregroundStyle(PelorusTheme.subtle) }
+                    if let result { Text(result).font(.note).foregroundStyle(PelorusTheme.subtle) }
                 }
                 Button("打开日志所在文件夹") { NSWorkspace.shared.open(AppPaths.logs) }
             }
@@ -263,9 +263,9 @@ struct DiagnosticsSettings: View {
                 if ProcessJanitor.lastCleanup.isEmpty && SafeJSON.lastErrors.isEmpty {
                     Text("没有记录到问题。").foregroundStyle(.secondary)
                 }
-                ForEach(ProcessJanitor.lastCleanup, id: \.self) { Text("启动清理：\($0)").font(.caption) }
-                ForEach(SafeJSON.lastErrors, id: \.self) { Text(verbatim: $0).font(.caption) }
-                if let e = HotKeyCenter.shared.error { Text("快捷键：\(e)").font(.caption).foregroundStyle(PelorusTheme.amber) }
+                ForEach(ProcessJanitor.lastCleanup, id: \.self) { Text("启动清理：\($0)").font(.small) }
+                ForEach(SafeJSON.lastErrors, id: \.self) { Text(verbatim: $0).font(.small) }
+                if let e = HotKeyCenter.shared.error { Text("快捷键：\(e)").font(.small).foregroundStyle(PelorusTheme.amber) }
             }
         }
     }
@@ -338,7 +338,7 @@ struct StorageSection: View {
         SettingsPanel {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("存储空间").font(.callout.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
+                    Text("存储空间").font(.note.weight(.medium)).foregroundStyle(PelorusTheme.subtle)
                     if !items.isEmpty {
                         Text(verbatim: ByteCountFormatter.string(fromByteCount: total, countStyle: .file))
                             .font(TypeScale.display).monospacedDigit()
@@ -363,7 +363,7 @@ struct StorageSection: View {
                                 Spacer(minLength: 4)
                                 Text(verbatim: ByteCountFormatter.string(fromByteCount: it.bytes, countStyle: .file))
                                     .monospacedDigit().foregroundStyle(PelorusTheme.subtle)
-                                Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                                Image(systemName: "arrow.up.right").font(.small).foregroundStyle(PelorusTheme.tertiary)
                             }.frame(minHeight: 28).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -385,10 +385,10 @@ struct StorageSection: View {
                     Button("重新计算") { Task { await measure() } }.disabled(measuring)
                     Button("清理缓存…") { confirmClear = true }.disabled(cacheBytes == 0 || measuring)
                 }
-                if let note { Text(note).font(.callout).foregroundStyle(PelorusTheme.accentText) }
+                if let note { Text(note).font(.note).foregroundStyle(PelorusTheme.accentText) }
             }
             Text("所有对话、记忆、作品都只存在这台 Mac 上，按类别放在这个文件夹里。缓存会自动控制大小（提示词缓存最多 4 GB），清理后第一次回答会稍慢。")
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
         .task { await measure() }
         .confirmationDialog("清理缓存？", isPresented: $confirmClear) {
@@ -425,7 +425,7 @@ struct MCPSettings: View {
         PreferenceList {
             SettingsPanel {
                 Text("MCP 是一套通用的工具接口。接上别人做好的 MCP 服务器（日历、Notion、GitHub、数据库……），助手就能直接用里面的工具。会改动东西的工具，每次使用前都会先问你。")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.note).foregroundStyle(.secondary)
             }
             PreferenceGroup("已添加", "link") {
                 if mcp.names.isEmpty { Text("还没有添加外部工具").foregroundStyle(.secondary) }
@@ -435,17 +435,17 @@ struct MCPSettings: View {
                 TextField("名字", text: $name, prompt: Text(verbatim: "memory"))
                 TextEditor(text: $pasted)
                     .scrollContentBackground(.hidden)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(.small.monospaced())
                     .frame(height: 80)
                     .overlay(alignment: .topLeading) {
                         if pasted.isEmpty {
                             Text(verbatim: #"{"command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"]}"#)
-                                .font(.system(.caption, design: .monospaced)).foregroundStyle(.tertiary).padding(4).allowsHitTesting(false)
+                                .font(.small.monospaced()).foregroundStyle(.tertiary).padding(4).allowsHitTesting(false)
                         }
                     }
                     .padding(10).background(PelorusTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 9))
                 Text("粘贴服务器的配置 JSON（和 Claude Desktop 的写法一样，可以是一个服务器，也可以是整段 mcpServers）。网络服务写成 {\"url\": \"https://…\"}。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle)
                 HStack {
                     Button("添加") { add() }.disabled(pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Spacer()
@@ -458,7 +458,7 @@ struct MCPSettings: View {
                     Button("编辑配置文件") { mcp.openFile() }
                     Button("重新读取") { mcp.reload() }
                 }
-                if let message { Text(message).font(.callout).foregroundStyle(PelorusTheme.subtle) }
+                if let message { Text(message).font(.note).foregroundStyle(PelorusTheme.subtle) }
             }
         }
     }
@@ -487,12 +487,12 @@ struct MCPServerRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Circle().fill(color(st)).frame(width: 8, height: 8)
-                Text(verbatim: name).font(.body.weight(.medium))
+                Text(verbatim: name).font(.base.weight(.medium))
                 switch st {
-                case .ready: Text("\(tools.count) 个工具").font(.callout).foregroundStyle(PelorusTheme.subtle)
-                case .starting: ProgressView().controlSize(.mini); Text("正在连接…").font(.callout).foregroundStyle(PelorusTheme.subtle)
-                case .off: Text("已关闭").font(.callout).foregroundStyle(PelorusTheme.subtle)
-                case .failed: Text("连接失败").font(.caption).foregroundStyle(PelorusTheme.danger)
+                case .ready: Text("\(tools.count) 个工具").font(.note).foregroundStyle(PelorusTheme.subtle)
+                case .starting: ProgressView().controlSize(.mini); Text("正在连接…").font(.note).foregroundStyle(PelorusTheme.subtle)
+                case .off: Text("已关闭").font(.note).foregroundStyle(PelorusTheme.subtle)
+                case .failed: Text("连接失败").font(.small).foregroundStyle(PelorusTheme.danger)
                 }
                 Spacer()
                 Toggle("", isOn: Binding(get: { cfg?.disabled != true }, set: { mcp.setEnabled(name, $0) }))
@@ -505,14 +505,14 @@ struct MCPServerRow: View {
                 } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(Text("更多")) }
                 .menuStyle(.borderlessButton).tint(PelorusTheme.ink).fixedSize()
             }
-            Text(verbatim: cfg?.summary ?? "").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            if case .failed(let m) = st { Text(verbatim: m).font(.caption).foregroundStyle(PelorusTheme.danger).lineLimit(3).textSelection(.enabled) }
+            Text(verbatim: cfg?.summary ?? "").font(.small.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            if case .failed(let m) = st { Text(verbatim: m).font(.small).foregroundStyle(PelorusTheme.danger).lineLimit(3).textSelection(.enabled) }
             if showTools {
                 ForEach(tools) { t in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: t.readOnly ? "eye" : "pencil").font(.caption2).foregroundStyle(.secondary)
-                        Text(verbatim: t.title).font(.caption.weight(.medium))
-                        Text(verbatim: t.description).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                        Image(systemName: t.readOnly ? "eye" : "pencil").font(.tiny).foregroundStyle(.secondary)
+                        Text(verbatim: t.title).font(.small.weight(.medium))
+                        Text(verbatim: t.description).font(.note).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                     }
                 }
             }

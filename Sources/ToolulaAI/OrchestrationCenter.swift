@@ -103,7 +103,7 @@ struct StatusBadge: View {
             Circle().fill(color).frame(width: 6, height: 6)
             Text(verbatim: text).lineLimit(1)
         }
-        .font(.caption.weight(.medium)).foregroundStyle(color)
+        .font(.small.weight(.medium)).foregroundStyle(color)
         .padding(.horizontal, 8).padding(.vertical, 3)
         .background(color.opacity(0.1), in: Capsule()).overlay(Capsule().strokeBorder(color.opacity(0.35)))
         .fixedSize()
@@ -158,8 +158,8 @@ struct WorkersPanel: View {
                         Image(systemName: "arrow.turn.left.up").foregroundStyle(PelorusTheme.accentText)
                         Text("协调者：\(origin.title)").lineLimit(1)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption2)
-                    }.font(.callout).foregroundStyle(PelorusTheme.subtle).contentShape(Rectangle())
+                        Image(systemName: "chevron.right").font(.tiny)
+                    }.font(.note).foregroundStyle(PelorusTheme.subtle).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(Text("打开派出这个工作者的对话")).padding(.horizontal, 14)
             }
             if !workers.isEmpty { card }
@@ -180,7 +180,7 @@ struct WorkersPanel: View {
                         Text("工作者").fontWeight(.semibold)
                         Text(verbatim: active > 0 ? String(localized: "\(active) 个未完成，共 \(workers.count) 个") : String(localized: "共 \(workers.count) 个"))
                             .foregroundStyle(PelorusTheme.subtle)
-                        Image(systemName: folded ? "chevron.right" : "chevron.down").font(.caption2).foregroundStyle(PelorusTheme.subtle)
+                        Image(systemName: folded ? "chevron.right" : "chevron.down").font(.tiny).foregroundStyle(PelorusTheme.subtle)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(folded ? Text("展开工作者") : Text("收起工作者"))
                 Spacer()
@@ -191,7 +191,7 @@ struct WorkersPanel: View {
                     }.buttonStyle(.plain)
                 }
                 if active > 0 { Button("全部停止") { confirmStop = true }.buttonStyle(.plain).foregroundStyle(PelorusTheme.danger) }
-            }.font(.callout).padding(.horizontal, 14).padding(.vertical, 9)
+            }.font(.note).padding(.horizontal, 14).padding(.vertical, 9)
             if !folded, !shown.isEmpty {
                 FineRule()
                 if shown.count > 4 { ScrollView { rows }.frame(height: 216) } else { rows }
@@ -254,22 +254,22 @@ private struct WorkerRow: View {
                 ProviderMark(name: worker.provider.name, size: 18).padding(.top, 1)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 7) {
-                        Text(verbatim: worker.title).font(.callout.weight(.medium)).lineLimit(1)
+                        Text(verbatim: worker.title).font(.note.weight(.medium)).lineLimit(1)
                         if worker.ownWorkspace {
-                            Image(systemName: "arrow.triangle.branch").font(.caption2).foregroundStyle(PelorusTheme.subtle).help(Text("独立工作区"))
+                            Image(systemName: "arrow.triangle.branch").font(.tiny).foregroundStyle(PelorusTheme.subtle).help(Text("独立工作区"))
                                 .accessibilityLabel(Text("独立工作区"))
                         }
                     }
-                    if let note { Text(verbatim: note).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1) }
+                    if let note { Text(verbatim: note).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1) }
                     if let approval = worker.approvals.last {
-                        Text("协调者的批准：\(approval)").font(.caption).foregroundStyle(PelorusTheme.amber).lineLimit(1)
+                        Text("协调者的批准：\(approval)").font(.small).foregroundStyle(PelorusTheme.amber).lineLimit(1)
                             .help(Text(verbatim: worker.approvals.joined(separator: "\n")))
                     }
                 }
                 Spacer(minLength: 8)
                 if worker.state == .running { ProgressView().controlSize(.mini) }
-                Text(verbatim: worker.state.title).font(.caption.weight(.medium)).foregroundStyle(worker.state.color).fixedSize()
-                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(PelorusTheme.tertiary).padding(.top, 3)
+                Text(verbatim: worker.state.title).font(.small.weight(.medium)).foregroundStyle(worker.state.color).fixedSize()
+                Image(systemName: "chevron.right").font(.tiny).foregroundStyle(PelorusTheme.tertiary).padding(.top, 3)
             }
             .opacity(worker.closed ? 0.62 : 1)
             .padding(.horizontal, 14).padding(.vertical, 9)
@@ -316,7 +316,7 @@ struct WorkerNews: View {
             if items.isEmpty {
                 let words = text.replacingOccurrences(of: Orchestration.mark, with: "").replacingOccurrences(of: "</orkyn-workers>", with: "")
                     .replacingOccurrences(of: "Message from your coordinator:", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-                Label("协调者的消息", systemImage: "arrow.turn.left.up").font(.callout.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
+                Label("协调者的消息", systemImage: "arrow.turn.left.up").font(.note.weight(.semibold)).foregroundStyle(PelorusTheme.subtle)
                 Text(verbatim: words.components(separatedBy: "\n\nContinue, then call report_result").first ?? words).textSelection(.enabled)
             }
             ForEach(items) { item in
@@ -327,7 +327,7 @@ struct WorkerNews: View {
                         ProviderMark(name: item.agent, size: 16)
                         Text(verbatim: item.title).fontWeight(.medium).lineLimit(1)
                         Text(verbatim: label(item.news)).foregroundStyle(PelorusTheme.subtle).fixedSize()
-                    }.font(.callout)
+                    }.font(.note)
                 }
             }
         }
@@ -364,7 +364,7 @@ struct OrchestrationSettingsPage: View {
                                  isOn: bind(\.enabled))
                 if !tools.enabled {
                     HStack {
-                        Text("编排通过 Orkyn 工具工作，需要先打开它。").font(.callout).foregroundStyle(PelorusTheme.amber)
+                        Text("编排通过 Orkyn 工具工作，需要先打开它。").font(.note).foregroundStyle(PelorusTheme.amber)
                         Spacer()
                         Button("打开 Orkyn 工具") { tools.enabled = true; check() }
                     }
@@ -380,21 +380,21 @@ struct OrchestrationSettingsPage: View {
                     })) {
                         HStack(spacing: 10) {
                             ProviderMark(name: agent.name)
-                            Text(verbatim: agent.name).font(.body.weight(.medium))
-                            Text(verbatim: state.title).font(.callout).foregroundStyle(state.color)
+                            Text(verbatim: agent.name).font(.base.weight(.medium))
+                            Text(verbatim: state.title).font(.note).foregroundStyle(state.color)
                             Spacer(minLength: 0)
                         }
                     }.disabled(state == .missing)
                 }
                 Text("状态来自这台 Mac 上的实际连接记录。关闭某个智能体后，其他智能体不能再把任务派给它。")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }.disabled(!settings.enabled)
             PreferenceGroup("限制", "slider.horizontal.3") {
                 number("嵌套深度", "最多可以有几层工作者。设为 1 时，工作者不能再派工。", \.depth, Orchestration.Settings.depths)
                 FineRule()
                 number("未完成的工作者上限", "按整个任务计算，包括工作者派出的工作者。同时运行几个，由“通用”里的并行数量决定。", \.workers, Orchestration.Settings.counts)
                 Text("同一个任务一天最多派出 \(Orchestration.Settings.daily) 个智能体。停止协调者时，它派出的工作者会一起停止。")
-                    .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }.disabled(!settings.enabled)
             PreferenceGroup("工作者", "gearshape.2") {
                 PreferenceSwitch("自动关闭已完成的工作者", detail: "完成 2 分钟后收起，并移除没有留下改动的独立工作区。有未提交或未合并的改动时，工作区会保留。你正在打开的对话不会关闭。",
@@ -404,7 +404,7 @@ struct OrchestrationSettingsPage: View {
                                  isOn: bind(\.coordinatorApproves))
             }.disabled(!settings.enabled)
             PreferenceGroup("如何使用", "text.bubble") {
-                Text("在对话里直接说就行。点一下可以复制。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                Text("在对话里直接说就行。点一下可以复制。").font(.note).foregroundStyle(PelorusTheme.subtle)
                 example("移交任务", "arrow.left.arrow.right", String(localized: "把当前任务移交给 Kimi，让它接着做完。"))
                 example("移交到新工作区", "arrow.triangle.branch", String(localized: "把这个任务移交给 Claude，在新的工作区里继续。"))
                 example("按顺序派工", "list.number", String(localized: "先让一个工作者设计接口，完成后再让另一个工作者按它的结果写测试。"))
@@ -434,10 +434,10 @@ struct OrchestrationSettingsPage: View {
         Stepper(value: Binding(get: { settings[keyPath: path] }, set: { settings[keyPath: path] = $0; save() }), in: range) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(title).font(.body.weight(.medium))
-                    Text(detail).font(.callout).foregroundStyle(PelorusTheme.subtle).lineSpacing(2)
+                    Text(title).font(.base.weight(.medium))
+                    Text(detail).font(.note).foregroundStyle(PelorusTheme.subtle).lineSpacing(2)
                 }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: "\(settings[keyPath: path])").font(.body.weight(.semibold)).monospacedDigit()
+                Text(verbatim: "\(settings[keyPath: path])").font(.base.weight(.semibold)).monospacedDigit()
             }
         }
     }
@@ -451,11 +451,11 @@ struct OrchestrationSettingsPage: View {
             HStack(spacing: 12) {
                 Image(systemName: icon).foregroundStyle(PelorusTheme.accentText).frame(width: 20)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.body.weight(.medium))
-                    Text(verbatim: words).font(.callout).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text(title).font(.base.weight(.medium))
+                    Text(verbatim: words).font(.note).foregroundStyle(PelorusTheme.subtle).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "doc.on.doc").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                Image(systemName: "doc.on.doc").font(.small).foregroundStyle(PelorusTheme.tertiary)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain)
     }

@@ -83,7 +83,7 @@ struct StartGuide: View {
             }
             Divider()
             HStack {
-                Text("从“前往”菜单可随时重新打开。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("从“前往”菜单可随时重新打开。").font(.small).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
                 Button("完成") { dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(.pelorusPrimary)
             }

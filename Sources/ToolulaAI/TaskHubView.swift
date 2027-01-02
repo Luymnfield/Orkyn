@@ -107,7 +107,7 @@ struct TaskHubView: View {
         }
         .sheet(item: $request) { batch in
             VStack(alignment: .leading, spacing: 14) {
-                HStack { Text(batch.operation.title).font(.headline); Text(verbatim: "× \(batch.entries.count)") }
+                HStack { Text(batch.operation.title).font(.heading); Text(verbatim: "× \(batch.entries.count)") }
                 if batch.operation == .retry { Text("将重新提交失败的请求或重新执行验收检查，可能产生费用。") }
                 if batch.operation == .pause { Text("暂停本地执行并保留工作区。已发出的远程请求可能继续计费。") }
                 if batch.skipped > 0 { Text("跳过不适用的任务").foregroundStyle(.secondary) + Text(verbatim: " · \(batch.skipped)") }
@@ -157,12 +157,12 @@ struct TaskHubView: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(PelorusTheme.amber)
                         Text(verbatim: actionError)
-                            .font(.callout)
+                            .font(.note)
                             .foregroundStyle(.secondary)
                         Spacer()
                         Button("关闭") { self.actionError = nil }
                             .buttonStyle(.plain)
-                            .font(.caption)
+                            .font(.small)
                     }
                     .padding(12)
                     .pelorusCard(elevated: true, cornerRadius: 10)
@@ -199,7 +199,7 @@ struct TaskHubView: View {
                     Text("任务")
                         .font(PelorusTheme.editorialFont(size: 26, weight: .semibold))
                     Text("跨项目一眼看清谁在做、卡在哪里，以及下一步操作。")
-                        .font(.callout)
+                        .font(.note)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -254,9 +254,9 @@ struct TaskHubView: View {
                 .foregroundStyle(PelorusTheme.amber)
             VStack(alignment: .leading, spacing: 2) {
                 Text("全局自治已暂停")
-                    .font(.callout.weight(.semibold))
+                    .font(.note.weight(.semibold))
                 Text("后台自动任务与故障自动接管已停止，恢复后继续调度。")
-                    .font(.caption)
+                    .font(.small)
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -296,7 +296,7 @@ struct TaskHubView: View {
                 HStack(spacing: 6) {
                     StatusDot(color: count > 0 ? dot : .secondary.opacity(0.35), size: 7, pulsing: pulse && count > 0)
                     Text(verbatim: target.title)
-                        .font(.caption.weight(.semibold))
+                        .font(.small.weight(.semibold))
                         .foregroundStyle(selected ? PelorusTheme.accentText : .secondary)
                     Spacer()
                 }
@@ -305,7 +305,7 @@ struct TaskHubView: View {
                     .monospacedDigit()
                     .foregroundStyle(PelorusTheme.ink)
                 Text(hint)
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -333,15 +333,15 @@ struct TaskHubView: View {
             if mode != .timeline {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
-                        .font(.caption)
+                        .font(.small)
                         .foregroundStyle(.secondary)
                     TextField("搜索任务、角色、助手或分支…", text: $query)
                         .textFieldStyle(.plain)
-                        .font(.callout)
+                        .font(.note)
                     if !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.caption)
+                                .font(.small)
                                 .foregroundStyle(.tertiary)
                         }
                         .buttonStyle(.plain)
@@ -398,7 +398,7 @@ struct TaskHubView: View {
                         query = ""
                     }
                     .buttonStyle(.plain)
-                    .font(.caption)
+                    .font(.small)
                     .foregroundStyle(PelorusTheme.accentText)
                 }
             } else {
@@ -422,20 +422,20 @@ struct TaskHubView: View {
             if !timelineSnapshot.remaining.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("尚未完成的计划")
-                        .font(.caption.weight(.semibold))
+                        .font(.small.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
                     VStack(spacing: 8) {
                         ForEach(timelineSnapshot.remaining) { item in
                             HStack(spacing: 10) {
                                 Text(verbatim: item.title)
-                                    .font(.callout.weight(.semibold))
+                                    .font(.note.weight(.semibold))
                                     .lineLimit(1)
                                 Text(verbatim: "\(item.doneCount)/\(item.totalCount)")
-                                    .font(.caption.monospacedDigit())
+                                    .font(.small.monospacedDigit())
                                     .foregroundStyle(PelorusTheme.accentText)
                                 Text(verbatim: "剩余：" + item.pendingRoles.joined(separator: " · "))
-                                    .font(.caption)
+                                    .font(.small)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                 Spacer()
@@ -460,9 +460,9 @@ struct TaskHubView: View {
             if events.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "clock.arrow.circlepath").font(.title2).foregroundStyle(.secondary)
-                    Text("暂无时间线记录").font(.callout.weight(.medium))
+                    Text("暂无时间线记录").font(.note.weight(.medium))
                     Text("计划启动、进度变化、故障接管、交接记录和验收结果会按时间顺序汇总在这里。")
-                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.small).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 .padding(32)
                 .frame(maxWidth: .infinity)
@@ -535,10 +535,10 @@ struct TaskHubView: View {
                         HStack(spacing: 6) {
                             Circle().fill(color).frame(width: 7, height: 7)
                             Text(verbatim: bucket.title)
-                                .font(.caption.weight(.semibold))
+                                .font(.small.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Text(verbatim: "\(rows.count)")
-                                .font(.caption2.monospacedDigit())
+                                .font(.tiny.monospacedDigit())
                                 .foregroundStyle(.tertiary)
                             Spacer()
                         }
@@ -577,9 +577,9 @@ struct TaskHubView: View {
                 .font(.title2)
                 .foregroundStyle(.secondary)
             Text(totalCount == 0 ? "暂无项目或团队任务" : "没有匹配筛选条件的任务")
-                .font(.callout.weight(.medium))
+                .font(.note.weight(.medium))
             Text(totalCount == 0 ? "新建任务，选择一个助手、多个助手或 AI 团队成员。" : "清空搜索词或切换筛选条件即可查看全部任务。")
-                .font(.caption)
+                .font(.small)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
@@ -708,23 +708,23 @@ private struct TimelineEventRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(verbatim: label)
-                        .font(.caption2.weight(.semibold))
+                        .font(.tiny.weight(.semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .foregroundStyle(color)
                         .background(color.opacity(0.12), in: Capsule())
                         .fixedSize()
                     Text(verbatim: event.title)
-                        .font(.callout.weight(.medium))
+                        .font(.note.weight(.medium))
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Text(event.date, style: .relative)
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(.tertiary)
                 }
                 if !event.detail.isEmpty {
                     Text(verbatim: event.detail)
-                        .font(.caption)
+                        .font(.small)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -772,10 +772,10 @@ private struct TaskHubRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(verbatim: item.title)
-                        .font(.callout.weight(.semibold))
+                        .font(.note.weight(.semibold))
                         .lineLimit(1)
                     Text(verbatim: item.statusLabel)
-                        .font(.caption2.weight(.medium))
+                        .font(.tiny.weight(.medium))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
                         .foregroundStyle(toneColor)
@@ -783,7 +783,7 @@ private struct TaskHubRow: View {
                         .fixedSize()
                     if let badge = item.badgeText {
                         Text(verbatim: badge)
-                            .font(.caption2.monospacedDigit())
+                            .font(.tiny.monospacedDigit())
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -792,7 +792,7 @@ private struct TaskHubRow: View {
                     }
                     if item.chain.count > 1 {
                         Text(verbatim: item.chain.map(\.name).joined(separator: " → "))
-                            .font(.caption2)
+                            .font(.tiny)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -801,13 +801,13 @@ private struct TaskHubRow: View {
                 }
                 HStack(spacing: 6) {
                     Text(verbatim: item.who)
-                        .font(.caption.weight(.medium))
+                        .font(.small.weight(.medium))
                         .foregroundStyle(.secondary)
                     if !item.context.isEmpty {
                         Text(verbatim: "·")
                             .foregroundStyle(.tertiary)
                         Text(verbatim: item.context)
-                            .font(.caption)
+                            .font(.small)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -815,13 +815,13 @@ private struct TaskHubRow: View {
                         Text(verbatim: "·")
                             .foregroundStyle(.tertiary)
                         Text(updatedAt, style: .relative)
-                            .font(.caption2)
+                            .font(.tiny)
                             .foregroundStyle(.tertiary)
                     }
                 }
                 if !item.detail.isEmpty && item.detail != item.title {
                     Text(verbatim: item.detail)
-                        .font(.caption)
+                        .font(.small)
                         .foregroundStyle(item.tone == .attention ? PelorusTheme.ink.opacity(0.85) : .secondary)
                         .lineLimit(1)
                 }

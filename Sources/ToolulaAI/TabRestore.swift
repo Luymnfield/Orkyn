@@ -43,13 +43,13 @@ struct RunAgainBar: View {
     var body: some View {
         HStack(spacing: 8) {
             Text("上次在这里运行：").foregroundStyle(PelorusTheme.subtle)
-            Text(verbatim: name).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle).help(Text(verbatim: name))
+            Text(verbatim: name).font(.small.monospaced()).lineLimit(1).truncationMode(.middle).help(Text(verbatim: name))
             Spacer(minLength: 8)
             Button("再次运行", action: run).buttonStyle(.studioSoft).controlSize(.small)
             Button(action: dismiss) { Image(systemName: "xmark").accessibilityLabel(Text("关闭")) }
                 .buttonStyle(.plain).focusEffectDisabled().foregroundStyle(PelorusTheme.subtle).help(Text("关闭"))
         }
-        .font(.caption)
+        .font(.small)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(PelorusTheme.sidebar)

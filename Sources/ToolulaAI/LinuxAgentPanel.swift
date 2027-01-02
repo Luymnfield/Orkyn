@@ -16,11 +16,11 @@ struct LinuxAgentPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("常驻助手", systemImage: "server.rack").font(.headline)
+                Label("常驻助手", systemImage: "server.rack").font(.heading)
                 if let snapshot {
                     Text(snapshot.draining ? "完成当前任务后停止" : snapshot.running ? "在线" : "离线")
                         .foregroundStyle(snapshot.running ? PelorusTheme.live : PelorusTheme.subtle)
-                    if snapshot.managed { Text(verbatim: "systemd").font(.caption.monospaced()) }
+                    if snapshot.managed { Text(verbatim: "systemd").font(.small.monospaced()) }
                     Spacer()
                     if snapshot.running || snapshot.managed {
                         Button("完成当前任务后停止") { Task { await perform { try await agent.stop() } } }
@@ -35,8 +35,8 @@ struct LinuxAgentPanel: View {
                 Button("刷新") { Task { await perform {} } }
             }.controlSize(.small).disabled(busy)
             Text("任务在远端账号下依次执行，断开后继续。每项最长 24 小时，保留前 64 KiB 输出。")
-                .font(.caption).foregroundStyle(PelorusTheme.subtle)
-            if let error { Text(verbatim: error).font(.caption).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
+                .font(.small).foregroundStyle(PelorusTheme.subtle)
+            if let error { Text(verbatim: error).font(.small).foregroundStyle(PelorusTheme.danger).textSelection(.enabled) }
             if let snapshot {
                 if snapshot.running && !snapshot.draining {
                     HStack {
@@ -52,11 +52,11 @@ struct LinuxAgentPanel: View {
                                       !snapshot.engines.contains(engine) || snapshot.jobs.count >= 32)
                     }.disabled(busy)
                     if snapshot.engines == [.shell] {
-                        Text("远端未检测到编程助手，目前只能执行 Bash 命令。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                        Text("远端未检测到编程助手，目前只能执行 Bash 命令。").font(.small).foregroundStyle(PelorusTheme.amber)
                     }
                 }
                 HStack {
-                    Text(verbatim: "\(snapshot.jobs.count) / 32").font(.caption.monospacedDigit())
+                    Text(verbatim: "\(snapshot.jobs.count) / 32").font(.small.monospacedDigit())
                     Spacer()
                     Button("清除已结束记录") { confirmClear = true }.controlSize(.small)
                         .disabled(busy || snapshot.jobs.isEmpty)
@@ -78,7 +78,7 @@ struct LinuxAgentPanel: View {
                                     if job.truncated { Text(verbatim: "… 64 KiB") }
                                 }
                                 if !job.output.isEmpty {
-                                    Text(verbatim: job.output).font(.caption.monospaced()).textSelection(.enabled)
+                                    Text(verbatim: job.output).font(.small.monospaced()).textSelection(.enabled)
                                 }
                             }.padding(8).background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
                         }

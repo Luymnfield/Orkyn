@@ -214,13 +214,13 @@ struct MachineBadge: View {
     var compactBody: some View {
         VStack(spacing: 4) {
             Image(systemName: info.machine.contains("Book") ? "laptopcomputer" : "desktopcomputer").foregroundStyle(.secondary)
-            Text(info.chip.replacingOccurrences(of: "Apple ", with: "")).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.6)
-            Text(info.memory).font(.caption2).foregroundStyle(.secondary)
+            Text(info.chip.replacingOccurrences(of: "Apple ", with: "")).font(.tiny.bold()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(info.memory).font(.tiny).foregroundStyle(.secondary)
             UsageBar(fraction: info.usedGB / max(info.totalGB, 1))
-            Text("内存 \(Int(info.usedGB.rounded())) GB").font(.system(size: 10)).foregroundStyle(.secondary).monospacedDigit()
+            Text("内存 \(Int(info.usedGB.rounded())) GB").font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
             if let d = info.systemDisk {
                 UsageBar(fraction: d.usedFraction).padding(.top, 4)
-                Text("硬盘剩 \(SystemInfo.size(d.free))").font(.system(size: 10)).foregroundStyle(.secondary).monospacedDigit()
+                Text("硬盘剩 \(SystemInfo.size(d.free))").font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .help(helpText)
@@ -230,12 +230,12 @@ struct MachineBadge: View {
         VStack(alignment: .leading, spacing: large ? 12 : 6) {
             HStack(spacing: large ? 10 : 6) {
                 Image(systemName: info.machine.contains("Book") ? "laptopcomputer" : "desktopcomputer")
-                    .font(large ? .title2 : .body).foregroundStyle(.secondary)
-                Text(info.summary).font(large ? .headline : .caption.bold()).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(large ? .title2 : .base).foregroundStyle(.secondary)
+                Text(info.summary).font(large ? .heading : .small.bold()).lineLimit(1).minimumScaleFactor(0.8)
             }
             if !info.cores.isEmpty || !info.gpuCores.isEmpty {
                 Text([info.cores, info.gpuCores].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(large ? .callout : .caption2).foregroundStyle(.secondary)
+                    .font(large ? .note : .tiny).foregroundStyle(.secondary)
             }
             row(icon: "memorychip", title: String(localized: "内存"), detail: String(localized: "已用 \(Int(info.usedGB.rounded())) / \(Int(info.totalGB.rounded())) GB"),
                 fraction: info.usedGB / max(info.totalGB, 1))
@@ -252,9 +252,9 @@ struct MachineBadge: View {
     func row(icon: String, title: String, detail: String, fraction: Double) -> some View {
         VStack(alignment: .leading, spacing: large ? 6 : 2) {
             HStack {
-                Label(title, systemImage: icon).font(large ? .body : .caption2)
+                Label(title, systemImage: icon).font(large ? .base : .tiny)
                 Spacer()
-                Text(detail).font(large ? .callout : .caption2).foregroundStyle(.secondary).monospacedDigit()
+                Text(detail).font(large ? .note : .tiny).foregroundStyle(.secondary).monospacedDigit()
             }
             UsageBar(fraction: fraction, height: large ? 8 : nil)
         }

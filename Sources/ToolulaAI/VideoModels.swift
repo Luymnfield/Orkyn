@@ -387,11 +387,11 @@ struct VideoModelPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !Recommender.appleSilicon {
-                Text("本地视频模型需要 Apple 芯片的 Mac。这台 Intel Mac 跑不动。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text("本地视频模型需要 Apple 芯片的 Mac。这台 Intel Mac 跑不动。").font(.small).foregroundStyle(PelorusTheme.amber)
             } else if let r = vm.recommended {
-                Text("这台电脑（\(Int(Recommender.ramGB)) GB 内存）推荐：\(r.name)").font(.caption).foregroundStyle(.secondary)
+                Text("这台电脑（\(Int(Recommender.ramGB)) GB 内存）推荐：\(r.name)").font(.small).foregroundStyle(.secondary)
             } else {
-                Text("这台电脑内存较小，跑本地视频模型会很慢或跑不动。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text("这台电脑内存较小，跑本地视频模型会很慢或跑不动。").font(.small).foregroundStyle(PelorusTheme.amber)
             }
             ForEach(VideoModelSpec.all) { s in row(s) }
         }
@@ -411,7 +411,7 @@ struct VideoModelPicker: View {
                         fitPill(s)
                         if vm.recommended?.id == s.id { pill("推荐", Color.toolula) }
                     }
-                    Text(s.note.locKey).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(s.note.locKey).font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
             }
@@ -419,9 +419,9 @@ struct VideoModelPicker: View {
             .onTapGesture { vm.selectedId = s.id }
 
             HStack {
-                Text(String(format: "%.1f GB", s.downloadGB)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Text(String(format: "%.1f GB", s.downloadGB)).font(.small).foregroundStyle(.secondary).monospacedDigit()
                 if ready {
-                    Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(PelorusTheme.live)
+                    Label("已安装", systemImage: "checkmark.circle.fill").font(.small).foregroundStyle(PelorusTheme.live)
                     let extra = vm.missingOptionalGB(s)
                     if extra > 0 {
                         if let job = vm.downloading[s.id], !job.done && !job.failed {
@@ -437,12 +437,12 @@ struct VideoModelPicker: View {
                     DownloadMini(job: job)
                     Button("取消") { vm.cancel(s) }.buttonStyle(.studioSoft).controlSize(.mini)
                 } else {
-                    Text("还需下载 \(String(format: "%.1f", vm.missingGB(s))) GB").font(.caption).foregroundStyle(.secondary)
+                    Text("还需下载 \(String(format: "%.1f", vm.missingGB(s))) GB").font(.small).foregroundStyle(.secondary)
                     Button((vm.downloading[s.id]?.failed == true ? "继续下载" : "下载").locKey) { vm.download(s) }
                         .buttonStyle(.studioSoft).controlSize(.small)
                         .disabled(vm.fit(s) == .unsupported || VideoModels.downloadRoot == nil)
                 }
-                if let job = vm.downloading[s.id], job.failed { Text(job.state).font(.caption2).foregroundStyle(PelorusTheme.amber).lineLimit(2) }
+                if let job = vm.downloading[s.id], job.failed { Text(job.state).font(.tiny).foregroundStyle(PelorusTheme.amber).lineLimit(2) }
             }
             .padding(.leading, 24)
         }

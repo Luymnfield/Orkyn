@@ -3,7 +3,22 @@ import SwiftUI
 
 /// Salt & Ink. Neutral surfaces, near-black ink, and deep teal reserved for focus and actions.
 enum PelorusTheme {
+    private nonisolated(unsafe) static var made: [UInt64: Color] = [:]
+    private static let lock = NSLock()
+
+    /// The same object for the same pair. Two dynamic colours are never equal, so a new one on each
+    /// access made SwiftUI lay out and draw every text again whenever anything changed.
     static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
+        let pair = UInt64(light) << 32 | UInt64(dark)
+        return lock.withLock {
+            if let known = made[pair] { return known }
+            let color = make(light, dark)
+            made[pair] = color
+            return color
+        }
+    }
+
+    private static func make(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
             return NSColor(srgbRed: CGFloat(rgb >> 16) / 255,
@@ -87,9 +102,22 @@ enum TypeScale {
     static let greeting = Font.system(size: 29, weight: .semibold)
     static let display = Font.system(size: 25, weight: .semibold)
     static let title = Font.system(size: 20, weight: .semibold)
-    static let section = Font.system(size: 15, weight: .semibold)
-    static let body = Font.system(size: 13)
-    static let caption = Font.system(size: 11)
+    static let section = Font.system(size: 16, weight: .semibold)
+    static let body = Font.base
+    static let caption = Font.small
+}
+
+/// Text sizes of the whole app. The system's own styles go down to 10 points on the Mac, which is hard to read, above all in Chinese.
+extension Font {
+    /// Badges and side notes. Nothing that has to be read is smaller.
+    static let tiny = Font.system(size: 11)
+    /// Dates, hints and details below a title.
+    static let small = Font.system(size: 12)
+    /// Lists, buttons and explanations.
+    static let note = Font.system(size: 13)
+    /// Ordinary text.
+    static let base = Font.system(size: 14)
+    static let heading = Font.system(size: 14, weight: .semibold)
 }
 
 /// Prominent action with a disabled state that never looks clickable.
@@ -101,7 +129,7 @@ struct PelorusPrimaryButtonStyle: ButtonStyle {
         let compact = size == .small || size == .mini
         let large = size == .large || size == .extraLarge
         configuration.label
-            .font(compact ? .callout.weight(.medium) : .body.weight(.medium))
+            .font(compact ? .note.weight(.medium) : .base.weight(.medium))
             .padding(.horizontal, compact ? 10 : large ? 18 : 14)
             .padding(.vertical, compact ? 4 : large ? 9 : 6)
             .foregroundStyle(enabled ? PelorusTheme.onAccent : PelorusTheme.disabledText)

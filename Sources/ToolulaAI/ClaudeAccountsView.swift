@@ -16,7 +16,7 @@ struct ClaudeAccountsView: View {
         let current = policy.managed ? accounts.first(where: { $0.enabled && $0.kind == .api && (!policy.automatic || !$0.depleted) })?.label ?? "—" : "default"
         AccountPanel(page: .claude, expanded: $expanded, count: accounts.count, current: current) {
             HStack {
-                Label("凭据仅保存在本机钥匙串", systemImage: "lock").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Label("凭据仅保存在本机钥匙串", systemImage: "lock").font(.small).foregroundStyle(PelorusTheme.subtle)
                 Spacer()
                 Button { editing = true } label: { Label("添加账号", systemImage: "plus") }
                     .buttonStyle(.pelorusPrimary)
@@ -28,15 +28,15 @@ struct ClaudeAccountsView: View {
                 Toggle("API 余额不足时切换到下一个密钥", isOn: toggle(\.automatic))
                 if policy.managed && policy.automatic {
                     Text("全部余额不足时，后台任务每 15 分钟重试。添加或恢复可用账号后会提前继续。")
-                        .fixedSize(horizontal: false, vertical: true).font(.caption)
+                        .fixedSize(horizontal: false, vertical: true).font(.small)
                 }
                 Text("按列表顺序尝试。切换会把本次请求交给下一个账号并可能产生费用。限流、登录失败或已经开始执行时不会重试。")
-                    .fixedSize(horizontal: false, vertical: true).font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    .fixedSize(horizontal: false, vertical: true).font(.small).foregroundStyle(PelorusTheme.subtle)
             }.toggleStyle(.switch).controlSize(.small).padding(16)
                 .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
             if accounts.isEmpty {
                 Text("可添加多个 Anthropic API Key。订阅账号请在官方 CLI 登录。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle)
             } else {
                 ForEach(accounts) { account in
                     PelorusTheme.border.frame(height: 1)
@@ -62,16 +62,16 @@ struct ClaudeAccountsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: account.label).fontWeight(.medium).lineLimit(1)
                 if account.kind == .login {
-                    Text("旧令牌无法使用。关闭此项以恢复 API 调度。").font(.caption).foregroundStyle(PelorusTheme.amber)
-                } else { Text(verbatim: "API Key").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                    Text("旧令牌无法使用。关闭此项以恢复 API 调度。").font(.small).foregroundStyle(PelorusTheme.amber)
+                } else { Text(verbatim: "API Key").font(.small).foregroundStyle(PelorusTheme.subtle) }
             }
             Spacer()
             if account.kind == .api {
                 if account.depleted {
-                    Text("余额不足").foregroundStyle(PelorusTheme.amber).font(.caption)
+                    Text("余额不足").foregroundStyle(PelorusTheme.amber).font(.small)
                     Button("恢复") { perform { try $0.setDepleted(account.id, false) } }
                 } else if account.enabled && account.id == accounts.first(where: { $0.kind == .api && $0.enabled && (!policy.automatic || !$0.depleted) })?.id {
-                    Text("优先").font(.caption.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
+                    Text("优先").font(.small.weight(.medium)).foregroundStyle(PelorusTheme.accentText)
                 }
             }
             if account.kind == .api || account.enabled {
@@ -89,7 +89,7 @@ struct ClaudeAccountsView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("添加账号").font(.headline)
+            Text("添加账号").font(.heading)
             TextField("账号名称", text: $name)
             SecureField("Anthropic API Key", text: $secret)
             if let issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.amber) }

@@ -240,7 +240,7 @@ struct PodPickerSheet: View {
             if let chosen { setup(chosen) } else { roster }
             if let issue {
                 Label { Text(verbatim: issue).textSelection(.enabled) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                    .font(.callout).foregroundStyle(PelorusTheme.danger)
+                    .font(.note).foregroundStyle(PelorusTheme.danger)
             }
         }
         .padding(24).frame(width: 680)
@@ -262,7 +262,7 @@ struct PodPickerSheet: View {
             }
             HStack {
                 Text("每位成员都是一个普通 Bot，创建后仍可修改职责、计划和权限。")
-                    .font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                    .font(.small).foregroundStyle(PelorusTheme.tertiary)
                 Spacer()
                 Button("自定义 Bot") { dismiss(); onCustom() }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
             }
@@ -304,7 +304,7 @@ struct PodPickerSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 if let note {
-                    Text(note).font(.caption).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
+                    Text(note).font(.small).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .layoutPriority(1)
@@ -349,10 +349,10 @@ struct PodPickerSheet: View {
                 }
                 .pelorusCard()
                 Text("只读取这个文件夹。整理时把多余的照片移到其中的“\(AlbumSweep.holdingFolder)”，不会删除任何文件。")
-                    .font(.caption).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
+                    .font(.small).foregroundStyle(PelorusTheme.tertiary).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("默认在 5 小时窗口用到 85%、每周窗口用到 95% 时让定时任务等待。加入后可以在卡片上调整。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
             footer { hireLocal(member) }
         }
@@ -418,7 +418,7 @@ struct PodPickerSheet: View {
                 Text(connector == .github
                      ? "还需要在 Bots 页的“GitHub 触发”里为这个仓库设置允许的账号。"
                      : "还需要在 Bots 页的“聊天派活”里连接服务，并允许这个频道或团队。")
-                    .font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                    .font(.small).foregroundStyle(PelorusTheme.tertiary)
             }
             footer(ready: !projectID.isEmpty && !installed.isEmpty) { hire(member) }
         }
@@ -454,7 +454,7 @@ struct PodChip: View {
             if let icon { Image(systemName: icon).accessibilityHidden(true) }
             text
         }
-        .font(.caption2.weight(.medium))
+        .font(.tiny.weight(.medium))
         .lineLimit(1).fixedSize()
         .padding(.horizontal, 7).padding(.vertical, 3)
         .foregroundStyle(PelorusTheme.subtle)
@@ -471,10 +471,10 @@ struct PodMemberCard: View {
             PodSeal(species: member.species, size: 44, muted: !member.ready)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(member.name).font(.headline).lineLimit(1).layoutPriority(1)
-                    Text(member.creature).font(.caption).foregroundStyle(PelorusTheme.tertiary).lineLimit(1)
+                    Text(member.name).font(.heading).lineLimit(1).layoutPriority(1)
+                    Text(member.creature).font(.small).foregroundStyle(PelorusTheme.tertiary).lineLimit(1)
                 }
-                Text(member.duty).font(.callout).foregroundStyle(member.ready ? PelorusTheme.subtle : PelorusTheme.tertiary)
+                Text(member.duty).font(.note).foregroundStyle(member.ready ? PelorusTheme.subtle : PelorusTheme.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)

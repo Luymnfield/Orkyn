@@ -308,7 +308,7 @@ struct WorkflowCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(verbatim: run.goal).font(.headline)
+                Text(verbatim: run.goal).font(.heading)
                 Spacer()
                 Text(Self.status(run.state)).foregroundStyle(run.state.needsOwner ? PelorusTheme.amber : PelorusTheme.accent)
             }
@@ -348,10 +348,10 @@ private struct WorkflowStepRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: "\(number(step.id)). " + step.name + " · " + step.task)
                 if let brief = step.brief { DisclosureGroup("完整要求") { text(brief) } }
-                if step.phase == .skipped { Text("条件不符，已跳过").font(.caption).foregroundStyle(.secondary) }
-                else if step.phase == .blocked { Text("等第 \(step.after.map { "\(number($0))" }.formatted(.list(type: .and, width: .narrow))) 步").font(.caption).foregroundStyle(.secondary) }
-                if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }
-                if step.attempt > 1 { Text("第 \(step.attempt) 次尝试").font(.caption).foregroundStyle(.secondary) }
+                if step.phase == .skipped { Text("条件不符，已跳过").font(.small).foregroundStyle(.secondary) }
+                else if step.phase == .blocked { Text("等第 \(step.after.map { "\(number($0))" }.formatted(.list(type: .and, width: .narrow))) 步").font(.small).foregroundStyle(.secondary) }
+                if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.small).foregroundStyle(.secondary) }
+                if step.attempt > 1 { Text("第 \(step.attempt) 次尝试").font(.small).foregroundStyle(.secondary) }
                 if step.phase == .done, let verdict = step.verdict { DisclosureGroup("验收记录") { text(verdict) } }
                 if let result = step.result, !result.isEmpty, step.phase != .reviewing { DisclosureGroup("成果") { MarkdownText(text: result).frame(maxWidth: .infinity, alignment: .leading) } }
                 if step.phase != .reviewing { files(step.files) }
@@ -370,7 +370,7 @@ private struct WorkflowStepRow: View {
     /// Members answer in Markdown. What the owner wrote is shown as it is.
     private func quote(_ title: LocalizedStringKey, _ value: String, answer: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.small).foregroundStyle(.secondary)
             if answer { MarkdownText(text: value).frame(maxWidth: .infinity, alignment: .leading) } else { text(value) }
         }.padding(10).background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
     }
@@ -383,7 +383,7 @@ private struct WorkflowStepRow: View {
         if let feedback = step.feedback { quote("退回原因，会一起发给成员", feedback) }
         if let input = step.input { quote("上一步的结果，会一起发给成员", input, answer: true) }
         if let handed = step.inputFiles {
-            Text("前面的文件，会一起交给成员").font(.caption).foregroundStyle(.secondary)
+            Text("前面的文件，会一起交给成员").font(.small).foregroundStyle(.secondary)
             files(handed)
         }
         HStack {
@@ -425,7 +425,7 @@ private struct WorkflowFileRow: View {
                 Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: (file.name as NSString).pathExtension) ?? .data))
                     .resizable().frame(width: 20, height: 20)
                 Text(verbatim: file.name).lineLimit(1).truncationMode(.middle)
-                Text(verbatim: file.size.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: file.size.formatted(.byteCount(style: .file))).font(.small).foregroundStyle(.secondary)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).help("在访达中显示")
     }

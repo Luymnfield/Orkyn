@@ -68,7 +68,7 @@ struct WorkbenchInspector: View {
             } else {
                 Spacer()
                 Text("未选择工作区")
-                    .font(.callout)
+                    .font(.note)
                     .foregroundStyle(.secondary)
                 Spacer()
             }
@@ -155,7 +155,7 @@ struct WorkbenchInspector: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(PelorusTheme.accentText)
                     Text(verbatim: wt.branch ?? wt.displayName ?? wt.name)
-                        .font(.caption.weight(.semibold))
+                        .font(.small.weight(.semibold))
                         .lineLimit(1)
                     Spacer()
                     Menu {
@@ -164,7 +164,7 @@ struct WorkbenchInspector: View {
                         }
                     } label: {
                         Text(verbatim: wt.status.displayTitle)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.system(size: 11, weight: .medium))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(PelorusTheme.surfaceMuted, in: Capsule())
@@ -176,11 +176,11 @@ struct WorkbenchInspector: View {
 
                 HStack(spacing: 8) {
                     Text(workbench.changedFiles.isEmpty ? "工作区干净" : "\(workbench.changedFiles.count) 个文件有改动")
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(workbench.changedFiles.isEmpty ? Color.secondary : PelorusTheme.accentText)
                     if let port = workbench.listeningPorts.first {
                         Text(verbatim: "· :\(port.port)")
-                            .font(.caption2.monospacedDigit())
+                            .font(.tiny.monospacedDigit())
                             .foregroundStyle(PelorusTheme.live)
                     }
                 }
@@ -225,7 +225,7 @@ struct WorkbenchInspector: View {
                     HStack(spacing: 8) {
                         Circle().fill(PelorusTheme.accent).frame(width: 7, height: 7)
                         Text("等待确认 (\(String(fleet.unresolvedMailboxCount)))")
-                            .font(.caption.weight(.semibold))
+                            .font(.small.weight(.semibold))
                             .foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: "arrow.right")
@@ -268,7 +268,7 @@ struct WorkbenchInspector: View {
                         .fill(models.online ? PelorusTheme.live : .secondary)
                         .frame(width: 7, height: 7)
                     Text(verbatim: models.localChatModels.first(where: { $0.id == models.chatModel })?.displayName ?? "Orkyn AI")
-                        .font(.caption.weight(.medium))
+                        .font(.small.weight(.medium))
                         .lineLimit(1)
                     Spacer()
                     ShortcutText(.usage)
@@ -319,14 +319,14 @@ struct WorkbenchInspector: View {
         if !openMail.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("需要确认 (\(openMail.count))")
-                    .font(.caption.weight(.semibold))
+                    .font(.small.weight(.semibold))
                     .foregroundStyle(PelorusTheme.accentText)
                 ForEach(openMail) { msg in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: "\(msg.fromName)：\(msg.title)")
-                            .font(.callout.weight(.medium))
+                            .font(.note.weight(.medium))
                         Text(verbatim: msg.body)
-                            .font(.caption.monospaced())
+                            .font(.small.monospaced())
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
                         HStack(spacing: 6) {
@@ -348,11 +348,11 @@ struct WorkbenchInspector: View {
 
         VStack(alignment: .leading, spacing: 6) {
             Text("并行任务 (\(fleet.workers.count))")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             if fleet.workers.isEmpty {
                 Text("暂无运行中的多 Agent 任务")
-                    .font(.caption)
+                    .font(.small)
                     .foregroundStyle(.tertiary)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -365,14 +365,14 @@ struct WorkbenchInspector: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: "\(w.role) · \(w.runner.displayName)")
-                                    .font(.caption.weight(.medium))
+                                    .font(.small.weight(.medium))
                                 Text(verbatim: "+\(w.additions) -\(w.deletions) · \(String(localized: "\(String(w.changedFileCount)) 个文件"))")
-                                    .font(.caption2.monospaced())
+                                    .font(.tiny.monospaced())
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(w.statusTitle)
-                                .font(.caption2)
+                                .font(.tiny)
                                 .foregroundStyle(.secondary)
                         }
                         .padding(8)
@@ -403,7 +403,7 @@ struct WorkbenchInspector: View {
             Button {
                 workbench.gitRevision = UUID()
                 workbench.refreshRuntimeMetrics()
-            } label: { Image(systemName: "arrow.clockwise").font(.caption) }
+            } label: { Image(systemName: "arrow.clockwise").font(.small) }
                 .buttonStyle(.plain).accessibilityLabel(Text("刷新变更"))
         }
 
@@ -413,8 +413,8 @@ struct WorkbenchInspector: View {
                 HStack {
                     Label("GitHub", systemImage: "point.3.connected.trianglepath.dotted")
                     Spacer()
-                    Text(verbatim: "PR · Issues · CI").font(.caption).foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.caption2)
+                    Text(verbatim: "PR · Issues · CI").font(.small).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.tiny)
                 }.padding(8).background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
             }.buttonStyle(.plain)
         }
@@ -436,7 +436,7 @@ struct WorkbenchInspector: View {
             TextField("记录当前进度或待办…", text: $commentDraft, axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.plain)
-                .font(.callout)
+                .font(.note)
                 .padding(Space.s)
                 .background(PelorusTheme.canvas, in: RoundedRectangle(cornerRadius: Radius.control))
                 .onSubmit { workbench.setWorktreeComment(wt, comment: commentDraft) }
@@ -463,11 +463,11 @@ struct WorkbenchInspector: View {
 
         VStack(alignment: .leading, spacing: 6) {
             Text("本地监听服务 (\(workbench.listeningPorts.count))")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             if workbench.listeningPorts.isEmpty {
                 Text("暂未检测到本地服务端口")
-                    .font(.caption)
+                    .font(.small)
                     .foregroundStyle(.tertiary)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -478,10 +478,10 @@ struct WorkbenchInspector: View {
                         workbench.openBrowserTab(url: "http://127.0.0.1:\(port.port)")
                     } label: {
                         HStack {
-                            Image(systemName: "globe").font(.caption).foregroundStyle(PelorusTheme.accentText)
-                            Text(verbatim: ":\(port.port)  \(port.processName)").font(.caption.monospaced())
+                            Image(systemName: "globe").font(.small).foregroundStyle(PelorusTheme.accentText)
+                            Text(verbatim: ":\(port.port)  \(port.processName)").font(.small.monospaced())
                             Spacer()
-                            Text("打开").font(.caption2).foregroundStyle(.secondary)
+                            Text("打开").font(.tiny).foregroundStyle(.secondary)
                         }
                         .padding(8)
                         .pelorusCard(elevated: true, cornerRadius: 10)
@@ -493,7 +493,7 @@ struct WorkbenchInspector: View {
 
         VStack(alignment: .leading, spacing: 6) {
             Text("隔离配置文件 (\(workbench.browserProfiles.count))")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(workbench.browserProfiles) { profile in
                 Button {
@@ -501,9 +501,9 @@ struct WorkbenchInspector: View {
                 } label: {
                     HStack {
                         Image(systemName: "person.crop.circle").foregroundStyle(.secondary)
-                        Text(verbatim: profile.name).font(.callout)
+                        Text(verbatim: profile.name).font(.note)
                         Spacer()
-                        Image(systemName: "arrow.up.right").font(.caption2).foregroundStyle(.tertiary)
+                        Image(systemName: "arrow.up.right").font(.tiny).foregroundStyle(.tertiary)
                     }
                     .padding(8)
                     .pelorusCard(elevated: true, cornerRadius: 10)
@@ -521,7 +521,7 @@ struct WorkbenchInspector: View {
         DisclosureGroup("项目约定与记忆") {
             contextSection(wt)
         }
-        .font(.callout)
+        .font(.note)
     }
 
     // MARK: - Terminal (⌘J)
@@ -536,7 +536,7 @@ struct WorkbenchInspector: View {
                 workbench.openNewTerminal()
             } label: {
                 Label("新建终端", systemImage: "plus")
-                    .font(.caption)
+                    .font(.small)
             }
             .buttonStyle(.studioSoft)
             .controlSize(.small)
@@ -549,7 +549,7 @@ struct WorkbenchInspector: View {
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(PelorusTheme.border))
         } else {
             Text("当前没有运行中的终端")
-                .font(.caption)
+                .font(.small)
                 .foregroundStyle(.secondary)
         }
 
@@ -575,7 +575,7 @@ struct WorkbenchInspector: View {
                         .fill(hasActiveLimit ? PelorusTheme.danger : (usageBridge.isScanning ? PelorusTheme.accent : PelorusTheme.live))
                         .frame(width: 6, height: 6)
                     Text(hasActiveLimit ? "已达限额" : (usageBridge.isScanning ? "正在扫描" : "最新"))
-                        .font(.caption2.weight(.semibold))
+                        .font(.tiny.weight(.semibold))
                         .fixedSize()
                 }
                 .padding(.horizontal, 6)
@@ -587,12 +587,12 @@ struct WorkbenchInspector: View {
             HStack(spacing: 6) {
                 if let data {
                     Text(verbatim: "\(ModelUsageBridge.formatRelative(epochMs: data.scannedAt))")
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else {
                     Text("扫描本机 Agent 会话日志")
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -601,7 +601,7 @@ struct WorkbenchInspector: View {
                     usageBridge.setIncludeCache(!usageBridge.includeCacheInTotal)
                 } label: {
                     Text(usageBridge.includeCacheInTotal ? "含缓存" : "纯输入输出")
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -627,7 +627,7 @@ struct WorkbenchInspector: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(verbatim: usageIntervalLabel(usageBridge.refreshIntervalSec))
-                            .font(.caption2.monospacedDigit())
+                            .font(.tiny.monospacedDigit())
                     }
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)
@@ -638,7 +638,7 @@ struct WorkbenchInspector: View {
                 .fixedSize()
                 .accessibilityLabel(Text("自动刷新周期"))
 
-                Button { AppDelegate.current?.app?.openSettings(.usage) } label: { Image(systemName: "chart.bar").font(.caption) }
+                Button { AppDelegate.current?.app?.openSettings(.usage) } label: { Image(systemName: "chart.bar").font(.small) }
                     .buttonStyle(.plain).focusEffectDisabled().help(Text("最近 30 天的用量")).accessibilityLabel(Text("最近 30 天的用量"))
 
                 Button {
@@ -646,7 +646,7 @@ struct WorkbenchInspector: View {
                     workbench.refreshRuntimeMetrics()
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.caption)
+                        .font(.small)
                 }
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
@@ -659,10 +659,10 @@ struct WorkbenchInspector: View {
         if let err = usageBridge.errorMessage, !err.isEmpty {
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "exclamationmark.triangle")
-                    .font(.caption)
+                    .font(.small)
                     .foregroundStyle(PelorusTheme.amber)
                 Text(verbatim: err)
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(.secondary)
             }
             .padding(8)
@@ -675,19 +675,19 @@ struct WorkbenchInspector: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.octagon.fill")
-                        .font(.caption)
+                        .font(.small)
                         .foregroundStyle(PelorusTheme.danger)
                     Text(verbatim: activeLimit.agentLabel)
-                        .font(.caption.weight(.semibold))
+                        .font(.small.weight(.semibold))
                     Spacer()
                     if let resets = activeLimit.resetsAt {
                         Text("\(ModelUsageBridge.formatClock(epochMs: resets)) 恢复")
-                            .font(.caption2.monospacedDigit())
+                            .font(.tiny.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 }
                 Text(verbatim: activeLimit.message)
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -721,7 +721,7 @@ struct WorkbenchInspector: View {
                         usageBridge.activeSubTab = tab
                     } label: {
                         Text(tab.title)
-                            .font(.caption2.weight(active ? .semibold : .regular))
+                            .font(.tiny.weight(active ? .semibold : .regular))
                             .foregroundStyle(active ? .primary : .secondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
@@ -744,9 +744,9 @@ struct WorkbenchInspector: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Text(usageBridge.isScanning ? "正在扫描本机会话日志..." : "暂无模型用量记录")
-                    .font(.caption.weight(.medium))
+                    .font(.small.weight(.medium))
                 Text("支持 Claude Code、Antigravity、Gemini CLI 与 Codex 本地日志统计。")
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(.secondary)
             }
             .padding(12)
@@ -759,7 +759,7 @@ struct WorkbenchInspector: View {
         // Compact Orkyn Native Hardware & Resident Models
         VStack(alignment: .leading, spacing: 6) {
             Text("本机内存与常驻模型")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
@@ -778,10 +778,10 @@ struct WorkbenchInspector: View {
             if broker.residents.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: models.model(models.chatModel)?.displayName ?? models.chatModel)
-                        .font(.caption.weight(.medium))
+                        .font(.small.weight(.medium))
                         .lineLimit(1)
                     Text(models.online ? "已就绪 · 等待请求" : "按需自动加载")
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(.secondary)
                 }
                 .padding(8)
@@ -792,15 +792,15 @@ struct WorkbenchInspector: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: res.name)
-                                .font(.caption.weight(.medium))
+                                .font(.small.weight(.medium))
                                 .lineLimit(1)
                             Text(verbatim: res.kind)
-                                .font(.caption2)
+                                .font(.tiny)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(verbatim: String(format: "%.1f GB", res.gb))
-                            .font(.caption2.monospacedDigit().weight(.medium))
+                            .font(.tiny.monospacedDigit().weight(.medium))
                     }
                     .padding(8)
                     .pelorusCard(elevated: true, cornerRadius: 10)
@@ -824,9 +824,9 @@ struct WorkbenchInspector: View {
         if rows.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("近 5 小时或今日尚无模型用量")
-                    .font(.caption.weight(.medium))
+                    .font(.small.weight(.medium))
                 Text("使用 Claude Code、Codex、Gemini 或 Antigravity 后将自动汇总。")
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(.secondary)
             }
             .padding(12)
@@ -836,7 +836,7 @@ struct WorkbenchInspector: View {
             // Sort strip
             HStack(spacing: 6) {
                 Text("模型")
-                    .font(.caption2.weight(.semibold))
+                    .font(.tiny.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 ForEach([
@@ -860,7 +860,7 @@ struct WorkbenchInspector: View {
                                     .font(.system(size: 10))
                             }
                         }
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(active ? .primary : .secondary)
                     }
                     .buttonStyle(.plain)
@@ -878,18 +878,18 @@ struct WorkbenchInspector: View {
                             HStack(spacing: 6) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: entry.model)
-                                        .font(.caption.weight(.medium))
+                                        .font(.small.weight(.medium))
                                         .lineLimit(1)
                                     Text(verbatim: entry.agentLabel)
-                                        .font(.caption2)
+                                        .font(.tiny)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 4)
                                 VStack(alignment: .trailing, spacing: 2) {
                                     Text(verbatim: ModelUsageBridge.formatCompact(entry.last5h.tokens.total(includingCache: withCache)))
-                                        .font(.caption.monospacedDigit().weight(.medium))
+                                        .font(.small.monospacedDigit().weight(.medium))
                                     Text("今天 \(ModelUsageBridge.formatCompact(entry.today.tokens.total(includingCache: withCache)))")
-                                        .font(.caption2.monospacedDigit())
+                                        .font(.tiny.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -918,11 +918,11 @@ struct WorkbenchInspector: View {
     private func tokenDetailRow(_ label: String, _ value: Int) -> some View {
         HStack {
             Text(verbatim: label)
-                .font(.caption2)
+                .font(.tiny)
                 .foregroundStyle(.secondary)
             Spacer()
             Text(verbatim: ModelUsageBridge.formatExact(value))
-                .font(.caption2.monospacedDigit().weight(.medium))
+                .font(.tiny.monospacedDigit().weight(.medium))
         }
     }
 
@@ -935,10 +935,10 @@ struct WorkbenchInspector: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(verbatim: agent.label)
-                            .font(.caption.weight(.semibold))
+                            .font(.small.weight(.semibold))
                         Spacer()
                         Text(verbatim: badge.text)
-                            .font(.caption2.weight(.medium))
+                            .font(.tiny.weight(.medium))
                             .foregroundStyle(badge.color)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -950,12 +950,12 @@ struct WorkbenchInspector: View {
                         Spacer()
                         Text("\(String(agent.totalSessionsSeen)) 个会话")
                     }
-                    .font(.caption2.monospacedDigit())
+                    .font(.tiny.monospacedDigit())
                     .foregroundStyle(.secondary)
 
                     if let note = agent.note {
                         Text(verbatim: note)
-                            .font(.caption2)
+                            .font(.tiny)
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
@@ -980,16 +980,16 @@ struct WorkbenchInspector: View {
         if !data.quotaReadings.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("已用额度")
-                    .font(.caption.weight(.semibold))
+                    .font(.small.weight(.semibold))
                     .foregroundStyle(.secondary)
                 ForEach(data.quotaReadings) { q in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(verbatim: q.label)
-                                .font(.caption2.weight(.medium))
+                                .font(.tiny.weight(.medium))
                             Spacer()
                             Text(verbatim: "\(Int(q.usedPercent.rounded()))%")
-                                .font(.caption2.monospacedDigit().weight(.semibold))
+                                .font(.tiny.monospacedDigit().weight(.semibold))
                         }
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
@@ -1002,7 +1002,7 @@ struct WorkbenchInspector: View {
                         .frame(height: 4)
                         if let resets = q.resetsAt {
                             Text("\(ModelUsageBridge.formatClock(epochMs: resets)) 恢复")
-                                .font(.caption2)
+                                .font(.tiny)
                                 .foregroundStyle(.tertiary)
                         }
                     }
@@ -1016,19 +1016,19 @@ struct WorkbenchInspector: View {
         if let stats = data.runtimeStats {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Orkyn 累计")
-                    .font(.caption.weight(.semibold))
+                    .font(.small.weight(.semibold))
                     .foregroundStyle(.secondary)
                 HStack {
-                    Text("启动智能体次数").font(.caption2).foregroundStyle(.secondary)
+                    Text("启动智能体次数").font(.tiny).foregroundStyle(.secondary)
                     Spacer()
                     Text(verbatim: ModelUsageBridge.formatExact(stats.totalAgentsSpawned))
-                        .font(.caption2.monospacedDigit().weight(.medium))
+                        .font(.tiny.monospacedDigit().weight(.medium))
                 }
                 HStack {
-                    Text("智能体运行时间").font(.caption2).foregroundStyle(.secondary)
+                    Text("智能体运行时间").font(.tiny).foregroundStyle(.secondary)
                     Spacer()
                     Text(verbatim: ModelUsageBridge.formatDurationMs(stats.totalAgentTimeMs))
-                        .font(.caption2.monospacedDigit().weight(.medium))
+                        .font(.tiny.monospacedDigit().weight(.medium))
                 }
             }
             .padding(8)
@@ -1038,7 +1038,7 @@ struct WorkbenchInspector: View {
         // Official Usage Links
         VStack(alignment: .leading, spacing: 6) {
             Text("官方用量页面")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             FlowUsageLinksRow()
         }
@@ -1053,13 +1053,13 @@ struct WorkbenchInspector: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "puzzlepiece.extension")
-                    .font(.caption)
+                    .font(.small)
                     .foregroundStyle(PelorusTheme.accentText)
                 Text("用量统计插件")
-                    .font(.caption.weight(.semibold))
+                    .font(.small.weight(.semibold))
                 Spacer()
                 Text(usageBridge.usingPluginWorker ? "运行中" : (usageBridge.installedPlugin == nil ? "内置" : "已停用"))
-                    .font(.caption2.weight(.medium))
+                    .font(.tiny.weight(.medium))
                     .foregroundStyle(usageBridge.usingPluginWorker ? PelorusTheme.live : .secondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -1068,7 +1068,7 @@ struct WorkbenchInspector: View {
 
             if let plugin = usageBridge.installedPlugin {
                 Text(verbatim: "v\(plugin.manifest.version)")
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     Button(plugin.enabled ? "停用插件" : "启用插件") {
@@ -1084,7 +1084,7 @@ struct WorkbenchInspector: View {
                     .controlSize(.mini)
                 }
             } else {
-                Text("使用内置扫描器统计本机日志。").font(.caption2).foregroundStyle(.secondary)
+                Text("使用内置扫描器统计本机日志。").font(.tiny).foregroundStyle(.secondary)
             }
         }
         .padding(8)
@@ -1098,26 +1098,26 @@ struct WorkbenchInspector: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("后台服务")
-                    .font(.caption.weight(.semibold))
+                    .font(.small.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Circle()
                     .fill(daemon.isRunning ? PelorusTheme.live : .secondary)
                     .frame(width: 6, height: 6)
                 Text(daemon.isRunning ? "运行中" : "未运行")
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 4) {
                 if let desc = daemon.descriptor {
                     Text(verbatim: desc.baseURLString)
-                        .font(.caption.monospaced().weight(.medium))
+                        .font(.small.monospaced().weight(.medium))
                     Text("\(String(daemon.sseClientCount)) 个连接 · \(String(daemon.recentEvents.count)) 条事件")
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(.secondary)
                 } else {
                     Text("启动后，其他程序才能连接 Orkyn。")
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(.secondary)
                 }
                 HStack(spacing: 6) {
@@ -1142,7 +1142,7 @@ struct WorkbenchInspector: View {
 
         VStack(alignment: .leading, spacing: 6) {
             Text("终端 (\(workbench.terminals.count))")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(workbench.terminals) { term in
                 Button {
@@ -1150,9 +1150,9 @@ struct WorkbenchInspector: View {
                 } label: {
                     HStack {
                         Circle().fill(term.running ? PelorusTheme.live : .secondary).frame(width: 6, height: 6)
-                        Text(verbatim: term.title).font(.caption.monospaced())
+                        Text(verbatim: term.title).font(.small.monospaced())
                         Spacer()
-                        Text(term.running ? "运行中" : "已结束").font(.caption2).foregroundStyle(.tertiary)
+                        Text(term.running ? "运行中" : "已结束").font(.tiny).foregroundStyle(.tertiary)
                     }
                     .padding(8)
                     .pelorusCard(elevated: true, cornerRadius: 10)
@@ -1166,10 +1166,10 @@ struct WorkbenchInspector: View {
     private func contextSection(_ wt: WorktreeRecord) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("项目约定 (ORKYN.md)")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             TextEditor(text: $projectNotesText)
-                .font(.caption.monospaced())
+                .font(.small.monospaced())
                 .scrollContentBackground(.hidden)
                 .frame(height: 120)
                 .padding(6)
@@ -1183,11 +1183,11 @@ struct WorkbenchInspector: View {
 
         VStack(alignment: .leading, spacing: 4) {
             Text("长期记忆：\(memory.items.count) 条")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(memory.items.prefix(4)) { item in
                 Text(verbatim: "• \(item.text)")
-                    .font(.caption)
+                    .font(.small)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -1195,11 +1195,11 @@ struct WorkbenchInspector: View {
 
         VStack(alignment: .leading, spacing: 4) {
             Text("已启用技能：\(skills.skills.filter(\.enabled).count) 个")
-                .font(.caption.weight(.semibold))
+                .font(.small.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(skills.skills.filter(\.enabled).prefix(5)) { skill in
                 Text(verbatim: "/\(skill.name)")
-                    .font(.caption.monospaced())
+                    .font(.small.monospaced())
                     .foregroundStyle(PelorusTheme.accentText)
             }
         }
@@ -1222,11 +1222,11 @@ private struct LauncherRow: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 20)
                 Text(title)
-                    .font(.callout)
+                    .font(.note)
                     .foregroundStyle(.primary)
                 if let badge {
                     Text(verbatim: badge)
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundStyle(PelorusTheme.accentText)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
@@ -1261,13 +1261,13 @@ private struct MetricCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.caption2)
+                .font(.tiny)
                 .foregroundStyle(.secondary)
             Text(verbatim: value)
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
             Text(verbatim: subtitle)
-                .font(.caption2)
+                .font(.tiny)
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: subtitle.contains("\n"))
         }
@@ -1294,10 +1294,10 @@ private struct FlowUsageLinksRow: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.up.right.square")
-                            .font(.caption2)
+                            .font(.tiny)
                             .foregroundStyle(.secondary)
                         Text(verbatim: title)
-                            .font(.caption2.weight(.medium))
+                            .font(.tiny.weight(.medium))
                         Spacer()
                     }
                     .padding(.vertical, 4)

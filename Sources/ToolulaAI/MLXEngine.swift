@@ -215,16 +215,16 @@ struct MTPEngineBlock: View {
             HStack(spacing: 6) {
                 Text("MTP 加速引擎").font(TypeScale.section)
                 if engine.ready(pair) {
-                    Text(engine.online ? "运行中" : "已安装").font(.caption2.weight(.medium)).foregroundStyle(PelorusTheme.live)
+                    Text(engine.online ? "运行中" : "已安装").font(.tiny.weight(.medium)).foregroundStyle(PelorusTheme.live)
                         .padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(PelorusTheme.live.opacity(0.12)))
                 }
             }
             Text("让 \(pair.name) 输出快约 2 倍（写代码、整理格式时 2.3 倍，中文聊天约 1.6 倍），回答质量不变。用 LM Studio 里已经下载的模型文件，不用重新下载。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if pair.target == nil {
-                Text("需要先在「下载新模型」里下载 Qwen3.8-27B 的 MLX 版本。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text("需要先在「下载新模型」里下载 Qwen3.8-27B 的 MLX 版本。").font(.small).foregroundStyle(PelorusTheme.amber)
             } else if engine.installing {
-                ProgressView(value: engine.progress) { Text(engine.stage).font(.caption) }
+                ProgressView(value: engine.progress) { Text(engine.stage).font(.small) }
             } else if !engine.ready(pair) {
                 Button { Task { await engine.install(pair); if engine.ready(pair) { switchTo() } } } label: {
                     Label("安装并启用（约 1 GB）", systemImage: "bolt.fill")
@@ -232,9 +232,9 @@ struct MTPEngineBlock: View {
             } else if models.chatModel != pair.id || models.photoModel != pair.id {
                 Button { switchTo() } label: { Label("用于对话和修图", systemImage: "checkmark.circle") }
             } else {
-                Text("对话和修图已经在用 MTP 加速。").font(.caption).foregroundStyle(PelorusTheme.live)
+                Text("对话和修图已经在用 MTP 加速。").font(.small).foregroundStyle(PelorusTheme.live)
             }
-            if let e = engine.error { Text(e).font(.caption).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true) }
+            if let e = engine.error { Text(e).font(.small).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true) }
         }
     }
 

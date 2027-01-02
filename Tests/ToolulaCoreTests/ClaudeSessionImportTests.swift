@@ -100,6 +100,22 @@ final class ClaudeSessionImportTests: XCTestCase {
         XCTAssertFalse(importer.sessions(in: project.path, store: db).contains { $0.id == started })
     }
 
+    func testImportingAnUnchangedSessionLeavesItAlone() throws {
+        let id = UUID()
+        try write(id)
+        let importer = ClaudeSessionImport(home: home)
+        XCTAssertFalse(try db.hasAgentSession(id, worktreeId: tree.id))
+        let first = try importer.importSession(XCTUnwrap(importer.sessions(in: project.path, store: db).first), worktree: tree, into: db)
+        XCTAssertTrue(try db.hasAgentSession(id, worktreeId: tree.id))
+        XCTAssertFalse(try db.hasAgentSession(id, worktreeId: "other"))
+        let again = try importer.importSession(XCTUnwrap(importer.sessions(in: project.path, store: db).first), worktree: tree, into: db)
+        XCTAssertEqual(again.entries.map(\.id), first.entries.map(\.id), "the stored entries stay")
+        try write(id, extra: [line(["type": "user", "cwd": project.path, "sessionId": id.uuidString.lowercased(),
+                                    "message": ["role": "user", "content": "再看一下"]])])
+        let newer = try importer.importSession(XCTUnwrap(importer.sessions(in: project.path, store: db).first), worktree: tree, into: db)
+        XCTAssertEqual(newer.entries.last?.text, "再看一下")
+    }
+
     func testHandoffBriefIsBoundedAndLocal() throws {
         let importer = ClaudeSessionImport(home: home)
         try write(UUID())

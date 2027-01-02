@@ -142,7 +142,7 @@ struct WorkflowTemplateList: View {
     var body: some View {
         if !center.templates.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("常用工作流").font(.headline)
+                Text("常用工作流").font(.heading)
                 ForEach(center.templates) { row($0) }
             }
             .sheet(item: $timing) { WorkflowTemplateSheet(template: $0) }
@@ -159,8 +159,8 @@ struct WorkflowTemplateList: View {
                 HStack(spacing: 6) {
                     Text("\(template.steps.count) 个步骤")
                     if let schedule = template.schedule { Label { Text(verbatim: schedule) } icon: { Image(systemName: "clock") } }
-                }.font(.caption).foregroundStyle(.secondary)
-                if let problem = template.problem { Text(verbatim: problem).font(.caption).foregroundStyle(PelorusTheme.amber) }
+                }.font(.small).foregroundStyle(.secondary)
+                if let problem = template.problem { Text(verbatim: problem).font(.small).foregroundStyle(PelorusTheme.amber) }
             }
             Spacer()
             Menu {
@@ -189,7 +189,7 @@ struct WorkflowTemplateSheet: View {
                 DayPills(days: $template.days)
                 DatePicker("几点", selection: PlainTime.picker($template.minute), displayedComponents: .hourAndMinute).fixedSize()
                 Text("到时间时 Orkyn 要开着；当天晚些打开会补上。需要你批准或验收的步骤仍会停下来等你。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
             HStack {

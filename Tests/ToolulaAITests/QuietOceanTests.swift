@@ -41,4 +41,11 @@ final class QuietOceanTests: XCTestCase {
         XCTAssertGreaterThanOrEqual((max(a, b) + 0.05) / (min(a, b) + 0.05), minimum,
                                     "\(NSAppearance.currentDrawing().name.rawValue)", file: file, line: line)
     }
+
+    /// Colours that are never equal make SwiftUI draw every text again on each change.
+    func testTheSameColourIsEqualEachTime() {
+        XCTAssertEqual(PelorusTheme.ink, PelorusTheme.ink)
+        XCTAssertEqual(PelorusTheme.subtle, PelorusTheme.subtle)
+        XCTAssertNotEqual(PelorusTheme.ink, PelorusTheme.subtle)
+    }
 }

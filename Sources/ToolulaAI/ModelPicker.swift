@@ -333,7 +333,7 @@ struct ModelPickerPanel: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if query.isEmpty {
                             Text(verbatim: title(source))
-                                .font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.tertiary)
+                                .font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.tertiary)
                                 .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
                         }
                         ForEach(rows, id: \.1.id) { s, option in
@@ -344,7 +344,7 @@ struct ModelPickerPanel: View {
                                 source: source)
                         } else if rows.isEmpty {
                             Text(emptyText)
-                                .font(.callout).foregroundStyle(.secondary)
+                                .font(.note).foregroundStyle(.secondary)
                                 .padding(12)
                         }
                     }
@@ -394,12 +394,12 @@ struct ModelPickerPanel: View {
 
     private func effortRow(_ levels: [String]) -> some View {
         HStack(spacing: 8) {
-            Text("思考强度").font(.caption).foregroundStyle(.secondary)
+            Text("思考强度").font(.small).foregroundStyle(.secondary)
             HStack(spacing: 2) {
                 ForEach([nil] + levels.map(Optional.some), id: \.self) { level in
                     Button { effort = level } label: {
                         Text(verbatim: CLIChatModel.effortName(level))
-                            .font(.caption.weight(level == effort ? .semibold : .regular))
+                            .font(.small.weight(level == effort ? .semibold : .regular))
                             .foregroundStyle(level == effort ? PelorusTheme.accentText : PelorusTheme.ink)
                             .lineLimit(1).minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity).padding(.vertical, 5)
@@ -429,12 +429,12 @@ struct ModelPickerPanel: View {
                     Text(verbatim: option.name).foregroundStyle(PelorusTheme.ink)
                     let detail = query.isEmpty ? option.detail : title(s)
                     if !detail.isEmpty {
-                        Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: detail).font(.small).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Spacer()
                 if isSelected(option.id) {
-                    Image(systemName: "checkmark").font(.caption.weight(.semibold))
+                    Image(systemName: "checkmark").font(.small.weight(.semibold))
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
@@ -449,16 +449,16 @@ struct ModelPickerPanel: View {
         HStack(spacing: 10) {
             if let (provider, _) = CLIChatModel.parse(selection) {
                 Text(only == nil ? "用本机 \(provider.name) 的登录。发送后在代码页打开会话。" : "从下一轮开始生效，继续同一个会话。")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.small).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if tool {
                 if case .api(let name) = source {
-                    Text("内容会发送给 \(name)。").font(.caption).foregroundStyle(.secondary)
+                    Text("内容会发送给 \(name)。").font(.small).foregroundStyle(.secondary)
                 } else {
-                    Text("只在这台 Mac 上运行。").font(.caption).foregroundStyle(.secondary)
+                    Text("只在这台 Mac 上运行。").font(.small).foregroundStyle(.secondary)
                 }
             } else {
-                Text("思考").font(.caption).foregroundStyle(.secondary)
+                Text("思考").font(.small).foregroundStyle(.secondary)
                 Picker("思考", selection: $reasoning) {
                     Text("快").tag("none")
                     Text("低").tag("low")
@@ -470,7 +470,7 @@ struct ModelPickerPanel: View {
             Spacer()
             if only == nil && !agentsOnly {
                 Button("添加 API…", action: manage)
-                    .buttonStyle(.link).font(.caption)
+                    .buttonStyle(.link).font(.small)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)

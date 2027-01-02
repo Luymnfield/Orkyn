@@ -192,7 +192,7 @@ struct DesignPanel: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Label("设计选取模式", systemImage: "cursorarrow.rays").font(.headline)
+                Label("设计选取模式", systemImage: "cursorarrow.rays").font(.heading)
                 Spacer()
                 Button { inspector.stop() } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("关闭")
@@ -200,9 +200,9 @@ struct DesignPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let item = inspector.sample, !inspector.failed {
-                        Text(verbatim: item.path).font(.caption.monospaced()).textSelection(.enabled)
+                        Text(verbatim: item.path).font(.small.monospaced()).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: item.size + " · " + item.display).font(.headline).foregroundStyle(PelorusTheme.accentText)
+                        Text(verbatim: item.size + " · " + item.display).font(.heading).foregroundStyle(PelorusTheme.accentText)
                         VStack(alignment: .leading, spacing: 6) {
                             property("color", item.color)
                             property("background", item.background)
@@ -210,13 +210,13 @@ struct DesignPanel: View {
                             property("margin", item.margin)
                         }.padding(12).background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
                         HStack {
-                            Text("本地预览样式").font(.headline)
+                            Text("本地预览样式").font(.heading)
                             Spacer()
                             Button("还原") { inspector.preview(.restore) }.buttonStyle(.studioSoft).controlSize(.small).disabled(!item.modified)
                         }
                         adjust("font-size", String(format: "%.1f px", item.fontSize), .smaller, .larger)
                         adjust("border-radius", item.radius, .sharper, .rounder)
-                        Text("切换元素或关闭面板会还原预览。").foregroundStyle(PelorusTheme.subtle).font(.caption)
+                        Text("切换元素或关闭面板会还原预览。").foregroundStyle(PelorusTheme.subtle).font(.small)
                         PaneLine()
                         TextField("描述希望调整的地方…", text: $note, axis: .vertical)
                             .lineLimit(2...5).softField()
@@ -247,12 +247,12 @@ struct DesignPanel: View {
             Text(verbatim: name).foregroundStyle(PelorusTheme.subtle)
             Spacer()
             Text(verbatim: value).textSelection(.enabled)
-        }.font(.caption.monospaced())
+        }.font(.small.monospaced())
     }
 
     private func adjust(_ property: String, _ value: String, _ minus: DesignInspector.Change, _ plus: DesignInspector.Change) -> some View {
         HStack {
-            Text(verbatim: property).font(.caption.monospaced())
+            Text(verbatim: property).font(.small.monospaced())
             Spacer()
             Text(verbatim: value).monospacedDigit()
             Button { inspector.preview(minus) } label: { Image(systemName: "minus") }

@@ -250,7 +250,7 @@ struct TextAssistView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "text.cursor").foregroundStyle(Color.toolula)
-                Text(assist.sourceApp.map { String(localized: "来自 \($0) 的文字") } ?? String(localized: "选中的文字")).font(.headline)
+                Text(assist.sourceApp.map { String(localized: "来自 \($0) 的文字") } ?? String(localized: "选中的文字")).font(.heading)
                 Spacer()
                 Button { assist.close() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel(Text("关闭"))
@@ -264,7 +264,7 @@ struct TextAssistView: View {
                 Text("没有读到选中的文字。先在其他程序里选中一段文字，再按 \(HotKeyCenter.shared.textAction.display)。")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(assist.source).lineLimit(3).font(.callout).foregroundStyle(.secondary)
+                Text(assist.source).lineLimit(3).font(.note).foregroundStyle(.secondary)
                     .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                     .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
                 HStack(spacing: 6) {

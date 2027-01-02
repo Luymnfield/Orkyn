@@ -43,12 +43,12 @@ struct FleetBoardView: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(PelorusTheme.amber)
                         Text(verbatim: err)
-                            .font(.callout)
+                            .font(.note)
                             .foregroundStyle(.secondary)
                         Spacer()
                         Button("关闭") { fleet.lastError = nil }
                             .buttonStyle(.plain)
-                            .font(.caption)
+                            .font(.small)
                     }
                     .padding(12)
                     .pelorusCard(elevated: true, cornerRadius: 10)
@@ -82,7 +82,7 @@ struct FleetBoardView: View {
                 Text("多 Agent 分配台")
                     .font(PelorusTheme.editorialFont(size: 26, weight: .semibold))
                 Text("描述目标，先审阅分工，再让 Agent 在独立分支上协作。")
-                    .font(.callout)
+                    .font(.note)
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -110,13 +110,13 @@ struct FleetBoardView: View {
             ZStack(alignment: .topLeading) {
                 if promptInput.isEmpty {
                     Text("描述要并行派发的任务或重构目标…")
-                        .font(.body)
+                        .font(.base)
                         .foregroundStyle(.tertiary)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 6)
                 }
                 TextEditor(text: $promptInput)
-                    .font(.body)
+                    .font(.base)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 54, maxHeight: 120)
                     .fixedSize(horizontal: false, vertical: true)
@@ -126,7 +126,7 @@ struct FleetBoardView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text("执行队列 (\(specs.count))")
-                        .font(.caption.weight(.semibold))
+                        .font(.small.weight(.semibold))
                         .foregroundStyle(.secondary)
 
                     Spacer()
@@ -147,7 +147,7 @@ struct FleetBoardView: View {
                         HStack {
                             Text(verbatim: spec.role).lineLimit(1).frame(width: 100, alignment: .leading)
                             TextField("具体分工", text: $spec.taskOverride, axis: .vertical)
-                        }.font(.callout)
+                        }.font(.note)
                     }
                 }
 
@@ -158,7 +158,7 @@ struct FleetBoardView: View {
                                 specs.append(FleetWorkerSpec(role: "Worker-\(specs.count + 1)", runner: .pelorusLocal))
                             } label: {
                                 Label("添加 Orkyn AI", systemImage: "plus")
-                                    .font(.caption)
+                                    .font(.small)
                                     .lineLimit(1)
                             }
                             .buttonStyle(.studioSoft)
@@ -174,7 +174,7 @@ struct FleetBoardView: View {
                                             .fill(cli.installed ? PelorusTheme.live : Color.secondary.opacity(0.4))
                                             .frame(width: 6, height: 6)
                                         Text(verbatim: "+ \(cli.kind.displayName)")
-                                            .font(.caption)
+                                            .font(.small)
                                             .lineLimit(1)
                                     }
                                 }
@@ -209,7 +209,7 @@ struct FleetBoardView: View {
                             Text("派发并隔离运行")
                                 .lineLimit(1)
                         }
-                        .font(.callout.weight(.medium))
+                        .font(.note.weight(.medium))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 6)
                         .foregroundStyle(canDispatch ? PelorusTheme.sendForeground : .secondary)
@@ -234,29 +234,29 @@ struct FleetBoardView: View {
             HStack(spacing: 8) {
                 Circle().fill(PelorusTheme.accent).frame(width: 8, height: 8)
                 Text("需要你确认 (\(items.count))")
-                    .font(.headline)
+                    .font(.heading)
             }
 
             ForEach(items) { item in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(verbatim: item.fromName)
-                            .font(.caption.weight(.semibold))
+                            .font(.small.weight(.semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
                             .background(PelorusTheme.accent.opacity(0.14), in: Capsule())
                             .foregroundStyle(PelorusTheme.accentText)
                         Text(verbatim: item.title)
-                            .font(.callout.weight(.medium))
+                            .font(.note.weight(.medium))
                         Spacer()
                         Text(item.createdAt, style: .relative)
-                            .font(.caption2)
+                            .font(.tiny)
                             .foregroundStyle(.tertiary)
                     }
 
                     if !item.body.isEmpty {
                         Text(verbatim: item.body)
-                            .font(.caption.monospaced())
+                            .font(.small.monospaced())
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
                             .textSelection(.enabled)
@@ -268,7 +268,7 @@ struct FleetBoardView: View {
                             set: { replyDrafts[item.id] = $0 }
                         ))
                         .softField()
-                        .font(.caption)
+                        .font(.small)
 
                         Button("允许") {
                             let text = replyDrafts[item.id] ?? ""
@@ -292,7 +292,7 @@ struct FleetBoardView: View {
                                 workbench.board = nil
                             }
                             .buttonStyle(.plain)
-                            .font(.caption)
+                            .font(.small)
                             .foregroundStyle(.secondary)
                         }
                     }
@@ -320,10 +320,10 @@ struct FleetBoardView: View {
                             } label: {
                                 HStack(spacing: 6) {
                                     Text(verbatim: run.title)
-                                        .font(.caption.weight(selected ? .semibold : .regular))
+                                        .font(.small.weight(selected ? .semibold : .regular))
                                         .lineLimit(1)
                                     Text(verbatim: "\(fleet.workers(for: run.id).count)")
-                                        .font(.system(size: 10, design: .monospaced))
+                                        .font(.system(size: 11, design: .monospaced))
                                         .foregroundStyle(.secondary)
                                 }
                                 .padding(.horizontal, 12)
@@ -345,20 +345,20 @@ struct FleetBoardView: View {
 
                 HStack(spacing: 12) {
                     Text(verbatim: run.title)
-                        .font(.callout.weight(.semibold))
+                        .font(.note.weight(.semibold))
                         .lineLimit(1)
                     Text(run.strategy == .raceBranches ? "Race 对比" : "并行分工")
-                        .font(.caption2.weight(.medium))
+                        .font(.tiny.weight(.medium))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
                         .background(PelorusTheme.surfaceMuted, in: Capsule())
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text(verbatim: "\(runWorkers.count) workers · \(totalFiles) files  +\(totalAdd) -\(totalDel)")
-                        .font(.caption2.monospacedDigit())
+                        .font(.tiny.monospacedDigit())
                         .foregroundStyle(.secondary)
                     Text(run.createdAt, style: .relative)
-                        .font(.caption2)
+                        .font(.tiny)
                         .foregroundStyle(.tertiary)
                 }
                 .padding(.horizontal, 2)
@@ -401,9 +401,9 @@ struct FleetBoardView: View {
     private var emptyFleetNotice: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("还没有多路派发记录")
-                .font(.callout.weight(.medium))
+                .font(.note.weight(.medium))
             Text("在上方填写任务并点击「派发并隔离运行」，Orkyn 会自动为每个 Agent 创建独立 Git Child Worktree、对话或 CLI 终端，并汇总 Diff 与审核。")
-                .font(.caption)
+                .font(.small)
                 .foregroundStyle(.secondary)
         }
         .padding(16)
@@ -424,7 +424,7 @@ private struct FlowWorkerChips: View {
                     HStack(spacing: 6) {
                         TextField("角色", text: $spec.role)
                             .textFieldStyle(.plain)
-                            .font(.caption.weight(.medium))
+                            .font(.small.weight(.medium))
                             .frame(minWidth: 32)
                             .fixedSize(horizontal: true, vertical: false)
 
@@ -432,7 +432,7 @@ private struct FlowWorkerChips: View {
                             .foregroundStyle(.tertiary)
 
                         Text(verbatim: spec.runner.displayName)
-                            .font(.caption2)
+                            .font(.tiny)
                             .foregroundStyle(.secondary)
 
                         if specs.count > 1 {
@@ -493,10 +493,10 @@ private struct WorkerCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Text(verbatim: worker.role)
-                    .font(.callout.weight(.semibold))
+                    .font(.note.weight(.semibold))
                     .lineLimit(1)
                 Text(verbatim: worker.runner == .custom && worker.nativeSessionID != nil ? worker.modelId : worker.runner.displayName)
-                    .font(.caption2)
+                    .font(.tiny)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -505,7 +505,7 @@ private struct WorkerCard: View {
                 HStack(spacing: 4) {
                     Circle().fill(statusColor).frame(width: 6, height: 6)
                     Text(statusTitle)
-                        .font(.caption2.weight(.medium))
+                        .font(.tiny.weight(.medium))
                         .foregroundStyle(statusColor)
                 }
             }
@@ -513,22 +513,22 @@ private struct WorkerCard: View {
             HStack(spacing: 12) {
                 if let branch = worker.branch {
                     Label(branch, systemImage: "arrow.triangle.branch")
-                        .font(.caption2.monospaced())
+                        .font(.tiny.monospaced())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Spacer()
                 Text(verbatim: "\(worker.changedFileCount) files  +\(worker.additions) -\(worker.deletions)")
-                    .font(.caption2.monospacedDigit())
+                    .font(.tiny.monospacedDigit())
                     .foregroundStyle(worker.changedFileCount > 0 ? PelorusTheme.accentText : .secondary)
             }
 
             if let usage = meter?.workers[worker.id] {
                 Text(verbatim: FleetBudgetView.summary(usage))
-                    .font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.accentText)
+                    .font(.small.monospacedDigit()).foregroundStyle(PelorusTheme.accentText)
             }
             Text(verbatim: worker.summary.isEmpty ? "等待输出…" : worker.summary)
-                .font(.caption.monospaced())
+                .font(.small.monospaced())
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
                 .frame(maxWidth: .infinity, minHeight: 42, alignment: .topLeading)
@@ -567,7 +567,7 @@ private struct WorkerCard: View {
                                 Button("取消", role: .cancel) {}
                             }
                         .buttonStyle(.plain)
-                        .font(.caption)
+                        .font(.small)
                         .foregroundStyle(.secondary)
                 }
             }

@@ -128,13 +128,13 @@ private struct TaskList: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
-                                    Text(verbatim: issue.identifier).font(.caption.monospaced().weight(.medium))
+                                    Text(verbatim: issue.identifier).font(.small.monospaced().weight(.medium))
                                     Spacer()
-                                    if let state = issue.state { Text(verbatim: state).font(.caption) }
+                                    if let state = issue.state { Text(verbatim: state).font(.small) }
                                 }.foregroundStyle(PelorusTheme.accentText)
                                 Text(verbatim: issue.title).fontWeight(.medium).lineLimit(2)
                                 Text(verbatim: [issue.group, issue.assignee].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
+                                    .font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                             .background(issue.id == highlighted ? PelorusTheme.navSelected : PelorusTheme.surface,
@@ -149,7 +149,7 @@ private struct TaskList: View {
                     Image(systemName: "chevron.left")
                 }.disabled(inbox.cursors.isEmpty).accessibilityLabel("上一页")
                 Spacer()
-                Text(verbatim: String(inbox.cursors.count + 1)).font(.caption.monospacedDigit())
+                Text(verbatim: String(inbox.cursors.count + 1)).font(.small.monospacedDigit())
                 Spacer()
                 Button {
                     if let next = inbox.page?.next { inbox.load(mine: inbox.mine, cursors: inbox.cursors + [next]) }
@@ -167,7 +167,7 @@ private struct TaskList: View {
                         if compact {
                             Button { showDetail = false } label: { Label("返回", systemImage: "chevron.left") }
                         }
-                        Text(verbatim: issue.identifier).font(.callout.monospaced().bold()).foregroundStyle(PelorusTheme.accentText)
+                        Text(verbatim: issue.identifier).font(.note.monospaced().bold()).foregroundStyle(PelorusTheme.accentText)
                         Spacer()
                         if let url = issue.link {
                             Link(destination: url) { Label("在 \(issue.source.name) 中打开", systemImage: "arrow.up.right.square") }
@@ -237,7 +237,7 @@ private struct TaskConnect: View {
                 }
                 if !address.isEmpty && site == nil {
                     Text(source == .jira ? "请填写以 atlassian.net 结尾的地址。暂不支持自己架设的 Jira。" : "请填写 https 地址，例如 gitlab.example.com。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                 }
                 entry("API 密钥") {
                     HStack(spacing: 10) {
@@ -251,7 +251,7 @@ private struct TaskConnect: View {
                         .foregroundStyle(PelorusTheme.removedLine)
                 }
                 HStack {
-                    Label("密钥只保存在本机钥匙串", systemImage: "lock").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Label("密钥只保存在本机钥匙串", systemImage: "lock").font(.small).foregroundStyle(PelorusTheme.subtle)
                     Spacer()
                     Button("连接", action: connect).buttonStyle(.pelorusPrimary).disabled(!complete)
                 }
@@ -267,7 +267,7 @@ private struct TaskConnect: View {
 
     private func entry<Value: View>(_ name: LocalizedStringKey, @ViewBuilder _ value: () -> Value) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(name).font(.callout).foregroundStyle(PelorusTheme.subtle).accessibilityHidden(true)
+            Text(name).font(.note).foregroundStyle(PelorusTheme.subtle).accessibilityHidden(true)
             value()
         }
     }
@@ -281,7 +281,7 @@ private struct LinkedSessions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !links.isEmpty { Text("关联会话").font(.headline) }
+            if !links.isEmpty { Text("关联会话").font(.heading) }
             ForEach(links) { item in
                 if let wt = workbench.worktrees.first(where: { $0.id == item.tree }) {
                     Button {

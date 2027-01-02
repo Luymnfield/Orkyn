@@ -33,7 +33,7 @@ struct GitHubTriggersSheet: FormPage {
                     .frame(width: 40, height: 40).background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("GitHub 派活").font(TypeScale.title)
-                    Text("在 Issue 或 PR 下留言，Bot 就去做。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text("在 Issue 或 PR 下留言，Bot 就去做。").font(.note).foregroundStyle(PelorusTheme.subtle)
                 }
                 Spacer()
                 SheetCloseButton()
@@ -47,7 +47,7 @@ struct GitHubTriggersSheet: FormPage {
                     if bots.githubTriggers.isEmpty { example }
                     ForEach(bots.githubTriggers) { card($0) }
                     add
-                    Label("每件事都先由你确认，才会开始做。", systemImage: "checkmark.shield").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Label("每件事都先由你确认，才会开始做。", systemImage: "checkmark.shield").font(.small).foregroundStyle(PelorusTheme.subtle)
                 }.padding(.horizontal, 24).padding(.top, 4).padding(.bottom, 24)
             }
         }
@@ -63,11 +63,11 @@ struct GitHubTriggersSheet: FormPage {
     /// What a request looks like on GitHub.
     private var example: some View {
         HStack(alignment: .top, spacing: 11) {
-            Text(verbatim: "A").font(.callout.weight(.semibold)).foregroundStyle(PelorusTheme.accentText)
+            Text(verbatim: "A").font(.note.weight(.semibold)).foregroundStyle(PelorusTheme.accentText)
                 .frame(width: 30, height: 30).background(PelorusTheme.navSelected, in: Circle())
             VStack(alignment: .leading, spacing: 5) {
-                Text(verbatim: "Ann").font(.callout.weight(.semibold))
-                (Text(verbatim: "/orkyn ").font(.callout.monospaced()).foregroundStyle(PelorusTheme.accentText) + Text("导入照片时会出现重复，帮忙看一下原因。"))
+                Text(verbatim: "Ann").font(.note.weight(.semibold))
+                (Text(verbatim: "/orkyn ").font(.note.monospaced()).foregroundStyle(PelorusTheme.accentText) + Text("导入照片时会出现重复，帮忙看一下原因。"))
             }
             Spacer(minLength: 0)
         }
@@ -87,7 +87,7 @@ struct GitHubTriggersSheet: FormPage {
                     Group {
                         if bound.isEmpty { Text("没有 Bot 接手").foregroundStyle(PelorusTheme.amber) }
                         else { Text("由 \(bound.map(\.name).joined(separator: " · ")) 接手").foregroundStyle(PelorusTheme.subtle) }
-                    }.font(.callout).lineLimit(1)
+                    }.font(.note).lineLimit(1)
                 }
                 Spacer()
                 if bound.isEmpty, !able.isEmpty {
@@ -138,7 +138,7 @@ struct GitHubTriggersSheet: FormPage {
 
     private func step<Action: View>(_ number: Int, _ text: LocalizedStringKey, @ViewBuilder _ action: () -> Action) -> some View {
         HStack(spacing: 11) {
-            Text(verbatim: String(number)).font(.caption.weight(.semibold)).foregroundStyle(PelorusTheme.accentText)
+            Text(verbatim: String(number)).font(.small.weight(.semibold)).foregroundStyle(PelorusTheme.accentText)
                 .frame(width: 22, height: 22).background(PelorusTheme.navSelected, in: Circle())
             Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)

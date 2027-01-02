@@ -43,9 +43,9 @@ struct AgentMonitor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("实时监控", systemImage: "waveform.path.ecg").font(.headline)
+                Label("实时监控", systemImage: "waveform.path.ecg").font(.heading)
                 Spacer()
-                Text("用量按助手上报，≈ 表示估算").font(.caption).foregroundStyle(.secondary)
+                Text("用量按助手上报，≈ 表示估算").font(.small).foregroundStyle(.secondary)
             }
             if rows.isEmpty { Text("当前没有匹配的任务").foregroundStyle(.secondary).padding() }
             ForEach(rows) { item in
@@ -115,9 +115,9 @@ struct AgentMonitor: View {
                     Label(String(sample?.failed ?? auto?.failed ?? 0), systemImage: "exclamationmark.triangle")
                     Label(String(sample?.unresolved ?? auto?.unresolved ?? 0), systemImage: "hourglass")
                 }
-            }.foregroundStyle(.secondary).font(.caption.monospacedDigit())
+            }.foregroundStyle(.secondary).font(.small.monospacedDigit())
             Text(verbatim: sample.map { $0.last.isEmpty ? item.detail : $0.last } ?? item.detail)
-                .font(.callout).lineLimit(2).multilineTextAlignment(.leading)
+                .font(.note).lineLimit(2).multilineTextAlignment(.leading)
             if let (plan, task) = assignment, !task.dependsOn.isEmpty {
                 dependencies(plan, task)
             }
@@ -125,7 +125,7 @@ struct AgentMonitor: View {
                 if let spend = meter.workers[worker.id] { spendLine("执行用量", spend) }
                 if let spend = meter.reviews[worker.id] { spendLine("审查用量", spend) }
             } else if let usage = sample?.usage, item.bucket == .running || (sample?.usage?.estimated == false) {
-                Text(verbatim: Self.format(usage.tokens, usage.estimated, usage.reportedUSD)).font(.caption.monospacedDigit())
+                Text(verbatim: Self.format(usage.tokens, usage.estimated, usage.reportedUSD)).font(.small.monospacedDigit())
             }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).pelorusCard(cornerRadius: 12).contentShape(Rectangle())
     }
@@ -135,7 +135,7 @@ struct AgentMonitor: View {
             Text(title)
             Text(verbatim: Self.format(spend.tokens, spend.estimatedTokens > 0, spend.unpricedTokens == 0 ? spend.usd : nil,
                                        estimatedPrice: spend.estimatedUSD > 0))
-        }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }.font(.small.monospacedDigit()).foregroundStyle(.secondary)
     }
 
     static func format(_ count: Int, _ estimated: Bool, _ usd: Double?, estimatedPrice: Bool = false) -> String {
@@ -158,6 +158,6 @@ struct AgentMonitor: View {
                 Label("#\(id) " + role + " → #\(task.id)", systemImage: merged.contains(key) ? "checkmark.circle.fill" : "clock")
                     .foregroundStyle(merged.contains(key) ? PelorusTheme.live : PelorusTheme.subtle)
             }
-        }.font(.caption)
+        }.font(.small)
     }
 }

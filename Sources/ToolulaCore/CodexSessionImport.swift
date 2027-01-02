@@ -56,9 +56,12 @@ public struct CodexSessionImport: Sendable {
 
     // MARK: - Parsing
 
-    private struct Head { var parent: UUID?; var id: UUID?; var cwd: String?; var prompt: String? }
+    private struct Head: Sendable { var parent: UUID?; var id: UUID?; var cwd: String?; var prompt: String? }
 
-    private static func head(_ file: URL, bytes: Int = 512 * 1024) -> Head? {
+    private static let heads = FileMemo<Head>()
+    private static func head(_ file: URL) -> Head? { heads.value(file) { read(file) } }
+
+    private static func read(_ file: URL, bytes: Int = 512 * 1024) -> Head? {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: bytes) else { return nil }
@@ -110,8 +113,10 @@ public struct CodexSessionImport: Sendable {
     }
 
     static func entries(from file: URL) throws -> [AgentEntry] {
-        let reader = try FileHandle(forReadingFrom: file)
-        defer { try? reader.close() }
+        try TranscriptFile.latest(file, limit: ClaudeSessionImport.entryLimit, parser: parser)
+    }
+
+    static func parser() -> TranscriptFile.Parser {
         var items: [AgentEntry] = [], events: [AgentEntry] = []
         var usesItems = false
         func handle(_ line: Data) {
@@ -149,18 +154,7 @@ public struct CodexSessionImport: Sendable {
             default: return
             }
         }
-        var pending = Data()
-        while let chunk = try reader.read(upToCount: 1 << 20), !chunk.isEmpty {
-            pending.append(chunk)
-            while let newline = pending.firstIndex(of: 10) {
-                let line = pending[pending.startIndex..<newline]
-                if line.count <= 16 * 1024 * 1024 { handle(Data(line)) }
-                pending.removeSubrange(pending.startIndex...newline)
-            }
-            if pending.count > 16 * 1024 * 1024 { pending.removeAll() }
-        }
-        if !pending.isEmpty { handle(pending) }
-        return ClaudeSessionImport.bounded(usesItems ? items : events)
+        return (handle, { usesItems ? items : events })
     }
 }
 

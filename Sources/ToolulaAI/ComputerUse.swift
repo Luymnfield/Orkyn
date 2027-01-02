@@ -587,8 +587,8 @@ struct ControlBanner: View {
     var body: some View {
         HStack(spacing: 8) {
             Circle().fill(Color.toolula).frame(width: 8, height: 8)
-            Text("Orkyn 正在操作「\(cc.activeApp ?? "")」").font(.callout.bold())
-            Text("按 Esc 停止").font(.caption).foregroundStyle(.secondary)
+            Text("Orkyn 正在操作「\(cc.activeApp ?? "")」").font(.note.bold())
+            Text("按 Esc 停止").font(.small).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(.regularMaterial, in: Capsule())
@@ -605,7 +605,7 @@ struct ComputerControlPanel: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("允许 AI 操作电脑上的程序").bold()
                     Text("AI 可以运行快捷指令和 AppleScript、读取程序窗口里的按钮和输入框并点击、输入，必要时截屏查看。每次点击和输入都会先问你（除非本对话设为「都允许」）。")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .toggleStyle(.switch)
@@ -617,7 +617,7 @@ struct ComputerControlPanel: View {
                 cc.requestScreen(); ComputerControl.openSettings("Privacy_ScreenCapture")
             }
             Text("授权后如果仍显示未允许，请重新打开 Orkyn。安全规则：不操作密码管理器、钥匙串和系统设置；不往密码框里输入；操作时屏幕顶部会显示提示条，按 Esc 立即停止。")
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .frame(width: 400)
@@ -628,11 +628,11 @@ struct ComputerControlPanel: View {
         HStack {
             Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.circle").foregroundStyle(ok ? PelorusTheme.live : PelorusTheme.amber)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: title).font(.callout.bold())
-                Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: title).font(.note.bold())
+                Text(verbatim: detail).font(.small).foregroundStyle(.secondary)
             }
             Spacer()
-            if !ok { Button("去允许") { open() }.buttonStyle(.studioSoft).controlSize(.small) } else { Text("已允许").font(.caption).foregroundStyle(PelorusTheme.live) }
+            if !ok { Button("去允许") { open() }.buttonStyle(.studioSoft).controlSize(.small) } else { Text("已允许").font(.small).foregroundStyle(PelorusTheme.live) }
         }
     }
 }

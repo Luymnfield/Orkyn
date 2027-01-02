@@ -194,11 +194,11 @@ struct CommandPalette: View {
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(app.taskSearch ? PelorusTheme.navSelected : PelorusTheme.surfaceMuted, in: Capsule())
                 }.buttonStyle(.plain).help("搜索任务…")
-                Text("esc").font(.caption.monospaced()).foregroundStyle(.tertiary)
+                Text("esc").font(.small.monospaced()).foregroundStyle(.tertiary)
             }
             .padding(16)
             Divider()
-            if let historyError { Text(verbatim: historyError).font(.caption).foregroundStyle(PelorusTheme.amber) }
+            if let historyError { Text(verbatim: historyError).font(.small).foregroundStyle(PelorusTheme.amber) }
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
@@ -243,7 +243,7 @@ struct CommandPalette: View {
             Image(systemName: c.icon).frame(width: 22).foregroundStyle(selected ? PelorusTheme.sendForeground : .secondary).accessibilityHidden(true)
             Text(verbatim: c.title).lineLimit(1).truncationMode(.middle)
             Spacer()
-            if !c.subtitle.isEmpty { Text(verbatim: c.subtitle).font(.caption).foregroundStyle(selected ? PelorusTheme.sendForeground.opacity(0.85) : .secondary).lineLimit(1).frame(maxWidth: 250, alignment: .trailing) }
+            if !c.subtitle.isEmpty { Text(verbatim: c.subtitle).font(.small).foregroundStyle(selected ? PelorusTheme.sendForeground.opacity(0.85) : .secondary).lineLimit(1).frame(maxWidth: 250, alignment: .trailing) }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .foregroundStyle(selected ? PelorusTheme.sendForeground : .primary)

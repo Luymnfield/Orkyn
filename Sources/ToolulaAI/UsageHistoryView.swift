@@ -61,7 +61,7 @@ struct UsageHistoryPage: View {
                     .frame(maxWidth: .infinity, minHeight: 160)
             }
             Text("只统计 Claude Code、Codex、Antigravity 和 Gemini CLI 在这台 Mac 上的记录，不会上传。Claude Code 默认只保留最近 30 天。")
-                .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { store.load(); if usage.snapshot == nil { usage.refresh() } }
     }
@@ -79,13 +79,13 @@ struct UsageHistoryPage: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(verbatim: reading.label.replacingOccurrences(of: "Weekly", with: String(localized: "每周"))
-                                    .replacingOccurrences(of: "5h", with: String(localized: "5 小时"))).font(.callout)
+                                    .replacingOccurrences(of: "5h", with: String(localized: "5 小时"))).font(.note)
                                 Spacer(minLength: 6)
                                 Text("已用 \("\(Int(reading.usedPercent.rounded()))%")").font(.title3.monospacedDigit().weight(.semibold))
                             }
                             Spacer(minLength: 0)
                             if let resets = reading.resetsAt {
-                                Text("恢复时间：\(Self.moment(resets))").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                                Text("恢复时间：\(Self.moment(resets))").font(.small).foregroundStyle(PelorusTheme.subtle)
                             }
                         }
                         .lineLimit(1).padding(12).frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
@@ -145,7 +145,7 @@ struct UsageHistoryPage: View {
                         Text(verbatim: short(named.filter { $0.maker == maker }.map(\.tokens).reduce(0, +))).monospacedDigit().foregroundStyle(PelorusTheme.subtle)
                     }.accessibilityElement(children: .combine)
                 }
-            }.font(.callout).lineLimit(1)
+            }.font(.note).lineLimit(1)
             chart(bars)
         }
     }

@@ -51,10 +51,10 @@ struct UpdatePreferences: View {
         PreferenceGroup("软件更新", "arrow.triangle.2.circlepath") {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: "Orkyn \(version)").font(.body.weight(.medium))
+                    Text(verbatim: "Orkyn \(version)").font(.base.weight(.medium))
                     if let date = updates.lastCheck {
                         Text("上次检查：\(date.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.callout).foregroundStyle(PelorusTheme.subtle)
+                            .font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                 }
                 Spacer()

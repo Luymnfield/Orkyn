@@ -29,7 +29,7 @@ struct DiffViewerView: View {
                 VStack(spacing: 0) {
                     header(roomy: roomy, scroll)
                     PelorusTheme.border.frame(height: 1)
-                    if let issue { Text(verbatim: issue).font(.callout).foregroundStyle(PelorusTheme.amber).padding(8) }
+                    if let issue { Text(verbatim: issue).font(.note).foregroundStyle(PelorusTheme.amber).padding(8) }
                     if let drawn {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 0) {
@@ -55,15 +55,15 @@ struct DiffViewerView: View {
 
     private func header(roomy: Bool, _ scroll: ScrollViewProxy) -> some View {
         HStack(spacing: 10) {
-            Text(verbatim: (filePath as NSString).lastPathComponent).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+            Text(verbatim: (filePath as NSString).lastPathComponent).font(.note.weight(.medium)).lineLimit(1).truncationMode(.middle)
                 .help(Text(verbatim: filePath)).layoutPriority(1)
-            Text(staged ? "将提交" : "未提交").font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize()
+            Text(staged ? "将提交" : "未提交").font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize()
             Spacer(minLength: 0)
             if let stops = drawn?.stops, stops.count > 1 {
                 HStack(spacing: 6) {
                     Button { jump(-1, stops, sides: sides && roomy, scroll) } label: { Image(systemName: "chevron.up").frame(width: 16, height: 16) }
                         .help("上一处改动").accessibilityLabel(Text("上一处改动"))
-                    Text(verbatim: "\((stop ?? 0) + 1)/\(stops.count)").font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
+                    Text(verbatim: "\((stop ?? 0) + 1)/\(stops.count)").font(.small.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
                     Button { jump(1, stops, sides: sides && roomy, scroll) } label: { Image(systemName: "chevron.down").frame(width: 16, height: 16) }
                         .help("下一处改动").accessibilityLabel(Text("下一处改动"))
                 }.buttonStyle(.plain).fixedSize()

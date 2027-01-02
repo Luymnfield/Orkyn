@@ -41,7 +41,7 @@ struct SidebarSearch: View {
                 HStack {
                     Label("搜索任务…", systemImage: "list.bullet")
                     Spacer()
-                    ShortcutText(.taskSearch).font(.caption)
+                    ShortcutText(.taskSearch).font(.small)
                 }
             }.buttonStyle(.plain).foregroundStyle(PelorusTheme.accentText)
             results
@@ -68,7 +68,7 @@ struct SidebarSearch: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
                 if conversations.isEmpty && coding.isEmpty {
-                    Text("没有找到匹配的结果").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    Text("没有找到匹配的结果").font(.note).foregroundStyle(PelorusTheme.subtle)
                 }
                 ForEach(conversations, id: \.0.id) { c, match in
                     Button {
@@ -100,9 +100,9 @@ struct SidebarSearch: View {
 
     private func row(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: title).font(.callout).lineLimit(1)
+            Text(verbatim: title).font(.note).lineLimit(1)
             if !detail.isEmpty {
-                Text(verbatim: detail).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
+                Text(verbatim: detail).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
             }
         }
         .padding(8).frame(maxWidth: .infinity, alignment: .leading)

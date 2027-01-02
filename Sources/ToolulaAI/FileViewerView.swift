@@ -25,7 +25,7 @@ struct FileViewerView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "doc.text").foregroundStyle(PelorusTheme.accentText)
-                Text(verbatim: editor.path).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: editor.path).font(.note.monospaced()).lineLimit(1).truncationMode(.middle)
                     .help(Text(verbatim: editor.path))
                 Spacer(minLength: 0)
                 if editor.file != nil, markdown || data {
@@ -65,7 +65,7 @@ struct FileViewerView: View {
                             NSPasteboard.general.setString(editor.view.string, forType: .string)
                         }
                     }
-                }.font(.callout).foregroundStyle(PelorusTheme.amber).padding(12)
+                }.font(.note).foregroundStyle(PelorusTheme.amber).padding(12)
             }
             if let file = editor.file {
                 if rendered {
@@ -110,7 +110,7 @@ struct FileViewerView: View {
                     Text(verbatim: editor.lines.address(editor.selection) + " · \(position - editor.lines.starts[row] + 1)")
                         .foregroundStyle(PelorusTheme.accentText)
                 }
-                .font(.caption.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
+                .font(.small.monospacedDigit()).foregroundStyle(PelorusTheme.subtle)
                 .lineLimit(1).padding(.horizontal, 12).frame(height: 28).background(PelorusTheme.sidebar)
             } else if editor.issue == nil {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

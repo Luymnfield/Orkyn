@@ -14,7 +14,7 @@ struct ComposerLabel: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let icon { Image(systemName: icon) } else { Text(verbatim: "/").font(.body.weight(.semibold)).frame(minWidth: 10) }
+            if let icon { Image(systemName: icon) } else { Text(verbatim: "/").font(.base.weight(.semibold)).frame(minWidth: 10) }
             if words { Text(title) }
         }
         .fixedSize().padding(.horizontal, 8).padding(.vertical, 5)
@@ -34,7 +34,7 @@ struct PlanStrip: View {
             Spacer(minLength: 0)
             Button("关闭") { model.setPlanning(false) }.buttonStyle(.plain).disabled(model.session.busy)
         }
-        .font(.caption).foregroundStyle(PelorusTheme.accentText)
+        .font(.small).foregroundStyle(PelorusTheme.accentText)
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(PelorusTheme.navSelected, in: RoundedRectangle(cornerRadius: 9))
     }
@@ -114,7 +114,7 @@ struct ContextPanel: View {
                 Spacer()
                 Text(verbatim: WaterLevel.percent(level)).monospacedDigit()
             }.foregroundStyle(PelorusTheme.subtle)
-            Text(WaterLevel.words(level)).font(.body.weight(.semibold))
+            Text(WaterLevel.words(level)).font(.base.weight(.semibold))
                 .padding(.horizontal, 12).padding(.top, 8).frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
                 .background { Water(level: level, wave: 24, height: 5).fill(WaterLevel.color(level).opacity(0.3)) }
                 .background(PelorusTheme.surfaceMuted)
@@ -124,14 +124,14 @@ struct ContextPanel: View {
                 line("工具和说明", share.overhead)
             }
             if claude {
-                Text("压缩会把前面的对话缩成摘要，腾出空间。满了会自动压缩。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                Text("压缩会把前面的对话缩成摘要，腾出空间。满了会自动压缩。").font(.small).foregroundStyle(PelorusTheme.subtle)
                     .fixedSize(horizontal: false, vertical: true)
                 let button = Button { model.send("/compact"); close() } label: { Text("压缩对话").frame(maxWidth: .infinity) }
                     .disabled(model.session.busy || model.terminal != nil || !model.installed)
                 if level < 0.8 { button.buttonStyle(.studioSoft) } else { button.buttonStyle(.pelorusPrimary) }
             }
         }
-        .font(.callout).foregroundStyle(PelorusTheme.ink).padding(16).frame(width: 280)
+        .font(.note).foregroundStyle(PelorusTheme.ink).padding(16).frame(width: 280)
         .task {
             // A running turn would have changed it by the time the answer is there.
             guard claude, !model.session.busy else { return }
@@ -153,7 +153,7 @@ struct CompactionMark: View {
         HStack(spacing: 10) {
             PelorusTheme.border.frame(height: 1)
             Label("已压缩前面的对话 · \(AgentContext.short(before)) → \(AgentContext.short(after))", systemImage: "drop")
-                .font(.caption).foregroundStyle(PelorusTheme.subtle).fixedSize()
+                .font(.small).foregroundStyle(PelorusTheme.subtle).fixedSize()
             PelorusTheme.border.frame(height: 1)
         }
     }
@@ -180,7 +180,7 @@ struct CodingMessageActions: View {
                 Button("从这里另开对话", action: branch).help(Text("在新标签里从这条消息之前继续。文件和这个对话都不变。"))
             }
         }
-        .buttonStyle(.plain).font(.caption).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 4)
+        .buttonStyle(.plain).font(.small).foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 4)
     }
 }
 
@@ -204,7 +204,7 @@ struct ReturnSheet: View {
             Text("这条消息会放回输入框，你可以改了再发。现在的对话会保留在历史里。")
                 .foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             if let plan, !plan.files.isEmpty { files(plan) }
-            else if looked { Text("这条消息之后没有可以恢复的文件改动。").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+            else if looked { Text("这条消息之后没有可以恢复的文件改动。").font(.note).foregroundStyle(PelorusTheme.subtle) }
             else { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("正在查看改过的文件…").foregroundStyle(PelorusTheme.subtle) } }
             if let failure { Text(verbatim: failure).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true) }
             VStack(spacing: 8) {
@@ -230,7 +230,7 @@ struct ReturnSheet: View {
                 Text("Claude 之后改过的文件")
                 Spacer()
                 Text(verbatim: "+\(plan.insertions) −\(plan.deletions)").monospacedDigit().foregroundStyle(PelorusTheme.subtle)
-            }.font(.callout.weight(.medium))
+            }.font(.note.weight(.medium))
             AdaptiveScroll {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(plan.files, id: \.self) { file in
@@ -238,10 +238,10 @@ struct ReturnSheet: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.frame(maxHeight: 150).fixedSize(horizontal: false, vertical: true)
-            Text("现在的版本会先放进废纸篓。命令改动的文件不会恢复。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+            Text("现在的版本会先放进废纸篓。命令改动的文件不会恢复。").font(.small).foregroundStyle(PelorusTheme.subtle)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.callout).padding(12).pelorusCard()
+        .font(.note).padding(12).pelorusCard()
     }
 
     private func go(_ plan: AgentRuntime.Rewind?) {
@@ -266,9 +266,9 @@ struct RestoredFiles: View {
     var body: some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 3) { ForEach(files, id: \.self) { Text(verbatim: $0).textSelection(.enabled) } }
-                .font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+                .font(.small).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
         } label: {
-            Label("已恢复 \(files.count) 个文件，之前的版本在废纸篓里", systemImage: "arrow.uturn.backward").font(.callout)
+            Label("已恢复 \(files.count) 个文件，之前的版本在废纸篓里", systemImage: "arrow.uturn.backward").font(.note)
         }
         .foregroundStyle(PelorusTheme.subtle).padding(.horizontal, 8)
     }

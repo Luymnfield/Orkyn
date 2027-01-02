@@ -576,7 +576,7 @@ struct ImageView: View {
     var history: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                Text("\(store.items.count) 张").font(.caption).foregroundStyle(.secondary)
+                Text("\(store.items.count) 张").font(.small).foregroundStyle(.secondary)
                 Spacer()
                 Button { NSWorkspace.shared.open(ImageStore.folder) } label: { Image(systemName: "folder") }
                     .buttonStyle(.borderless).help(Text("在访达中打开图片文件夹")).accessibilityLabel(Text("在访达中打开图片文件夹"))
@@ -634,10 +634,10 @@ struct ImageView: View {
                     Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.16), radius: 12, y: 4)
                         .onDrag { NSItemProvider(contentsOf: URL(fileURLWithPath: it.path)) ?? NSItemProvider() }
-                    Text(verbatim: it.prompt).font(.callout).foregroundStyle(PelorusTheme.subtle).lineLimit(2).textSelection(.enabled)
+                    Text(verbatim: it.prompt).font(.note).foregroundStyle(PelorusTheme.subtle).lineLimit(2).textSelection(.enabled)
                         .multilineTextAlignment(.center)
                     (it.seed == 0 ? Text(verbatim: "\(it.model) · \(it.width)×\(it.height)") : Text("\(it.model) · \(String(it.width))×\(String(it.height)) · 种子 \(String(it.seed)) · \(Int(it.elapsed)) 秒"))
-                        .font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                        .font(.small).foregroundStyle(PelorusTheme.tertiary)
                     FloatingBar {
                         Button { app.section = .photo; photos.add(urls: [URL(fileURLWithPath: it.path)]) } label: { Label("在修图中打开", systemImage: "camera.filters") }
                         Button { VideoStore.shared.firstFrame = URL(fileURLWithPath: it.path); app.section = .video } label: { Label("作为视频的第一帧", systemImage: "film") }
@@ -665,7 +665,7 @@ struct ImageView: View {
             if !ComfyEngine.installed, models.cloud == nil {
                 StepCard(title: "还没有图片引擎", icon: "exclamationmark.triangle") { EmptyView() } content: {
                     HStack {
-                        Text("还没有图片引擎（ComfyUI）。设置向导可以一键安装。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                        Text("还没有图片引擎（ComfyUI）。设置向导可以一键安装。").font(.small).foregroundStyle(PelorusTheme.amber)
                         Spacer()
                         Button("打开设置向导") { SetupWizardState.shared.show = true }.buttonStyle(.studioSoft).controlSize(.small)
                     }
@@ -675,7 +675,7 @@ struct ImageView: View {
                 PromptEditor(text: $store.prompt, height: 120)
                 AssistRow(tool: .image, busy: store.improving, disabled: store.prompt.isEmpty || store.running,
                           help: "让对话模型把你的想法扩写成详细的图片提示词") { store.improvePrompt() }
-                Text("中文英文都可以；想在图里出现的文字用引号括起来").font(.caption2).foregroundStyle(.secondary)
+                Text("中文英文都可以；想在图里出现的文字用引号括起来").font(.tiny).foregroundStyle(.secondary)
             }
             StepCard(number: 2, title: "图片模型", icon: "square.stack.3d.up") { EmptyView() } content: {
                 ModelDisclosure(name: models.cloud?.displayName ?? models.selected.name, ready: models.choiceReady, open: $modelOpen) {
@@ -695,7 +695,7 @@ struct ImageView: View {
             }
         } footer: {
             if let e = store.error {
-                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.caption)
+                Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(PelorusTheme.amber).font(.small)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // 生成中再点: 排到队列后面
@@ -716,14 +716,14 @@ struct ImageView: View {
             HStack(spacing: 8) {
                 if let cloud = models.cloud {
                     let (w, h) = CloudImages.size(cloud.remoteName, store.aspect, store.quality)
-                    Text("\(String(w)) × \(String(h)) · 由 \(cloud.providerName) 生成并计费").font(.caption).foregroundStyle(.secondary)
+                    Text("\(String(w)) × \(String(h)) · 由 \(cloud.providerName) 生成并计费").font(.small).foregroundStyle(.secondary)
                 } else {
                     let (w, h) = store.quality.size(store.aspect)
-                    Text("\(String(w)) × \(String(h)) · 预计约 \(Int(store.currentEstimate.rounded())) 秒").font(.caption).foregroundStyle(.secondary)
+                    Text("\(String(w)) × \(String(h)) · 预计约 \(Int(store.currentEstimate.rounded())) 秒").font(.small).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if engine.online {
-                    Button("释放内存") { store.freeMemory() }.buttonStyle(.borderless).font(.caption).foregroundStyle(.secondary)
+                    Button("释放内存") { store.freeMemory() }.buttonStyle(.borderless).font(.small).foregroundStyle(.secondary)
                         .help(Text("释放图片模型内存"))
                 }
             }
@@ -759,11 +759,11 @@ struct ImageModelPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !Recommender.appleSilicon {
-                Text("本地图片模型需要 Apple 芯片的 Mac。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text("本地图片模型需要 Apple 芯片的 Mac。").font(.small).foregroundStyle(PelorusTheme.amber)
             } else if let r = im.recommended {
-                Text("这台电脑（\(Int(Recommender.ramGB)) GB 内存）推荐：\(r.name)").font(.caption).foregroundStyle(.secondary)
+                Text("这台电脑（\(Int(Recommender.ramGB)) GB 内存）推荐：\(r.name)").font(.small).foregroundStyle(.secondary)
             } else {
-                Text("这台电脑内存较小，跑本地图片模型会很慢。").font(.caption).foregroundStyle(PelorusTheme.amber)
+                Text("这台电脑内存较小，跑本地图片模型会很慢。").font(.small).foregroundStyle(PelorusTheme.amber)
             }
             ForEach(ImageModelSpec.all) { s in row(s) }
         }
@@ -787,27 +787,27 @@ struct ImageModelPicker: View {
                         }
                         if im.recommended?.id == s.id { pill("推荐", Color.toolula) }
                     }
-                    Text(s.note.locKey).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(s.note.locKey).font(.small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .contentShape(Rectangle())
             .onTapGesture { im.selectedId = s.id }
             HStack {
-                Text(String(format: "%.1f GB", s.downloadGB)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Text(String(format: "%.1f GB", s.downloadGB)).font(.small).foregroundStyle(.secondary).monospacedDigit()
                 if im.isReady(s) {
-                    Label("已安装", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(PelorusTheme.live)
+                    Label("已安装", systemImage: "checkmark.circle.fill").font(.small).foregroundStyle(PelorusTheme.live)
                 } else if let job = im.downloading[s.id], !job.done && !job.failed {
                     DownloadMini(job: job)
                     Button("取消") { im.cancel(s) }.buttonStyle(.studioSoft).controlSize(.mini)
                 } else {
                     if im.missingGB(s) < s.downloadGB - 0.05 {
-                        Text("还需下载 \(String(format: "%.1f", im.missingGB(s))) GB").font(.caption).foregroundStyle(.secondary)
+                        Text("还需下载 \(String(format: "%.1f", im.missingGB(s))) GB").font(.small).foregroundStyle(.secondary)
                     }
                     Button((im.downloading[s.id]?.failed == true ? "继续下载" : "下载").locKey) { im.download(s) }
                         .buttonStyle(.studioSoft).controlSize(.small)
                         .disabled(im.fit(s) == .unsupported || VideoModels.downloadRoot == nil)
                 }
-                if let job = im.downloading[s.id], job.failed { Text(job.state).font(.caption2).foregroundStyle(PelorusTheme.amber).lineLimit(2) }
+                if let job = im.downloading[s.id], job.failed { Text(job.state).font(.tiny).foregroundStyle(PelorusTheme.amber).lineLimit(2) }
             }
             .padding(.leading, 24)
         }

@@ -200,7 +200,7 @@ struct BrowserLogPanel: View {
                     .help(Text("把错误放进新会话的草稿，由你发送"))
             }
             if !network {
-                TextField("在页面里运行 JavaScript…", text: $code).softField().font(.caption.monospaced())
+                TextField("在页面里运行 JavaScript…", text: $code).softField().font(.small.monospaced())
                     .onSubmit { log.run(code.trimmingCharacters(in: .whitespacesAndNewlines)); code = "" }
             }
         }
@@ -218,18 +218,18 @@ struct BrowserLogPanel: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(onlyProblems ? "没有发现问题。" : "还没有输出。重新载入网页，可以看到它启动时的输出。")
                             if !onlyProblems { Button("重新载入网页", action: reload).buttonStyle(.studioSoft).controlSize(.small) }
-                        }.font(.callout).foregroundStyle(PelorusTheme.subtle).padding(.vertical, 8)
+                        }.font(.note).foregroundStyle(PelorusTheme.subtle).padding(.vertical, 8)
                     }
                     ForEach(shown) { item in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Image(systemName: icon(item.level)).font(.caption2).foregroundStyle(color(item.level)).frame(width: 12).accessibilityHidden(true)
+                            Image(systemName: icon(item.level)).font(.tiny).foregroundStyle(color(item.level)).frame(width: 12).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(verbatim: item.text).font(.caption.monospaced()).foregroundStyle([.error, .warn].contains(item.level) ? color(item.level) : PelorusTheme.ink)
+                                Text(verbatim: item.text).font(.small.monospaced()).foregroundStyle([.error, .warn].contains(item.level) ? color(item.level) : PelorusTheme.ink)
                                     .textSelection(.enabled).lineLimit(12).fixedSize(horizontal: false, vertical: true)
-                                if !item.place.isEmpty { Text(verbatim: item.place).font(.caption2).foregroundStyle(PelorusTheme.subtle).lineLimit(1).truncationMode(.middle).help(Text(verbatim: item.place)) }
+                                if !item.place.isEmpty { Text(verbatim: item.place).font(.tiny).foregroundStyle(PelorusTheme.subtle).lineLimit(1).truncationMode(.middle).help(Text(verbatim: item.place)) }
                             }
                             Spacer(minLength: 0)
-                            if item.count > 1 { Text(verbatim: "×\(item.count)").font(.caption2.monospacedDigit()).foregroundStyle(PelorusTheme.subtle) }
+                            if item.count > 1 { Text(verbatim: "×\(item.count)").font(.tiny.monospacedDigit()).foregroundStyle(PelorusTheme.subtle) }
                         }
                         .padding(.vertical, 5).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { PaneLine() }.id(item.id)
                     }
@@ -243,16 +243,16 @@ struct BrowserLogPanel: View {
         let shown = log.loads.filter { !onlyProblems || $0.failed }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if shown.isEmpty { Text(onlyProblems ? "没有发现问题。" : "还没有网络请求。").font(.callout).foregroundStyle(PelorusTheme.subtle).padding(.vertical, 8) }
+                if shown.isEmpty { Text(onlyProblems ? "没有发现问题。" : "还没有网络请求。").font(.note).foregroundStyle(PelorusTheme.subtle).padding(.vertical, 8) }
                 ForEach(shown) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(verbatim: item.status == 0 ? "–" : String(item.status)).font(.caption.monospacedDigit()).foregroundStyle(item.failed ? PelorusTheme.danger : PelorusTheme.live).frame(width: 28, alignment: .leading)
-                        Text(verbatim: name(item.url)).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle).help(Text(verbatim: item.url)).textSelection(.enabled)
+                        Text(verbatim: item.status == 0 ? "–" : String(item.status)).font(.small.monospacedDigit()).foregroundStyle(item.failed ? PelorusTheme.danger : PelorusTheme.live).frame(width: 28, alignment: .leading)
+                        Text(verbatim: name(item.url)).font(.small.monospaced()).lineLimit(1).truncationMode(.middle).help(Text(verbatim: item.url)).textSelection(.enabled)
                         Spacer(minLength: 0)
                         if item.bytes > 0 { Text(verbatim: Int64(item.bytes).formatted(.byteCount(style: .file))).foregroundStyle(PelorusTheme.subtle) }
                         Text(verbatim: "\(item.ms) ms").foregroundStyle(PelorusTheme.subtle)
                     }
-                    .font(.caption2.monospacedDigit()).padding(.vertical, 5).overlay(alignment: .bottom) { PaneLine() }
+                    .font(.tiny.monospacedDigit()).padding(.vertical, 5).overlay(alignment: .bottom) { PaneLine() }
                 }
             }
         }

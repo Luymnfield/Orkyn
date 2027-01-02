@@ -88,10 +88,10 @@ struct BotMemorySheet: View {
             else { journal }
 
             Text("两份文件会随下次新任务发送给所选模型。请勿写入密钥或密码。")
-                .font(.caption).foregroundStyle(PelorusTheme.subtle)
+                .font(.small).foregroundStyle(PelorusTheme.subtle)
             if bot.projectId == nil {
                 Text("此 Bot 未绑定项目，在不同项目中运行时会共用这份记忆。")
-                    .font(.caption).foregroundStyle(PelorusTheme.amber)
+                    .font(.small).foregroundStyle(PelorusTheme.amber)
             }
         }
         .padding(24).frame(width: 620, height: 500)
@@ -120,15 +120,15 @@ struct BotMemorySheet: View {
 
     @ViewBuilder private func document(_ file: File) -> some View {
         if file == .soul {
-            Text("补充 Bot 的职责、工作方式和边界。原有职责说明仍会保留。").font(.callout)
+            Text("补充 Bot 的职责、工作方式和边界。原有职责说明仍会保留。").font(.note)
         } else {
-            Text("记录长期有效的项目约定、关键决定和注意事项。也可以从运行日志摘录。").font(.callout)
+            Text("记录长期有效的项目约定、关键决定和注意事项。也可以从运行日志摘录。").font(.note)
         }
         if let message = editor.issues[file] {
-            Text(verbatim: message).font(.callout).foregroundStyle(PelorusTheme.removedLine)
+            Text(verbatim: message).font(.note).foregroundStyle(PelorusTheme.removedLine)
         }
         TextEditor(text: Binding(get: { editor.text(file) }, set: { editor.edit(file, $0) }))
-            .id(file).font(.body.monospaced()).scrollContentBackground(.hidden)
+            .id(file).font(.base.monospaced()).scrollContentBackground(.hidden)
             .disabled(!editor.loaded(file)).padding(12)
             .background(PelorusTheme.surface, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(PelorusTheme.border))
@@ -151,7 +151,7 @@ struct BotMemorySheet: View {
 
     private var journal: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("自动保留最近 12 条摘要。加入草稿后请先核对，再保存到 MEMORY.md。").font(.callout)
+            Text("自动保留最近 12 条摘要。加入草稿后请先核对，再保存到 MEMORY.md。").font(.note)
             if entries.isEmpty {
                 ContentUnavailableView("暂无运行日志", systemImage: "clock")
             } else {
@@ -159,7 +159,7 @@ struct BotMemorySheet: View {
                     VStack(spacing: 8) {
                         ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                             HStack(alignment: .top, spacing: 12) {
-                                Text(verbatim: entry).textSelection(.enabled).font(.callout)
+                                Text(verbatim: entry).textSelection(.enabled).font(.note)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Button("加入记忆草稿") {
                                     editor.remember(entry)

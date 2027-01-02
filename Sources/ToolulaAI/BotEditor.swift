@@ -73,7 +73,7 @@ struct BotEditor: FormPage {
     private var top: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("Bot 名称", text: $bot.name, prompt: Text("给它一个名字")).textFieldStyle(.plain).font(TypeScale.display)
-            Text(verbatim: summary).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: summary).font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 18).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -111,7 +111,7 @@ struct BotEditor: FormPage {
             Button("取消", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.studioSoft)
             Button("保存", action: save).buttonStyle(.pelorusPrimary).keyboardShortcut(.return, modifiers: .command).disabled(missing != nil)
         }
-        .font(.callout).padding(.horizontal, 24).padding(.vertical, 14)
+        .font(.note).padding(.horizontal, 24).padding(.vertical, 14)
     }
 
     // MARK: Cards
@@ -135,7 +135,7 @@ struct BotEditor: FormPage {
             }
             if !local, !installed.contains(bot.runner) {
                 Label("这台电脑上没有找到 \(bot.runner.displayName)，安装后才能运行。", systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
             }
             if usesGit {
                 row("改动放在哪里") {
@@ -159,7 +159,7 @@ struct BotEditor: FormPage {
                 if when == .week { DatePicker("几点", selection: PlainTime.picker($week.minute), displayedComponents: .hourAndMinute).labelsHidden() }
             }
             if when == .custom {
-                field("Cron 时间") { TextField("Cron 时间", text: $bot.cronExpression, prompt: Text(verbatim: "0 9 * * 1-5")).font(.body.monospaced()).studioField() }
+                field("Cron 时间") { TextField("Cron 时间", text: $bot.cronExpression, prompt: Text(verbatim: "0 9 * * 1-5")).font(.base.monospaced()).studioField() }
                 hint("五段依次是分、时、日、月、星期。")
             } else {
                 Picker("什么时候运行", selection: $when) {
@@ -242,7 +242,7 @@ struct BotEditor: FormPage {
                                 Text(verbatim: name(item.kind)).fontWeight(.medium)
                                 Text(verbatim: item.isOutbound ? URL(string: item.target)?.host ?? "Webhook" : place(item)).foregroundStyle(PelorusTheme.subtle).lineLimit(1)
                                 Spacer()
-                                Text(item.isOutbound ? "把结果发过去" : "从这里接收请求").font(.caption).foregroundStyle(PelorusTheme.tertiary)
+                                Text(item.isOutbound ? "把结果发过去" : "从这里接收请求").font(.small).foregroundStyle(PelorusTheme.tertiary)
                                 Button { bot.connectors.removeAll { $0.id == item.id } } label: { Image(systemName: "xmark") }
                                     .buttonStyle(.plain).foregroundStyle(PelorusTheme.subtle).accessibilityLabel(Text("移除"))
                             }

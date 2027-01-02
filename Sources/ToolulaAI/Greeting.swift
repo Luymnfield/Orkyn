@@ -58,13 +58,13 @@ struct GreetingSettings: View {
     var body: some View {
         PreferenceGroup("称呼", "person") {
             HStack(spacing: 12) {
-                Text("怎么称呼你").font(.body.weight(.medium))
+                Text("怎么称呼你").font(.base.weight(.medium))
                 Spacer()
                 TextField("怎么称呼你", text: $chosen, prompt: Text(verbatim: Greeting.detected))
                     .labelsHidden().textFieldStyle(.roundedBorder).frame(width: 220)
             }
             Text("显示在新对话的问候语里，不会发给 AI。留空时使用这台 Mac 的用户名。")
-                .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

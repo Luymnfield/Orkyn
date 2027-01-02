@@ -192,19 +192,19 @@ struct NewWorkspaceSheet: View {
             if model.isGit { start }
             if model.foreign {
                 Label("这是别人仓库里的代码。不会带上本机设置，也不会自动运行命令。", systemImage: "hand.raised")
-                    .font(.callout).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true)
             } else if model.isGit, !model.found.isEmpty {
                 Toggle(isOn: $model.setup.copies) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("带上本机设置")
-                        Text(verbatim: model.found.joined(separator: ", ")).font(.caption).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
+                        Text(verbatim: model.found.joined(separator: ", ")).font(.small).foregroundStyle(PelorusTheme.subtle).lineLimit(2)
                     }
                 }.toggleStyle(.studio)
             }
             if model.isGit, !model.foreign {
                 Button { more.toggle() } label: {
-                    HStack(spacing: 5) { Text("高级"); Image(systemName: more ? "chevron.up" : "chevron.down").font(.caption2) }.contentShape(Rectangle())
-                }.buttonStyle(.plain).font(.callout).foregroundStyle(PelorusTheme.subtle)
+                    HStack(spacing: 5) { Text("高级"); Image(systemName: more ? "chevron.up" : "chevron.down").font(.tiny) }.contentShape(Rectangle())
+                }.buttonStyle(.plain).font(.note).foregroundStyle(PelorusTheme.subtle)
                 if more { advanced }
             }
             if let issue = model.issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.amber).fixedSize(horizontal: false, vertical: true) }
@@ -230,11 +230,11 @@ struct NewWorkspaceSheet: View {
                         Image(systemName: choice.icon).foregroundStyle(PelorusTheme.subtle).frame(width: 16)
                         Text(verbatim: choice.title).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 4)
-                        if choice.opened != nil { Text("去打开的工作区").font(.caption).foregroundStyle(PelorusTheme.subtle) }
+                        if choice.opened != nil { Text("去打开的工作区").font(.small).foregroundStyle(PelorusTheme.subtle) }
                     }.padding(.horizontal, 10).padding(.vertical, 6).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-        }.font(.callout).padding(.vertical, 4).pelorusCard()
+        }.font(.note).padding(.vertical, 4).pelorusCard()
     }
 
     private var start: some View {
@@ -247,15 +247,15 @@ struct NewWorkspaceSheet: View {
                     ForEach(model.branches.prefix(40), id: \.self) { name in Button { model.base = name } label: { Text(verbatim: name) } }
                 }.menuStyle(.borderlessButton).fixedSize().foregroundStyle(PelorusTheme.subtle)
             }
-        }.font(.callout)
+        }.font(.note)
     }
 
     private var advanced: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle("创建后运行命令", isOn: $model.setup.runs).toggleStyle(.studio)
             TextField("例如 npm install", text: $model.setup.script, axis: .vertical).lineLimit(1...4)
-                .font(.callout.monospaced()).studioField().disabled(!model.setup.runs)
-            Text("在新工作区的终端里运行。这个项目以后也会这样做。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                .font(.note.monospaced()).studioField().disabled(!model.setup.runs)
+            Text("在新工作区的终端里运行。这个项目以后也会这样做。").font(.small).foregroundStyle(PelorusTheme.subtle)
         }.padding(12).pelorusCard()
     }
 
@@ -369,7 +369,7 @@ struct CleanupSettings: View {
             PreferenceSwitch("移除已经合并的", detail: "分支合并一天后移除，对所有项目生效。", isOn: $merged)
             FineRule()
             PreferenceSwitch("移除没有动过的", detail: "建好后没提交过改动，并且 7 天没用。", isOn: $untouched)
-            Text("有改动、没合并、正在使用或打开着的工作区从不移除。对话会移到主工作区。").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            Text("有改动、没合并、正在使用或打开着的工作区从不移除。对话会移到主工作区。").font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             if !log.isEmpty {
                 DisclosureGroup("最近自动清理的 \(log.count) 个") {
                     ForEach(log) { item in
@@ -378,7 +378,7 @@ struct CleanupSettings: View {
                             Spacer()
                             Text(item.merged ? "已合并" : "没有改动过")
                             Text(item.date, format: .dateTime.month().day())
-                        }.font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        }.font(.note).foregroundStyle(PelorusTheme.subtle)
                     }
                 }
             }
@@ -424,14 +424,14 @@ struct TidySheet: View {
                             }
                         }.padding(.top, 6)
                     }.frame(maxHeight: 160).fixedSize(horizontal: false, vertical: true)
-                }.font(.callout)
+                }.font(.note)
             }
             if CleanupPreference.merged {
-                Text("所有项目都已开启自动清理，可以在设置 → 通用里更改。").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                Text("所有项目都已开启自动清理，可以在设置 → 通用里更改。").font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             } else { Toggle(isOn: $cleans) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("以后自动清理")
-                    Text("分支合并一天后，移除它的工作区。").font(.caption).foregroundStyle(PelorusTheme.subtle)
+                    Text("分支合并一天后，移除它的工作区。").font(.small).foregroundStyle(PelorusTheme.subtle)
                 }
             }.toggleStyle(.studio) }
             if let issue { Text(issue).foregroundStyle(PelorusTheme.amber) }
@@ -462,7 +462,7 @@ struct TidySheet: View {
                     case .merged: Text("已合并")
                     case .untouched: Text("没有改动过")
                     }
-                }.font(.caption).foregroundStyle(PelorusTheme.subtle)
+                }.font(.small).foregroundStyle(PelorusTheme.subtle)
             }
         }.toggleStyle(.studio)
     }

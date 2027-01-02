@@ -80,9 +80,9 @@ struct TeamComposer: View {
             TextField("写下你的要求", text: $text, axis: .vertical).lineLimit(2...8).studioField().focused($focused)
             if case .task = request {
                 TextField("补充说明（可选）", text: $detail, axis: .vertical).lineLimit(2...6).studioField()
-                Text(verbatim: "\(text.count)/200 · \(detail.count)/300").font(.caption)
+                Text(verbatim: "\(text.count)/200 · \(detail.count)/300").font(.small)
             } else {
-                Text(verbatim: "\(text.count)/\(request.limit)").font(.caption)
+                Text(verbatim: "\(text.count)/\(request.limit)").font(.small)
             }
             if let error { Text(verbatim: error).foregroundStyle(PelorusTheme.amber) }
             HStack {

@@ -18,9 +18,9 @@ struct KeychainNotice: View {
         HStack(alignment: .top, spacing: Space.s) {
             Image(systemName: "key.fill").foregroundStyle(PelorusTheme.amber)
             VStack(alignment: .leading, spacing: 4) {
-                Text("macOS 在等你的密码").font(.callout.weight(.semibold))
+                Text("macOS 在等你的密码").font(.note.weight(.semibold))
                 Text("Orkyn 要读取你保存的登录信息。请在系统窗口里输入 Mac 密码，再点“始终允许”。系统窗口可能被别的窗口挡住了。")
-                    .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                    .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
             }
         }
         .foregroundStyle(PelorusTheme.ink)

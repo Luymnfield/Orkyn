@@ -190,10 +190,10 @@ struct OfficeSettings: View {
                 if account.connected {
                     Label { if let keys = account.keys { Text("已连接 \(keys.channel)") } else { Text("已连接") } } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(PelorusTheme.live) }
                     Text("对话第一次读取邮件或日历时会问你一次。发送邮件、更改或删除日程每次都会先给你看内容。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                     if account.locked {
                         HStack {
-                            Text("macOS 没有允许 Orkyn 读取保存的登录信息。").font(.callout).foregroundStyle(PelorusTheme.danger)
+                            Text("macOS 没有允许 Orkyn 读取保存的登录信息。").font(.note).foregroundStyle(PelorusTheme.danger)
                             Button("再试一次") { Task { _ = await account.load() } }.buttonStyle(.pelorusPrimary)
                         }
                     }
@@ -202,12 +202,12 @@ struct OfficeSettings: View {
                         Link("在 Google 撤销授权", destination: URL(string: "https://myaccount.google.com/connections")!)
                     }
                 } else { setup }
-                if let error = account.error { Text(verbatim: error).font(.callout).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+                if let error = account.error { Text(verbatim: error).font(.note).foregroundStyle(PelorusTheme.danger).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             }
             if account.connected {
                 PreferenceGroup("每天的摘要", "sun.max") {
                     Text("建一个 Bot，工作日 8:00 整理新邮件和当天的日程。它用你选的对话模型，只读取和写摘要。")
-                        .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+                        .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
                     if made { Label("已建好，可以在 Bots 页更改", systemImage: "checkmark").foregroundStyle(PelorusTheme.subtle) }
                     else { Button("建立摘要 Bot") { Self.makeDigest(); made = true }.buttonStyle(.pelorusPrimary) }
                 }
@@ -223,7 +223,7 @@ struct OfficeSettings: View {
 
     @ViewBuilder private var setup: some View {
         Text("Orkyn 用你自己的 Google Cloud 客户端登录，邮件不经过我们的服务器。只需设置一次：")
-            .font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+            .font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         VStack(alignment: .leading, spacing: 8) {
             step(1, "启用 Gmail 和 Google 日历", "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,calendar-json.googleapis.com")
             step(2, "把应用设为正式发布，否则 7 天后要重新登录", "https://console.cloud.google.com/auth/audience")
@@ -231,11 +231,11 @@ struct OfficeSettings: View {
         }
         TextField("客户端编号", text: $account.client, prompt: Text(verbatim: "….apps.googleusercontent.com")).studioField()
         SecureField("客户端密钥", text: $account.secret).studioField()
-        Text("登录时 Google 会提示应用未经验证，因为它是你自己建的。请勾选全部三项权限。").font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
+        Text("登录时 Google 会提示应用未经验证，因为它是你自己建的。请勾选全部三项权限。").font(.note).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)
         HStack {
             Button("登录 Google") { Task { await account.connect() } }
                 .buttonStyle(.pelorusPrimary).disabled(account.busy || account.client.isEmpty || account.secret.isEmpty)
-            if account.busy { ProgressView().controlSize(.small); Text("在浏览器里完成登录").font(.callout).foregroundStyle(PelorusTheme.subtle) }
+            if account.busy { ProgressView().controlSize(.small); Text("在浏览器里完成登录").font(.note).foregroundStyle(PelorusTheme.subtle) }
         }
     }
 
