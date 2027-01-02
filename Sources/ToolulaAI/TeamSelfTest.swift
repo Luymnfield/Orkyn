@@ -41,6 +41,9 @@ enum TeamSelfTest {
             try? flow.accept(c.id)
             await shoot(WorkflowCard(run: flow).padding(16), 600, 480, "files-handover")
         }
+        AgentUpdates.shared.check()
+        for _ in 0..<100 where AgentUpdates.shared.checking { try? await Task.sleep(for: .milliseconds(150)) }
+        await shoot(AgentInstallations().padding(16), 620, 620, "agents")
         if let job = PositionCenter.shared.positions.first, let bot = BotOrchestrator.shared.bots.first {
             if var flow = try? TeamWorkflow(goal: "g", steps: [step(0, first.task, .init(owner: true))]) {
                 try? flow.begin(); try? flow.accepted("0"); try? flow.finish("draft")

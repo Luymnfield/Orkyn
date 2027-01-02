@@ -79,6 +79,7 @@ enum CLIChatModel {
         case .opencode: return "curlybraces"
         case .copilot: return "airplane"
         case .grok: return "bolt"
+        case .muse: return "infinity"
         }
     }
 
