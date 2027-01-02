@@ -350,7 +350,11 @@ final class BotOrchestrator: ObservableObject {
             if queuePlaces != places { queuePlaces = places }
             let holds = Dictionary(try db.quotaHolds().map { ($0.runId, $0) }, uniquingKeysWith: { a, _ in a })
             if holds != quotaHolds { quotaHolds = holds }
-            if records != bots { bots = records }
+            if records != bots {
+                let rested = records.filter { now in !now.enabled && bots.contains { $0.id == now.id && $0.enabled } }
+                bots = records
+                for bot in rested { Notifier.send(title: bot.name, body: String(localized: "定时任务连续失败，已暂停。看看原因再让它继续。")) }
+            }
             if recent != runs { runs = recent }
             if ids != backgroundIDs { backgroundIDs = ids }
             if selectedBotId == nil || !bots.contains(where: { $0.id == selectedBotId }) {
@@ -372,6 +376,8 @@ final class BotOrchestrator: ObservableObject {
         } else {
             next.nextRunAt = nil
         }
+        // The owner did this, so `reload` has no pause to report.
+        if let i = bots.firstIndex(where: { $0.id == next.id }) { bots[i].enabled = next.enabled }
         do {
             try db?.upsertBot(next)
             if !bots.contains(where: { $0.id == next.id }) { _ = try memory(for: next).context() }
@@ -449,6 +455,13 @@ final class BotOrchestrator: ObservableObject {
         var bot = createBot(name: member.nameText, role: member.role, preamble: "", project: nil, runner: .pelorusLocal)
         bot.species = member.species
         return saveBot(bot)
+    }
+
+    /// Failures that paused this Bot, or nil when it works, was paused by hand or has no schedule.
+    func restingAfter(_ bot: BotRecord) -> Int? {
+        guard !bot.enabled, bot.scheduleKind != .manual, let n = try? db?.scheduledFailures(bot: bot.id),
+              n >= Positions.failuresBeforePause else { return nil }
+        return n
     }
 
     func toggleEnabled(_ bot: BotRecord) {
@@ -626,6 +639,11 @@ final class BotOrchestrator: ObservableObject {
             updatedBot.nextRunAt = Self.computeNextRun(for: updatedBot, from: Date())
             updatedBot.updatedAt = Date()
             try db.upsertBot(updatedBot)
+            if let rest = try db.restAfterFailures(run) {
+                try db.addMailboxMessage(MailboxMessage(runId: run.id, worktreeId: run.worktreeId, fromName: bot.name, kind: .needsYou,
+                                                        title: rest, body: run.summary))
+                FleetOrchestrator.shared.reload()
+            }
             reload()
             WorkbenchState.shared.reload(chat: chat)
             lastError = nil
@@ -795,9 +813,11 @@ final class BotOrchestrator: ObservableObject {
         let summary = ToolulaDatabase.botSummary(output)
         run.summary = String(summary.prefix(320))
         run.finishedAt = Date()
+        var rest: String?
         do {
             try db.db.transaction {
                 try db.upsertBotRun(run)
+                rest = try db.restAfterFailures(run)
                 if success { try db.recordProposals(parent: run.id, output: output) }
             }
         } catch { lastError = error.localizedDescription; return }
@@ -819,7 +839,7 @@ final class BotOrchestrator: ObservableObject {
                 worktreeId: run.worktreeId,
                 fromName: bot.name,
                 kind: success ? .result : .needsYou,
-                title: success ? "Bot「\(bot.name)」完成任务（\(run.changedFileCount) 处变更）" : "Bot「\(bot.name)」执行异常",
+                title: success ? "Bot「\(bot.name)」完成任务（\(run.changedFileCount) 处变更）" : rest ?? "Bot「\(bot.name)」执行异常",
                 body: String(summary.prefix(400)),
                 resolved: success
             )

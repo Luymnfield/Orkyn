@@ -353,6 +353,17 @@ struct TeamView: View {
     @ViewBuilder private func botDetail(_ bot: BotRecord) -> some View {
         HStack { back; Spacer(); Button("团队资料") { library = true }.buttonStyle(.studioSoft) }
         botIdentity(bot)
+        if let failures = bots.restingAfter(bot) {
+            HStack(spacing: 12) {
+                Image(systemName: "pause.circle.fill").foregroundStyle(PelorusTheme.amber)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("连续失败 \(failures) 次，已暂停").font(.headline)
+                    Text("先看看下面最近的失败原因，处理好再让它继续。").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                }
+                Spacer()
+                Button("让它继续工作") { bots.toggleEnabled(bot) }.buttonStyle(.pelorusPrimary)
+            }.padding(16).pelorusCard()
+        }
         if let member = PodMember.member(bot.species), member.local {
             Text(member.duty)
         } else {

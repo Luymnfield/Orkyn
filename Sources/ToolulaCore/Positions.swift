@@ -206,7 +206,7 @@ public struct Positions: Sendable {
     public init(store: ToolulaDatabase, channels: [String] = Positions.automatic) { self.store = store; self.channels = channels }
 
     static let shiftLimit: TimeInterval = 45 * 60, codeLimit: TimeInterval = 2 * 3600
-    static let failuresBeforePause = 3
+    public static let failuresBeforePause = 3
     static let schema = """
         CREATE TABLE IF NOT EXISTS positions(id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS position_shifts(id TEXT PRIMARY KEY, position_id TEXT NOT NULL REFERENCES positions(id) ON DELETE CASCADE,

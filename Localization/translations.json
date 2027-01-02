@@ -17306,5 +17306,21 @@
  "你退回工作时说过这些话。记住后，它下次工作会先读到。": [
   "You said this when sending work back. If remembered, it is read before the next task.",
   "Das hast du beim Zurückgeben gesagt. Gemerktes wird vor der nächsten Aufgabe gelesen."
+ ],
+ "%@ 连续失败 %lld 次，已暂停": [
+  "%1$@ failed %2$lld times in a row and is paused",
+  "%1$@ ist %2$lld-mal nacheinander fehlgeschlagen und pausiert"
+ ],
+ "连续失败 %lld 次，已暂停": [
+  "Failed %lld times in a row, now paused",
+  "%lld-mal nacheinander fehlgeschlagen, jetzt pausiert"
+ ],
+ "先看看下面最近的失败原因，处理好再让它继续。": [
+  "Check the recent failures below and fix the cause before you resume it.",
+  "Sieh dir unten die letzten Fehler an und behebe die Ursache, bevor es weitergeht."
+ ],
+ "定时任务连续失败，已暂停。看看原因再让它继续。": [
+  "Scheduled work kept failing, so it is paused. Check why before you resume it.",
+  "Geplante Aufgaben schlugen wiederholt fehl, daher pausiert. Prüfe die Ursache, bevor es weitergeht."
  ]
 }
