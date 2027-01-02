@@ -7,6 +7,7 @@ struct TeamView: View {
     @ObservedObject var workbench: WorkbenchState
     @ObservedObject private var center = PositionCenter.shared
     @ObservedObject private var bots = BotOrchestrator.shared
+    @ObservedObject private var workflows = WorkflowCenter.shared
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var chat: ChatStore
     @State private var editing: Position?
@@ -29,7 +30,7 @@ struct TeamView: View {
     }
 
     private var pending: Int {
-        center.workItems.filter(\.review).count + bots.pendingRequests.count + bots.unpublishedReplies
+        center.workItems.filter(\.review).count + bots.pendingRequests.count + bots.unpublishedReplies + workflows.waiting.count
     }
 
     var body: some View {

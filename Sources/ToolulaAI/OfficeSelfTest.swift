@@ -33,7 +33,9 @@ enum OfficeSelfTest {
         await shoot(MemoryView(), 560, "memory")
         let list = ["我住在科隆", "上个月搬到了柏林", "回答尽量简短", "喜欢简短的回答", "五月去里斯本出差"].enumerated().map { MemoryTidy.Entry(id: "\($0)", text: $1, date: Date(timeIntervalSinceNow: Double($0 - 200) * 86_400)) }
         await shoot(MemoryTidySheet(entries: list) { _ in nil }, 540, "tidy")
-        let found = try? MemoryTidy.parse(#"[{"kind":"conflict","notes":[1,2],"keep":[2],"reason":"较新的一条说已经搬家。"},{"kind":"duplicate","notes":[3,4],"merged":"回答尽量简短","reason":"说的是同一件事。"},{"kind":"outdated","notes":[5],"reason":"日期已经过去。"}]"#, entries: list)
+        var found = ["1, 2 | 2 | 较新的一条说已经搬家。": MemoryTidy.Kind.conflict, "3, 4 | 3 | 说的是同一件事。": .duplicate].sorted { $0.key < $1.key }
+            .flatMap { (try? MemoryTidy.parse($0.key, $0.value, entries: list)) ?? [] }
+        if found.count == 2 { found[1].merges = true; found[1].merged = "回答尽量简短" }
         await shoot(MemoryTidySheet(entries: list, groups: found) { _ in nil }, 540, "tidy-found")
         MemoryStore.shared.items = notes
         let states: [ToolResult.State] = [.waiting, .running, .done, .failed, .refused, .stopped]
