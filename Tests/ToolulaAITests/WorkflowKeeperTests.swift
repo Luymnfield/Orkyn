@@ -105,6 +105,7 @@ final class WorkflowKeeperTests: XCTestCase {
 
     func testAFinishedTaskIsReadEvenWhenTheJobHasNoShiftAhead() throws {
         let job = try job(active: false), item = try step(.job(job)), receipt = try WorkflowKeeper.dispatch(item, to: .job(job), db: store)
+        XCTAssertEqual(try Positions(store: store).tasks(job.id).first?.sender, Positions.workflow, "also without details, or it could not hand in files")
         try save(item) { try $0.begin(); try $0.accepted(receipt) }
         XCTAssertFalse(try moves)
         try store.db.run("UPDATE position_tasks SET status='done',result='ok' WHERE id=?", [.int(XCTUnwrap(Int64(receipt)))])

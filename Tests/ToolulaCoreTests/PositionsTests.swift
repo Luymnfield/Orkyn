@@ -532,7 +532,7 @@ final class PositionsTests: XCTestCase {
         for table in ["position_comments", "position_metrics", "position_notes", "position_proposals", "position_shifts", "position_tasks", "positions"] { try store.db.exec("DROP TABLE \(table);") }
         try store.db.setUserVersion(29)
         let reopened = try ToolulaDatabase(layout: layout)
-        XCTAssertEqual(try reopened.db.userVersion, 40)
+        XCTAssertEqual(try reopened.db.userVersion, 41)
         XCTAssertTrue(try Positions(store: reopened).open("x").isEmpty)
     }
 }

@@ -84,7 +84,7 @@ enum WorkflowKeeper {
         let detail = try member.pack(step, db: db)
         switch member {
         case .job(let job):
-            return String(try Positions(store: db).assign(job.id, title: step.task, detail: detail, workflow: !detail.isEmpty))
+            return String(try Positions(store: db).assign(job.id, title: step.task, detail: detail, workflow: true))
         case .bot(let bot):
             let prompt = detail.isEmpty ? step.task : step.task + "\n\n" + detail
             // `turn` starts the worker, also after a failed attempt.

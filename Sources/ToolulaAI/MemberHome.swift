@@ -59,6 +59,9 @@ struct MemberSettings: View {
             }
         }
         GridRow { name("开始和操作"); Text(bot.autoApprove ? "不用问你" : "先问你") }
+        if [.claudeCode, .gemini].contains(bot.runner) {
+            GridRow { name("项目文件"); Text(bot.editsFiles == true ? "可以改工作区里的文件" : "只能读，不能改") }
+        }
         GridRow {
             name("长期记忆")
             HStack {

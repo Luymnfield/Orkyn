@@ -180,6 +180,12 @@ struct BotEditor: FormPage {
     }
 
     @ViewBuilder private var consent: some View {
+        if [.claudeCode, .gemini].contains(bot.runner) {
+            SettingsPanel {
+                PreferenceSwitch("可以改工作区里的文件", detail: "在后台运行时没人能批准，关着就只能读和回答。打开后它能新建、修改和删除自己工作区里的文件。",
+                                 isOn: Binding { bot.editsFiles == true } set: { bot.editsFiles = $0 ? true : nil })
+            }
+        }
         if local || when != .manual {
             SettingsPanel {
                 title(local ? "执行命令前" : "到点以后", "hand.raised")

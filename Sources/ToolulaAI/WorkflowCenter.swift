@@ -160,7 +160,7 @@ final class WorkflowCenter: ObservableObject {
             try flow.begin(step.id)
             try store.save(&flow)
             do {
-                let receipt = try chat.map { try member.dispatch(step.task, detail: member.pack(step, db: db), chat: $0) } ?? WorkflowKeeper.dispatch(step, to: member, db: db)
+                let receipt = try chat.map { try member.dispatch(step.task, detail: member.pack(step, db: db), workflow: true, chat: $0) } ?? WorkflowKeeper.dispatch(step, to: member, db: db)
                 try flow.accepted(receipt, step.id)
             }
             catch { flow.fail(error.localizedDescription) }
