@@ -41,6 +41,11 @@ enum TeamSelfTest {
             try? flow.accept(c.id)
             await shoot(WorkflowCard(run: flow).padding(16), 600, 480, "files-handover")
         }
+        for (name, days) in [("每周发布总结", Set([2])), ("整理用户反馈", [])] {
+            _ = WorkflowCenter.shared.keep(WorkflowTemplate(name: name, goal: name, steps: [first, second, third], model: "", days: days))
+        }
+        await shoot(TeamPlanner(), 640, 590, "templates")
+        await shoot(WorkflowTemplateSheet(template: WorkflowTemplate(name: "每周发布总结", goal: "", steps: [first], model: "", days: [2, 5])), 460, 330, "schedule")
         AgentUpdates.shared.check()
         for _ in 0..<100 where AgentUpdates.shared.checking { try? await Task.sleep(for: .milliseconds(150)) }
         await shoot(AgentInstallations().padding(16), 620, 620, "agents")
