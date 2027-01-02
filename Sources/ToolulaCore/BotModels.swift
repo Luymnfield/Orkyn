@@ -88,6 +88,8 @@ public struct BotRecord: Codable, Sendable, Identifiable, Hashable {
     public var species: PodSpecies?
     /// May read the owner's mail and calendar and save drafts without asking. Runs that others request never may.
     public var office: Bool?
+    /// In the background, where nobody can be asked: may change files in its own workspace. Off unless the owner says so.
+    public var editsFiles: Bool?
     public var lastRunAt: Date?
     public var nextRunAt: Date?
     public var lastHeartbeatAt: Date?
@@ -98,7 +100,7 @@ public struct BotRecord: Codable, Sendable, Identifiable, Hashable {
     public func acceptsAssignment(for expected: BotRecord) -> Bool {
         enabled && id == expected.id && projectId == expected.projectId && worktreeId == expected.worktreeId
             && workspaceMode == expected.workspaceMode && runner == expected.runner && modelId == expected.modelId
-            && autoApprove == expected.autoApprove && office == expected.office && species == expected.species
+            && autoApprove == expected.autoApprove && office == expected.office && editsFiles == expected.editsFiles && species == expected.species
             && preamble == expected.preamble && role == expected.role
     }
 

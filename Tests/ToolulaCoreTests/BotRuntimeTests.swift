@@ -82,6 +82,24 @@ final class BotRuntimeTests: XCTestCase {
         XCTAssertTrue(done.summary.contains("Check the latest release"))
     }
 
+    func testABotChangesFilesOnlyWhenTheOwnerAllowsIt() throws {
+        let claude = layout.root.appendingPathComponent("claude")
+        try "#!/bin/sh\necho \"$@\"\n".write(to: claude, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: claude.path)
+        bot.runner = .claudeCode
+        bot.autoApprove = true
+        for allowed in [nil, true] as [Bool?] {
+            bot.editsFiles = allowed
+            try store.upsertBot(bot)
+            XCTAssertEqual(try store.getBot(selector: bot.id)?.editsFiles, allowed)
+            _ = try runtime.enqueue(assignmentFor: bot, prompt: "go")
+            XCTAssertEqual(try XCTUnwrap(runtime.runNext()).summary.contains("acceptEdits"), allowed == true)
+        }
+        var old = bot!
+        old.editsFiles = nil
+        XCTAssertThrowsError(try runtime.enqueue(assignmentFor: old, prompt: "go"), "changed since it was confirmed")
+    }
+
     func testCancelAndRetryPreserveInput() throws {
         let run = try runtime.enqueue(bot: bot.id, prompt: "original request")
         try runtime.cancel(run.id)

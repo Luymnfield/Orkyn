@@ -111,9 +111,9 @@ extension TeamMember {
         return command.isEmpty ? nil : command
     }
 
-    @MainActor func dispatch(_ task: String, detail: String = "", chat: ChatStore) throws -> String {
+    @MainActor func dispatch(_ task: String, detail: String = "", workflow: Bool = false, chat: ChatStore) throws -> String {
         var receipt: String?
-        if let message = request.submit(task, detail: detail, workflow: !detail.isEmpty, chat: chat, accepted: { receipt = $0 }), receipt == nil {
+        if let message = request.submit(task, detail: detail, workflow: workflow, chat: chat, accepted: { receipt = $0 }), receipt == nil {
             throw TeamDispatchError(reason: message)
         }
         guard let receipt else { throw TeamDispatchError(reason: String(localized: "保存失败")) }

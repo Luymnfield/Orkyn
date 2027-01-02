@@ -577,6 +577,10 @@ public final class BotRuntime: Sendable {
         case .aider: process.arguments = ["--message", job.prompt]
         default: throw Failure("Unsupported background runner.")
         }
+        if job.bot.editsFiles == true {
+            if job.bot.runner == .claudeCode { process.arguments? += ["--permission-mode", "acceptEdits"] }
+            if job.bot.runner == .gemini { process.arguments? += ["--approval-mode", "auto_edit"] }
+        }
         if let inbox = WorkflowFiles(layout).inbox(in: job.prompt) {
             if job.bot.runner == .claudeCode { process.arguments? += ["--add-dir", inbox] }
             if job.bot.runner == .gemini { process.arguments? += ["--include-directories", inbox] }

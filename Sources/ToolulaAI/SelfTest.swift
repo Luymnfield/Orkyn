@@ -226,6 +226,19 @@ extension AppDelegate {
                 PositionCenter.shared.reload()
                 BotOrchestrator.shared.reload()
                 if args.contains("--workflow-resume") { AgentToolHost.shared.start(); WorkflowCenter.shared.start() }
+                // Two jobs and a Bot with the real Claude CLI. Costs a little.
+                if args.contains("--workflow-live"), let db = CoreBridge.shared.database, let project = wb.projects.first {
+                    var bot = BotRecord(name: "文档 Bot", role: "Writer", preamble: "你维护这个项目的文档。", projectId: project.id,
+                                        runner: .claudeCode, workspaceMode: .mainCheckout, autoApprove: true)
+                    bot.editsFiles = true
+                    try? db.upsertBot(bot)
+                    BotOrchestrator.shared.reload()
+                    let jobs = PositionCenter.shared.positions, worker = jobs[0].id
+                    let write = TeamStep(member: "task-" + worker, task: "写一份三行的中文介绍，主题是照片整理软件 PhotoShelf，保存为 intro.md，并把这个文件交出来")
+                    let translate = TeamStep(member: "bot-" + bot.id, task: "把前面交来的 intro.md 译成英文，在项目里存为 README.md，并把它交出来", handoff: true)
+                    let roster = TeamMember.roster(jobs, BotOrchestrator.shared.bots)
+                    do { try WorkflowCenter.shared.launch("LIVE", steps: [write, translate], roster: roster); WorkflowCenter.shared.start() } catch { NSLog("live: \(error)") }
+                }
                 if args.contains("--workflow-fixture") {
                     let roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
                     let steps: [TeamStep] = roster.prefix(2).map { m in TeamStep(member: m.id, task: "CHECKED", criteria: "price", checker: roster[2].id, handoff: args.contains("--workflow-files")) }

@@ -17354,5 +17354,21 @@
  "要交接的文件被改动过：%@": [
   "A file to hand over was changed: %@",
   "Eine Datei zum Übergeben wurde verändert: %@"
+ ],
+ "可以改工作区里的文件": [
+  "May change files in its workspace",
+  "Darf Dateien im Arbeitsbereich ändern"
+ ],
+ "在后台运行时没人能批准，关着就只能读和回答。打开后它能新建、修改和删除自己工作区里的文件。": [
+  "Nobody can approve anything while it runs in the background, so when this is off it only reads and answers. When it is on, it can create, change and delete files in its own workspace.",
+  "Im Hintergrund kann niemand etwas bestätigen. Ausgeschaltet liest und antwortet der Bot nur. Eingeschaltet kann er Dateien in seinem Arbeitsbereich anlegen, ändern und löschen."
+ ],
+ "项目文件": [
+  "Project files",
+  "Projektdateien"
+ ],
+ "只能读，不能改": [
+  "Read only",
+  "Nur lesen"
  ]
 }

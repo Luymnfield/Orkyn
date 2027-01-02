@@ -217,6 +217,8 @@ public final class AgentProcess: @unchecked Sendable {
                     if let database, let turn {
                         let channel = channel ?? AgentPermissionChannel(sql: database, turn: turn, directory: directory, writer: writer)
                         channel.attach(turn: turn, keepsWriter: keep)
+                        // Also without a warm start. A question that nobody sees would hold the shift up forever.
+                        channel.unattended = session.duty != nil
                         self.channel = channel
                         channel.records = AgentHandoff.records(in: session.entries.filter { $0.kind == .user }.map(\.text) + [prompt])
                         // A managed key may have to repeat the turn with another key, so its turns take no additions.

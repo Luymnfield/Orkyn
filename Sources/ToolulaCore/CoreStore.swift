@@ -777,6 +777,14 @@ public final class ToolulaDatabase: @unchecked Sendable {
                 try db.setUserVersion(40)
             }
         }
+        if version < 41 {
+            try db.transaction {
+                if try !db.query("PRAGMA table_info(bots)").contains(where: { $0.string("name") == "edits_files" }) {
+                    try db.exec("ALTER TABLE bots ADD COLUMN edits_files INTEGER NOT NULL DEFAULT 0")
+                }
+                try db.setUserVersion(41)
+            }
+        }
     }
 
     // MARK: - Projects
@@ -1548,7 +1556,7 @@ public final class ToolulaDatabase: @unchecked Sendable {
             .double(bot.createdAt.timeIntervalSince1970),
             .double(bot.updatedAt.timeIntervalSince1970)
         ])
-        try db.run("UPDATE bots SET species=?, office=? WHERE id=?", [bot.species.map { .text($0.rawValue) } ?? .null, .int(bot.office == true ? 1 : 0), .text(bot.id)])
+        try db.run("UPDATE bots SET species=?, office=?, edits_files=? WHERE id=?", [bot.species.map { .text($0.rawValue) } ?? .null, .int(bot.office == true ? 1 : 0), .int(bot.editsFiles == true ? 1 : 0), .text(bot.id)])
     }
 
     public func listBots(projectId: String? = nil) throws -> [BotRecord] {
@@ -1713,6 +1721,7 @@ public final class ToolulaDatabase: @unchecked Sendable {
             updatedAt: row.date("updated_at") ?? Date()
         )
         if row.bool("office") { bot.office = true }
+        if row.bool("edits_files") { bot.editsFiles = true }
         return bot
     }
 
