@@ -86,6 +86,17 @@ final class WorkflowCenter: ObservableObject {
         tick()
     }
 
+    /// One task from a conversation. The result comes back to the owner for review.
+    func hand(_ text: String, proposal: String? = nil, to member: TeamMember) throws -> UUID {
+        guard let db = CoreBridge.shared.database else { throw AgentRunError.wrongSession }
+        let roster = TeamMember.roster(try Positions(store: db).all(), try db.listBots())
+        guard let current = roster.first(where: { $0.id == member.id }) else { throw TeamDispatchError(reason: String(localized: "这个成员已停用或不在团队里。")) }
+        var run = try current.assignment(text, proposal: proposal)
+        try WorkflowStore(db).save(&run)
+        tick()
+        return run.id
+    }
+
     /// Returns what went wrong.
     func keep(_ template: WorkflowTemplate) -> String? {
         guard let db = CoreBridge.shared.database else { return String(localized: "保存失败") }
@@ -328,6 +339,7 @@ private struct WorkflowStepRow: View {
             Image(systemName: icon).foregroundStyle(active && [.waiting, .reviewing].contains(step.phase) ? PelorusTheme.amber : PelorusTheme.subtle)
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: "\(number(step.id)). " + step.name + " · " + step.task)
+                if let brief = step.brief { DisclosureGroup("完整要求") { text(brief) } }
                 if step.phase == .skipped { Text("条件不符，已跳过").font(.caption).foregroundStyle(.secondary) }
                 else if step.phase == .blocked { Text("等第 \(step.after.map { "\(number($0))" }.formatted(.list(type: .and, width: .narrow))) 步").font(.caption).foregroundStyle(.secondary) }
                 if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }

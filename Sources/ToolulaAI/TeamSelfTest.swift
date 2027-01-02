@@ -41,6 +41,17 @@ enum TeamSelfTest {
             try? flow.accept(c.id)
             await shoot(WorkflowCard(run: flow).padding(16), 600, 480, "files-handover")
         }
+        let member = roster[1]
+        if let db = CoreBridge.shared.database,
+           var run = try? member.assignment("核对 1.9 的下载链接", proposal: "1. 打开三个下载链接\n2. 记下文件大小和版本号\n3. 把打不开的列出来") {
+            try? run.begin(); try? run.accepted("46"); try? run.finish("三个链接都能打开，版本号都是 1.9。")
+            try? WorkflowStore(db).save(&run)
+            WorkflowCenter.shared.tick()
+            let history = MemberHistory(file: AppPaths.dataFile("member-chats.json"))
+            try? history.update(member.id, adding: MemberTurn(question: "发布前要核对什么？", reply: "先核对三个下载链接，再看版本号。", model: "qwen"))
+            try? history.update(member.id, adding: MemberTurn(question: run.goal, reply: "", model: "", workflow: run.id))
+            await shoot(MemberChat(member: member), 580, 760, "member-chat")
+        }
         for (name, days) in [("每周发布总结", Set([2])), ("整理用户反馈", [])] {
             _ = WorkflowCenter.shared.keep(WorkflowTemplate(name: name, goal: name, steps: [first, second, third], model: "", days: days))
         }

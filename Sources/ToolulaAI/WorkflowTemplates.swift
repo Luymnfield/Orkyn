@@ -115,7 +115,8 @@ extension TeamWorkflow {
             guard let m = roster.first(where: { $0.id == step.member }) else { throw AgentRunError.wrongSession }
             return Step(member: m.id, name: m.name, task: step.task, configuration: try m.configuration(),
                         approval: step.approval, condition: waits[i].isEmpty ? "" : step.condition,
-                        check: try step.check(roster, model: model), handoff: !waits[i].isEmpty && step.handoff, id: step.id, after: waits[i])
+                        check: try step.check(roster, model: model), handoff: !waits[i].isEmpty && step.handoff, id: step.id, after: waits[i],
+                        brief: step.brief?.isEmpty == false ? step.brief : nil)
         }
         try self.init(goal: goal.isEmpty ? items[0].task : goal, steps: items)
     }
@@ -126,7 +127,7 @@ extension TeamStep {
     init(_ step: TeamWorkflow.Step) {
         self.init(id: step.id, member: step.member, task: step.task, approval: step.approval, condition: step.condition,
                   criteria: step.check.criteria, checker: step.check.reviewer ?? (step.check.owner ? Self.owner : ""),
-                  test: step.check.test, handoff: step.handoff, after: Set(step.after))
+                  test: step.check.test, handoff: step.handoff, after: Set(step.after), brief: step.brief)
     }
 }
 

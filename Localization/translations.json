@@ -16859,10 +16859,6 @@
   "Bot settings changed. Create a new request.",
   "Die Bot-Einstellungen wurden geändert. Bitte erstelle eine neue Aufgabe."
  ],
- "发送时会把职责和最近六轮对话交给此聊天模型。仅提供建议，不会执行任务。": [
-  "This chat model receives the role and last six exchanges. Advice only. No tasks will run.",
-  "Dieses Chatmodell erhält die Rolle und die letzten sechs Dialogrunden. Nur Beratung, keine Ausführung."
- ],
  "描述任务，/ 使用技能，@ 指派成员": [
   "Describe a task, / for skills, @ to assign",
   "Aufgabe beschreiben, / für Skills, @ zum Zuweisen"
@@ -17426,5 +17422,33 @@
  "存为常用…": [
   "Save…",
   "Speichern…"
+ ],
+ "发送只是聊天，会把职责、最近六轮对话和任务结果交给此聊天模型。「交给它做」才会真正开工。": [
+  "Sending only chats. The job description, the last six turns and task results go to this chat model. Work starts only with \"Hand over\".",
+  "Senden ist nur Chat. Aufgabenbeschreibung, die letzten sechs Runden und Ergebnisse gehen an dieses Modell. Gearbeitet wird erst mit „Übergeben“."
+ ],
+ "按这个去做": [
+  "Do this",
+  "So machen"
+ ],
+ "分给整个团队…": [
+  "Split among the team…",
+  "Im Team aufteilen…"
+ ],
+ "交给它做": [
+  "Hand over",
+  "Übergeben"
+ ],
+ "这个成员已停用或不在团队里。": [
+  "This member is switched off or has left the team.",
+  "Dieses Mitglied ist ausgeschaltet oder nicht mehr im Team."
+ ],
+ "完整要求": [
+  "Full request",
+  "Vollständiger Auftrag"
+ ],
+ "要求最多 3000 字。更长的内容请放进文件，再写明文件位置。": [
+  "A request can have up to 3,000 characters. Put longer content in a file and say where it is.",
+  "Ein Auftrag darf höchstens 3.000 Zeichen haben. Längeres bitte in eine Datei legen und den Ort nennen."
  ]
 }
