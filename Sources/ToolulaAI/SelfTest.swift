@@ -196,6 +196,7 @@ extension AppDelegate {
                 wb.showInspector = false
                 wb.addProject(path: home + "/PhotoShelf", kind: .folder)
                 if args.contains("--team-fixture") {
+                    WorkflowCenter.shared.start()
                     let core = Positions(store: db)
                     let job = Position.marketing(wb)
                     _ = try? core.save(job)
@@ -211,6 +212,11 @@ extension AppDelegate {
                 }
                 PositionCenter.shared.reload()
                 BotOrchestrator.shared.reload()
+                if args.contains("--workflow-fixture") {
+                    let roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
+                    let steps: [TeamStep] = roster.prefix(2).map { m in TeamStep(member: m.id, task: "CHECKED", criteria: "price", checker: roster[2].id) }
+                    try? WorkflowCenter.shared.launch("AUTO", steps: steps, roster: roster)
+                }
                 app.openTeam()
                 if args.contains("--team-tasks") { app.openTasks() }
                 if args.contains("--team-jobs") { app.openTeam(.positions) }
@@ -1424,6 +1430,7 @@ extension AppDelegate {
                 if let qid { chat.delete(qid) }
             }
             if args.contains("--wait") { try? await Task.sleep(for: .seconds(4)) }
+            if args.contains("--hold") { try? await Task.sleep(for: .seconds(90)) }
             log += "scroller style: \(NSScroller.preferredScrollerStyle == .overlay ? "overlay" : "legacy")\n"
             log += "apps: " + EditorApp.allCases.map { "\($0.rawValue)=\($0.url?.path ?? "not installed")" }.joined(separator: " | ") + "\n"
             log += "windows: " + NSApp.windows.map { $0.identifier?.rawValue ?? "nil" }.joined(separator: ", ") + "\n"

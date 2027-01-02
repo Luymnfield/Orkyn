@@ -28,4 +28,20 @@ final class TeamPlannerTests: XCTestCase {
         XCTAssertEqual(steps.compactMap(\.receipt), ["1","2"])
         XCTAssertNil(steps[1].error)
     }
+
+    func testProposedCriteriaAreNeverSkippedSilently() throws {
+        let other = TeamMember.job(Position(name: "Checker", mission: "Check"))
+        let row = #"{"member":"\#(member.id)","task":"Write","done":"Has a title"}"#
+        var step = try XCTUnwrap(TeamProposal.parse("[\(row)]", roster: [member]).first)
+        XCTAssertEqual(try step.check([member], model: ""), .init(criteria: "Has a title", owner: true))
+        step.checker = ""
+        XCTAssertTrue(try step.check([member], model: "").owner)
+        step.checker = other.id
+        XCTAssertThrowsError(try step.check([member, other], model: ""))
+        let check = try step.check([member, other], model: "qwen")
+        XCTAssertEqual(check.reviewerName, "Checker")
+        XCTAssertFalse(check.owner)
+        step.checker = member.id
+        XCTAssertThrowsError(try step.check([member], model: "qwen"))
+    }
 }

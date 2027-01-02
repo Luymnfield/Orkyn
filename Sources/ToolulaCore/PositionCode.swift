@@ -149,10 +149,35 @@ extension Positions {
     }
 
     private func test(_ position: Position, _ tree: WorktreeRecord, _ session: UUID) throws -> CodeSandbox.Result {
-        let scratch = folder(position).appendingPathComponent(".tests", isDirectory: true), repo = try Repository(tree)
-        let box = try CodeSandbox(tree: tree.path, scratch: scratch, online: position.testsOnline)
+        try test(position.testCommand, tree, scratch: testScratch(position), online: position.testsOnline) { (try? working(session)) ?? nil == nil }
+    }
+
+    public func testScratch(_ position: Position) -> URL { folder(position).appendingPathComponent(".tests", isDirectory: true) }
+    /// For a Bot, which has no folder of its own.
+    public func testScratch(workspace id: String) -> URL { store.layout.root.appendingPathComponent("workflow-tests/" + id, isDirectory: true) }
+
+    /// A task can be marked done in the middle of a shift, which then goes on changing files. So this waits for the end of the shift.
+    public func verify(_ position: Position, command: String, stopped: () -> Bool) throws -> TeamWorkflow.Outcome {
+        guard try running(position.id) == nil else { throw GitIssue.busy }
+        guard let tree = try workspace(position) else { return .unclear(String(localized: "找不到这一步的工作区，没有运行测试。")) }
+        return try verify(tree, command: command, scratch: testScratch(position), online: position.testsOnline, stopped: stopped)
+    }
+
+    /// Blocks. Runs the owner's command in the sandbox.
+    public func verify(_ tree: WorktreeRecord, command: String, scratch: URL, online: Bool, stopped: () -> Bool) throws -> TeamWorkflow.Outcome {
+        do {
+            return try WorkspaceManager(store: store, layout: store.layout).reserving(tree.id) { tree in
+                let result = try test(command, tree, scratch: scratch, online: online, stopped: stopped)
+                return .tests(command, code: result.code, output: result.text)
+            }
+        } catch GitIssue.busy { throw GitIssue.busy }
+        catch { return .unclear(error.localizedDescription) }
+    }
+
+    private func test(_ command: String, _ tree: WorktreeRecord, scratch: URL, online: Bool, stopped: () -> Bool) throws -> CodeSandbox.Result {
+        let repo = try Repository(tree), box = try CodeSandbox(tree: tree.path, scratch: scratch, online: online)
         let unknown = ["ls-files", "--others", "--exclude-standard", "-z"], before = Set(try repo.names(unknown))
-        var result = try box.run(position.testCommand) { (try? working(session)) ?? nil == nil }
+        var result = try box.run(command, stopped: stopped)
         // Caches and reports that the project does not ignore must not end up in a commit. Moved, in case one was wanted.
         let made = try repo.names(unknown).filter { !before.contains($0) }
         guard !made.isEmpty else { return result }

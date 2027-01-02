@@ -15,15 +15,15 @@ struct WorkflowPush {
     }
 
     mutating func next(_ flow: TeamWorkflow) -> URLRequest? {
-        guard flow.state == .waiting || flow.state.terminal else { return nil }
-        let key = flow.current.id.uuidString + flow.state.rawValue
+        guard flow.state.needsOwner || flow.state.terminal else { return nil }
+        let key = flow.current.id.uuidString + "\(flow.current.attempt)" + flow.state.rawValue
         guard key != last else { return nil }
         last = key
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.httpMethod = "POST"
         request.setValue("Orkyn", forHTTPHeaderField: "Title")
         request.setValue("no", forHTTPHeaderField: "Cache")
-        request.httpBody = Data((flow.state == .waiting ? String(localized: "有工作流等待审批。")
+        request.httpBody = Data((flow.state.needsOwner ? String(localized: "有工作流等待审批。")
                                 : String(localized: "工作流已结束，请查看结果。")).utf8)
         return request
     }

@@ -60,6 +60,7 @@ extension RemoteWorkspace {
     <script>
     const words={
     "工作流":["Workflow","Ablauf"],
+    "请在 Mac 上查看内容后决定。":["Read the details on your Mac, then decide.","Details am Mac lesen und dort entscheiden."],
     "批准此步骤？":["Approve this step?","Diesen Schritt bestätigen?"],
     "拒绝并停止后续步骤？":["Reject and stop future steps?","Ablehnen und weitere Schritte stoppen?"],
     "独立工作区":["Isolated workspace","Isolierter Arbeitsbereich"],
@@ -223,7 +224,7 @@ extension RemoteWorkspace {
       reviews=ids;$("reviews").replaceChildren()
       if(s.workflow){
         const w=s.workflow,a=document.createElement("article"),p=document.createElement("pre")
-        p.textContent=[t("工作流")+" · "+w.state,w.member,w.task].join("\n");a.append(p)
+        p.textContent=[t("工作流")+" · "+w.state,w.member,w.task,w.onMac?t("请在 Mac 上查看内容后决定。"):""].filter(x=>x).join("\n");a.append(p)
         if(w.waiting&&canWrite)for(const allow of [false,true]){
           const b=document.createElement("button");b.textContent=t(allow?"允许这一次":"拒绝");b.style.marginRight="10px"
           if(!allow)b.className="secondary"

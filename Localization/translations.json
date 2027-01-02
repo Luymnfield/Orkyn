@@ -17034,5 +17034,109 @@
  "请输入有效的 HTTPS 主题地址。": [
   "Enter a valid HTTPS topic URL.",
   "Gültige HTTPS-Themenadresse eingeben."
+ ],
+ "带上上一步的结果（发送前给你看）": [
+  "Include the previous result (you see it before it is sent)",
+  "Vorheriges Ergebnis mitgeben (du siehst es vor dem Senden)"
+ ],
+ "怎样才算完成？（可选）": [
+  "When is it done? (optional)",
+  "Wann ist es fertig? (optional)"
+ ],
+ "谁来验收": [
+  "Checked by",
+  "Geprüft von"
+ ],
+ "不验收": [
+  "No check",
+  "Keine Prüfung"
+ ],
+ "我自己": [
+  "Me",
+  "Mir"
+ ],
+ "先运行测试：%@": [
+  "Run the tests first: %@",
+  "Zuerst Tests ausführen: %@"
+ ],
+ "验收时会把这一步的要求、标准和结果发给 %@。没通过会自动退回，试满 %lld 次后来问你。": [
+  "The check sends this step's task, criteria and result to %@. Work that fails goes back automatically. After %lld attempts you are asked.",
+  "Zur Prüfung gehen Aufgabe, Kriterien und Ergebnis dieses Schritts an %@. Nicht Bestandenes geht automatisch zurück. Nach %lld Versuchen wirst du gefragt."
+ ],
+ "测试没通过会自动退回，试满 %lld 次后来问你。": [
+  "Work that fails the tests goes back automatically. After %lld attempts you are asked.",
+  "Besteht es die Tests nicht, geht es automatisch zurück. Nach %lld Versuchen wirst du gefragt."
+ ],
+ "有工作流等待你决定。": [
+  "A workflow is waiting for your decision.",
+  "Ein Ablauf wartet auf deine Entscheidung."
+ ],
+ "正在验收": [
+  "Checking",
+  "Wird geprüft"
+ ],
+ "等你验收": [
+  "Waiting for your check",
+  "Wartet auf deine Prüfung"
+ ],
+ "第 %lld 次尝试": [
+  "Attempt %lld",
+  "Versuch %lld"
+ ],
+ "验收记录": [
+  "Check result",
+  "Prüfergebnis"
+ ],
+ "退回原因，会一起发给成员": [
+  "Why it was sent back. The member receives this, too",
+  "Grund der Rückgabe. Das Mitglied erhält ihn ebenfalls"
+ ],
+ "上一步的结果，会一起发给成员": [
+  "Previous result. The member receives this, too",
+  "Vorheriges Ergebnis. Das Mitglied erhält es ebenfalls"
+ ],
+ "怎样才算完成": [
+  "When it is done",
+  "Wann es fertig ist"
+ ],
+ "成员没有写明结果。": [
+  "The member did not describe a result.",
+  "Das Mitglied hat kein Ergebnis beschrieben."
+ ],
+ "要改什么？退回时会发给成员": [
+  "What should change? The member receives this when you send it back",
+  "Was soll sich ändern? Das Mitglied erhält es bei der Rückgabe"
+ ],
+ "退回重做": [
+  "Send back",
+  "Zurückgeben"
+ ],
+ "通过": [
+  "Accept",
+  "Annehmen"
+ ],
+ "负责验收的成员已不在团队里。": [
+  "The member who checks this step has left the team.",
+  "Das prüfende Mitglied ist nicht mehr im Team."
+ ],
+ "无法自动验收：%@": [
+  "The automatic check did not work: %@",
+  "Die automatische Prüfung ging nicht: %@"
+ ],
+ "找不到这一步的工作区，没有运行测试。": [
+  "The workspace of this step was not found. No tests ran.",
+  "Arbeitsbereich dieses Schritts nicht gefunden. Es liefen keine Tests."
+ ],
+ "测试命令无法运行：%@": [
+  "The test command could not run: %@",
+  "Der Testbefehl ließ sich nicht starten: %@"
+ ],
+ "测试通过：%@": [
+  "Tests passed: %@",
+  "Tests bestanden: %@"
+ ],
+ "测试失败（%lld）：%@": [
+  "Tests failed (%lld): %@",
+  "Tests fehlgeschlagen (%lld): %@"
  ]
 }
