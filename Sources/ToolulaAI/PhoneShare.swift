@@ -17,6 +17,10 @@ final class PhoneShare: ObservableObject {
     @Published private(set) var writable = false
     @Published private(set) var port: UInt16?
     @Published var error: String?
+    /// Set while notices go to the phone.
+    @Published private(set) var push: WorkflowPush?
+    /// Which workflows will be shared. Other places may choose it before they open the window.
+    @Published var scope: WorkflowScope?
     /// Tests put a stand-in here.
     var executable: String? = Tailscale.find()
 
@@ -30,37 +34,31 @@ final class PhoneShare: ObservableObject {
     }
 
     /// `direct` uses Tailscale. Otherwise the owner brings an SSH tunnel.
-    func start(tree: WorktreeRecord, session: AgentHistoryItem?, handle: String?, writable: Bool,
-               allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false, direct: Bool, workflow: TeamWorkflow? = nil, push: WorkflowPush? = nil) {
+    func start(tree: WorktreeRecord?, session: AgentHistoryItem?, handle: String?, writable: Bool,
+               allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false, direct: Bool, workflows: WorkflowScope? = nil, push: WorkflowPush? = nil) {
         stop()
         guard let db = CoreBridge.shared.database else { return }
         do {
+            let workflow: TeamWorkflow? = if case .one(let id) = workflows { WorkflowCenter.shared.runs.first { $0.id == id } } else { nil }
+            if case .one = workflows, workflow == nil { throw AgentRunError.wrongSession }
+            guard tree != nil || workflows != nil else { throw AgentRunError.wrongSession }
             let terminal = handle.flatMap { TerminalManager.shared.session(handle: $0) }
             guard terminal?.handle == handle else { throw AgentRunError.wrongSession }
-            let scope = try RemoteWorkspace(db: db, worktree: tree.id, session: session?.id, terminal: terminal,
-                                            writable: writable, allowFiles: allowFiles, allowGit: allowGit, allowWorkspace: allowWorkspace, workflow: workflow?.id)
+            let scope = try RemoteWorkspace(db: db, worktree: tree?.id ?? "", session: session?.id, terminal: terminal,
+                                            writable: writable, allowFiles: allowFiles, allowGit: allowGit, allowWorkspace: allowWorkspace, workflow: workflow?.id,
+                                            allWorkflows: workflows == .all, notices: push?.endpoint)
             let listener = PelorusDaemonServer(db: db, layout: CoreBridge.shared.layout, port: 0, remote: scope)
             _ = try listener.start()
             server = listener
             share = scope
             port = listener.boundPort
-            name = [tree.displayName ?? tree.name, session?.title, terminal?.info.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            name = [tree.map { $0.displayName ?? $0.name }, session?.title, terminal?.info.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             if let workflow {
                 name = workflow.goal
-                if var push {
-                    notifications = Task { [weak self] in
-                        while !Task.isCancelled {
-                            if !scope.devices.isEmpty,
-                               let flow = WorkflowCenter.shared.runs.first(where: { $0.id == workflow.id }),
-                               let request = push.next(flow) {
-                                do { try await WorkflowPush.send(request) }
-                                catch { if !Task.isCancelled { self?.error = String(localized: "推送未送达，请在配对页查看。") } }
-                                if flow.state.terminal { break }
-                            }
-                            try? await Task.sleep(for: .seconds(5))
-                        }
-                    }
-                }
+            } else if workflows != nil { name = String(localized: "全部工作流") }
+            if workflows != nil, let push {
+                self.push = push
+                notifications = Task { [weak self] in await self?.notify(push, scope) }
             }
             self.writable = writable
             if direct, let executable, case .ready(let host) = network {
@@ -83,6 +81,32 @@ final class PhoneShare: ObservableObject {
         }
     }
 
+    private func notify(_ push: WorkflowPush, _ scope: RemoteWorkspace) async {
+        var push = push, unsent: URLRequest?
+        while !Task.isCancelled {
+            if !scope.devices.isEmpty, let request = push.next(WorkflowCenter.shared.runs.filter { scope.shares($0.id) }) ?? unsent {
+                do {
+                    try await WorkflowPush.send(request)
+                    if unsent != nil { error = nil }
+                    unsent = nil
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    unsent = request
+                    self.error = String(localized: "提醒没有送到，会自动再试。")
+                    try? await Task.sleep(for: .seconds(25))
+                }
+            }
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+
+    /// For the owner to see that notices arrive.
+    func testNotice() async {
+        guard let push else { return }
+        do { try await WorkflowPush.send(push.request(String(localized: "测试提醒：手机已经能收到。"))); error = nil }
+        catch { self.error = String(localized: "提醒没有送到。请检查网络。") }
+    }
+
     private func receive(_ event: TailscaleServe.Event, host: String, port: UInt16) {
         switch event {
         case .ready(let url):
@@ -100,6 +124,7 @@ final class PhoneShare: ObservableObject {
     func stop() {
         notifications?.cancel()
         notifications = nil
+        push = nil
         serve?.stop()
         serve = nil
         server?.stop()
@@ -135,6 +160,8 @@ struct PhoneShareNotice: View {
     }
 }
 
+enum WorkflowScope: Hashable { case all, one(UUID) }
+
 struct PhonePage: FormPage {
     @ObservedObject var workbench: WorkbenchState
     @ObservedObject private var phone = PhoneShare.shared
@@ -142,8 +169,10 @@ struct PhonePage: FormPage {
     @State private var session: UUID?
     @State private var handle: String?
     @ObservedObject private var center = WorkflowCenter.shared
-    @State private var workflow: UUID?
+    @State private var notices = false
+    @State private var ownServer = false
     @State private var endpoint = ""
+    @State private var tested = false
     @State private var writable = false
     @State private var allowFiles = false
     @State private var allowGit = false
@@ -163,6 +192,8 @@ struct PhonePage: FormPage {
         .toggleStyle(.switch)
         .task { await watch() }
         .onChange(of: workbench.selectedWorktreeId, initial: true) { _, _ in reload() }
+        // Deciding is what sharing workflows is for. The switch stays in sight.
+        .onChange(of: phone.scope, initial: true) { _, scope in writable = scope != nil }
     }
 
     /// Signing in happens in another app, so the state is read again while this page is open.
@@ -175,21 +206,28 @@ struct PhonePage: FormPage {
 
     private func reload() {
         allowWorkspace = false
-        workflow = nil
-        endpoint = ""
         sessions = (try? CoreBridge.shared.database?.agentHistory(worktreeId: workbench.selectedWorktreeId ?? "")) ?? []
         session = sessions.first?.id
         handle = nil
+    }
+
+    private var workflow: WorkflowScope? { phone.scope }
+
+    private var push: WorkflowPush? {
+        guard workflow != nil, notices else { return nil }
+        return ownServer ? WorkflowPush(endpoint) : .own()
     }
 
     // MARK: Before
 
     private var ready: Bool { if case .ready = phone.network { true } else { false } }
     private var nothing: Bool {
-        guard workbench.selectedWorktree != nil else { return true }
         if let workflow {
-            return !center.runs.contains { $0.id == workflow && !$0.state.terminal } || (!endpoint.isEmpty && WorkflowPush(endpoint) == nil)
+            if notices, ownServer, WorkflowPush(endpoint) == nil { return true }
+            guard case .one(let id) = workflow else { return false }
+            return !center.runs.contains { $0.id == id && !$0.state.terminal }
         }
+        guard workbench.selectedWorktree != nil else { return true }
         return session == nil && handle == nil && !allowFiles && !allowGit
     }
     private var terminals: [TerminalInfo] { workbench.terminals.filter(\.running) }
@@ -197,20 +235,27 @@ struct PhonePage: FormPage {
     private var choice: some View {
         SettingsPanel {
             title("在手机上看什么", "iphone")
-            if workflow != nil || center.runs.contains(where: { !$0.state.terminal }) {
-                Picker("只共享工作流", selection: $workflow) {
-                    Text("不共享").tag(UUID?.none)
-                    ForEach(center.runs.filter { !$0.state.terminal || $0.id == workflow }) { run in
-                        Text(verbatim: run.goal + " · " + run.id.uuidString.prefix(6)).tag(Optional(run.id))
+            row("工作流") {
+                Picker("工作流", selection: $phone.scope) {
+                    Text("不共享").tag(WorkflowScope?.none)
+                    Text("全部工作流").tag(Optional(WorkflowScope.all))
+                    ForEach(center.runs.filter { !$0.state.terminal || workflow == .one($0.id) }) { run in
+                        Text(verbatim: run.goal + " · " + run.id.uuidString.prefix(6)).tag(Optional(WorkflowScope.one(run.id)))
                     }
-                }.onChange(of: workflow) { _, _ in writable = false; endpoint = "" }
+                }.labelsHidden().frame(maxWidth: 300, alignment: .trailing)
             }
             if workflow != nil {
-                Toggle("允许手机审批此工作流", isOn: $writable)
-                hint("只显示此工作流的当前成员、要求和状态。不会共享会话、文件或终端。")
-                SecureField("ntfy HTTPS 主题地址（可选）", text: $endpoint)
-                hint("先在手机订阅同一私密主题。配对后只推送审批和结束提醒，服务商能看到提醒和连接信息。停止共享后失效。")
-                if !endpoint.isEmpty && WorkflowPush(endpoint) == nil { Text("请输入有效的 HTTPS 主题地址。") }
+                Toggle("允许手机批准、验收和退回", isOn: $writable).controlSize(.small)
+                hint("手机上能看到等你决定的步骤，包括要求、成果和文件。不会共享会话或终端。")
+                Toggle("有事时推送到手机", isOn: $notices).controlSize(.small)
+                if notices {
+                    hint("经 ntfy 发送，只说有事等你，不含任何内容。手机要装免费的 ntfy 应用，连上后手机页面会带你设好。服务商能看到发送时间和网络地址。")
+                    Toggle("用自己的 ntfy 服务器", isOn: $ownServer).controlSize(.small)
+                    if ownServer {
+                        SecureField("ntfy HTTPS 主题地址", text: $endpoint).studioField()
+                        if !endpoint.isEmpty && WorkflowPush(endpoint) == nil { Text("请输入有效的 HTTPS 主题地址。") }
+                    }
+                }
             } else { workspaceChoice }
         }
     }
@@ -295,14 +340,12 @@ struct PhonePage: FormPage {
     }
 
     private func start(direct: Bool) {
-        guard let tree = workbench.selectedWorktree else { return }
         if let workflow {
-            guard !nothing, let run = center.runs.first(where: { $0.id == workflow }) else { return }
-            phone.start(tree: tree, session: nil, handle: nil, writable: writable, direct: direct,
-                        workflow: run, push: WorkflowPush(endpoint))
-            endpoint = ""
+            guard !nothing else { return }
+            phone.start(tree: nil, session: nil, handle: nil, writable: writable, direct: direct, workflows: workflow, push: push)
             return
         }
+        guard let tree = workbench.selectedWorktree else { return }
         phone.start(tree: tree, session: sessions.first { $0.id == session }, handle: handle,
                     writable: writable, allowFiles: allowFiles, allowGit: allowGit, allowWorkspace: workspaceEligible && allowWorkspace, direct: direct)
     }
@@ -330,6 +373,16 @@ struct PhonePage: FormPage {
                 Button("停止共享", role: .destructive) { phone.stop() }.buttonStyle(.studioSoft)
             }
             hint("关掉这个窗口也会继续，退出 Orkyn 时停止。电脑睡眠时手机连不上。")
+            if let push = phone.push {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("在手机的 ntfy 应用里订阅").font(.callout).foregroundStyle(PelorusTheme.subtle)
+                        Text(verbatim: push.topic).font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                    Spacer()
+                    Button(tested ? "已发出" : "发一条测试提醒") { Task { await phone.testNotice(); tested = phone.error == nil } }.buttonStyle(.studioSoft)
+                }
+            }
         }
         if let url = phone.address {
             TimelineView(.periodic(from: .now, by: 1)) { _ in

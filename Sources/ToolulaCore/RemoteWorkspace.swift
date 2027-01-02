@@ -21,6 +21,11 @@ public final class RemoteWorkspace: @unchecked Sendable {
     private let terminal: TerminalSession?
     private let writable: Bool
     private let workflow: UUID?
+    private let allWorkflows: Bool
+    /// Workflows that were active at some time during this share. Older ones stay on the Mac.
+    private var followed = Set<UUID>()
+    /// Where the phone can subscribe to notices.
+    private let notices: URL?
     private let allowFiles: Bool
     private let allowGit: Bool
     private let allowWorkspace: Bool
@@ -29,7 +34,8 @@ public final class RemoteWorkspace: @unchecked Sendable {
 
     public init(db: ToolulaDatabase, worktree: String, session: UUID?, terminal: TerminalSession?,
                 writable: Bool, allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false,
-                workflow: UUID? = nil) throws {
+                workflow: UUID? = nil, allWorkflows: Bool = false, notices: URL? = nil) throws {
+        guard !allWorkflows || workflow == nil && session == nil && terminal == nil && !allowFiles && !allowGit && !allowWorkspace else { throw AgentRunError.wrongSession }
         if let workflow {
             guard session == nil, terminal == nil, !allowFiles, !allowGit, !allowWorkspace,
                   try WorkflowStore(db).list(activeOnly: true).contains(where: { $0.id == workflow }) else {
@@ -37,7 +43,9 @@ public final class RemoteWorkspace: @unchecked Sendable {
             }
         }
         self.workflow = workflow
-        guard workflow != nil || session != nil || terminal != nil || allowFiles || allowGit,
+        self.allWorkflows = allWorkflows
+        self.notices = notices
+        guard allWorkflows || workflow != nil || session != nil || terminal != nil || allowFiles || allowGit,
               terminal == nil || terminal?.worktreeId == worktree,
               try session.map({ try db.agentSession(id: $0, worktreeId: worktree) != nil }) ?? true,
               try (!allowFiles && !allowGit) || db.worktree(id: worktree) != nil
@@ -84,6 +92,8 @@ public final class RemoteWorkspace: @unchecked Sendable {
         }
     }
 
+    public func shares(_ id: UUID) -> Bool { allWorkflows || workflow == id }
+
     public var currentCode: String? { pendingInvitation?.code }
 
     public func revoke(_ id: UUID) {
@@ -96,24 +106,19 @@ public final class RemoteWorkspace: @unchecked Sendable {
 
     struct Request: Decodable {
         let action: String
-        let code, name, text, path, expectedSHA256, message: String?
+        let code, name, text, path, expectedSHA256, message, stamp: String?
+        let decision: TeamWorkflow.RemoteDecision?
+        let run: UUID?
+        let file: Int?
         let sequence: Int?
         let review, turn: UUID?
         let allow, staged: Bool?
     }
 
-    struct WorkflowReview: Encodable {
-        let id: UUID
-        let member: String
-        let task: String
-        let waiting: Bool
-        /// The decision depends on text that only the Mac shows.
-        let onMac: Bool
-        let state: String
-    }
-
     struct Snapshot: Encodable {
-        let workflow: WorkflowReview?
+        /// Nil when no workflow is shared.
+        let workflows: [RemoteWorkflowStep]?
+        let notices: String?
         let sequence: Int
         let writable: Bool
         let onlineCount: Int
@@ -133,6 +138,14 @@ public final class RemoteWorkspace: @unchecked Sendable {
         let filePaths: [String]?
         let changedFile: MobileFile?
         let git: MobileGitSummary?
+    }
+
+    private func workflows() throws -> [TeamWorkflow]? {
+        guard allWorkflows || workflow != nil else { return nil }
+        let all = try WorkflowStore(db).list()
+        if let workflow { return all.filter { $0.id == workflow } }
+        followed.formUnion(all.lazy.filter { !$0.state.terminal }.map(\.id))
+        return all.filter { followed.contains($0.id) }
     }
 
     private func digest(_ token: String) -> Data { Data(SHA256.hash(data: Data(token.utf8))) }
@@ -189,6 +202,14 @@ public final class RemoteWorkspace: @unchecked Sendable {
                 guard allowFiles, let path = input.path else { throw URLError(.noPermissionsToReadFile) }
                 return try encoder.encode(readMobileFile(rootPath: worktreeRoot(), rawPath: path))
             }
+            if input.action == "workflowFile" {
+                guard let run = try workflows()?.first(where: { $0.id == input.run }),
+                      let shown = RemoteWorkflowStep.all(run).first(where: { $0.id == input.review }), shown.stamp == input.stamp,
+                      let step = run.steps.first(where: { $0.id == shown.id }),
+                      let index = input.file, RemoteWorkflowStep.files(step).indices.contains(index) else { throw URLError(.noPermissionsToReadFile) }
+                let file = RemoteWorkflowStep.files(step)[index]
+                return try encoder.encode(RemoteWorkflowFile(file, at: WorkflowFiles(db).url(file)))
+            }
             if input.action == "gitDiff" {
                 guard allowGit else { throw URLError(.noPermissionsToReadFile) }
                 let diff = try mobileGitDiff(rootPath: worktreeRoot(), rawPath: input.path, staged: input.staged == true)
@@ -202,13 +223,11 @@ public final class RemoteWorkspace: @unchecked Sendable {
                 guard seq == device.sequence + 1 else { throw AgentRunError.wrongSession }
                 switch input.action {
                 case "workflow":
-                    guard let workflow, let step = input.review, let allow = input.allow else { throw AgentRunError.wrongSession }
-                    let store = try WorkflowStore(db)
-                    guard var run = try store.list(activeOnly: true).first(where: { $0.id == workflow }) else {
-                        throw AgentRunError.wrongSession
-                    }
-                    try run.decide(step, allow: allow, seen: false)
-                    try store.save(&run)
+                    guard let step = input.review, let stamp = input.stamp, let decision = input.decision,
+                          var run = try workflows()?.first(where: { $0.id == input.run }) else { throw AgentRunError.wrongSession }
+                    try run.decide(decision, step: step, stamp: stamp, reason: input.text)
+                    // Fails when the workflow moved on since it was read.
+                    try WorkflowStore(db).save(&run)
                 case "newWorkspace":
                     guard allowWorkspace, device.createdSession == nil,
                           let source = try conversation(), source.duty == nil,
@@ -318,13 +337,11 @@ public final class RemoteWorkspace: @unchecked Sendable {
                     createdState = awaiting ? "review" : task.busy ? "running" : "ended"
                 }
             }
-            var review: WorkflowReview?
-            if let workflow, let run = try WorkflowStore(db).list().first(where: { $0.id == workflow }) {
-                review = WorkflowReview(id: run.current.id, member: run.current.name, task: run.current.task,
-                                        waiting: run.state == .waiting && !run.current.carriesText,
-                                        onMac: run.state == .reviewing || run.state == .waiting && run.current.carriesText, state: run.state.rawValue)
+            let steps = try workflows().map { runs in
+                let steps = runs.flatMap(RemoteWorkflowStep.all)
+                return steps.filter { $0.decision != nil } + steps.filter { $0.decision == nil }
             }
-            return try encoder.encode(Snapshot(workflow: review, sequence: device.sequence, writable: writable,
+            return try encoder.encode(Snapshot(workflows: steps.map { Array($0.prefix(40)) }, notices: notices?.absoluteString, sequence: device.sequence, writable: writable,
                                                onlineCount: grants.values.filter(\.online).count,
                                                filesAllowed: allowFiles, gitAllowed: allowGit,
                                                canCreateWorkspace: allowWorkspace && writable && device.createdSession == nil,

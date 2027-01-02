@@ -44,6 +44,13 @@ enum PhoneSelfTest {
         try? await Task.sleep(for: .seconds(1))
         await shoot("permission")
         phone.stop()
+        phone.scope = .all
+        await shoot("workflows")
+        act("Running", "echo \"Available within your tailnet:\"; echo; echo \"https://studio-mac.example.ts.net:$port/\"")
+        phone.start(tree: nil, session: nil, handle: nil, writable: true, direct: true, workflows: .all, push: WorkflowPush("https://ntfy.sh/orkyn-0123456789abcdef"))
+        try? await Task.sleep(for: .seconds(1))
+        await shoot("workflows-shared")
+        phone.stop()
         await shoot("server", 0)
     }
 

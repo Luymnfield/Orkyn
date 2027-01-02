@@ -319,24 +319,106 @@ extension RemoteWorkspaceTests {
         let pair = try JSONSerialization.data(withJSONObject: ["action":"pair","name":"mobile","code":share.invite(readOnly: true)])
         let credentials = try JSONDecoder().decode([String:String].self, from: share.request(pair, authorization: nil))
         let auth = "Bearer " + (try XCTUnwrap(credentials["token"]))
-        func decide(_ id: UUID, _ seq: Int) throws {
-            let body = try JSONSerialization.data(withJSONObject: ["action":"workflow","sequence":seq,"review":id.uuidString,"allow":true])
+        func decide(_ run: TeamWorkflow, _ seq: Int) throws {
+            let shown = RemoteWorkflowStep(run, run.current)
+            let body = try JSONSerialization.data(withJSONObject: ["action":"workflow","sequence":seq,"run":run.id.uuidString,"review":shown.id.uuidString,"stamp":shown.stamp,"decision":"approve"])
             _ = try share.request(body, authorization: auth)
         }
         let sync = Data(#"{"action":"sync"}"#.utf8)
         let snapshot = String(decoding: try share.request(sync, authorization: auth), as: UTF8.self)
         XCTAssertTrue(snapshot.contains(a.current.id.uuidString))
-        for hidden in ["sensitive goal","two","hidden","private-config"] { XCTAssertFalse(snapshot.contains(hidden)) }
-        XCTAssertThrowsError(try decide(a.current.id, 1))
+        for hidden in ["two","hidden","private-config"] { XCTAssertFalse(snapshot.contains(hidden)) }
+        XCTAssertThrowsError(try decide(a, 1))
         let device = try XCTUnwrap(share.devices.first)
         share.setWritable(true, for: device.id)
-        XCTAssertThrowsError(try decide(b.current.id, 1))
-        try decide(a.current.id, 1)
-        try decide(a.current.id, 1)
-        XCTAssertThrowsError(try decide(a.current.id, 2))
+        XCTAssertThrowsError(try decide(b, 1))
+        try decide(a, 1)
+        try decide(a, 1)
+        XCTAssertThrowsError(try decide(a, 2))
         XCTAssertEqual(try store.list().first { $0.id == a.id }?.state, .ready)
         XCTAssertEqual(try store.list().first { $0.id == b.id }?.state, .waiting)
         share.revoke(device.id)
         XCTAssertThrowsError(try share.request(sync, authorization: auth))
+    }
+
+    /// Results and files are shown in full, and a decision only counts for what was shown.
+    func testPhoneReviewsResultsAndFilesOfAllWorkflows() throws {
+        let store = try WorkflowStore(db), files = WorkflowFiles(db)
+        func flow(_ goal: String) throws -> TeamWorkflow {
+            let a = TeamWorkflow.Step(member: "a", name: "Writer", task: "write", configuration: "private-config", approval: false, condition: "", check: .init(criteria: "has a title", owner: true))
+            let b = TeamWorkflow.Step(member: "b", name: "Editor", task: "edit", configuration: "", approval: false, condition: "", handoff: true, after: [a.id])
+            return try TeamWorkflow(goal: goal, steps: [a, b])
+        }
+        var ended = try flow("finished long ago")
+        ended.stop()
+        try store.save(&ended)
+        let share = try RemoteWorkspace(db: db, worktree: "", session: nil, terminal: nil, writable: true, allWorkflows: true, notices: URL(string: "https://ntfy.sh/topic"))
+        let pair = try JSONSerialization.data(withJSONObject: ["action": "pair", "name": "mobile", "code": share.invite()])
+        let auth = "Bearer " + (try XCTUnwrap(JSONDecoder().decode([String: String].self, from: share.request(pair, authorization: nil))["token"]))
+        func call(_ input: [String: Any]) throws -> [String: Any] {
+            let reply = try share.request(JSONSerialization.data(withJSONObject: input), authorization: auth)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
+        }
+        func steps() throws -> [[String: Any]] { try XCTUnwrap(call(["action": "sync"])["workflows"] as? [[String: Any]]) }
+        XCTAssertTrue(try steps().isEmpty)
+
+        var run = try flow("launch")
+        let page = Data("<script>alert(1)</script>".utf8), photo = Data([0x89, 0x50, 0x4E, 0x47, 0])
+        try files.add(page, named: "page.html", key: "task-1")
+        try files.add(photo, named: "photo.png", key: "task-1")
+        try files.add(Data([0, 1, 2]), named: "app.zip", key: "task-1")
+        try run.begin(); try run.accepted("1"); try run.finish("first draft", files: files.files("task-1"))
+        try store.save(&run)
+        var shown = try XCTUnwrap(steps().first)
+        XCTAssertEqual(shown["decision"] as? String, "review")
+        XCTAssertEqual(shown["result"] as? String, "first draft")
+        XCTAssertEqual(shown["criteria"] as? String, "has a title")
+        XCTAssertFalse("\(shown)".contains("private-config"))
+        XCTAssertFalse("\(shown)".contains(layout.root.path))
+
+        func target(_ more: [String: Any]) -> [String: Any] {
+            ["run": shown["run"]!, "review": shown["id"]!, "stamp": shown["stamp"]!].merging(more) { $1 }
+        }
+        let text = try call(target(["action": "workflowFile", "file": 0]))
+        XCTAssertEqual(text["text"] as? String, String(decoding: page, as: UTF8.self))
+        XCTAssertNil(text["picture"])
+        let image = try call(target(["action": "workflowFile", "file": 1]))
+        XCTAssertEqual(image["picture"] as? String, "image/png")
+        XCTAssertEqual(image["data"] as? String, photo.base64EncodedString())
+        let other = try call(target(["action": "workflowFile", "file": 2]))
+        XCTAssertNil(other["picture"]); XCTAssertNil(other["text"])
+        XCTAssertThrowsError(try call(target(["action": "workflowFile", "file": 3])))
+        XCTAssertThrowsError(try call(target(["action": "workflowFile", "file": -1])))
+        // A file that was changed on disk is not what was handed in.
+        try Data("other".utf8).write(to: files.url(files.files("task-1")[0]))
+        XCTAssertThrowsError(try call(target(["action": "workflowFile", "file": 0])))
+
+        XCTAssertThrowsError(try call(target(["action": "workflow", "sequence": 1, "decision": "sendBack", "text": " "])))
+        XCTAssertThrowsError(try call(target(["action": "workflow", "sequence": 1, "decision": "approve"])))
+        _ = try call(target(["action": "workflow", "sequence": 1, "decision": "sendBack", "text": "add a title"]))
+        run = try XCTUnwrap(store.list().first { $0.id == run.id })
+        XCTAssertEqual(run.current.feedback, "add a title")
+        try run.begin(); try run.accepted("2"); try run.finish("second draft")
+        try store.save(&run)
+        // The phone still shows the first draft.
+        XCTAssertThrowsError(try call(target(["action": "workflow", "sequence": 2, "decision": "accept"])))
+        shown = try XCTUnwrap(steps().first)
+        _ = try call(target(["action": "workflow", "sequence": 2, "decision": "accept"]))
+
+        // The result goes to the next member only after it was seen.
+        shown = try XCTUnwrap(steps().first)
+        XCTAssertEqual(shown["decision"] as? String, "approve")
+        XCTAssertEqual(shown["input"] as? String, "second draft")
+        _ = try call(target(["action": "workflow", "sequence": 3, "decision": "approve"]))
+        run = try XCTUnwrap(store.list().first { $0.id == run.id })
+        XCTAssertEqual(run.state, .ready)
+        run.stop()
+        try store.save(&run)
+        let last = try steps()
+        XCTAssertEqual(last.map { $0["goal"] as? String }, ["launch"])
+        XCTAssertNil(last.first?["decision"])
+
+        share.setWritable(false, for: try XCTUnwrap(share.devices.first?.id))
+        XCTAssertThrowsError(try call(target(["action": "workflow", "sequence": 4, "decision": "approve"])))
     }
 }
