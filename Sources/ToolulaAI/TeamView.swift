@@ -13,6 +13,7 @@ struct TeamView: View {
     @State private var newBot = false
     @State private var templates = false
     @State private var memory: BotRecord?
+    @State private var planning = false
     @State private var talking: TeamMember?
     @State private var composing: TeamRequest?
     private var selected: WorkbenchState.MemberID? {
@@ -63,6 +64,7 @@ struct TeamView: View {
         .sheet(isPresented: $newBot) {
             BotEditor(existing: nil, projects: workbench.projects, project: workbench.selectedWorktree?.projectId, model: ModelManager.shared.chatModel)
         }
+        .sheet(isPresented: $planning) { TeamPlanner() }
         .sheet(item: $talking) { MemberChat(member: $0) }
         .sheet(item: $memory) { bot in BotMemorySheet(bot: bot) { memory = nil } }
         .sheet(item: $composing) { request in
@@ -90,6 +92,7 @@ struct TeamView: View {
                 }.font(.callout)
             }
             Spacer()
+            Button("AI 总管") { planning = true }.buttonStyle(.studioSoft)
             Menu {
                 Button("新建岗位") { editing = Position(name: "", mission: "") }
                 Button("新建 Bot") { newBot = true }

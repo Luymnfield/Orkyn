@@ -10,6 +10,8 @@ struct TaskHubView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var automations: AutomationStore
 
+    @State private var planning = false
+
     enum Mode: String, CaseIterable, Identifiable {
         case tasks, monitor, timeline, archived
         var id: String { rawValue }
@@ -231,6 +233,7 @@ struct TaskHubView: View {
                         if workbench.selectedWorktree != nil || workbench.pickAndAddProject() { workbench.start() }
                     }
                     Button("多助手分工") { workbench.board = .fleet }
+                    Button("AI 总管") { planning = true }
                     Button("分配给 AI 团队") { app.openTeam() }
                     Divider()
                     Button("新建自动化") {
@@ -240,6 +243,7 @@ struct TaskHubView: View {
                 } label: {
                     Label("新建任务", systemImage: "plus")
                 }.menuStyle(.button).buttonStyle(.pelorusPrimary)
+                    .sheet(isPresented: $planning) { TeamPlanner() }
             }
         }
     }
