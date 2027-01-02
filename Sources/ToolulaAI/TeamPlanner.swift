@@ -14,6 +14,8 @@ struct TeamStep: Codable, Identifiable, Equatable {
     var handoff = false
     /// Nil: after the step above. Empty: at once.
     var after: Set<UUID>?
+    /// The owner's words in full, from a conversation.
+    var brief: String?
     var receipt: String?
     var error: String?
 
@@ -64,7 +66,8 @@ enum TeamProposal {
         for step in steps {
             let task = step.task.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let m = roster.first(where: { $0.id == step.member }), !task.isEmpty,
-                  step.task.count <= m.request.limit, step.criteria.count <= TeamWorkflow.Check.criteriaLimit, seen.insert([m.id, task]).inserted else { return false }
+                  step.task.count <= m.request.limit, step.criteria.count <= TeamWorkflow.Check.criteriaLimit,
+                  (step.brief ?? "").count <= TeamWorkflow.Step.briefLimit, seen.insert([m.id, task]).inserted else { return false }
         }
         return true
     }
@@ -139,7 +142,8 @@ struct TeamPlanner: View {
 
     var height: CGFloat = 590
 
-    init(steps: [TeamStep] = [], height: CGFloat = 590) {
+    init(goal: String = "", steps: [TeamStep] = [], height: CGFloat = 590) {
+        _goal = State(initialValue: goal)
         self.height = height
         _steps = State(initialValue: steps)
         _ordered = State(initialValue: !steps.isEmpty)
@@ -194,7 +198,7 @@ struct TeamPlanner: View {
                     }.disabled(roster.isEmpty || steps.count >= 12 || submitted)
                 }
             }.buttonStyle(.studioSoft)
-            Toggle("自动推进，可设先后、审批和验收", isOn: $ordered).disabled(submitted)
+            Toggle("自动推进，可设先后、审批和验收", isOn: $ordered).disabled(submitted || steps.contains { $0.brief != nil })
             if let problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
             if roster.isEmpty { Text("请先新建岗位或启用 Bot。") }
             ScrollView {
@@ -221,6 +225,10 @@ struct TeamPlanner: View {
                                 }
                             }
                             TextField("写下你的要求", text: $step.task, axis: .vertical).lineLimit(1...5).studioField()
+                            if step.brief != nil {
+                                Text("完整要求").font(.caption).foregroundStyle(.secondary)
+                                TextField("完整要求", text: Binding { step.brief ?? "" } set: { step.brief = $0 }, axis: .vertical).lineLimit(2...8).studioField()
+                            }
                             if let m = roster.first(where: { $0.id == step.member }) {
                                 HStack {
                                     Text(m.request.hint)

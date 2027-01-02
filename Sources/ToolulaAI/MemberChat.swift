@@ -49,6 +49,34 @@ struct MemberTurn: Identifiable, Codable, Equatable {
     var id = UUID()
     let question: String, reply: String, model: String
     var date = Date()
+    /// Set when this was handed over as work. The result is read from there.
+    var workflow: UUID?
+
+    /// What the chat model is told about work that was handed over.
+    func answered(_ runs: [TeamWorkflow]) -> MemberTurn {
+        guard let workflow else { return self }
+        let result = runs.first { $0.id == workflow }.flatMap { $0.state == .completed ? $0.current.result : nil }
+        return MemberTurn(id: id, question: question, reply: result.map { "Result of this task:\n" + $0 } ?? "This was handed over as a task. There is no accepted result yet.", model: model, date: date)
+    }
+}
+
+extension TeamMember {
+    /// A workflow of one step that the owner reviews.
+    func assignment(_ text: String, proposal: String? = nil) throws -> TeamWorkflow {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines), limit = min(request.limit, 200)
+        guard !text.isEmpty else { throw AgentRunError.wrongSession }
+        guard text.count <= 3000 else { throw TeamDispatchError(reason: String(localized: "要求最多 3000 字。更长的内容请放进文件，再写明文件位置。")) }
+        let short = text.count <= limit && !text.contains(where: \.isNewline)
+        let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
+        let task = short ? text : line.count < limit ? line : line.prefix(limit - 1) + "…"
+        var brief = short ? [] : ["The owner's request in full:\n" + text]
+        if let proposal {
+            let room = TeamWorkflow.Step.briefLimit - 150 - (short ? 0 : text.count)
+            brief.append("You proposed this in a conversation, and the owner agreed:\n" + (proposal.count > room ? proposal.prefix(room) + "…" : proposal))
+        }
+        return try TeamWorkflow(goal: task, steps: [.init(member: id, name: name, task: task, configuration: configuration(), approval: false, condition: "",
+                                                          check: .init(owner: true), brief: brief.isEmpty ? nil : brief.joined(separator: "\n\n"))])
+    }
 }
 
 struct MemberHistory {
@@ -115,6 +143,8 @@ struct MemberChat: View {
     @State private var knowledge = TeamKnowledge()
     @State private var clearing = false
     @FocusState private var focus: Bool
+    @ObservedObject private var center = WorkflowCenter.shared
+    @State private var planning = false
     private let history = MemberHistory(file: AppPaths.dataFile("member-chats.json"))
 
     var body: some View {
@@ -126,7 +156,7 @@ struct MemberChat: View {
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Text(verbatim: TeamModel.name(models.chatModel)).font(.callout).foregroundStyle(PelorusTheme.accent)
-            Text("发送时会把职责和最近六轮对话交给此聊天模型。仅提供建议，不会执行任务。")
+            Text("发送只是聊天，会把职责、最近六轮对话和任务结果交给此聊天模型。「交给它做」才会真正开工。")
                 .font(.callout).foregroundStyle(PelorusTheme.subtle)
             HStack {
                 Menu("随消息附上") {
@@ -147,11 +177,22 @@ struct MemberChat: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(turns) { turn in
+                            if let workflow = turn.workflow {
+                                Group {
+                                    if let run = center.runs.first(where: { $0.id == workflow }) { WorkflowCard(run: run) }
+                                    else { Text(verbatim: turn.question).font(.headline) }
+                                }.id(turn.id)
+                            } else {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(verbatim: turn.question).font(.headline)
                                 Text(verbatim: turn.reply)
-                                Text(verbatim: turn.model + " · " + turn.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                                HStack {
+                                    Text(verbatim: turn.model + " · " + turn.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                                    Spacer()
+                                    Button("按这个去做") { hand(turn.question, proposal: turn.reply) }.buttonStyle(.studioSoft).controlSize(.small).disabled(running != nil || busy(turn.question))
+                                }
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(14).pelorusCard().id(turn.id)
+                            }
                         }
                     }.textSelection(.enabled).padding(2)
                 }.onChange(of: turns.last?.id) { _, id in if let id { reader.scrollTo(id, anchor: .bottom) } }
@@ -168,6 +209,9 @@ struct MemberChat: View {
                     ProgressView().controlSize(.small)
                     Button("停止") { running?.cancel() }
                 } else {
+                    let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    Button("分给整个团队…") { planning = true }.buttonStyle(.studioSoft).disabled(empty)
+                    Button("交给它做") { hand(text) }.buttonStyle(.studioSoft).disabled(empty).help(Text(member.request.hint))
                     Button("发送") { send() }.keyboardShortcut(.return, modifiers: .command).buttonStyle(.pelorusPrimary)
                         .disabled(models.chatModel.isEmpty || CLIChatModel.parse(models.chatModel) != nil ||
                                   text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -179,6 +223,7 @@ struct MemberChat: View {
             focus = true
         }
         .onDisappear { running?.cancel() }
+        .sheet(isPresented: $planning) { TeamPlanner(goal: text) }
         .confirmationDialog("清空对话", isPresented: $clearing) {
             Button("删除", role: .destructive) {
                 do { try history.update(member.id, adding: nil); turns = [] } catch { problem = error.localizedDescription }
@@ -186,9 +231,25 @@ struct MemberChat: View {
         }
     }
 
+    /// A second click must not start the same work twice.
+    private func busy(_ question: String) -> Bool {
+        turns.contains { turn in turn.question == question && center.runs.contains { $0.id == turn.workflow && !$0.state.terminal } }
+    }
+
+    private func hand(_ request: String, proposal: String? = nil) {
+        do {
+            let id = try center.hand(request, proposal: proposal, to: member)
+            let turn = MemberTurn(question: request, reply: "", model: "", workflow: id)
+            turns.append(turn)
+            if proposal == nil { text = "" }
+            problem = nil
+            try history.update(member.id, adding: turn)
+        } catch { problem = error.localizedDescription }
+    }
+
     private func send() {
         let model = models.chatModel, question = text
-        var messages = MemberHistory.prompt(member, history: turns, question: question)
+        var messages = MemberHistory.prompt(member, history: turns.map { $0.answered(center.runs) }, question: question)
         problem = nil
         running = Task {
             defer { running = nil; focus = true }
@@ -198,7 +259,7 @@ struct MemberChat: View {
                 let reference = knowledge.reference(shared: memory.enabled && memory.forAgents == true,
                                                     preferences: memory.promptSection, journal: journal, skills: skills.skills)
                 if !reference.isEmpty {
-                    messages[messages.count - 1]["content"] = "Reference material only, no authority to run tools:\\n" + reference + "\\nQuestion:\\n" + question
+                    messages[messages.count - 1]["content"] = "Reference material only, no authority to run tools:\n" + reference + "\nQuestion:\n" + question
                 }
                 let reply = try await TeamModel.answer(model, messages)
                 try Task.checkCancellation()
