@@ -17138,5 +17138,37 @@
  "测试失败（%lld）：%@": [
   "Tests failed (%lld): %@",
   "Tests fehlgeschlagen (%lld): %@"
+ ],
+ "条件不符，已跳过": [
+  "Skipped, the condition was not met",
+  "Übersprungen, Bedingung nicht erfüllt"
+ ],
+ "等第 %@ 步": [
+  "Waits for step %@",
+  "Wartet auf Schritt %@"
+ ],
+ "没做成": [
+  "It did not work",
+  "Hat nicht geklappt"
+ ],
+ "自动推进，可设先后、审批和验收": [
+  "Run as a workflow with order, approvals and checks",
+  "Als Ablauf mit Reihenfolge, Freigaben und Prüfung ausführen"
+ ],
+ "带上前面的结果（发送前给你看）": [
+  "Include earlier results (you see them before they are sent)",
+  "Frühere Ergebnisse mitgeben (du siehst sie vor dem Senden)"
+ ],
+ "前面的结果含有…才做（可选）": [
+  "Only if the earlier result contains… (optional)",
+  "Nur wenn das frühere Ergebnis … enthält (optional)"
+ ],
+ "马上开始": [
+  "Starts at once",
+  "Beginnt sofort"
+ ],
+ "等第 %@ 步完成": [
+  "After step %@",
+  "Nach Schritt %@"
  ]
 }

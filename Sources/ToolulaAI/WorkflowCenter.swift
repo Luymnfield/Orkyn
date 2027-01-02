@@ -51,11 +51,12 @@ final class WorkflowCenter: ObservableObject {
     func launch(_ goal: String, steps: [TeamStep], roster: [TeamMember]) throws {
         guard TeamProposal.valid(steps, roster: roster), let db = CoreBridge.shared.database,
               steps.allSatisfy({ $0.receipt == nil }) else { throw AgentRunError.wrongSession }
+        let waits = steps.indices.map { TeamStep.waits($0, in: steps) }
         let items = try steps.enumerated().map { i, step in
             guard let m = roster.first(where: { $0.id == step.member }) else { throw AgentRunError.wrongSession }
             return TeamWorkflow.Step(member: m.id, name: m.name, task: step.task, configuration: try m.configuration(),
-                                     approval: step.approval, condition: i == 0 ? "" : step.condition,
-                                     check: try step.check(roster, model: ModelManager.shared.chatModel), handoff: i > 0 && step.handoff)
+                                     approval: step.approval, condition: waits[i].isEmpty ? "" : step.condition,
+                                     check: try step.check(roster, model: ModelManager.shared.chatModel), handoff: !waits[i].isEmpty && step.handoff, id: step.id, after: waits[i])
         }
         var run = try TeamWorkflow(goal: goal.isEmpty ? items[0].task : goal, steps: items)
         try WorkflowStore(db).save(&run)
@@ -105,10 +106,16 @@ final class WorkflowCenter: ObservableObject {
     }
 
     private func advance(_ flow: inout TeamWorkflow, db: ToolulaDatabase, store: WorkflowStore, chat: ChatStore) throws {
-        let step = flow.current
-        guard !flow.state.terminal else { return }
+        for id in flow.steps.map(\.id) where !flow.state.terminal {
+            guard let step = flow.steps.first(where: { $0.id == id }) else { continue }
+            try advance(step, &flow, db: db, store: store, chat: chat)
+        }
+    }
+
+    private func advance(_ step: TeamWorkflow.Step, _ flow: inout TeamWorkflow, db: ToolulaDatabase, store: WorkflowStore, chat: ChatStore) throws {
         switch step.phase {
         case .ready:
+            guard flow.mayBegin(step.id) else { return }
             let roster = TeamMember.roster(try Positions(store: db).all(), try db.listBots())
             guard let member = roster.first(where: { $0.id == step.member }),
                   try member.configuration() == step.configuration else {
@@ -123,7 +130,7 @@ final class WorkflowCenter: ObservableObject {
         case .running:
             guard let result = try Self.result(step, db: db) else { return }
             if result.ok { try flow.finish(result.text, step.id) }
-            else { flow.fail(result.text) }
+            else { try flow.stumble(result.text, step.id) }
             try store.save(&flow)
             if let next = flow.steps.first(where: { $0.id == step.id }), next.phase == .checking { check(next, of: flow.id, db: db) }
             return
@@ -235,6 +242,7 @@ private struct WorkflowStepRow: View {
         switch step.phase {
         case .done: "checkmark.circle.fill"
         case .blocked: "circle"
+        case .skipped: "minus.circle"
         case .waiting, .reviewing: "hand.raised.circle.fill"
         default: "arrow.right.circle.fill"
         }
@@ -244,7 +252,9 @@ private struct WorkflowStepRow: View {
         HStack(alignment: .top) {
             Image(systemName: icon).foregroundStyle(active && [.waiting, .reviewing].contains(step.phase) ? PelorusTheme.amber : PelorusTheme.subtle)
             VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: step.name + " · " + step.task)
+                Text(verbatim: "\(number(step.id)). " + step.name + " · " + step.task)
+                if step.phase == .skipped { Text("条件不符，已跳过").font(.caption).foregroundStyle(.secondary) }
+                else if step.phase == .blocked { Text("等第 \(step.after.map { "\(number($0))" }.joined(separator: "、")) 步").font(.caption).foregroundStyle(.secondary) }
                 if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }
                 if step.attempt > 1 { Text("第 \(step.attempt) 次尝试").font(.caption).foregroundStyle(.secondary) }
                 if step.phase == .done, let verdict = step.verdict { DisclosureGroup("验收记录") { text(verdict) } }
@@ -254,6 +264,8 @@ private struct WorkflowStepRow: View {
             }
         }
     }
+
+    private func number(_ id: UUID) -> Int { (run.steps.firstIndex { $0.id == id } ?? 0) + 1 }
 
     private func text(_ value: String) -> some View {
         Text(verbatim: value).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
@@ -277,16 +289,20 @@ private struct WorkflowStepRow: View {
 
     @ViewBuilder private var review: some View {
         if !step.check.criteria.isEmpty { quote("怎样才算完成", step.check.criteria) }
-        quote("成果", step.result?.isEmpty == false ? step.result! : String(localized: "成员没有写明结果。"))
-        if let verdict = step.verdict { quote("验收记录", verdict) }
+        if step.failed { quote("没做成", step.verdict ?? "") } else { finished }
         TextField("要改什么？退回时会发给成员", text: $reason, axis: .vertical).lineLimit(1...4).studioField()
         HStack {
-            if step.check.automatic { Button("重新检查") { center.change(run) { try $0.recheck(step.id) } } }
-            Button("退回重做") {
-                center.change(run) { try $0.sendBack(step.id, reason: reason) }
+            if step.check.automatic, !step.failed { Button("重新检查") { center.change(run) { try $0.recheck(step.id) } } }
+            Button(step.failed ? "再试一次" : "退回重做") {
+                center.change(run) { try $0.sendBack(step.id, reason: reason.isEmpty ? step.verdict ?? "" : reason) }
                 reason = ""
-            }.disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            Button("通过") { center.change(run) { try $0.accept(step.id) } }.buttonStyle(.pelorusPrimary)
+            }.disabled(!step.failed && reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if !step.failed { Button("通过") { center.change(run) { try $0.accept(step.id) } }.buttonStyle(.pelorusPrimary) }
         }.buttonStyle(.studioSoft)
+    }
+
+    @ViewBuilder private var finished: some View {
+        quote("成果", step.result?.isEmpty == false ? step.result! : String(localized: "成员没有写明结果。"))
+        if let verdict = step.verdict { quote("验收记录", verdict) }
     }
 }

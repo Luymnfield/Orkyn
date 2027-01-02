@@ -173,3 +173,85 @@ private extension TeamWorkflow.State {
         [.ready, .waiting, .sending, .running, .completed, .stopped, .failed, .unmatched].filter { !added.contains($0) }
     }
 }
+
+/// A, then B and C side by side, then D.
+final class WorkflowBranchTests: XCTestCase {
+    private let ids = (0..<4).map { _ in UUID() }
+    private func flow(b: String = "", c: String = "", member: (Int) -> String = { "task-\($0)" }, handoff: Bool = false) throws -> TeamWorkflow {
+        func step(_ i: Int, _ after: [Int], _ condition: String = "", _ hand: Bool = false) -> TeamWorkflow.Step {
+            .init(member: member(i), name: "M\(i)", task: "t\(i)", configuration: "", approval: false, condition: condition, handoff: hand, id: ids[i], after: after.map { ids[$0] })
+        }
+        return try TeamWorkflow(goal: "g", steps: [step(0, []), step(1, [0], b), step(2, [0], c), step(3, [1, 2], "", handoff)])
+    }
+    private func work(_ flow: inout TeamWorkflow, _ i: Int, _ result: String = "ok") throws {
+        try flow.begin(ids[i]); try flow.accepted("r\(i)", ids[i]); try flow.finish(result, ids[i])
+    }
+    private func phases(_ flow: TeamWorkflow) -> [TeamWorkflow.Phase] { flow.steps.map(\.phase) }
+
+    func testBranchesRunSideBySideAndJoin() throws {
+        var flow = try flow(handoff: true)
+        XCTAssertEqual(phases(flow), [.ready, .blocked, .blocked, .blocked])
+        try work(&flow, 0)
+        XCTAssertEqual(phases(flow), [.done, .ready, .ready, .blocked])
+        try flow.begin(ids[2]); try flow.accepted("r2", ids[2])
+        try work(&flow, 1, "text B")
+        XCTAssertEqual(flow.steps[3].phase, .blocked)
+        try flow.finish("text C", ids[2])
+        XCTAssertEqual(flow.steps[3].phase, .waiting)
+        XCTAssertEqual(flow.steps[3].input, "M1:\ntext B\n\nM2:\ntext C")
+        try flow.decide(ids[3], allow: true)
+        try work(&flow, 3)
+        XCTAssertEqual(flow.state, .completed)
+    }
+
+    func testConditionSkipsOnlyItsBranch() throws {
+        var flow = try flow(b: "urgent", c: "normal")
+        try work(&flow, 0, "This is NORMAL mail")
+        XCTAssertEqual(phases(flow), [.done, .skipped, .ready, .blocked])
+        try work(&flow, 2)
+        try work(&flow, 3)
+        XCTAssertEqual(flow.state, .completed)
+    }
+
+    func testNoMatchingBranchEndsTheWorkflow() throws {
+        var flow = try flow(b: "x1", c: "x2")
+        try work(&flow, 0)
+        XCTAssertEqual(phases(flow), [.done, .skipped, .skipped, .skipped])
+        XCTAssertEqual(flow.state, .unmatched)
+        XCTAssertTrue(flow.state.terminal)
+    }
+
+    func testFailureInOneBranchAsksAndLeavesTheOtherAlone() throws {
+        var flow = try flow()
+        try work(&flow, 0)
+        try flow.begin(ids[1]); try flow.accepted("r1", ids[1])
+        try flow.stumble("no network", ids[1])
+        XCTAssertEqual(flow.state, .reviewing)
+        XCTAssertEqual(flow.current.id, ids[1])
+        try work(&flow, 2)
+        XCTAssertThrowsError(try flow.accept(ids[1]), "There is no result to accept")
+        try flow.sendBack(ids[1], reason: "no network")
+        XCTAssertFalse(flow.steps[1].failed)
+        try work(&flow, 1)
+        XCTAssertEqual(flow.steps[3].phase, .ready)
+    }
+
+    func testAMemberGetsOneTaskAtATime() throws {
+        var flow = try flow(member: { [1, 2].contains($0) ? "bot-same" : "task-\($0)" })
+        try work(&flow, 0)
+        XCTAssertTrue(flow.mayBegin(ids[2]))
+        try flow.begin(ids[1])
+        XCTAssertFalse(flow.mayBegin(ids[2]))
+        try flow.accepted("r1", ids[1]); try flow.finish("ok", ids[1])
+        XCTAssertTrue(flow.mayBegin(ids[2]))
+    }
+
+    func testOnlyEarlierStepsCanBeAwaited() {
+        func step(_ id: Int, _ after: [UUID], _ condition: String = "") -> TeamWorkflow.Step {
+            .init(member: "a", name: "", task: "", configuration: "", approval: false, condition: condition, id: ids[id], after: after)
+        }
+        XCTAssertThrowsError(try TeamWorkflow(goal: "", steps: [step(0, [ids[1]]), step(1, [ids[0]])]))
+        XCTAssertThrowsError(try TeamWorkflow(goal: "", steps: [step(0, [ids[0]])]))
+        XCTAssertThrowsError(try TeamWorkflow(goal: "", steps: [step(0, []), step(1, [], "needs a result")]))
+    }
+}

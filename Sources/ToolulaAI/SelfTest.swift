@@ -215,7 +215,14 @@ extension AppDelegate {
                 if args.contains("--workflow-fixture") {
                     let roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
                     let steps: [TeamStep] = roster.prefix(2).map { m in TeamStep(member: m.id, task: "CHECKED", criteria: "price", checker: roster[2].id) }
+                    if args.contains("--workflow-branches") {
+                        var fan = [0, 1, 2, 0].enumerated().map { i, m in TeamStep(member: roster[m].id, task: "STEP-\(i + 1)") }
+                        fan[2].after = [fan[0].id]
+                        fan[3].after = [fan[1].id, fan[2].id]
+                        try? WorkflowCenter.shared.launch("FAN", steps: fan, roster: roster)
+                    } else {
                     try? WorkflowCenter.shared.launch("AUTO", steps: steps, roster: roster)
+                    }
                 }
                 app.openTeam()
                 if args.contains("--team-tasks") { app.openTasks() }
