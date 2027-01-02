@@ -20,6 +20,7 @@ final class PhoneShare: ObservableObject {
     /// Tests put a stand-in here.
     var executable: String? = Tailscale.find()
 
+    private var notifications: Task<Void, Never>?
     private var server: PelorusDaemonServer?
     private var serve: TailscaleServe?
 
@@ -30,20 +31,37 @@ final class PhoneShare: ObservableObject {
 
     /// `direct` uses Tailscale. Otherwise the owner brings an SSH tunnel.
     func start(tree: WorktreeRecord, session: AgentHistoryItem?, handle: String?, writable: Bool,
-               allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false, direct: Bool) {
+               allowFiles: Bool = false, allowGit: Bool = false, allowWorkspace: Bool = false, direct: Bool, workflow: TeamWorkflow? = nil, push: WorkflowPush? = nil) {
         stop()
         guard let db = CoreBridge.shared.database else { return }
         do {
             let terminal = handle.flatMap { TerminalManager.shared.session(handle: $0) }
             guard terminal?.handle == handle else { throw AgentRunError.wrongSession }
             let scope = try RemoteWorkspace(db: db, worktree: tree.id, session: session?.id, terminal: terminal,
-                                            writable: writable, allowFiles: allowFiles, allowGit: allowGit, allowWorkspace: allowWorkspace)
+                                            writable: writable, allowFiles: allowFiles, allowGit: allowGit, allowWorkspace: allowWorkspace, workflow: workflow?.id)
             let listener = PelorusDaemonServer(db: db, layout: CoreBridge.shared.layout, port: 0, remote: scope)
             _ = try listener.start()
             server = listener
             share = scope
             port = listener.boundPort
             name = [tree.displayName ?? tree.name, session?.title, terminal?.info.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            if let workflow {
+                name = workflow.goal
+                if var push {
+                    notifications = Task { [weak self] in
+                        while !Task.isCancelled {
+                            if !scope.devices.isEmpty,
+                               let flow = WorkflowCenter.shared.runs.first(where: { $0.id == workflow.id }),
+                               let request = push.next(flow) {
+                                do { try await WorkflowPush.send(request) }
+                                catch { if !Task.isCancelled { self?.error = String(localized: "推送未送达，请在配对页查看。") } }
+                                if flow.state.terminal { break }
+                            }
+                            try? await Task.sleep(for: .seconds(5))
+                        }
+                    }
+                }
+            }
             self.writable = writable
             if direct, let executable, case .ready(let host) = network {
                 let way = TailscaleServe()
@@ -80,6 +98,8 @@ final class PhoneShare: ObservableObject {
     }
 
     func stop() {
+        notifications?.cancel()
+        notifications = nil
         serve?.stop()
         serve = nil
         server?.stop()
@@ -121,6 +141,9 @@ struct PhonePage: FormPage {
     @State private var sessions: [AgentHistoryItem] = []
     @State private var session: UUID?
     @State private var handle: String?
+    @ObservedObject private var center = WorkflowCenter.shared
+    @State private var workflow: UUID?
+    @State private var endpoint = ""
     @State private var writable = false
     @State private var allowFiles = false
     @State private var allowGit = false
@@ -152,6 +175,8 @@ struct PhonePage: FormPage {
 
     private func reload() {
         allowWorkspace = false
+        workflow = nil
+        endpoint = ""
         sessions = (try? CoreBridge.shared.database?.agentHistory(worktreeId: workbench.selectedWorktreeId ?? "")) ?? []
         session = sessions.first?.id
         handle = nil
@@ -160,12 +185,37 @@ struct PhonePage: FormPage {
     // MARK: Before
 
     private var ready: Bool { if case .ready = phone.network { true } else { false } }
-    private var nothing: Bool { session == nil && handle == nil && !allowFiles && !allowGit || workbench.selectedWorktree == nil }
+    private var nothing: Bool {
+        guard workbench.selectedWorktree != nil else { return true }
+        if let workflow {
+            return !center.runs.contains { $0.id == workflow && !$0.state.terminal } || (!endpoint.isEmpty && WorkflowPush(endpoint) == nil)
+        }
+        return session == nil && handle == nil && !allowFiles && !allowGit
+    }
     private var terminals: [TerminalInfo] { workbench.terminals.filter(\.running) }
 
     private var choice: some View {
         SettingsPanel {
             title("在手机上看什么", "iphone")
+            if workflow != nil || center.runs.contains(where: { !$0.state.terminal }) {
+                Picker("只共享工作流", selection: $workflow) {
+                    Text("不共享").tag(UUID?.none)
+                    ForEach(center.runs.filter { !$0.state.terminal || $0.id == workflow }) { run in
+                        Text(verbatim: run.goal + " · " + run.id.uuidString.prefix(6)).tag(Optional(run.id))
+                    }
+                }.onChange(of: workflow) { _, _ in writable = false; endpoint = "" }
+            }
+            if workflow != nil {
+                Toggle("允许手机审批此工作流", isOn: $writable)
+                hint("只显示此工作流的当前成员、要求和状态。不会共享会话、文件或终端。")
+                SecureField("ntfy HTTPS 主题地址（可选）", text: $endpoint)
+                hint("先在手机订阅同一私密主题。配对后只推送审批和结束提醒，服务商能看到提醒和连接信息。停止共享后失效。")
+                if !endpoint.isEmpty && WorkflowPush(endpoint) == nil { Text("请输入有效的 HTTPS 主题地址。") }
+            } else { workspaceChoice }
+        }
+    }
+
+    @ViewBuilder private var workspaceChoice: some View {
             if sessions.isEmpty && terminals.isEmpty {
                 hint("这个工作区还没有对话或终端，可仅开启文件或 Git 差异访问。")
             } else {
@@ -202,7 +252,6 @@ struct PhonePage: FormPage {
                 // A shared terminal always carries its own warning.
                 if handle != nil { hint("手机还可以在这个终端里执行任何命令。只给自己的手机打开。") }
             }
-        }
     }
 
     private var way: some View {
@@ -247,6 +296,13 @@ struct PhonePage: FormPage {
 
     private func start(direct: Bool) {
         guard let tree = workbench.selectedWorktree else { return }
+        if let workflow {
+            guard !nothing, let run = center.runs.first(where: { $0.id == workflow }) else { return }
+            phone.start(tree: tree, session: nil, handle: nil, writable: writable, direct: direct,
+                        workflow: run, push: WorkflowPush(endpoint))
+            endpoint = ""
+            return
+        }
         phone.start(tree: tree, session: sessions.first { $0.id == session }, handle: handle,
                     writable: writable, allowFiles: allowFiles, allowGit: allowGit, allowWorkspace: workspaceEligible && allowWorkspace, direct: direct)
     }

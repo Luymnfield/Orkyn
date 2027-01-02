@@ -59,6 +59,9 @@ extension RemoteWorkspace {
     </main>
     <script>
     const words={
+    "工作流":["Workflow","Ablauf"],
+    "批准此步骤？":["Approve this step?","Diesen Schritt bestätigen?"],
+    "拒绝并停止后续步骤？":["Reject and stop future steps?","Ablehnen und weitere Schritte stoppen?"],
     "独立工作区":["Isolated workspace","Isolierter Arbeitsbereich"],
     "从当前提交创建。新任务需在 Mac 上批准。":["Starts at the current commit. Approve the new task on your Mac.","Startet beim aktuellen Commit. Aufgabe am Mac freigeben."],
     "任务描述":["Task description","Aufgabenbeschreibung"],
@@ -215,9 +218,20 @@ extension RemoteWorkspace {
         }
         allFiles=s.filePaths;renderFiles();updateDirty()
       }
-      const ids=JSON.stringify([canWrite,s.reviews.map(r=>r.id)])
+      const ids=JSON.stringify([canWrite,s.workflow,s.reviews.map(r=>r.id)])
       if(reviews===ids)return
       reviews=ids;$("reviews").replaceChildren()
+      if(s.workflow){
+        const w=s.workflow,a=document.createElement("article"),p=document.createElement("pre")
+        p.textContent=[t("工作流")+" · "+w.state,w.member,w.task].join("\n");a.append(p)
+        if(w.waiting&&canWrite)for(const allow of [false,true]){
+          const b=document.createElement("button");b.textContent=t(allow?"允许这一次":"拒绝");b.style.marginRight="10px"
+          if(!allow)b.className="secondary"
+          b.onclick=()=>{if(confirm(t(allow?"批准此步骤？":"拒绝并停止后续步骤？")))run({action:"workflow",review:w.id,allow})}
+          a.append(b)
+        }
+        $("reviews").append(a)
+      }
       for(const r of s.reviews){
         const a=document.createElement("article"),p=document.createElement("pre")
         p.textContent=[r.provider,r.directory,r.tool||t("运行请求"),r.context,r.detail].join("\n");a.append(p)
