@@ -44,4 +44,19 @@ final class TeamPlannerTests: XCTestCase {
         step.checker = member.id
         XCTAssertThrowsError(try step.check([member], model: "qwen"))
     }
+
+    func testProposedOrder() throws {
+        func row(_ task: String, _ after: String) -> String { #"{"member":"\#(member.id)","task":"\#(task)","after":\#(after)}"# }
+        var steps = try TeamProposal.parse("[\(row("a", "[]")),\(row("b", "[]")),\(row("c", "[1,2]"))]", roster: [member])
+        XCTAssertEqual(TeamStep.waits(1, in: steps), [])
+        XCTAssertEqual(TeamStep.waits(2, in: steps), [steps[0].id, steps[1].id])
+        for wrong in ["[2]", "[0]", "[3]"] { XCTAssertThrowsError(try TeamProposal.parse("[\(row("a", "[]")),\(row("b", wrong))]", roster: [member])) }
+        // Removing what a step waited for must not start it early.
+        let third = steps[2].id
+        steps.removeFirst()
+        XCTAssertEqual(TeamStep.waits(1, in: steps), [steps[0].id])
+        steps[1].after = [UUID()]
+        XCTAssertEqual(TeamStep.waits(1, in: steps), [steps[0].id])
+        XCTAssertEqual(steps[1].id, third)
+    }
 }
