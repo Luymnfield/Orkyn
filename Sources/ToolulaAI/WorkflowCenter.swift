@@ -254,7 +254,7 @@ private struct WorkflowStepRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: "\(number(step.id)). " + step.name + " · " + step.task)
                 if step.phase == .skipped { Text("条件不符，已跳过").font(.caption).foregroundStyle(.secondary) }
-                else if step.phase == .blocked { Text("等第 \(step.after.map { "\(number($0))" }.joined(separator: "、")) 步").font(.caption).foregroundStyle(.secondary) }
+                else if step.phase == .blocked { Text("等第 \(step.after.map { "\(number($0))" }.formatted(.list(type: .and, width: .narrow))) 步").font(.caption).foregroundStyle(.secondary) }
                 if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }
                 if step.attempt > 1 { Text("第 \(step.attempt) 次尝试").font(.caption).foregroundStyle(.secondary) }
                 if step.phase == .done, let verdict = step.verdict { DisclosureGroup("验收记录") { text(verdict) } }

@@ -45,6 +45,8 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
         public fileprivate(set) var attempt: Int
         /// Why the last attempt was sent back.
         public fileprivate(set) var feedback: String?
+        /// The owner's own reasons for sending work back. Worth remembering for next time.
+        public fileprivate(set) var corrections: [String]?
         /// What the last check found.
         public fileprivate(set) var verdict: String?
         /// The last attempt ended with an error, so there is nothing to accept.
@@ -174,6 +176,7 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
     public mutating func sendBack(_ step: UUID, reason: String) throws {
         let i = try index(step, .reviewing), reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !reason.isEmpty else { throw AgentRunError.wrongSession }
+        if !steps[i].failed { steps[i].corrections = (steps[i].corrections ?? []) + [String(reason.prefix(1000))] }
         again(i, reason)
     }
 
@@ -302,6 +305,7 @@ extension TeamWorkflow.Step {
         handoff = try c.decodeIfPresent(Bool.self, forKey: .handoff) ?? false
         after = try c.decodeIfPresent([UUID].self, forKey: .after) ?? []
         chained = try !c.contains(.after) || c.decodeIfPresent(Bool.self, forKey: .chained) == true
+        corrections = try c.decodeIfPresent([String].self, forKey: .corrections)
         broke = try c.decodeIfPresent(Bool.self, forKey: .broke)
         phase = try c.decodeIfPresent(TeamWorkflow.Phase.self, forKey: .phase) ?? .blocked
         receipt = try c.decodeIfPresent(String.self, forKey: .receipt)

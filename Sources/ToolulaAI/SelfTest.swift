@@ -557,6 +557,7 @@ extension AppDelegate {
             if args.contains("--simulator-test") { await SimulatorSelfTest.run(out: out) }
             if args.contains("--bots-test") { await BotsSelfTest.run(out: out) }
             if args.contains("--feishu-test") { await FeishuSelfTest.run(out: out) }
+            if args.contains("--team-pictures") { await TeamSelfTest.run(workbench: WorkbenchState.shared, app: app, out: out) }
             if args.contains("--office-test") { await OfficeSelfTest.run(out: out) }
             if args.contains("--updates-test") { await UpdatesSelfTest.run(out: out, app: app) }
             if args.contains("--usage-test") { await UsageSelfTest.run(out: out, app: app) }

@@ -1,0 +1,49 @@
+#if TOOLULA_SELFTEST
+import SwiftUI
+import ToolulaCore
+
+/// The plan form, a waiting workflow and both member pages, drawn without clicking. Needs `--team-fixture`.
+@MainActor
+enum TeamSelfTest {
+    static func run(workbench: WorkbenchState, app: AppState, out: URL) async {
+        guard let db = CoreBridge.shared.database, let chat = BotOrchestrator.shared.chatStore else { return }
+        PositionCenter.shared.reload()
+        BotOrchestrator.shared.reload()
+        let roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
+        guard roster.count >= 4 else { return }
+        func shoot<V: View>(_ view: V, _ width: CGFloat, _ height: CGFloat, _ name: String) async {
+            await ConversationSelfTest.picture(view.environmentObject(chat).environmentObject(app).frame(width: width, height: height).background(PelorusTheme.canvas),
+                                               CGSize(width: width, height: height), out, name)
+        }
+        let first = TeamStep(member: roster[0].id, task: "写 1.9 的发布文案", criteria: "有标题、三个卖点和下载链接", checker: roster[2].id)
+        let second = TeamStep(member: roster[1].id, task: "核对下载链接能打开", criteria: "列出每个链接的结果", checker: TeamStep.owner, after: [])
+        let third = TeamStep(member: roster[3].id, task: "把文案整理成邮件草稿", handoff: true, after: [first.id, second.id])
+        await shoot(TeamPlanner(steps: [first, second, third], height: 1180), 640, 1180, "planner")
+
+        func step(_ i: Int, _ task: String, _ check: TeamWorkflow.Check = .init(), after: [UUID]? = nil) -> TeamWorkflow.Step {
+            .init(member: roster[i].id, name: roster[i].name, task: task, configuration: "", approval: false, condition: "", check: check, after: after)
+        }
+        let a = step(0, first.task, .init(criteria: first.criteria, reviewer: roster[2].id, reviewerName: roster[2].name)), b = step(1, second.task, after: [])
+        if var flow = try? TeamWorkflow(goal: "发布 1.9", steps: [a, b, step(3, third.task, after: [a.id, b.id])]) {
+            for n in 1...3 {
+                try? flow.begin(a.id); try? flow.accepted("\(40 + n)", a.id); try? flow.finish("标题：更快的照片整理", a.id)
+                try? flow.judge(a.id, .failed("缺少下载链接，也只写了一个卖点。"))
+            }
+            try? flow.begin(b.id); try? flow.accepted("45", b.id)
+            await shoot(WorkflowCard(run: flow).padding(16), 600, 560, "workflow")
+        }
+        if let job = PositionCenter.shared.positions.first, let bot = BotOrchestrator.shared.bots.first {
+            if var flow = try? TeamWorkflow(goal: "g", steps: [step(0, first.task, .init(owner: true))]) {
+                try? flow.begin(); try? flow.accepted("0"); try? flow.finish("draft")
+                try? flow.sendBack(flow.current.id, reason: "标题短一点，不要用感叹号")
+                flow.stop()
+                try? WorkflowStore(db).save(&flow)
+            }
+            workbench.board = .member(.job(job.id))
+            await shoot(TeamView(workbench: workbench), 900, 1150, "job")
+            workbench.board = .member(.bot(bot.id))
+            await shoot(TeamView(workbench: workbench), 900, 900, "bot")
+        }
+    }
+}
+#endif

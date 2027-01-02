@@ -17170,5 +17170,141 @@
  "等第 %@ 步完成": [
   "After step %@",
   "Nach Schritt %@"
+ ],
+ "修改设置": [
+  "Change settings",
+  "Einstellungen ändern"
+ ],
+ "会带上你的偏好": [
+  "Includes your preferences",
+  "Kennt deine Vorlieben"
+ ],
+ "不带你的偏好": [
+  "Does not include your preferences",
+  "Kennt deine Vorlieben nicht"
+ ],
+ "查看 Bot 记忆": [
+  "Open Bot memory",
+  "Bot-Gedächtnis öffnen"
+ ],
+ "记忆和技能": [
+  "Memory and skills",
+  "Gedächtnis und Skills"
+ ],
+ "只用自己的岗位记忆，不读你的全局记忆和技能": [
+  "Uses only its own job memory, not your global memory or skills",
+  "Nutzt nur das eigene Gedächtnis, nicht dein allgemeines oder deine Skills"
+ ],
+ "需要时会用已启用的技能": [
+  "Uses enabled skills when needed",
+  "Nutzt aktive Skills bei Bedarf"
+ ],
+ "没有。在说明里写 /技能名 就会用": [
+  "None. Write /skill name in its instructions to use one",
+  "Keine. Mit /Skillname in der Anleitung nutzt er einen"
+ ],
+ "花费上限": [
+  "Spending limit",
+  "Ausgabengrenze"
+ ],
+ "每班 %@，每月 %@": [
+  "%@ per shift, %@ per month",
+  "%@ pro Schicht, %@ pro Monat"
+ ],
+ "负责项目": [
+  "Project",
+  "Projekt"
+ ],
+ "可以做": [
+  "Can do",
+  "Darf"
+ ],
+ "代码改动": [
+  "Code changes",
+  "Codeänderungen"
+ ],
+ "对外发布": [
+  "Publishing",
+  "Veröffentlichen"
+ ],
+ "不发布": [
+  "Never",
+  "Nie"
+ ],
+ "检查后自动发布": [
+  "Automatically after a check",
+  "Nach Prüfung automatisch"
+ ],
+ "每次都等你确认": [
+  "Waits for your approval each time",
+  "Wartet jedes Mal auf deine Freigabe"
+ ],
+ "直接在项目文件夹里改": [
+  "Works directly in the project folder",
+  "Arbeitet direkt im Projektordner"
+ ],
+ "固定的独立工作区": [
+  "Its own fixed workspace",
+  "Eigener fester Arbeitsbereich"
+ ],
+ "每次新建独立工作区": [
+  "A new workspace each time",
+  "Jedes Mal ein neuer Arbeitsbereich"
+ ],
+ "开始和操作": [
+  "Starting and acting",
+  "Starten und handeln"
+ ],
+ "不用问你": [
+  "Without asking you",
+  "Ohne Rückfrage"
+ ],
+ "先问你": [
+  "Asks you first",
+  "Fragt dich zuerst"
+ ],
+ "读取邮件和日历，保存草稿": [
+  "Read mail and calendar, save drafts",
+  "Mail und Kalender lesen, Entwürfe speichern"
+ ],
+ "上网查资料": [
+  "Research online",
+  "Im Web recherchieren"
+ ],
+ "改代码": [
+  "Change code",
+  "Code ändern"
+ ],
+ "写对外内容": [
+  "Write for the public",
+  "Für die Öffentlichkeit schreiben"
+ ],
+ "做图和视频": [
+  "Make pictures and videos",
+  "Bilder und Videos erstellen"
+ ],
+ "起草用户回复": [
+  "Draft replies to users",
+  "Antworten an Nutzer entwerfen"
+ ],
+ "只提交到分支，由你开 PR": [
+  "Commits to a branch, you open the PR",
+  "Committet in einen Branch, du öffnest den PR"
+ ],
+ "自动开 PR，由你合并": [
+  "Opens PRs, you merge",
+  "Öffnet PRs, du führst zusammen"
+ ],
+ "低风险改动可自动合并": [
+  "May merge low-risk changes itself",
+  "Darf risikoarme Änderungen selbst zusammenführen"
+ ],
+ "要记住这些吗？": [
+  "Remember these?",
+  "Diese merken?"
+ ],
+ "你退回工作时说过这些话。记住后，它下次工作会先读到。": [
+  "You said this when sending work back. If remembered, it is read before the next task.",
+  "Das hast du beim Zurückgeben gesagt. Gemerktes wird vor der nächsten Aufgabe gelesen."
  ]
 }

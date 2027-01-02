@@ -133,6 +133,15 @@ struct TeamPlanner: View {
     @State private var steps: [TeamStep] = []
     @State private var generation: Task<Void, Never>?
     @State private var problem: String?
+
+    var height: CGFloat = 590
+
+    init(steps: [TeamStep] = [], height: CGFloat = 590) {
+        self.height = height
+        _steps = State(initialValue: steps)
+        _ordered = State(initialValue: !steps.isEmpty)
+    }
+
     private var submitted: Bool { steps.contains { $0.receipt != nil } }
 
     var body: some View {
@@ -145,7 +154,7 @@ struct TeamPlanner: View {
             }
             if tracking { WorkflowList() }
             else { editor }
-        }.padding(22).frame(width: 640, height: 590).onAppear {
+        }.padding(22).frame(width: 640, height: height).onAppear {
             roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
             if let db = CoreBridge.shared.database {
                 tests = Dictionary(roster.compactMap { m in m.testCommand(db).map { (m.id, $0) } }) { a, _ in a }
@@ -207,10 +216,8 @@ struct TeamPlanner: View {
                                     }
                                 }
                                 if let i = steps.firstIndex(where: { $0.id == step.id }), !TeamStep.waits(i, in: steps).isEmpty {
-                                    HStack {
-                                        Toggle("带上前面的结果（发送前给你看）", isOn: $step.handoff)
-                                        TextField("前面的结果含有…才做（可选）", text: $step.condition)
-                                    }
+                                    Toggle("带上前面的结果（发送前给你看）", isOn: $step.handoff)
+                                    TextField("前面的结果含有…才做（可选）", text: $step.condition).studioField()
                                 }
                                 acceptance($step)
                             }
@@ -244,7 +251,7 @@ struct TeamPlanner: View {
 
     private func order(_ i: Int) -> some View {
         let waits = TeamStep.waits(i, in: steps)
-        let numbers = steps.indices.filter { waits.contains(steps[$0].id) }.map { "\($0 + 1)" }.joined(separator: "、")
+        let numbers = steps.indices.filter { waits.contains(steps[$0].id) }.map { "\($0 + 1)" }.formatted(.list(type: .and, width: .narrow))
         return Menu {
             ForEach(Array(steps[..<i].enumerated()), id: \.element.id) { n, earlier in
                 Toggle(isOn: Binding(get: { waits.contains(earlier.id) }, set: { on in
@@ -259,6 +266,7 @@ struct TeamPlanner: View {
 
     @ViewBuilder private func acceptance(_ step: Binding<TeamStep>) -> some View {
         let value = step.wrappedValue
+        if !value.criteria.isEmpty { Text("怎样才算完成").font(.caption).foregroundStyle(.secondary) }
         TextField("怎样才算完成？（可选）", text: step.criteria, axis: .vertical).lineLimit(1...4).studioField()
             .onChange(of: value.criteria) { old, new in if old.isEmpty, !new.isEmpty, value.checker.isEmpty { step.wrappedValue.checker = TeamStep.owner } }
             .onChange(of: value.member) { _, member in

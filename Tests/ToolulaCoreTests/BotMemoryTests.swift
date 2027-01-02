@@ -132,4 +132,15 @@ final class BotMemoryTests: XCTestCase {
         try runtime.approve(request.id)
         XCTAssertEqual(try runtime.runNext()?.id, request.id)
     }
+
+    func testRememberAddsOneLineAndNeverCuts() throws {
+        try memory.save(.memory, text: "# Rules", replacing: memory.read(.memory))
+        try memory.remember("Short titles,\nno emoji")
+        try memory.remember("Short titles, no emoji")
+        XCTAssertEqual(try memory.read(.memory).text, "# Rules\n- Short titles, no emoji\n")
+        let full = String(repeating: "x", count: BotMemory.limit - 2)
+        try memory.save(.memory, text: full, replacing: memory.read(.memory))
+        XCTAssertThrowsError(try memory.remember("One more"))
+        XCTAssertEqual(try memory.read(.memory).text, full)
+    }
 }

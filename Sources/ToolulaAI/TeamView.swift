@@ -11,6 +11,7 @@ struct TeamView: View {
     @EnvironmentObject private var chat: ChatStore
     @State private var editing: Position?
     @State private var newBot = false
+    @State private var editingBot: BotRecord?
     @State private var templates = false
     @State private var memory: BotRecord?
     @State private var library = false
@@ -64,6 +65,9 @@ struct TeamView: View {
         }
         .sheet(isPresented: $newBot) {
             BotEditor(existing: nil, projects: workbench.projects, project: workbench.selectedWorktree?.projectId, model: ModelManager.shared.chatModel)
+        }
+        .sheet(item: $editingBot) { bot in
+            BotEditor(existing: bot, projects: workbench.projects, project: nil, model: ModelManager.shared.chatModel)
         }
         .sheet(isPresented: $library) { TeamLibrary(owner: libraryOwner) }
         .sheet(isPresented: $planning) { TeamPlanner() }
@@ -318,6 +322,7 @@ struct TeamView: View {
                 Button("查看岗位") { manage(job) }.buttonStyle(.studioSoft)
             }.foregroundStyle(PelorusTheme.subtle)
         }.padding(18).pelorusCard()
+        MemberLessons(member: .job(job))
         let items = center.workItems.filter { $0.position.id == job.id }
         VStack(alignment: .leading, spacing: 12) {
             Text("最近工作").font(TypeScale.title)
@@ -342,6 +347,7 @@ struct TeamView: View {
             ForEach(center.detail.messages.prefix(3)) { message in Text(verbatim: message.text).textSelection(.enabled) }
             ForEach(notes.prefix(3).indices, id: \.self) { i in Text(verbatim: notes[i]).textSelection(.enabled) }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(18).pelorusCard()
+        MemberSettings(member: .job(job), projects: workbench.projects) { editing = job } remember: {}
     }
 
     @ViewBuilder private func botDetail(_ bot: BotRecord) -> some View {
@@ -351,7 +357,6 @@ struct TeamView: View {
             Text(member.duty)
         } else {
             Text(verbatim: bot.preamble).textSelection(.enabled)
-            Text(verbatim: bot.runner.displayName + " · " + bot.modelId).foregroundStyle(PelorusTheme.subtle)
         }
         HStack {
             if PodMember.member(bot.species)?.local != true {
@@ -363,6 +368,7 @@ struct TeamView: View {
             Spacer()
             Button("管理 Bot") { app.openTeam(.bots) }
         }.buttonStyle(.studioSoft)
+        if PodMember.member(bot.species)?.local != true { MemberLessons(member: .bot(bot)) }
         Text("最近工作").font(TypeScale.title)
         let runs = bots.runs(for: bot.id)
         if runs.isEmpty { Text("暂无任务").foregroundStyle(PelorusTheme.subtle) }
@@ -372,6 +378,9 @@ struct TeamView: View {
                 Spacer()
                 Button("查看任务") { workbench.navigate(.bot(run.id), app: app) }.buttonStyle(.studioSoft)
             }.padding(16).pelorusCard()
+        }
+        if PodMember.member(bot.species)?.local != true {
+            MemberSettings(member: .bot(bot), projects: workbench.projects) { editingBot = bot } remember: { memory = bot }
         }
     }
 
