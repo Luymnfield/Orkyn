@@ -14,6 +14,8 @@ struct TeamStep: Codable, Identifiable, Equatable {
     var handoff = false
     /// Nil: after the step above. Empty: at once.
     var after: Set<UUID>?
+    /// The owner's words in full, from a conversation.
+    var brief: String?
     var receipt: String?
     var error: String?
 
@@ -64,7 +66,8 @@ enum TeamProposal {
         for step in steps {
             let task = step.task.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let m = roster.first(where: { $0.id == step.member }), !task.isEmpty,
-                  step.task.count <= m.request.limit, step.criteria.count <= TeamWorkflow.Check.criteriaLimit, seen.insert([m.id, task]).inserted else { return false }
+                  step.task.count <= m.request.limit, step.criteria.count <= TeamWorkflow.Check.criteriaLimit,
+                  (step.brief ?? "").count <= TeamWorkflow.Step.briefLimit, seen.insert([m.id, task]).inserted else { return false }
         }
         return true
     }
@@ -133,10 +136,14 @@ struct TeamPlanner: View {
     @State private var steps: [TeamStep] = []
     @State private var generation: Task<Void, Never>?
     @State private var problem: String?
+    /// The saved workflow that is being changed.
+    @State private var template: WorkflowTemplate?
+    @State private var keeping: WorkflowTemplate?
 
     var height: CGFloat = 590
 
-    init(steps: [TeamStep] = [], height: CGFloat = 590) {
+    init(goal: String = "", steps: [TeamStep] = [], height: CGFloat = 590) {
+        _goal = State(initialValue: goal)
         self.height = height
         _steps = State(initialValue: steps)
         _ordered = State(initialValue: !steps.isEmpty)
@@ -152,7 +159,15 @@ struct TeamPlanner: View {
                 Button(tracking ? "新建任务" : "工作流记录") { tracking.toggle() }.buttonStyle(.studioSoft)
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            if tracking { WorkflowList() }
+            if tracking {
+                WorkflowList { run in
+                    goal = run.goal
+                    steps = WorkflowTemplate(name: "", goal: "", steps: run.steps.map(TeamStep.init), model: "").fresh()
+                    template = nil
+                    ordered = true
+                    tracking = false
+                }
+            }
             else { editor }
         }.padding(22).frame(width: 640, height: height).onAppear {
             roster = TeamMember.roster(PositionCenter.shared.positions, BotOrchestrator.shared.bots)
@@ -160,6 +175,9 @@ struct TeamPlanner: View {
                 tests = Dictionary(roster.compactMap { m in m.testCommand(db).map { (m.id, $0) } }) { a, _ in a }
             }
         }.onDisappear { generation?.cancel() }
+        .sheet(item: $keeping) { next in
+            WorkflowTemplateSheet(template: next) { steps = []; goal = ""; template = nil }
+        }
     }
 
     @ViewBuilder private var editor: some View {
@@ -180,11 +198,19 @@ struct TeamPlanner: View {
                     }.disabled(roster.isEmpty || steps.count >= 12 || submitted)
                 }
             }.buttonStyle(.studioSoft)
-            Toggle("自动推进，可设先后、审批和验收", isOn: $ordered).disabled(submitted)
+            Toggle("自动推进，可设先后、审批和验收", isOn: $ordered).disabled(submitted || steps.contains { $0.brief != nil })
             if let problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
             if roster.isEmpty { Text("请先新建岗位或启用 Bot。") }
             ScrollView {
                 VStack(spacing: 10) {
+                    if steps.isEmpty {
+                        WorkflowTemplateList { saved in
+                            goal = saved.goal
+                            steps = saved.steps
+                            template = saved
+                            ordered = true
+                        } started: { tracking = true }
+                    }
                     ForEach($steps) { $step in
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
@@ -199,6 +225,10 @@ struct TeamPlanner: View {
                                 }
                             }
                             TextField("写下你的要求", text: $step.task, axis: .vertical).lineLimit(1...5).studioField()
+                            if step.brief != nil {
+                                Text("完整要求").font(.caption).foregroundStyle(.secondary)
+                                TextField("完整要求", text: Binding { step.brief ?? "" } set: { step.brief = $0 }, axis: .vertical).lineLimit(2...8).studioField()
+                            }
                             if let m = roster.first(where: { $0.id == step.member }) {
                                 HStack {
                                     Text(m.request.hint)
@@ -229,12 +259,22 @@ struct TeamPlanner: View {
             HStack {
                 Text(ordered ? WorkflowKeeper.enabled ? "退出 Orkyn 后也会继续。停止不会取消已提交的任务。" : "退出后暂停推进，重开自动恢复。停止不会取消已提交的任务。" : "岗位排队，Bot 立即运行。重试只提交未成功的步骤。").font(.callout).foregroundStyle(.secondary)
                 Spacer()
+                if ordered {
+                    Button("存为常用…") {
+                        var next = template ?? WorkflowTemplate(name: String((goal.isEmpty ? steps.first?.task ?? "" : goal).prefix(40)), goal: goal, steps: [], model: "")
+                        next.goal = goal
+                        next.steps = steps
+                        next.model = models.chatModel
+                        keeping = next
+                    }.buttonStyle(.studioSoft).disabled(generation != nil || !TeamProposal.valid(steps, roster: roster))
+                }
                 Button(ordered ? "启动工作流" : "确认分配") {
                     if ordered {
                         do {
                             try WorkflowCenter.shared.launch(goal, steps: steps, roster: roster)
                             steps = []
                             goal = ""
+                            template = nil
                             tracking = true
                             problem = nil
                         } catch { problem = error.localizedDescription }

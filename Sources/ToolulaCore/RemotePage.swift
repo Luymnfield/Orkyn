@@ -3,7 +3,7 @@ extension RemoteWorkspace {
     static let page = #"""
     <!doctype html>
     <html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; img-src blob:; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
     <meta name="referrer" content="no-referrer"><title>Orkyn</title>
     <style>
     :root{color-scheme:light dark;--paper:#fbfcfd;--card:#fff;--soft:#f0f3f4;--ink:#202327;--quiet:#62686f;--accent:#2d6b60;--on:#fff;--line:#e2e5e8;--warn:#8c5a10}
@@ -13,6 +13,10 @@ extension RemoteWorkspace {
     header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}h1{font-size:20px;margin:4px 0}h2{font-size:17px;margin:0 0 10px}
     section,article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
     article{border-color:var(--warn)}article button{margin-top:10px}
+    article.calm{border-color:var(--line)}article h2{margin:0}article small{display:block}article textarea{margin:12px 0 0}
+    article .part{margin-top:12px}article .part pre{background:var(--soft);border-radius:12px;padding:10px 12px;font:14px/1.5 system-ui}
+    article img{max-width:100%;border-radius:12px;margin-top:10px;display:block}a.save{display:inline-block;margin-top:10px;color:var(--accent)}
+    button:disabled{opacity:.45}
     pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;max-height:46vh;overflow:auto;margin:0}
     #messages{max-height:56vh;overflow:auto;overflow-wrap:anywhere}#messages>div{white-space:pre-wrap;margin:0 0 12px}
     .user{background:var(--soft);border-radius:14px;padding:10px 12px;margin-left:12%!important}.tool{color:var(--quiet);font-size:14px}.failure{color:var(--warn)}
@@ -36,6 +40,9 @@ extension RemoteWorkspace {
     <nav><small id="access"></small><button class="secondary" id="leave" data-t="断开"></button></nav>
     <small id="network" role="status" hidden data-t="连接中断，已保留草稿，恢复后请核对"></small>
     <div id="reviews"></div>
+    <section id="notices" hidden><h2 data-t="有事时提醒我"></h2>
+      <p data-t="在手机上装好免费的 ntfy 应用，添加订阅，填入这个主题："></p><pre id="topic"></pre>
+      <nav><button id="copyTopic" class="secondary" data-t="复制主题"></button><button id="noticesDone" class="secondary" data-t="已经设好"></button></nav></section>
     <section id="workspace" hidden><h2 data-t="独立工作区"></h2>
       <div id="newTree"><small data-t="从当前提交创建。新任务需在 Mac 上批准。"></small>
       <textarea id="taskGoal" rows="2" maxlength="2000" data-t="任务描述"></textarea>
@@ -59,8 +66,19 @@ extension RemoteWorkspace {
     </main>
     <script>
     const words={
-    "工作流":["Workflow","Ablauf"],
-    "请在 Mac 上查看内容后决定。":["Read the details on your Mac, then decide.","Details am Mac lesen und dort entscheiden."],
+    "现在没有要你决定的事。":["Nothing needs your decision right now.","Im Moment musst du nichts entscheiden."],
+    "有事时提醒我":["Notify me","Benachrichtige mich"],
+    "在手机上装好免费的 ntfy 应用，添加订阅，填入这个主题：":["Install the free ntfy app on this phone, add a subscription and enter this topic:","Installiere die kostenlose App ntfy, füge ein Abo hinzu und gib dieses Thema ein:"],
+    "复制主题":["Copy topic","Thema kopieren"],"已复制":["Copied","Kopiert"],"已经设好":["Done","Erledigt"],
+    "待确认":["Needs your approval","Wartet auf deine Freigabe"],"等你验收":["Ready for your review","Wartet auf deine Prüfung"],
+    "正在验收":["Being checked","Wird geprüft"],"已完成":["Done","Fertig"],"已停止":["Stopped","Gestoppt"],"失败":["Failed","Fehlgeschlagen"],"条件不符":["Conditions not met","Bedingungen nicht erfüllt"],
+    "完整要求":["Full request","Vollständiger Auftrag"],"怎样才算完成":["Done when","Fertig, wenn"],"退回原因，会一起发给成员":["Why it was sent back. Goes to the member.","Grund der Rückgabe. Geht an das Mitglied."],
+    "上一步的结果，会一起发给成员":["Earlier results. They go to the member.","Frühere Ergebnisse. Sie gehen an das Mitglied."],
+    "成果":["Result","Ergebnis"],"没做成":["It did not work","Es hat nicht geklappt"],"验收记录":["Check","Prüfung"],"成员没有写明结果。":["The member gave no result.","Das Mitglied hat kein Ergebnis genannt."],
+    "前面的文件，会一起交给成员":["Earlier files. They go to the member.","Frühere Dateien. Sie gehen an das Mitglied."],
+    "要改什么？退回时会发给成员":["What should change? Sent to the member.","Was soll sich ändern? Geht an das Mitglied."],
+    "退回重做":["Send back","Zurückgeben"],"再试一次":["Try again","Nochmal versuchen"],"通过":["Accept","Annehmen"],"批准":["Approve","Freigeben"],
+    "通过这项成果？":["Accept this result?","Dieses Ergebnis annehmen?"],"保存文件":["Save file","Datei sichern"],"太大，请在 Mac 上看":["Too large. Open it on the Mac.","Zu groß. Öffne sie am Mac."],
     "批准此步骤？":["Approve this step?","Diesen Schritt bestätigen?"],
     "拒绝并停止后续步骤？":["Reject and stop future steps?","Ablehnen und weitere Schritte stoppen?"],
     "独立工作区":["Isolated workspace","Isolierter Arbeitsbereich"],
@@ -110,11 +128,12 @@ extension RemoteWorkspace {
       for(const id of ["prompt","line","code","commitMsg","fileFilter","fileText"])$(id).value=""
       for(const id of ["messages","screen","reviews","title","pending","gitList","gitDiff","fileList","fileName"])$(id).textContent=""
       $("gitSection").hidden=true;$("filesSection").hidden=true;$("fileEditor").hidden=true;$("gitDiff").hidden=true
+      cards.clear();$("notices").hidden=true
       reviews=shown=gitShown=filesShown="";activeFile=null;activeFileSHA="";activeFileOrig="";allFiles=[];statusText("请重新连接")
     }
-    async function request(data){
+    async function request(data,limit=10000){
       const res=await fetch("/remote",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(token||"")},
-        body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})
+        body:JSON.stringify(data),signal:AbortSignal.timeout(limit)})
       if(res.status===401){clear();throw Error("请检查配对码")}
       if(!res.ok){const e=Error("操作未完成，请刷新确认");e.refused=true;throw e}
       return res.json()
@@ -163,7 +182,54 @@ extension RemoteWorkspace {
         $("gitDiff").hidden=false;$("gitDiff").textContent=r.diff||t("无文本差异")
       }catch(e){alert(t(e.message))}
     }
+    const states={ready:"进行中",sending:"进行中",running:"进行中",waiting:"待确认",checking:"正在验收",reviewing:"等你验收",completed:"已完成",stopped:"已停止",failed:"失败",unmatched:"条件不符"}
+    // A card stays the same element until its step changes, so a reason that is being typed is not lost.
+    const cards=new Map(), cardKey=w=>w.id+w.stamp+canWrite
+    const add=(box,tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;box.append(e);return e}
+    async function openWorkflowFile(w,i,box,button){
+      const grant=token;button.disabled=true
+      try{
+        const f=await request({action:"workflowFile",run:w.run,review:w.id,stamp:w.stamp,file:i},60000)
+        if(grant!==token)return
+        const bytes=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0)), view=document.createElement("div")
+        if(f.text!=null)add(view,"pre",f.text)
+        // Only known picture types get here. Anything else is never given to the browser as a page.
+        if(f.picture)add(view,"img").src=URL.createObjectURL(new Blob([bytes],{type:f.picture}))
+        const save=add(view,"a",t("保存文件"),"save");save.download=f.name;save.href=URL.createObjectURL(new Blob([bytes],{type:"application/octet-stream"}))
+        box.replaceChildren(view)
+      }catch(e){if(token)alert(t(e.message in words?e.message:"操作未完成，请刷新确认"))}finally{button.disabled=false}
+    }
+    function card(w){
+      const key=cardKey(w);if(cards.has(key))return cards.get(key)
+      const a=document.createElement("article");if(!w.decision)a.className="calm"
+      const part=(title,text)=>{if(!text)return;const d=add(a,"div",null,"part");add(d,"small",t(title));add(d,"pre",text)}
+      add(a,"small",t(states[w.state]||"进行中"));add(a,"h2",w.goal)
+      add(a,"div",w.member+(w.task===w.goal?"":" · "+w.task))
+      part("完整要求",w.brief);part("怎样才算完成",w.criteria);part("退回原因，会一起发给成员",w.feedback);part("上一步的结果，会一起发给成员",w.input)
+      if(!w.failed)part("成果",w.result||(w.decision==="review"&&!w.files.length?t("成员没有写明结果。"):""))
+      part(w.failed?"没做成":"验收记录",w.verdict)
+      if(w.files.length&&w.decision==="approve")add(a,"small",t("前面的文件，会一起交给成员")).style.marginTop="12px"
+      w.files.forEach((f,i)=>{
+        const size=f.size<1000?f.size+" B":f.size<1e6?Math.round(f.size/1000)+" KB":(f.size/1e6).toFixed(1)+" MB"
+        const row=add(a,"div",null,"row"),b=add(row,"button",f.name,"path file"),box=add(a,"div");add(row,"small",size)
+        if(f.size>1e7){b.disabled=true;add(row,"small",t("太大，请在 Mac 上看"))}else b.onclick=()=>openWorkflowFile(w,i,box,b)
+      })
+      const act=(decision,question,text)=>{if(!question||confirm(t(question)))run({action:"workflow",run:w.run,review:w.id,stamp:w.stamp,decision,text})}
+      const button=(title,main,go)=>{const b=add(a,"button",t(title),main?"":"secondary");b.style.marginRight="10px";b.onclick=go;return b}
+      if(canWrite&&w.decision==="approve"){
+        button("拒绝",false,()=>act("reject","拒绝并停止后续步骤？"));button("批准",true,()=>act("approve","批准此步骤？"))
+      }
+      if(canWrite&&w.decision==="review"){
+        const reason=add(a,"textarea");reason.rows=2;reason.maxLength=1000;reason.placeholder=t("要改什么？退回时会发给成员");reason.setAttribute("aria-label",reason.placeholder)
+        const back=button(w.failed?"再试一次":"退回重做",w.failed,()=>act("sendBack",null,reason.value))
+        reason.oninput=()=>back.disabled=!w.failed&&!reason.value.trim();reason.oninput()
+        if(!w.failed)button("通过",true,()=>act("accept","通过这项成果？"))
+      }
+      cards.set(key,a);return a
+    }
     function render(s){
+      let hushed=null;try{hushed=localStorage.getItem("notices")}catch{}
+      $("notices").hidden=!s.notices||hushed===s.notices;$("topic").textContent=(s.notices||"").replace("https://ntfy.sh/","")
       disconnected=false;$("network").hidden=true
       $("workspace").hidden=!s.canCreateWorkspace&&!s.createdWorkspace
       $("newTree").hidden=!s.canCreateWorkspace
@@ -219,19 +285,13 @@ extension RemoteWorkspace {
         }
         allFiles=s.filePaths;renderFiles();updateDirty()
       }
-      const ids=JSON.stringify([canWrite,s.workflow,s.reviews.map(r=>r.id)])
+      const ids=JSON.stringify([canWrite,s.workflows,s.reviews.map(r=>r.id)])
       if(reviews===ids)return
       reviews=ids;$("reviews").replaceChildren()
-      if(s.workflow){
-        const w=s.workflow,a=document.createElement("article"),p=document.createElement("pre")
-        p.textContent=[t("工作流")+" · "+w.state,w.member,w.task,w.onMac?t("请在 Mac 上查看内容后决定。"):""].filter(x=>x).join("\n");a.append(p)
-        if(w.waiting&&canWrite)for(const allow of [false,true]){
-          const b=document.createElement("button");b.textContent=t(allow?"允许这一次":"拒绝");b.style.marginRight="10px"
-          if(!allow)b.className="secondary"
-          b.onclick=()=>{if(confirm(t(allow?"批准此步骤？":"拒绝并停止后续步骤？")))run({action:"workflow",review:w.id,allow})}
-          a.append(b)
-        }
-        $("reviews").append(a)
+      if(s.workflows){
+        $("reviews").append(...s.workflows.map(card))
+        if(!s.workflows.some(w=>w.decision)){const e=document.createElement("p");e.textContent=t("现在没有要你决定的事。");$("reviews").prepend(e)}
+        const keep=new Set(s.workflows.map(cardKey));for(const k of cards.keys())if(!keep.has(k))cards.delete(k)
       }
       for(const r of s.reviews){
         const a=document.createElement("article"),p=document.createElement("pre")
@@ -285,6 +345,11 @@ extension RemoteWorkspace {
     }
     $("pair").onclick=pair
     $("leave").onclick=async()=>{try{await request({action:"leave"})}catch(e){}finally{clear()}}
+    $("copyTopic").onclick=async()=>{
+      try{await navigator.clipboard.writeText($("topic").textContent);$("copyTopic").textContent=t("已复制")}
+      catch{getSelection().selectAllChildren($("topic"))}
+    }
+    $("noticesDone").onclick=async()=>{const s=$("topic").textContent;try{localStorage.setItem("notices",s.startsWith("https")?s:"https://ntfy.sh/"+s)}catch{};$("notices").hidden=true}
     $("createTree").onclick=()=>{
       const text=$("taskGoal").value
       if(text.trim()&&confirm(t("创建工作区并申请执行")+"?"))run({action:"newWorkspace",text},"taskGoal")

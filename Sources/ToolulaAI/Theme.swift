@@ -250,12 +250,13 @@ struct SkeletonRows: View {
 /// Shared identity for session rows, usage, model selection and account settings.
 struct ProviderMark: View {
     private static let cliMarks: [String: (String, Color)] = [
-        "opencode": ("curlybraces", PelorusTheme.ink), "github copilot": ("airplane", .purple), "grok": ("bolt.fill", PelorusTheme.ink)
+        "opencode": ("curlybraces", PelorusTheme.ink), "github copilot": ("airplane", .purple), "grok": ("bolt.fill", PelorusTheme.ink),
+        "muse code": ("infinity", .blue)
     ]
     private static let apiMarks: [String: (String, Color)] = [
         "qwen": ("hexagon.fill", .indigo), "kimi": ("moon.stars.fill", .blue),
         "zhipu glm": ("square.stack.3d.up.fill", .blue), "z.ai glm": ("square.stack.3d.up.fill", .indigo),
-        "minimax": ("waveform", .pink), "siliconflow": ("point.3.connected.trianglepath.dotted", .purple),
+        "minimax": ("waveform", .pink), "meta muse": ("infinity", .blue), "siliconflow": ("point.3.connected.trianglepath.dotted", .purple),
         "together ai": ("circle.grid.2x2.fill", .teal), "fireworks ai": ("sparkles", .orange)
     ]
     let name: String

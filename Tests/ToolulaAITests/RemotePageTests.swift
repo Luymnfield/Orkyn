@@ -1,4 +1,5 @@
-import ToolulaCore
+import CryptoKit
+@testable import ToolulaCore
 import WebKit
 import XCTest
 
@@ -250,5 +251,66 @@ extension RemotePageTests {
             try await Task.sleep(for: .milliseconds(50))
         }
         XCTFail("No approval")
+    }
+
+    @MainActor func testPhoneShowsFilesAndKeepsWhatIsTyped() async throws {
+        _ = NSApplication.shared
+        let layout = CorePathLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: layout.root) }
+        let db = try ToolulaDatabase(layout: layout), store = try WorkflowStore(db), files = WorkflowFiles(db)
+        func flow(_ goal: String, _ handed: [TeamWorkflow.File]) throws -> TeamWorkflow {
+            var run = try TeamWorkflow(goal: goal, steps: [.init(member: goal, name: "Writer", task: "write", configuration: "", approval: false, condition: "", check: .init(criteria: "A title, three points and a link", owner: true))])
+            try run.begin(); try run.accepted("1"); try run.finish("Faster photo sorting. <b>Draft</b>", files: handed)
+            return run
+        }
+        let picture = NSImage(size: NSSize(width: 320, height: 160), flipped: false) { NSColor.systemTeal.setFill(); $0.fill(); return true }
+        let png = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(picture.tiffRepresentation))?.representation(using: .png, properties: [:]))
+        let folder = layout.root.appendingPathComponent("WorkflowFiles/out/task-1")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let handed = try [("page.html", Data("<script>document.title='bad'</script>".utf8)), ("cover.png", png)].map { name, data -> TeamWorkflow.File in
+            try data.write(to: folder.appendingPathComponent(name))
+            return .init(name: name, size: data.count, sha: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), key: "task-1")
+        }
+        XCTAssertEqual(files.url(handed[0]).path, folder.appendingPathComponent("page.html").path)
+        var run = try flow("Release 1.9", handed)
+        try store.save(&run)
+        let share = try RemoteWorkspace(db: db, worktree: "", session: nil, terminal: nil, writable: true, allWorkflows: true, notices: URL(string: "https://ntfy.sh/orkyn-0123456789abcdef"))
+        let server = PelorusDaemonServer(db: db, layout: layout, port: 0, remote: share)
+        let address = try server.start().baseURLString
+        defer { server.stop() }
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 375, height: 1250), configuration: config)
+        web.load(URLRequest(url: URL(string: address + "#" + share.invite())!))
+        func wait(_ condition: String) async throws {
+            for _ in 0..<160 {
+                if (try? await web.evaluateJavaScript(condition) as? Bool) == true { return }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            throw NSError(domain: "RemotePage", code: 1, userInfo: [NSLocalizedDescriptionKey: condition])
+        }
+        try await wait("!busy && document.querySelectorAll('.file').length===2")
+        try await wait("$('reviews').textContent.includes('<b>Draft</b>') && $('topic').textContent==='orkyn-0123456789abcdef'")
+        _ = try await web.evaluateJavaScript("window.confirm=()=>true;document.querySelectorAll('.file').forEach(b=>b.click())")
+        try await wait("$('reviews').textContent.includes(\"document.title='bad'\") && document.querySelector('article img')?.naturalWidth>0 && document.querySelectorAll('a.save').length===2")
+        try await wait("document.title==='Orkyn'")
+        _ = try await web.evaluateJavaScript("(()=>{const r=document.querySelector('article textarea');r.value='Shorter title';r.oninput()})()")
+        if let out = ProcessInfo.processInfo.environment["ORKYN_TEST_PICTURES"] {
+            let shot = try await web.takeSnapshot(configuration: nil)
+            try NSBitmapImageRep(data: XCTUnwrap(shot.tiffRepresentation))?.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("phone-page.png"))
+        }
+        // News about another workflow leaves the draft alone.
+        var other = try flow("Newsletter", [])
+        try store.save(&other)
+        // A page in the background does not refresh by itself.
+        _ = try await web.evaluateJavaScript("run();0")
+        try await wait("document.querySelectorAll('article').length===2")
+        try await wait("[...document.querySelectorAll('article')].find(a=>a.textContent.includes('Release 1.9')).querySelector('textarea').value==='Shorter title'")
+        _ = try await web.evaluateJavaScript("[...document.querySelectorAll('article')].find(a=>a.textContent.includes('Release 1.9')).querySelector('textarea~button').click()")
+        for _ in 0..<100 {
+            if let now = try store.list().first(where: { $0.id == run.id }), now.current.feedback == "Shorter title" { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTFail("Not sent back")
     }
 }

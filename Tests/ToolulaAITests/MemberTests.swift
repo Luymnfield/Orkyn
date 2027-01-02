@@ -44,4 +44,39 @@ final class MemberTests: XCTestCase {
         XCTAssertThrowsError(try history.update(other.id, adding: nil))
         XCTAssertEqual(try String(contentsOf: file), "broken")
     }
+
+    func testWorkHandedOverInAConversation() throws {
+        let short = try member.assignment("  Check the links ")
+        XCTAssertEqual(short.goal, "Check the links")
+        XCTAssertNil(short.current.brief)
+        XCTAssertTrue(short.current.check.owner)
+
+        let long = "Check every link\n" + String(repeating: "x", count: 2900)
+        let run = try member.assignment(long, proposal: String(repeating: "y", count: 3000))
+        let brief = try XCTUnwrap(run.current.brief)
+        XCTAssertEqual(run.current.task, "Check every link")
+        XCTAssertTrue(brief.contains(long))
+        XCTAssertTrue(brief.hasSuffix("…"))
+        XCTAssertLessThanOrEqual(brief.count, TeamWorkflow.Step.briefLimit)
+        XCTAssertTrue(run.current.detail.hasPrefix(brief))
+        XCTAssertEqual(try JSONDecoder().decode(TeamWorkflow.self, from: JSONEncoder().encode(run)), run)
+        XCTAssertEqual(TeamStep(run.current).brief, brief)
+        XCTAssertThrowsError(try member.assignment(String(repeating: "x", count: 3001)))
+        XCTAssertThrowsError(try member.assignment(" "))
+    }
+
+    func testOnlyAcceptedResultsReachTheConversation() throws {
+        var run = try member.assignment("Check the links")
+        let turn = MemberTurn(question: run.goal, reply: "", model: "", workflow: run.id)
+        try run.begin(); try run.accepted("1"); try run.finish("All fine")
+        XCTAssertFalse(turn.answered([run]).reply.contains("All fine"))
+        try run.accept(run.current.id)
+        XCTAssertTrue(turn.answered([run]).reply.contains("All fine"))
+        XCTAssertFalse(turn.answered([]).reply.isEmpty)
+    }
+
+    func testConversationsFromEarlierVersions() throws {
+        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","question":"q","reply":"r","model":"m","date":0}"#
+        XCTAssertNil(try JSONDecoder().decode(MemberTurn.self, from: Data(old.utf8)).workflow)
+    }
 }

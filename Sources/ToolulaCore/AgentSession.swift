@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 public enum NativeAgent: String, Codable, Sendable, CaseIterable {
-    case claude, codex, gemini, antigravity, kimi, deepseek, opencode, copilot, grok
+    case claude, codex, gemini, antigravity, kimi, deepseek, opencode, copilot, grok, muse
 
     /// These speak the Agent Client Protocol.
     var acp: Bool { self != .claude && self != .codex }
@@ -23,7 +23,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
     public var signIn: [String]? {
         switch self {
         case .opencode: return ["auth", "login"]
-        case .copilot, .grok: return ["login"]
+        case .copilot, .grok, .muse: return ["login"]
         default: return nil
         }
     }
@@ -43,6 +43,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         case .opencode: page = "https://opencode.ai/docs"
         case .copilot: page = "https://docs.github.com/en/copilot/how-tos/copilot-cli"
         case .grok: page = "https://docs.x.ai/build/overview"
+        case .muse: page = "https://dev.meta.ai/"
         }
         return URL(string: page)!
     }
@@ -52,6 +53,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         switch self {
         case .opencode: environment["OPENCODE_PERMISSION"] = #"{"bash":"ask","edit":"ask"}"#   // It asks for nothing by default.
         case .copilot: for key in ["COPILOT_ALLOW_ALL", "COPILOT_ASSISTED_APPROVAL"] { environment[key] = nil }
+        case .muse: environment["MUSE_DISABLE_APPROVAL_JUDGE"] = "1"   // Otherwise its own model answers requests meant for the user.
         default: break
         }
     }
@@ -67,6 +69,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         case .opencode: return "OpenCode"
         case .copilot: return "GitHub Copilot"
         case .grok: return "Grok"
+        case .muse: return "Muse Code"
         }
     }
 
@@ -114,7 +117,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
             return ["--print", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                     "--input-format", "stream-json", "--permission-prompt-tool", "stdio", "--replay-user-messages"]
                 + (session.map { ["--resume", $0] } ?? []) + Self.flag(model) + effortFlag(effort)
-        case .antigravity, .kimi, .deepseek, .opencode: return ["acp"]
+        case .antigravity, .kimi, .deepseek, .opencode, .muse: return ["acp"]
         case .copilot: return ["--acp"]
         case .grok: return ["agent", "stdio"]
         case .gemini:
@@ -133,6 +136,7 @@ public enum NativeAgent: String, Codable, Sendable, CaseIterable {
         case .deepseek: return ["tui", "--resume", session]
         case .opencode: return ["--session", name ?? session]
         case .copilot, .grok: return ["--resume", session]
+        case .muse: return ["resume", session]
         default: break
         }
         // The shared Codex daemon can retain the thread's writer after /exit, blocking the next exec resume.

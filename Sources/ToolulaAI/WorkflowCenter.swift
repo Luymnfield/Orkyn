@@ -42,6 +42,7 @@ extension TeamMember {
 final class WorkflowCenter: ObservableObject {
     static let shared = WorkflowCenter()
     @Published private(set) var runs: [TeamWorkflow] = []
+    @Published private(set) var templates: [WorkflowTemplate] = []
     @Published var problem: String?
     var waiting: [TeamWorkflow] { runs.filter(\.state.needsOwner) }
     private var clock: Task<Void, Never>?
@@ -79,18 +80,50 @@ final class WorkflowCenter: ObservableObject {
     }
 
     func launch(_ goal: String, steps: [TeamStep], roster: [TeamMember]) throws {
-        guard TeamProposal.valid(steps, roster: roster), let db = CoreBridge.shared.database,
-              steps.allSatisfy({ $0.receipt == nil }) else { throw AgentRunError.wrongSession }
-        let waits = steps.indices.map { TeamStep.waits($0, in: steps) }
-        let items = try steps.enumerated().map { i, step in
-            guard let m = roster.first(where: { $0.id == step.member }) else { throw AgentRunError.wrongSession }
-            return TeamWorkflow.Step(member: m.id, name: m.name, task: step.task, configuration: try m.configuration(),
-                                     approval: step.approval, condition: waits[i].isEmpty ? "" : step.condition,
-                                     check: try step.check(roster, model: ModelManager.shared.chatModel), handoff: !waits[i].isEmpty && step.handoff, id: step.id, after: waits[i])
-        }
-        var run = try TeamWorkflow(goal: goal.isEmpty ? items[0].task : goal, steps: items)
+        guard let db = CoreBridge.shared.database else { throw AgentRunError.wrongSession }
+        var run = try TeamWorkflow(goal: goal, steps: steps, roster: roster, model: ModelManager.shared.chatModel)
         try WorkflowStore(db).save(&run)
         tick()
+    }
+
+    /// One task from a conversation. The result comes back to the owner for review.
+    func hand(_ text: String, proposal: String? = nil, to member: TeamMember) throws -> UUID {
+        guard let db = CoreBridge.shared.database else { throw AgentRunError.wrongSession }
+        let roster = TeamMember.roster(try Positions(store: db).all(), try db.listBots())
+        guard let current = roster.first(where: { $0.id == member.id }) else { throw TeamDispatchError(reason: String(localized: "这个成员已停用或不在团队里。")) }
+        var run = try current.assignment(text, proposal: proposal)
+        try WorkflowStore(db).save(&run)
+        tick()
+        return run.id
+    }
+
+    /// Returns what went wrong.
+    func keep(_ template: WorkflowTemplate) -> String? {
+        guard let db = CoreBridge.shared.database else { return String(localized: "保存失败") }
+        var template = template
+        do { try WorkflowTemplates(db).save(&template) } catch { return String(localized: "保存失败") }
+        tick()
+        return nil
+    }
+
+    func remove(_ template: WorkflowTemplate) {
+        guard let db = CoreBridge.shared.database else { return }
+        do { try WorkflowTemplates(db).delete(template.id) } catch { problem = error.localizedDescription }
+        tick()
+    }
+
+    func start(_ template: WorkflowTemplate) -> Bool {
+        guard let db = CoreBridge.shared.database else { return false }
+        var template = template
+        do {
+            try WorkflowTemplates(db).start(&template, db)
+            tick()
+            return true
+        } catch {
+            template.problem = String(localized: "没能启动。请检查成员和步骤。")
+            _ = keep(template)
+            return false
+        }
     }
 
     func change(_ run: TeamWorkflow, _ edit: (inout TeamWorkflow) throws -> Void) {
@@ -106,9 +139,15 @@ final class WorkflowCenter: ObservableObject {
     func tick() {
         guard let db = CoreBridge.shared.database else { return }
         do {
-            let store = try WorkflowStore(db)
-            let active = try store.list(activeOnly: true)
+            let store = try WorkflowStore(db), saved = try WorkflowTemplates(db)
             let chat = BotOrchestrator.shared.chatStore
+            // Times belong to the app. The background process only finishes what has begun.
+            if chat != nil, !Presence.held(.keeper), try !db.autonomyPaused() {
+                for (name, problem) in try saved.startDue(db) { Notifier.send(title: name, body: problem ?? String(localized: "工作流已按时启动。")) }
+            }
+            let plans = try saved.list()
+            if templates != plans { templates = plans }
+            let active = try store.list(activeOnly: true)
             // While the background process hands over, only look.
             if !active.isEmpty, try !db.autonomyPaused(), WorkflowKeeper.active || chat != nil && !Presence.held(.keeper) {
                 for var flow in active {
@@ -225,13 +264,18 @@ final class WorkflowCenter: ObservableObject {
 }
 
 struct WorkflowList: View {
+    var again: ((TeamWorkflow) -> Void)?
     @ObservedObject private var center = WorkflowCenter.shared
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 if let problem = center.problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
                 if center.runs.isEmpty { Text("暂无工作流") }
-                ForEach(center.runs) { WorkflowCard(run: $0) }
+                else {
+                    Button { PhoneShare.shared.scope = .all; WindowOpener.open?(id: "remote") } label: { Label("在手机上批准和验收…", systemImage: "iphone") }
+                        .buttonStyle(.studioSoft)
+                }
+                ForEach(center.runs) { WorkflowCard(run: $0, again: again) }
             }.padding(2)
         }.onAppear { center.tick() }
     }
@@ -239,6 +283,7 @@ struct WorkflowList: View {
 
 struct WorkflowCard: View {
     let run: TeamWorkflow
+    var again: ((TeamWorkflow) -> Void)?
     @ObservedObject private var center = WorkflowCenter.shared
 
     static func status(_ state: TeamWorkflow.State) -> LocalizedStringKey {
@@ -269,6 +314,8 @@ struct WorkflowCard: View {
             if let issue = run.issue { Text(verbatim: issue).foregroundStyle(PelorusTheme.amber) }
             if !run.state.terminal {
                 Button("停止后续步骤") { center.change(run) { $0.stop() } }.buttonStyle(.studioSoft)
+            } else if let again {
+                Button("再来一次") { again(run) }.buttonStyle(.studioSoft)
             }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(14).pelorusCard()
     }
@@ -296,6 +343,7 @@ private struct WorkflowStepRow: View {
             Image(systemName: icon).foregroundStyle(active && [.waiting, .reviewing].contains(step.phase) ? PelorusTheme.amber : PelorusTheme.subtle)
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: "\(number(step.id)). " + step.name + " · " + step.task)
+                if let brief = step.brief { DisclosureGroup("完整要求") { text(brief) } }
                 if step.phase == .skipped { Text("条件不符，已跳过").font(.caption).foregroundStyle(.secondary) }
                 else if step.phase == .blocked { Text("等第 \(step.after.map { "\(number($0))" }.formatted(.list(type: .and, width: .narrow))) 步").font(.caption).foregroundStyle(.secondary) }
                 if let receipt = step.receipt { Text(verbatim: "#" + receipt).font(.caption).foregroundStyle(.secondary) }

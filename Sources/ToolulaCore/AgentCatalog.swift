@@ -74,6 +74,13 @@ public enum AgentCatalog {
                 opened = result["sessionId"] as? String
                 return options(result["configOptions"] as? [AgentJSON] ?? [])
             }
+        case .muse:
+            // Without a log, the conversation that the list needs leaves nothing behind.
+            return try ask(binary, NativeAgent.muse.arguments(resuming: nil) + ["--no-session-log"], [:],
+                           [hello, start(in: FileManager.default.temporaryDirectory.path)]) { frame in
+                guard frame["id"] as? Int == 2 else { return nil }
+                return options((frame["result"] as? AgentJSON)?["configOptions"] as? [AgentJSON] ?? [])
+            }
         case .deepseek:
             // It has no list command, so this leaves one empty conversation for the temporary folder in its history.
             let folder = FileManager.default.temporaryDirectory.path

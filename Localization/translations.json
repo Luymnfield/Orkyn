@@ -16859,10 +16859,6 @@
   "Bot settings changed. Create a new request.",
   "Die Bot-Einstellungen wurden geändert. Bitte erstelle eine neue Aufgabe."
  ],
- "发送时会把职责和最近六轮对话交给此聊天模型。仅提供建议，不会执行任务。": [
-  "This chat model receives the role and last six exchanges. Advice only. No tasks will run.",
-  "Dieses Chatmodell erhält die Rolle und die letzten sechs Dialogrunden. Nur Beratung, keine Ausführung."
- ],
  "描述任务，/ 使用技能，@ 指派成员": [
   "Describe a task, / for skills, @ to assign",
   "Aufgabe beschreiben, / für Skills, @ zum Zuweisen"
@@ -16999,37 +16995,9 @@
   "Progression resumes on relaunch. Stopping leaves submitted tasks intact.",
   "Fortsetzung beim Neustart. Übergebene Aufgaben laufen weiter."
  ],
- "ntfy HTTPS 主题地址（可选）": [
-  "ntfy HTTPS topic URL (optional)",
-  "ntfy-HTTPS-Themenadresse (optional)"
- ],
- "允许手机审批此工作流": [
-  "Allow phone approval for this workflow",
-  "Freigaben für diesen Ablauf per Handy"
- ],
- "先在手机订阅同一私密主题。配对后只推送审批和结束提醒，服务商能看到提醒和连接信息。停止共享后失效。": [
-  "Subscribe to the same private topic on your phone. After pairing, only approval and end alerts are sent. The service sees alerts and connection details. Alerts stop when sharing ends.",
-  "Dasselbe private Thema am Handy abonnieren. Nach der Kopplung erhält der Dienst nur Hinweise zu Freigaben und Ende sowie Verbindungsdaten. Mit der Freigabe enden die Hinweise."
- ],
- "只共享工作流": [
-  "Share workflow only",
-  "Nur Ablauf teilen"
- ],
- "只显示此工作流的当前成员、要求和状态。不会共享会话、文件或终端。": [
-  "Share only the current member, task and status. Chats, files and terminals stay private.",
-  "Nur aktuelles Mitglied, Aufgabe und Status sind sichtbar. Chats, Dateien und Terminals bleiben privat."
- ],
  "工作流已结束，请查看结果。": [
   "Workflow ended. Check the result.",
   "Ablauf beendet. Ergebnis prüfen."
- ],
- "推送未送达，请在配对页查看。": [
-  "Push failed. Check the paired page.",
-  "Zustellung fehlgeschlagen. Gekoppelte Seite prüfen."
- ],
- "有工作流等待审批。": [
-  "A workflow needs approval.",
-  "Ein Ablauf wartet auf Freigabe."
  ],
  "请输入有效的 HTTPS 主题地址。": [
   "Enter a valid HTTPS topic URL.",
@@ -17370,5 +17338,213 @@
  "只能读，不能改": [
   "Read only",
   "Nur lesen"
+ ],
+ "需要 Meta 的付费套餐或按量付费。Muse 应用的免费额度不能用在这里。": [
+  "Needs a paid Meta plan or pay as you go. The free allowance of the Muse app does not apply here.",
+  "Braucht ein bezahltes Meta-Abo oder Zahlung nach Verbrauch. Das kostenlose Kontingent der Muse-App gilt hier nicht."
+ ],
+ "常用工作流": [
+  "Saved workflows",
+  "Gespeicherte Abläufe"
+ ],
+ "上一次还没做完，所以这次没有启动。": [
+  "The last run is still going, so this one was not started.",
+  "Der letzte Durchlauf läuft noch, deshalb wurde dieser nicht gestartet."
+ ],
+ "没能启动。请检查成员和步骤。": [
+  "Could not start. Check the members and steps.",
+  "Start nicht möglich. Prüfe Mitglieder und Schritte."
+ ],
+ "删除这个常用工作流？": [
+  "Delete this saved workflow?",
+  "Diesen gespeicherten Ablauf löschen?"
+ ],
+ "已经启动的工作流不受影响。": [
+  "Workflows that have started are not affected.",
+  "Bereits gestartete Abläufe sind nicht betroffen."
+ ],
+ "%lld 个步骤": [
+  "%lld steps",
+  "%lld Schritte"
+ ],
+ "修改步骤": [
+  "Edit steps",
+  "Schritte ändern"
+ ],
+ "名称和时间…": [
+  "Name and time…",
+  "Name und Zeit…"
+ ],
+ "到时间自动启动": [
+  "Start by itself at a set time",
+  "Zur festen Zeit selbst starten"
+ ],
+ "到时间时 Orkyn 要开着；当天晚些打开会补上。需要你批准或验收的步骤仍会停下来等你。": [
+  "Orkyn has to be open at that time. If you open it later the same day, it catches up. Steps that need your approval or review still wait for you.",
+  "Orkyn muss dann geöffnet sein. Öffnest du es später am selben Tag, wird es nachgeholt. Schritte, die deine Freigabe oder Prüfung brauchen, warten weiterhin auf dich."
+ ],
+ "工作流已按时启动。": [
+  "The workflow started on time.",
+  "Der Ablauf wurde planmäßig gestartet."
+ ],
+ "再来一次": [
+  "Run again",
+  "Noch einmal"
+ ],
+ "存为常用…": [
+  "Save…",
+  "Speichern…"
+ ],
+ "发送只是聊天，会把职责、最近六轮对话和任务结果交给此聊天模型。「交给它做」才会真正开工。": [
+  "Sending only chats. The job description, the last six turns and task results go to this chat model. Work starts only with \"Hand over\".",
+  "Senden ist nur Chat. Aufgabenbeschreibung, die letzten sechs Runden und Ergebnisse gehen an dieses Modell. Gearbeitet wird erst mit „Übergeben“."
+ ],
+ "按这个去做": [
+  "Do this",
+  "So machen"
+ ],
+ "分给整个团队…": [
+  "Split among the team…",
+  "Im Team aufteilen…"
+ ],
+ "交给它做": [
+  "Hand over",
+  "Übergeben"
+ ],
+ "这个成员已停用或不在团队里。": [
+  "This member is switched off or has left the team.",
+  "Dieses Mitglied ist ausgeschaltet oder nicht mehr im Team."
+ ],
+ "完整要求": [
+  "Full request",
+  "Vollständiger Auftrag"
+ ],
+ "要求最多 3000 字。更长的内容请放进文件，再写明文件位置。": [
+  "A request can have up to 3,000 characters. Put longer content in a file and say where it is.",
+  "Ein Auftrag darf höchstens 3.000 Zeichen haben. Längeres bitte in eine Datei legen und den Ort nennen."
+ ],
+ "有工作流等你决定。": [
+  "A workflow needs your decision.",
+  "Ein Ablauf wartet auf deine Entscheidung."
+ ],
+ "全部工作流": [
+  "All workflows",
+  "Alle Abläufe"
+ ],
+ "提醒没有送到，会自动再试。": [
+  "The notice was not delivered. Orkyn will try again.",
+  "Die Nachricht kam nicht an. Orkyn versucht es erneut."
+ ],
+ "提醒没有送到。请检查网络。": [
+  "The notice was not delivered. Check the network.",
+  "Die Nachricht kam nicht an. Prüfe das Netzwerk."
+ ],
+ "测试提醒：手机已经能收到。": [
+  "Test: notices reach this phone.",
+  "Test: Nachrichten kommen auf diesem Telefon an."
+ ],
+ "允许手机批准、验收和退回": [
+  "Let the phone approve, accept and send back",
+  "Telefon darf freigeben, annehmen und zurückgeben"
+ ],
+ "手机上能看到等你决定的步骤，包括要求、成果和文件。不会共享会话或终端。": [
+  "The phone shows the steps that wait for you, with request, result and files. Conversations and terminals are not shared.",
+  "Das Telefon zeigt Schritte, die auf dich warten, mit Auftrag, Ergebnis und Dateien. Unterhaltungen und Terminals werden nicht geteilt."
+ ],
+ "有事时推送到手机": [
+  "Notify the phone",
+  "Telefon benachrichtigen"
+ ],
+ "经 ntfy 发送，只说有事等你，不含任何内容。手机要装免费的 ntfy 应用，连上后手机页面会带你设好。服务商能看到发送时间和网络地址。": [
+  "Sent through ntfy. It only says that something is waiting, never what. The phone needs the free ntfy app; after connecting, its page shows how to set it up. The provider sees the time and network address.",
+  "Läuft über ntfy und sagt nur, dass etwas wartet, nie was. Das Telefon braucht die kostenlose App ntfy; nach dem Verbinden zeigt die Seite, wie es geht. Der Anbieter sieht Zeit und Netzwerkadresse."
+ ],
+ "用自己的 ntfy 服务器": [
+  "Use my own ntfy server",
+  "Eigenen ntfy-Server verwenden"
+ ],
+ "ntfy HTTPS 主题地址": [
+  "ntfy HTTPS topic address",
+  "HTTPS-Adresse des ntfy-Themas"
+ ],
+ "在手机的 ntfy 应用里订阅": [
+  "Subscribe in the ntfy app on the phone",
+  "In der App ntfy auf dem Telefon abonnieren"
+ ],
+ "已发出": [
+  "Sent",
+  "Gesendet"
+ ],
+ "发一条测试提醒": [
+  "Send a test notice",
+  "Testnachricht senden"
+ ],
+ "在手机上批准和验收…": [
+  "Approve and review on the phone…",
+  "Am Telefon freigeben und prüfen…"
+ ],
+ "工作流": [
+  "Workflows",
+  "Abläufe"
+ ],
+ "整理记忆": [
+  "Tidy up memories",
+  "Erinnerungen aufräumen"
+ ],
+ "整理记忆…": [
+  "Tidy up…",
+  "Aufräumen…"
+ ],
+ "撤销整理": [
+  "Undo tidying",
+  "Aufräumen rückgängig"
+ ],
+ "记忆刚刚有改动，请重新整理。": [
+  "The memories just changed. Please start again.",
+  "Die Erinnerungen haben sich gerade geändert. Bitte starte neu."
+ ],
+ "勾选要留下的。没勾选的会删除。": [
+  "Tick what should stay. The rest will be deleted.",
+  "Hake an, was bleiben soll. Der Rest wird gelöscht."
+ ],
+ "没有发现重复、矛盾或过时的记忆。": [
+  "Nothing is repeated, contradictory or out of date.",
+  "Nichts ist doppelt, widersprüchlich oder veraltet."
+ ],
+ "找出重复、互相矛盾和过时的记忆。由你决定留下什么，不会自动删除。": [
+  "Finds memories that repeat, contradict each other or are out of date. You decide what stays. Nothing is deleted by itself.",
+  "Findet doppelte, widersprüchliche und veraltete Erinnerungen. Du entscheidest, was bleibt. Nichts wird von selbst gelöscht."
+ ],
+ "会把 %lld 条记忆发送给 %@。": [
+  "%lld memories will be sent to %@.",
+  "%lld Erinnerungen werden an %@ gesendet."
+ ],
+ "删除 %lld 条，新增 %lld 条": [
+  "Delete %lld, add %lld",
+  "%lld löschen, %lld hinzufügen"
+ ],
+ "开始整理": [
+  "Start",
+  "Starten"
+ ],
+ "重复": [
+  "Repeated",
+  "Doppelt"
+ ],
+ "互相矛盾": [
+  "Contradictory",
+  "Widersprüchlich"
+ ],
+ "可能已过时": [
+  "Possibly out of date",
+  "Vielleicht veraltet"
+ ],
+ "合并成一条": [
+  "Merge into one",
+  "Zu einer zusammenfassen"
+ ],
+ "模型的回答无法使用，没有改动任何记忆。可以再试一次，或换一个模型。": [
+  "The model's answer could not be used. No memory was changed. Try again or choose another model.",
+  "Die Antwort des Modells war unbrauchbar. Es wurde nichts geändert. Versuche es erneut oder wähle ein anderes Modell."
  ]
 }
