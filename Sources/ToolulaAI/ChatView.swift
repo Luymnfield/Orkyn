@@ -474,9 +474,12 @@ struct ConversationView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
+                if input.hasPrefix("@"), images.isEmpty, docs.isEmpty, reading.isEmpty {
+                    TeamMention(draft: $input)
+                }
                 ZStack(alignment: .topLeading) {
                     if input.isEmpty {
-                        Text("描述任务或提出问题，/ 使用技能")
+                        Text("描述任务，/ 使用技能，@ 指派成员")
                             .font(.body)
                             .foregroundStyle(PelorusTheme.subtle)
                             .padding(.horizontal, 4)

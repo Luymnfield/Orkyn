@@ -11,6 +11,21 @@ enum TeamRequest: Identifiable {
         }
     }
 
+    @MainActor
+    func submit(_ text: String, detail: String = "", chat: ChatStore) -> String? {
+        switch self {
+        case .message(let job), .task(let job):
+            let center = PositionCenter.shared
+            guard center.act({ core in
+                if case .message = self { try core.tell(job.id, text) }
+                else { try core.assign(job.id, title: text, detail: detail) }
+            }) else { return center.error ?? String(localized: "保存失败") }
+            return nil
+        case .bot(let bot):
+            return BotOrchestrator.shared.assign(text, to: bot, chat: chat)
+        }
+    }
+
     var name: String {
         switch self {
         case .message(let p), .task(let p): return p.name
@@ -51,6 +66,12 @@ struct TeamComposer: View {
     @State private var detail = ""
     @State private var error: String?
     @FocusState private var focused: Bool
+
+    init(request: TeamRequest, initial: String = "", submit: @escaping (String, String) -> String?) {
+        self.request = request
+        self.submit = submit
+        _text = State(initialValue: initial)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

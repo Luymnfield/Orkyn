@@ -44,6 +44,9 @@ struct AgentComposerField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if model.session.duty == nil, model.pictures.isEmpty, model.draft.hasPrefix("@") {
+                TeamMention(draft: $model.draft)
+            }
             if query != nil, !choices.isEmpty { list }
             else if query?.kind == .issue, let note {
                 Text(verbatim: note).font(.callout).foregroundStyle(PelorusTheme.subtle).fixedSize(horizontal: false, vertical: true)

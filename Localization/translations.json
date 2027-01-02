@@ -16850,5 +16850,21 @@
  "Bot 设置已改变，请重新创建任务。": [
   "Bot settings changed. Create a new request.",
   "Die Bot-Einstellungen wurden geändert. Bitte erstelle eine neue Aufgabe."
+ ],
+ "发送时会把职责和最近六轮对话交给此聊天模型。仅提供建议，不会执行任务。": [
+  "This chat model receives the role and last six exchanges. Advice only. No tasks will run.",
+  "Dieses Chatmodell erhält die Rolle und die letzten sechs Dialogrunden. Nur Beratung, keine Ausführung."
+ ],
+ "描述任务，/ 使用技能，@ 指派成员": [
+  "Describe a task, / for skills, @ to assign",
+  "Aufgabe beschreiben, / für Skills, @ zum Zuweisen"
+ ],
+ "清空对话": [
+  "Clear conversation",
+  "Chat leeren"
+ ],
+ "请先在聊天页选择非命令行模型。": [
+  "Choose a non-CLI model in Chat first.",
+  "Zuerst in Chat ein Modell ohne CLI auswählen."
  ]
 }
