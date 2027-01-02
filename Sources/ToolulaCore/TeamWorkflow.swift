@@ -174,7 +174,7 @@ public struct TeamWorkflow: Codable, Identifiable, Equatable, Sendable {
 
     // MARK: The owner
 
-    /// `seen` is false where the accompanying text cannot be shown, such as on the phone.
+    /// `seen` is false where the accompanying text cannot be shown.
     public mutating func decide(_ step: UUID, allow: Bool, seen: Bool = true) throws {
         let i = try index(step, .waiting)
         guard allow else { ended = .stopped; return }

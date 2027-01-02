@@ -16995,37 +16995,9 @@
   "Progression resumes on relaunch. Stopping leaves submitted tasks intact.",
   "Fortsetzung beim Neustart. Übergebene Aufgaben laufen weiter."
  ],
- "ntfy HTTPS 主题地址（可选）": [
-  "ntfy HTTPS topic URL (optional)",
-  "ntfy-HTTPS-Themenadresse (optional)"
- ],
- "允许手机审批此工作流": [
-  "Allow phone approval for this workflow",
-  "Freigaben für diesen Ablauf per Handy"
- ],
- "先在手机订阅同一私密主题。配对后只推送审批和结束提醒，服务商能看到提醒和连接信息。停止共享后失效。": [
-  "Subscribe to the same private topic on your phone. After pairing, only approval and end alerts are sent. The service sees alerts and connection details. Alerts stop when sharing ends.",
-  "Dasselbe private Thema am Handy abonnieren. Nach der Kopplung erhält der Dienst nur Hinweise zu Freigaben und Ende sowie Verbindungsdaten. Mit der Freigabe enden die Hinweise."
- ],
- "只共享工作流": [
-  "Share workflow only",
-  "Nur Ablauf teilen"
- ],
- "只显示此工作流的当前成员、要求和状态。不会共享会话、文件或终端。": [
-  "Share only the current member, task and status. Chats, files and terminals stay private.",
-  "Nur aktuelles Mitglied, Aufgabe und Status sind sichtbar. Chats, Dateien und Terminals bleiben privat."
- ],
  "工作流已结束，请查看结果。": [
   "Workflow ended. Check the result.",
   "Ablauf beendet. Ergebnis prüfen."
- ],
- "推送未送达，请在配对页查看。": [
-  "Push failed. Check the paired page.",
-  "Zustellung fehlgeschlagen. Gekoppelte Seite prüfen."
- ],
- "有工作流等待审批。": [
-  "A workflow needs approval.",
-  "Ein Ablauf wartet auf Freigabe."
  ],
  "请输入有效的 HTTPS 主题地址。": [
   "Enter a valid HTTPS topic URL.",
@@ -17450,5 +17422,69 @@
  "要求最多 3000 字。更长的内容请放进文件，再写明文件位置。": [
   "A request can have up to 3,000 characters. Put longer content in a file and say where it is.",
   "Ein Auftrag darf höchstens 3.000 Zeichen haben. Längeres bitte in eine Datei legen und den Ort nennen."
+ ],
+ "有工作流等你决定。": [
+  "A workflow needs your decision.",
+  "Ein Ablauf wartet auf deine Entscheidung."
+ ],
+ "全部工作流": [
+  "All workflows",
+  "Alle Abläufe"
+ ],
+ "提醒没有送到，会自动再试。": [
+  "The notice was not delivered. Orkyn will try again.",
+  "Die Nachricht kam nicht an. Orkyn versucht es erneut."
+ ],
+ "提醒没有送到。请检查网络。": [
+  "The notice was not delivered. Check the network.",
+  "Die Nachricht kam nicht an. Prüfe das Netzwerk."
+ ],
+ "测试提醒：手机已经能收到。": [
+  "Test: notices reach this phone.",
+  "Test: Nachrichten kommen auf diesem Telefon an."
+ ],
+ "允许手机批准、验收和退回": [
+  "Let the phone approve, accept and send back",
+  "Telefon darf freigeben, annehmen und zurückgeben"
+ ],
+ "手机上能看到等你决定的步骤，包括要求、成果和文件。不会共享会话或终端。": [
+  "The phone shows the steps that wait for you, with request, result and files. Conversations and terminals are not shared.",
+  "Das Telefon zeigt Schritte, die auf dich warten, mit Auftrag, Ergebnis und Dateien. Unterhaltungen und Terminals werden nicht geteilt."
+ ],
+ "有事时推送到手机": [
+  "Notify the phone",
+  "Telefon benachrichtigen"
+ ],
+ "经 ntfy 发送，只说有事等你，不含任何内容。手机要装免费的 ntfy 应用，连上后手机页面会带你设好。服务商能看到发送时间和网络地址。": [
+  "Sent through ntfy. It only says that something is waiting, never what. The phone needs the free ntfy app; after connecting, its page shows how to set it up. The provider sees the time and network address.",
+  "Läuft über ntfy und sagt nur, dass etwas wartet, nie was. Das Telefon braucht die kostenlose App ntfy; nach dem Verbinden zeigt die Seite, wie es geht. Der Anbieter sieht Zeit und Netzwerkadresse."
+ ],
+ "用自己的 ntfy 服务器": [
+  "Use my own ntfy server",
+  "Eigenen ntfy-Server verwenden"
+ ],
+ "ntfy HTTPS 主题地址": [
+  "ntfy HTTPS topic address",
+  "HTTPS-Adresse des ntfy-Themas"
+ ],
+ "在手机的 ntfy 应用里订阅": [
+  "Subscribe in the ntfy app on the phone",
+  "In der App ntfy auf dem Telefon abonnieren"
+ ],
+ "已发出": [
+  "Sent",
+  "Gesendet"
+ ],
+ "发一条测试提醒": [
+  "Send a test notice",
+  "Testnachricht senden"
+ ],
+ "在手机上批准和验收…": [
+  "Approve and review on the phone…",
+  "Am Telefon freigeben und prüfen…"
+ ],
+ "工作流": [
+  "Workflows",
+  "Abläufe"
  ]
 }

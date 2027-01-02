@@ -271,6 +271,10 @@ struct WorkflowList: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 if let problem = center.problem { Text(verbatim: problem).foregroundStyle(PelorusTheme.amber) }
                 if center.runs.isEmpty { Text("暂无工作流") }
+                else {
+                    Button { PhoneShare.shared.scope = .all; WindowOpener.open?(id: "remote") } label: { Label("在手机上批准和验收…", systemImage: "iphone") }
+                        .buttonStyle(.studioSoft)
+                }
                 ForEach(center.runs) { WorkflowCard(run: $0, again: again) }
             }.padding(2)
         }.onAppear { center.tick() }

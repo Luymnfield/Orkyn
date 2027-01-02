@@ -3,6 +3,7 @@ import ToolulaCore
 
 struct RemoteView: View {
     @ObservedObject var workbench = WorkbenchState.shared
+    @ObservedObject private var phone = PhoneShare.shared
     @State private var page: Int
 
     private let simulators: Simulators
@@ -35,6 +36,7 @@ struct RemoteView: View {
         }
         .padding(.horizontal, 24).padding(.top, 24).background(PelorusTheme.canvas).tint(PelorusTheme.accent)
         .frame(minWidth: 570, minHeight: 535)
+        .onChange(of: phone.scope) { _, scope in if scope != nil { page = 1 } }
     }
 }
 

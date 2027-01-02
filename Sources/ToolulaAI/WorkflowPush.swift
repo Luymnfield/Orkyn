@@ -1,10 +1,14 @@
 import Foundation
 import ToolulaCore
 
-/// Optional ntfy-compatible HTTPS endpoint. The URL lives only as long as this share.
+/// Optional ntfy-compatible HTTPS endpoint.
 struct WorkflowPush {
     let endpoint: URL
-    private var last: String?
+    /// What was waiting in each workflow when it was last looked at.
+    private var told: [UUID: Set<String>] = [:]
+
+    /// What has to be typed into the ntfy app.
+    var topic: String { endpoint.host == "ntfy.sh" ? endpoint.lastPathComponent : endpoint.absoluteString }
 
     init?(_ raw: String) {
         guard let parts = URLComponents(string: raw), parts.scheme == "https",
@@ -14,18 +18,39 @@ struct WorkflowPush {
         endpoint = url
     }
 
-    mutating func next(_ flow: TeamWorkflow) -> URLRequest? {
-        guard flow.state.needsOwner || flow.state.terminal else { return nil }
-        let key = flow.current.id.uuidString + "\(flow.current.attempt)" + flow.state.rawValue
-        guard key != last else { return nil }
-        last = key
+    /// One notice for everything that came up since the last call. It never says what.
+    mutating func next(_ flows: [TeamWorkflow]) -> URLRequest? {
+        var waiting = false, ended = false
+        for flow in flows {
+            guard !flow.state.terminal else {
+                // What ended before is no news.
+                if told.removeValue(forKey: flow.id) != nil { ended = true }
+                continue
+            }
+            let steps = Set(flow.steps.filter { [.waiting, .reviewing].contains($0.phase) }.map { $0.id.uuidString + $0.phase.rawValue + "\($0.attempt)" })
+            if !steps.subtracting(told[flow.id] ?? []).isEmpty { waiting = true }
+            told[flow.id] = steps
+        }
+        guard waiting || ended else { return nil }
+        return request(waiting ? String(localized: "有工作流等你决定。") : String(localized: "工作流已结束，请查看结果。"))
+    }
+
+    func request(_ text: String) -> URLRequest {
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.httpMethod = "POST"
         request.setValue("Orkyn", forHTTPHeaderField: "Title")
         request.setValue("no", forHTTPHeaderField: "Cache")
-        request.httpBody = Data((flow.state.needsOwner ? String(localized: "有工作流等待审批。")
-                                : String(localized: "工作流已结束，请查看结果。")).utf8)
+        request.httpBody = Data(text.utf8)
         return request
+    }
+
+    /// A topic that nobody can guess. It stays the same, so the phone subscribes only once.
+    static func own(_ defaults: UserDefaults = .standard) -> WorkflowPush {
+        if let saved = defaults.string(forKey: "workflowPushTopic").flatMap(WorkflowPush.init) { return saved }
+        let topic = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+        let push = WorkflowPush("https://ntfy.sh/orkyn-" + topic)!
+        defaults.set(push.endpoint.absoluteString, forKey: "workflowPushTopic")
+        return push
     }
 
     private final class NoRedirect: NSObject, URLSessionTaskDelegate {
